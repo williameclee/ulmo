@@ -91,10 +91,10 @@
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
 %
 % See also
-%   GRACEDEG1, GRACEDEG2, SOLVEDEGREE1, CONVERTGRAVITY
+%   readGraceStokes, GRACEDEG1, GRACEDEG2, SOLVEDEGREE1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/04, En-Chi Lee (williameclee@arizona.edu)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
     %% Initialisation
@@ -243,7 +243,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         % load gravity coefficients
         inputPath = fullfile(inputFolder, inputFiles{iDate});
-        [gracePlm, graceStdPlm, date, dateRange] = parsegracesourcefile(inputPath);
+        [gracePlm, graceStdPlm, date, dateRange] = readGraceStokes(inputPath);
         gracePlm(1, 3) = 0;
         dates(iDate) = date;
 
@@ -331,7 +331,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
     %% Converting unit
     % Use the actual parameters stored in the file instead of from FRALMANAC
-    [~, ~, ~, ~, gravityParam, equatorRadius] = parsegracesourcefile(inputPath);
+    [~, ~, ~, ~, gravityParam, equatorRadius] = readGraceStokes(inputPath);
 
     % Convert gravity to the desired unit
     gracePlmt = convertgravity(gracePlmt, 'GRAV', unit, ...

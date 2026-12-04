@@ -55,6 +55,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | :--- | :--- | :--- | :--- | :--- |
 | `gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `gracedeg2` | Reads and converts GRACE TN-14 $\Delta C_{2,0}$/$\Delta C_{3,0}$ data to appropriate field and format. | | GRACE | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
+| `readGraceStokes` | Reads Stokes coefficients, their standard deviations, epoch times and optional Earth constants from GSM, GAC or GAD text files. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | GRACE | Supports RL05 SHM and RL06 YAML headers. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
@@ -127,4 +128,4 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ---
 
-Last modified: 2026/11/12, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/04, [@williameclee](mailto:williameclee@gmail.com)
