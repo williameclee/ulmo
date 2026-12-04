@@ -40,7 +40,7 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
 
         function invalidInputsFailBeforeDownload(testCase)
             testCase.verifyError(@() getGraceFolderPath(""), 'MATLAB:validators:mustBeNonzeroLengthText');
-            testCase.verifyError(@() downloadGraceTN13('other'), 'MATLAB:unrecognizedStringChoice');
+            testCase.verifyError(@() downloadGraceTN13('other'), 'MATLAB:validators:mustBeMember');
             testCase.verifyError(@() downloadGraceTN14(BeQuiet = true, CallChain = string(missing)), ...
             'MATLAB:validators:mustBeNonmissing');
             testCase.verifyError(@() gracedeg1(ForceNew = 0.25), 'MATLAB:validators:mustBeMember');
