@@ -1,52 +1,28 @@
 %% GRACEDEG1 - Reads and formats the degree-1 spherical harmonic correction from GRACE TN-13.
 %
 % Syntax
+%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1()
+%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(Pcenter)
 %   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(Pcenter, Rlevel)
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1({Pcenter, Rlevel})
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(__, 'Name', Value)
+%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1({Pcenter, Rlevel, ...})
+%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(__, Name=Value)
 %
 % Input arguments
-%   Pcenter - Data centre
-%       - 'CSR': Center for Space Research
-%       - 'GFZ': GeoForschungsZentrum Potsdam
-%       - 'JPL': Jet Propulsion Laboratory
-%       The default data centre is 'CSR'.
-%       When the first argument is a cell array, it is interpreted as
-%       {Pcenter, Rlevel}.
-%       Data type: char
-%   Rlevel - Release level of the solution
-%       Either 'RL04','RL05', or 'RL06' (or numbers).
-%       The default release level is 'RL06'.
-%       Currently, only RL06 is guaranteed to work.
-%       Data type: char | [numeric]
-%   TimeFormat - Format of the output time
-%       - 'datetime': Matlab DATETIME object
-%       - 'datenum': Matlab double in DATENUM format
-%       The default option is 'datetime'.
-%       Data type: char
-%   OutputFormat - Format of the output coefficients
-%       - 'timefirst': Coefficients are ordered as [time, lmcosi]
-%       - 'traditional': Coefficients are ordered as [lmcosi, time]
-%       The default option is 'timefirst' (to be consistent with
-%       GRACE2PLMT).
-%       Data type: char
-%	ForceNew - Logical flag to force reprocess of the data
-%		- true: Reprocess the data
-%		- false: Only reprocess if previous output is not found
-%		The default option is 'soft-true', only reprocessing the data if
-%       the output file is older than the input files. This option is not
-%       explicitly exposed; to enforce this option, set it to 0.5.
-%		Data types: logical | ([numeric])
-%	SaveData - Logical flag to save the data
-%		- true: Save the data to disk.
-%		- false: Do not save the data to disk.
-%		The default option is true.
-%		Data types: logical | ([numeric])
-%	BeQuiet - Logical flag to print messages
-%		- true: Suppress all messages.
-%		- false: Print all messages (usually for debugging).
-%		The default option is false.
-%		Data types: logical | ([numeric])
+%   Pcenter (optional) - GRACE data centre ('CSR', 'GFZ' or 'JPL').
+%       Default centre: 'CSR'. A source cell supplies the centre and release
+%       in its first two elements.
+%   Rlevel (optional) - Release label ('RL04', 'RL05' or 'RL06') or a
+%       numeric release from 4 up to but excluding 7. Numeric releases use
+%       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
+%       Default release: 'RL06'.
+%   TimeFormat (name-value) - 'datetime' (default) or 'datenum'.
+%   OutputFormat (name-value) - 'timefirst' (default) or 'traditional'.
+%   ForceNew (name-value) - Refresh mode. Use false to reuse a complete
+%       cache, 0.5 (default) to check file timestamps, or true to refresh
+%       the source and reprocess it.
+%   SaveData (name-value) - Whether to save processed data. Default: true.
+%   BeQuiet (name-value) - Whether to suppress messages. Default: false.
+%   CallChain (name-value) - Cell array of caller names. Default: {}.
 %
 % Output arguments
 %   deg1Plmt - Potential coefficients for just degree l = 1
@@ -57,8 +33,8 @@
 %       The data type and dimension are the same as for deg1Plmt.
 %   dates - Time stamps of the coefficients
 %       The time stamps are the midpoints of the time intervals in the
-%       techinical note.
-%       Datatype: DATATIME | DOUBLE
+%       technical note.
+%       Datatype: DATETIME | DOUBLE
 %           (depending on the TimeFormat input)
 %       Dimension: [nmonths x 1]
 %
@@ -75,16 +51,42 @@
 %       More recent versions of the JPL may be available after the time of this documentation.
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/18, Chris Harig (charig@arizona.edu)
 
-function varargout = gracedeg1(varargin)
-    %% Initialisation
-    % Parse inputs
-    [Pcenter, Rlevel, timeFmt, outputFmt, forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin{:});
+function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
-    % Find the coefficient files
+    arguments (Input)
+        Pcenter {mustBeA(Pcenter, {'char', 'string', 'cell'})} = 'CSR'
+        Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric'})} = 'RL06'
+        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
+        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
+        options.ForceNew (1, 1) {mustBeNumericOrLogical} = 0.5
+        options.SaveData (1, 1) {mustBeNumericOrLogical} = true
+        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
+        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
+    end
+
+    arguments (Output)
+        deg1Plmt (:, :, :) {mustBeA(deg1Plmt, 'double')}
+        deg1StdPlmt (:, :, :) {mustBeA(deg1StdPlmt, 'double')}
+        dates (:, 1) {mustBeA(dates, {'datetime', 'double'})}
+    end
+
+    if iscell(Pcenter)
+        if nargin > 1 || numel(Pcenter) < 2
+            error('ULMO:gracedeg1:InvalidSource', ...
+                'Supply the centre and release together in the source cell or as separate arguments.');
+        end
+        Rlevel = Pcenter{2};
+        Pcenter = Pcenter{1};
+    end
+    Pcenter = validatestring(Pcenter, {'CSR', 'GFZ', 'JPL'});
+    Rlevel = normaliseGraceRelease(Rlevel);
+    forceNew = uint8(double(options.ForceNew) * 2);
+    beQuiet = logical(options.BeQuiet);
+    callChain = [options.CallChain, {mfilename}];
+
     [inputPath, outputPath] = getIOfiles(Pcenter, Rlevel);
 
     % Check if the output file already exists and is newer than the input
@@ -102,9 +104,8 @@ function varargout = gracedeg1(varargin)
         end
 
         [deg1Plmt, deg1StdPlmt, dates] = ...
-            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, timeFmt, outputFmt);
+            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, options.TimeFormat, options.OutputFormat);
 
-        varargout = {deg1Plmt, deg1StdPlmt, dates};
         return
     end
 
@@ -134,7 +135,7 @@ function varargout = gracedeg1(varargin)
     deg1Plmt = zeros([length(dates), 2, 4]);
     deg1StdPlmt = zeros([length(dates), 2, 4]);
 
-    for iData = 1:length(deg1data)
+    for iData = 1:size(deg1data, 1)
         deg1Plmt(inputDateId(iData), 1 + deg1data(iData, 2), :) = ...
             deg1data(iData, [1, 2, 3, 4]);
         deg1StdPlmt(inputDateId(iData), 1 + deg1data(iData, 2), :) = ...
@@ -142,7 +143,7 @@ function varargout = gracedeg1(varargin)
     end
 
     % Create a save file
-    if saveData
+    if options.SaveData
         save(outputPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
 
         if ~beQuiet
@@ -154,52 +155,10 @@ function varargout = gracedeg1(varargin)
 
     % Collect output
     [deg1Plmt, deg1StdPlmt, dates] = ...
-        formatoutput(deg1Plmt, deg1StdPlmt, dates, timeFmt, outputFmt);
-    varargout = {deg1Plmt, deg1StdPlmt, dates};
+        formatoutput(deg1Plmt, deg1StdPlmt, dates, options.TimeFormat, options.OutputFormat);
 end
 
 %% Subfunctions
-% Parse inputs
-function varargout = parseinputs(varargin)
-    ip = inputParser;
-    addOptional(ip, 'Pcenter', 'CSR', ...
-        @(x) ischar(validatestring(x, {'CSR', 'GFZ', 'JPL'})));
-    addOptional(ip, 'Rlevel', 'RL06', ...
-        @(x) (isscalar(x) && isnumeric(x) && x >= 4 && x < 7) || ...
-        ischar(validatestring(x, {'RL04', 'RL05', 'RL06'})));
-    addParameter(ip, 'TimeFormat', 'datetime', ...
-        @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
-    addParameter(ip, 'OutputFormat', 'timefirst', ...
-        @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
-    addParameter(ip, 'ForceNew', 0.5, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', true, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', false, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if ~isempty(varargin) && iscell(varargin{1})
-        varargin = [varargin{1}{1:2}, varargin(2:end)];
-    end
-
-    parse(ip, varargin{:});
-    Pcenter = ip.Results.Pcenter;
-    Rlevel = ip.Results.Rlevel;
-    timeFmt = ip.Results.TimeFormat;
-    outputFmt = ip.Results.OutputFormat;
-    forceNew = uint8(double(ip.Results.ForceNew) * 2);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = logical(ip.Results.BeQuiet);
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if isnumeric(Rlevel)
-        Rlevel = sprintf('RL%02d', floor(Rlevel));
-    end
-
-    varargout = {Pcenter, Rlevel, timeFmt, outputFmt, forceNew, saveData, beQuiet, callChain};
-end
-
 % Get the input and output file names
 function [inputPath, outputPath] = getIOfiles(Pcenter, Rlevel)
     % Where the original data files are kept
