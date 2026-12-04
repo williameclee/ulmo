@@ -7,13 +7,9 @@
 % Input arguments
 %   BeQuiet (name-value) - Whether to suppress the download message.
 %       Default setting: false.
-%   CallChain (name-value) - Caller names for the progress message, in call order.
-%       Data type: string vector.
-%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   path - String scalar containing the downloaded file's local path.
-%       Destination: Degree2 under GRACEDATA, or under IFILES/GRACE when GRACEDATA is unset.
+%   path - Downloaded file's local path.
 %
 % Output file content
 %   TN-14_C30_C20_GSFC_SLR.txt - Published satellite laser ranging estimates by epoch.
@@ -21,7 +17,6 @@
 %       deviations in units of 1e-10. Columns 1 and 9 give the epoch bounds in Modified Julian Days.
 %
 % Data sources
-%   GSFC TN14 at PO.DAAC.
 %   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
 % See also
@@ -44,5 +39,5 @@ function path = downloadGraceTN14(options)
     url = "https://archive.podaac.earthdata.nasa.gov/" + ...
         "podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt";
     path = downloadGraceTextFile(url, 'Degree2', 'TN14', ...
-        options.BeQuiet, [options.CallChain, string(mfilename)]);
+        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename)]);
 end

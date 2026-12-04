@@ -7,13 +7,9 @@
 % Input arguments
 %   BeQuiet (name-value) - Whether to suppress the download message.
 %       Default setting: false.
-%   CallChain (name-value) - Caller names for the progress message, in call order.
-%       Data type: string vector.
-%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   path - String scalar containing the downloaded file's local path.
-%       Destination: Degree2 under GRACEDATA, or under IFILES/GRACE when GRACEDATA is unset.
+%   path - Downloaded file's local path.
 %
 % Output file content
 %   TN11E.txt - Published satellite laser ranging estimates by epoch.
@@ -40,7 +36,7 @@ function path = downloadGraceTN11e(options)
         path (1, 1) string
     end
 
-    url = "https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt";
-    path = downloadGraceTextFile(url, 'Degree2', 'TN11e', ...
-        options.BeQuiet, [options.CallChain, string(mfilename)]);
+    path = downloadGraceTextFile("https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt", ...
+        'Degree2', 'TN11e', ...
+        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename)]);
 end

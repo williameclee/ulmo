@@ -6,18 +6,13 @@
 %   path = downloadGraceTN13(__, Name=Value)
 %
 % Input arguments
-%   centre (optional) - GRACE processing centre.
-%       Supported centres: 'CSR', 'GFZ' and 'JPL'.
+%   centre (optional) - GRACE processing centre, 'CSR', 'GFZ' or 'JPL'.
 %       Default centre: 'CSR'.
 %   BeQuiet (name-value) - Whether to suppress the download message.
 %       Default setting: false.
-%   CallChain (name-value) - Caller names for the progress message, in call order.
-%       Data type: string vector.
-%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   path - String scalar containing the downloaded file's local path.
-%       Destination: Degree1 under GRACEDATA, or under IFILES/GRACE when GRACEDATA is unset.
+%   path - Downloaded file's local path.
 %
 % Output file content
 %   TN-13_GEOC_<centre>_<release>.txt - Published GRACE degree-1 series.
@@ -25,7 +20,7 @@
 %       their standard deviations and the epoch bounds.
 %
 % Data sources
-%   PO.DAAC GRACE-FO technical notes. https://podaac.jpl.nasa.gov/gravity/gracefo-documentation
+%   https://podaac.jpl.nasa.gov/gravity/gracefo-documentation
 %
 % See also
 %   GRACEDEG1, DOWNLOADGRACETN14
@@ -36,7 +31,7 @@
 function path = downloadGraceTN13(centre, options)
 
     arguments (Input)
-        centre (1, 1) string = "CSR"
+        centre (1, 1) string {mustBeMember(centre, ["CSR", "GFZ", "JPL"])} = "CSR"
         options.BeQuiet (1, 1) logical = false
         options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
@@ -45,7 +40,6 @@ function path = downloadGraceTN13(centre, options)
         path (1, 1) string
     end
 
-    centre = string(validatestring(centre, ["CSR", "GFZ", "JPL"]));
     release = "RL0603";
 
     if centre == "JPL"
@@ -56,5 +50,5 @@ function path = downloadGraceTN13(centre, options)
     url = "https://archive.podaac.earthdata.nasa.gov/" + ...
         "podaac-ops-cumulus-docs/gracefo/open/docs/" + name;
     path = downloadGraceTextFile(url, 'Degree1', 'TN13', ...
-        options.BeQuiet, [options.CallChain, string(mfilename)]);
+        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename)]);
 end
