@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -99,7 +99,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.Data.deepStericSl(4, 2, 2:5) = NaN;
             t.writeNative;
             step = temporal{1}; method = temporal{2};
-            args = {'EN4c14', t.Polygon, 1, step};
+            args = {'EN4c14', t.Polygon, 1, 'TimeStep', step};
             steric2slept(args{:}, truncation = 4, Interpolation = method, BeQuiet = 1);
             schema = stericfieldschema(whos('-file', t.NativePath));
 
@@ -131,7 +131,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
             basis = {eye(4), ones(4, 1), 4};
             [coefficients, actualDates, ~, actualHalo] = steric2slept('EN4c14', ...
-                t.Polygon, 1, 'midmonth', Component = 'non-halosteric', Depth = 'deep', ...
+                t.Polygon, 1, TimeStep = 'midmonth', Component = 'non-halosteric', Depth = 'deep', ...
                 GVN = basis, SaveData = false, BeQuiet = 1);
             t.verifyEqual(coefficients, t.fitReference(grid, lon, lat, basis), AbsTol = 2e-10);
             t.verifyEqual(actualDates, dates);
@@ -140,7 +140,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function completeCacheAndFormats(t, refresh, ordering)
             % One selected output still creates every supported field/diagnostic.
-            args = {'EN4c14', t.Polygon, 1, []};
+            args = {'EN4c14', t.Polygon, 1};
             first = steric2slept(args{:}, truncation = 4, BeQuiet = 1);
             path = t.cachePath;
             info = ncinfo(path);
@@ -193,7 +193,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function forceRefreshUpdatesAllFieldsAndMeans(t)
-            args = {'EN4c14', t.Polygon, 0, 'midmonth'};
+            args = {'EN4c14', t.Polygon, 0, 'TimeStep', 'midmonth'};
             first = steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
             previous = ncread(path, 'deepHalostericSlept');
@@ -217,7 +217,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function noWritesAndSuppliedBasis(t)
-            args = {'EN4c14', t.Polygon, 1, days(7)};
+            args = {'EN4c14', t.Polygon, 1, 'TimeStep', days(7)};
             original = snapshot(t.Folder);
             [c, ~, basis, h, constant] = steric2slept(args{:}, ...
                 GVN = {eye(4), ones(4, 1), 4}, SaveData = false, ForceNew = true, BeQuiet = 1);
@@ -236,7 +236,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function noWritesComputedBasisAndCachedRebuild(t)
-            args = {'EN4c14', t.Polygon, 1, 'midmonth'};
+            args = {'EN4c14', t.Polygon, 1, 'TimeStep', 'midmonth'};
             original = snapshot(t.Folder);
             c = steric2slept(args{:}, SaveData = false, truncation = 4, BeQuiet = 1);
             t.verifyEqual(snapshot(t.Folder), original);
@@ -259,7 +259,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.Data.stericSl = t.Data.shallowStericSl + t.Data.deepStericSl;
             t.Data.deepStericSl(2:4, 1:2, 1:5) = NaN;
             t.writeNative;
-            args = {'EN4c14', t.Polygon, 1, []};
+            args = {'EN4c14', t.Polygon, 1};
             [full, ~, basis, ~, constant] = steric2slept(args{:}, truncation = 4, BeQuiet = 1);
             fullFit = readCachedFit(t.cachePath, "stericSlept");
             [deep, ~] = steric2slept(args{:}, truncation = 4, Depth = 'deep', BeQuiet = 1);
@@ -290,7 +290,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             end
 
             t.writeNative;
-            args = {'EN4c14', t.Polygon, 1, 'midmonth'};
+            args = {'EN4c14', t.Polygon, 1, 'TimeStep', 'midmonth'};
 
             for type = schema.components
                 [full, ~] = steric2slept(args{:}, Component = type, truncation = 4, BeQuiet = 1);
@@ -439,7 +439,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function textOptionsAcceptCharAndString(t)
             % Every text selector accepts either representation without conversion.
-            args = {'EN4c14', t.Polygon, 0, days(7)};
+            args = {'EN4c14', t.Polygon, 0, 'TimeStep', days(7)};
             [c, dates, ~, h] = steric2slept(args{:}, Component = 'halosteric', ...
                 Depth = 'shallow', Interpolation = 'LiNeAr', OutputFormat = 'traditional', ...
                 Unit = 'mm', TimeFormat = 'datenum', BeQuiet = true);
@@ -457,11 +457,11 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             % Native sampling does not use the method; fixed steps delegate it.
             args = {'EN4c14', t.Polygon, 0};
             steric2slept(args{:}, Interpolation = 'unused-method', BeQuiet = 1);
-            expected = steric2slept(args{:}, days(7), Interpolation = 'linear', BeQuiet = 1);
-            actual = steric2slept(args{:}, days(7), Interpolation = 'LiN', BeQuiet = 1);
+            expected = steric2slept(args{:}, TimeStep = days(7), Interpolation = 'linear', BeQuiet = 1);
+            actual = steric2slept(args{:}, TimeStep = days(7), Interpolation = 'LiN', BeQuiet = 1);
             t.verifyEqual(actual, expected, AbsTol = 1e-12);
-            expected = steric2slept(args{:}, days(7), Interpolation = 'mean', BeQuiet = 1);
-            actual = steric2slept(args{:}, days(7), Interpolation = "MEAN", BeQuiet = 1);
+            expected = steric2slept(args{:}, TimeStep = days(7), Interpolation = 'mean', BeQuiet = 1);
+            actual = steric2slept(args{:}, TimeStep = days(7), Interpolation = "MEAN", BeQuiet = 1);
             t.verifyEqual(actual, expected);
 
             try
@@ -471,21 +471,41 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 expectedId = exception.identifier;
             end
 
-            t.verifyError(@() steric2slept(args{:}, days(7), ...
+            t.verifyError(@() steric2slept(args{:}, TimeStep = days(7), ...
                 Interpolation = 'invalid-method', BeQuiet = 1), expectedId);
         end
 
         function timeRangeUsesLoaderValidator(t)
             date = t.Data.dates(5);
-            [~, selected] = steric2slept('EN4c14', t.Polygon, 0, [], [date date], ...
+            [~, selected] = steric2slept('EN4c14', t.Polygon, 0, [date, date], ...
                 GVN = {1, 1, 1}, BeQuiet = 1);
             t.verifyEqual(selected, date);
 
-            for limits = {t.Data.dates([6 5]), date}
-                t.verifyError(@() steric2slept('EN4c14', t.Polygon, 0, [], limits{1}), ...
+            for limits = {t.Data.dates([6 5]), date, days(7), 7}
+                t.verifyError(@() steric2slept('EN4c14', t.Polygon, 0, limits{1}), ...
                 'ULMO:notValidTimeRange');
             end
 
+        end
+
+        function rangeSelectsCompleteMonthlyMeans(t)
+            % A range inside January must return January's complete monthly mean.
+            args = {'EN4c14', t.Polygon, 0};
+            [c, dates, basis, h, constant] = steric2slept(args{:}, ...
+                TimeStep = "midmonth", SaveData = false, BeQuiet = 1);
+            t.assertNumElements(dates, 2);
+            limits = repmat(dates(1), 1, 2);
+            expected = {c(1, :), dates(1), basis, h(1), constant};
+            actual = cell(1, 5);
+            [actual{:}] = steric2slept(args{:}, limits, TimeStep = "midmonth", BeQuiet = 1);
+            t.verifyEqual(actual, expected);
+
+            delete(t.NativePath);
+            [actual{:}] = steric2slept(args{:}, convertTo(limits, 'datenum'), ...
+                TimeStep = "midmonth", BeQuiet = 1);
+            t.verifyEqual(actual, expected);
+            [actual{:}] = steric2slept(args{:}, TimeStep = "midmonth", BeQuiet = 1);
+            t.verifyEqual(actual, {c, dates, basis, h, constant});
         end
 
         function nativeQuarterlyAndCacheIdentity(t)
@@ -500,8 +520,8 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.writeNative;
             [~, dates] = steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
             t.verifyEqual(dates, t.Data.dates);
-            steric2slept('EN4c14', t.Polygon, 0, days(90), BeQuiet = 1);
-            steric2slept('EN4c14', t.Polygon, 0, 90.25, BeQuiet = 1);
+            steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90), BeQuiet = 1);
+            steric2slept('EN4c14', t.Polygon, 0, TimeStep = 90.25, BeQuiet = 1);
             files = dir(fullfile(fileparts(t.NativePath), 'SlepianExpansions', '*.nc'));
             t.verifyNumElements(files, 3);
 
@@ -517,7 +537,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 t.verifyTrue(isfile(fullfile(fileparts(t.NativePath), gridName)));
             end
 
-            steric2slept('EN4c14', t.Polygon, 0, days(90.25), BeQuiet = 1);
+            steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90.25), BeQuiet = 1);
             t.verifyNumElements(dir(fullfile(files(1).folder, '*.nc')), 3);
         end
 
