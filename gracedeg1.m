@@ -52,7 +52,7 @@
 %   For GFZ RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_GFZ_RL0603.txt
 %   For JPL RL 6.1, the GRACE/GRACE-FO Technical Note 13 is available at
-%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0601.txt
+%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0603.txt
 %       More recent versions of the JPL may be available after the time of this documentation.
 %
 % Last modified

@@ -40,13 +40,7 @@ function path = downloadGraceTN13(centre, options)
         path (1, 1) string
     end
 
-    release = "RL0603";
-
-    if centre == "JPL"
-        release = "RL0601";
-    end
-
-    name = "TN-13_GEOC_" + centre + "_" + release + ".txt";
+    name = "TN-13_GEOC_" + centre + "_" + "RL0603" + ".txt";
     url = "https://archive.podaac.earthdata.nasa.gov/" + ...
         "podaac-ops-cumulus-docs/gracefo/open/docs/" + name;
     path = downloadGraceTextFile(url, 'Degree1', 'TN13', ...
