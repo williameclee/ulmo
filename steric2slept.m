@@ -115,10 +115,6 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % Notes
-%   Earlier calls placed timestep before timelim. For a range alone, replace
-%   (product, domain, L, [], timelim) with (product, domain, L, timelim).
-%   For a positional step, move it to TimeStep=step after any range.
-%   Both older forms remain supported.
 %   For timefirst, caller correction is c - h * constSlept.'; traditional
 %   uses c - constSlept * h.
 %   On the native grid, absent deep-ocean contributions are filled before
@@ -137,17 +133,16 @@
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
-        product, domain, L, timelim, legacyTimeRange, options)
+        product, domain, L, timelim, options)
 
     arguments (Input)
         product (1, 1) StericProduct
         domain
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
-        timelim = []
-        legacyTimeRange = []
+        timelim {mustBeTimeRange} = []
         options.Component (1, 1) string {mustBeStericComponent} = "total"
         options.Depth (1, 1) string {mustBeStericDepth} = "native"
-        options.TimeStep {mustBeTimeStep}
+        options.TimeStep {mustBeTimeStep} = []
         options.Interpolation (1, 1) string = "linear"
         options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "m"
@@ -159,24 +154,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         options.BeQuiet (1, 1) {mustBeNumericOrLogical} = 0.5
     end
 
-    % A valid nonempty step cannot also be a pair of date limits.
-    legacyStep = ~isempty(timelim) && ((isnumeric(timelim) && isscalar(timelim)) || ...
-        isduration(timelim) || ischar(timelim) || isstring(timelim));
-    timestep = [];
-
-    if nargin == 5 || legacyStep
-        if isfield(options, 'TimeStep') || (~isempty(timelim) && ~legacyStep)
-            error('ULMO:steric2slept:TimeArguments', ...
-                'Use steric2slept(product, domain, L, timelim, TimeStep=step).');
-        end
-        timestep = timelim;
-        timelim = legacyTimeRange;
-    elseif isfield(options, 'TimeStep')
-        timestep = options.TimeStep;
-    end
-
-    mustBeTimeRange(timelim);
-    [timestep, options.Interpolation] = normalisetimeconfig(timestep, options.Interpolation);
+    [timestep, options.Interpolation] = normalisetimeconfig(options.TimeStep, options.Interpolation);
 
     if ~isempty(timelim) && isnumeric(timelim)
         timelim = datetime(timelim, 'ConvertFrom', 'datenum');

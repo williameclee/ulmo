@@ -481,36 +481,11 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 GVN = {1, 1, 1}, BeQuiet = 1);
             t.verifyEqual(selected, date);
 
-            for limits = {t.Data.dates([6 5]), date}
+            for limits = {t.Data.dates([6 5]), date, days(7), 7}
                 t.verifyError(@() steric2slept('EN4c14', t.Polygon, 0, limits{1}), ...
                 'ULMO:notValidTimeRange');
             end
 
-        end
-
-        function legacyTimeArgumentsMatchNamedSampling(t)
-            % Old placeholders, scalar steps and date limits select the same outputs.
-            args = {'EN4c14', t.Polygon, 0};
-            limits = t.Data.dates([8 29]);
-            actual = cell(1, 5);
-            expected = cell(1, 5);
-            cases = {
-                {},                       {[]}
-                {},                       {[], []}
-                {limits},                 {[], limits}
-                {'TimeStep', days(7)},    {7}
-                {[], 'TimeStep', days(7)}, {days(7), []}
-                {limits, 'TimeStep', 7},  {days(7), convertTo(limits, 'datenum')}
-                {limits, 'TimeStep', 'midmonth'}, {'MIDMONTH', limits}
-            };
-
-            for iCase = 1:size(cases, 1)
-                preferred = cases{iCase, 1};
-                legacy = cases{iCase, 2};
-                [expected{:}] = steric2slept(args{:}, preferred{:}, BeQuiet = 1);
-                [actual{:}] = steric2slept(args{:}, legacy{:}, BeQuiet = 1);
-                t.verifyEqual(actual, expected);
-            end
         end
 
         function rangeSelectsCompleteMonthlyMeans(t)
@@ -531,16 +506,6 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(actual, expected);
             [actual{:}] = steric2slept(args{:}, TimeStep = "midmonth", BeQuiet = 1);
             t.verifyEqual(actual, {c, dates, basis, h, constant});
-        end
-
-        function rejectsConflictingTimeArguments(t)
-            args = {'EN4c14', t.Polygon, 0};
-            limits = t.Data.dates([1 3]);
-            for suffix = {{7, 'TimeStep', []}, {[], limits, 'TimeStep', 7}, {limits, []}, {limits, 7}}
-                values = suffix{1};
-                t.verifyError(@() steric2slept(args{:}, values{:}), ...
-                    'ULMO:steric2slept:TimeArguments');
-            end
         end
 
         function nativeQuarterlyAndCacheIdentity(t)
