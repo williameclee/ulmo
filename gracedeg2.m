@@ -12,34 +12,40 @@
 %       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
 %       Default release: 'RL06'.
 %       A source cell supplies the release in its second element.
-%   TimeFormat (name-value) - 'datetime' (default) or 'datenum'.
-%   OutputFormat (name-value) - 'timefirst' (default) or 'traditional'.
-%   ForceNew (name-value) - Refresh mode. Use false to reuse a complete
-%       cache, 0.5 (default) to check file timestamps, or true to refresh
-%       the source and reprocess it.
-%   SaveData (name-value) - Whether to save processed data. Default: true.
-%   BeQuiet (name-value) - Whether to suppress messages. Default: false.
-%   CallChain (name-value) - Cell array of caller names. Default: {}.
+%   TimeFormat (name-value) - Format of the epoch midpoints.
+%       Supported formats: 'datetime' and 'datenum'.
+%       Default time format: 'datetime'.
+%   OutputFormat (name-value) - Axis order of the coefficient arrays.
+%       Supported formats: 'timefirst' and 'traditional'.
+%       Default output format: 'timefirst'.
+%   ForceNew (name-value) - Whether to force refetching and processing data.
+%       false reuses a complete cache, 0.5 checks file timestamps and true
+%       refreshes the RL06 source and reprocesses it. Older releases use local files.
+%       Default refresh mode: 0.5.
+%   SaveData (name-value) - Whether to save the processed coefficients and dates.
+%       Default setting: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default setting: false.
 %
-% Outputs and saved variables
-%   c2030data - C20 and C30 coefficients from SLR
-%       Data type: DOUBLE
-%       Dimension: [nmonths x 2] | [2 x nmonths]
-%           (depending on the OutputFormat input)
-%   c2030std - Standard deviation of the SLR coefficients
-%       The data type and dimension are the same as for c2030data.
-%   dates - Time stamps of the coefficients
-%       The time stamps are the midpoints of the time intervals in the
-%       technical note.
-%       Datatype: DATETIME | DOUBLE
-%           (depending on the TimeFormat input)
-%       Dimension: [nmonths x 1]
+% Output arguments
+%   c2030data - C20 and C30 Stokes coefficients, in that order.
+%       Size: (nEpochs, 2) for 'timefirst' or (2, nEpochs) for 'traditional'.
+%   c2030std - Coefficient standard deviations.
+%   dates - Epoch midpoint.
+%       Size: (nEpochs, 1).
+%
+% Output file content
+%   c2030data - C20 and C30 coefficients in (epoch, coefficient) order.
+%   c2030std - Standard deviations of the coefficients.
+%   dates - Epoch midpoints.
+%
+% See also
+%   DOWNLOADGRACETN14
 %
 % Data sources
-%   For release level 6, the GRACE/GRACE-FO Technical Note 14 is available at
-%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
+%   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
-% Last modified by
+% Last modified
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
@@ -47,12 +53,12 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     arguments (Input)
         Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric', 'cell'})} = 'RL06'
-        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
-        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
-        options.ForceNew (1, 1) {mustBeNumericOrLogical} = 0.5
-        options.SaveData (1, 1) {mustBeNumericOrLogical} = true
-        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
-        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
+        options.TimeFormat (1, 1) string = "datetime"
+        options.OutputFormat (1, 1) string = "timefirst"
+        options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) logical = false
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
     arguments (Output)
@@ -62,42 +68,66 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
     end
 
     if iscell(Rlevel)
+
         if numel(Rlevel) < 2
-            error('ULMO:gracedeg2:InvalidSource', 'The second source cell element must contain the release.');
+            error('ULMO:gracedeg2:InvalidSource', ...
+            'The second source cell element must contain the release.');
         end
+
         Rlevel = Rlevel{2};
     end
+
     Rlevel = normaliseGraceRelease(Rlevel);
+    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
+    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
     beQuiet = logical(options.BeQuiet);
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, string(mfilename)];
 
-    [inputPath, outputPath] = getIOfiles(Rlevel);
+    [inPath, outPath] = getIOfiles(Rlevel);
 
     vars = {'c2030data', 'c2030std', 'dates'};
 
-    if exist(outputPath, 'file') && ...
+    if exist(outPath, 'file') && ...
             (forceNew == 0 || ...
-            forceNew == 1 && isolder(inputPath, outputPath, false)) && ...
-            all(ismember(vars, who('-file', outputPath)))
-        data = load(outputPath, 'c2030data', 'c2030std', 'dates');
+            forceNew == 1 && isolder(inPath, outPath, false)) && ...
+            all(ismember(vars, who('-file', outPath)))
+        data = load(outPath, 'c2030data', 'c2030std', 'dates');
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'C20/C30 data'));
+                callchaintext(callChain), filehref(outPath, 'C20/C30 data'));
         end
 
         [c2030data, c2030std, dates] = ...
-            formatoutput(data.c2030data, data.c2030std, data.dates, options.TimeFormat, options.OutputFormat);
+            formatoutput(data.c2030data, data.c2030std, data.dates, timeFormat, outputFormat);
         return
     end
 
     %% Processing raw data
-    if ~exist(inputPath, 'file') || forceNew == 2
-        downloadRemoteData(inputPath, beQuiet, callChain);
+    if Rlevel == "RL06"
+
+        if ~isfile(inPath) || forceNew == 2
+
+            try
+                inPath = downloadGraceTN14(BeQuiet = beQuiet, CallChain = callChain);
+            catch exception
+                % A failed refresh can still use the previous local file.
+                if ~isfile(inPath)
+                    rethrow(exception)
+                end
+
+            end
+
+            outPath = regexprep(inPath, '\.txt$', '.mat');
+        end
+
+    elseif ~isfile(inPath)
+        error('GRACEDEG2:RemoteDataNotAvailable', ...
+            'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inPath);
     end
 
-    data = fileread(inputPath);
+    data = fileread(inPath);
     dataBarrier = 'Product:\n';
     data = strsplit(data, dataBarrier);
     data = data{2};
@@ -114,80 +144,47 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     % Create a save file
     if options.SaveData
-        save(outputPath, vars{:}, '-v7.3')
+        save(outPath, vars{:}, '-v7.3')
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'processed C20/C30 data'));
+                callchaintext(callChain), filehref(outPath, 'processed C20/C30 data'));
         end
 
     end
 
     % Collect output
     [c2030data, c2030std, dates] = ...
-        formatoutput(c2030data, c2030std, dates, options.TimeFormat, options.OutputFormat);
+        formatoutput(c2030data, c2030std, dates, timeFormat, outputFormat);
 end
 
 %% Subfunctions
 % Get the input and output file names
-function [inputPath, outputPath] = getIOfiles(Rlevel)
+function [inPath, outPath] = getIOfiles(Rlevel)
 
-    if ~isempty(getenv('GRACEDATA'))
-        dataFolder = fullfile(getenv('GRACEDATA'), 'Degree2');
-    else
-        dataFolder = fullfile(getenv('IFILES'), 'GRACE', 'Degree2');
+    arguments (Input)
+        Rlevel (1, 1) string {mustBeMember(Rlevel, ["RL04", "RL05", "RL06"])}
     end
+
+    arguments (Output)
+        inPath (1, 1) string
+        outPath (1, 1) string
+    end
+
+    dataFolder = getGraceFolderPath('Degree2');
 
     % The name of the original data files
     switch Rlevel
         case 'RL06'
-            inputPath = fullfile(dataFolder, ...
+            inPath = fullfile(dataFolder, ...
             'TN-14_C30_C20_GSFC_SLR.txt');
         case 'RL05'
-            inputPath = fullfile(dataFolder, 'deg1_RL05_NH.txt');
+            inPath = fullfile(dataFolder, 'deg1_RL05_NH.txt');
         case 'RL04'
-            inputPath = fullfile(dataFolder, 'deg1_RL04_NH.txt');
+            inPath = fullfile(dataFolder, 'deg1_RL04_NH.txt');
     end
 
-    outputPath = replace(inputPath, '.txt', '.mat');
-
-end
-
-% Fetch remote data
-function downloadRemoteData(inputPath, beQuiet, callChain)
-    remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt';
-
-    [~, inputFolder] = fileparts(inputPath);
-
-    if ~exist(inputFolder, 'dir')
-        mkdir(inputFolder)
-    end
-
-    try
-
-        if ~beQuiet
-            t = tic;
-            templine = 'this may take a while...';
-            fprintf('[ULMO>%s] Downloading TN-13, %s\n', ...
-                callchaintext(callChain), templine);
-        end
-
-        websave(inputPath, remoteInputPath);
-
-        if ~beQuiet
-            fprintf(repmat('\b', 1, length(templine) + 1));
-            fprintf('took %.1f seconds.\nMore recent releases may be available.\n', toc(t));
-        end
-
-    catch
-
-        if ~exist(inputPath, 'file')
-            error(sprintf('%s:InputDataNotFound', upper(mfilename)), ...
-                'Input file not found at %s\nAttempted to download from %s but failed', ...
-                inputPath, remoteInputPath)
-        end
-
-    end
+    outPath = regexprep(inPath, '\.txt$', '.mat');
 
 end
 

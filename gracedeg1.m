@@ -9,45 +9,50 @@
 %
 % Input arguments
 %   Pcenter (optional) - GRACE data centre ('CSR', 'GFZ' or 'JPL').
-%       Default centre: 'CSR'. A source cell supplies the centre and release
-%       in its first two elements.
+%       A source cell supplies the centre and release in its first two elements.
+%       Default centre: 'CSR'.
 %   Rlevel (optional) - Release label ('RL04', 'RL05' or 'RL06') or a
 %       numeric release from 4 up to but excluding 7. Numeric releases use
-%       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
+%       their integer part, e.g. 6.3 selects 'RL06'.
+%       Only RL06 is guaranteed.
 %       Default release: 'RL06'.
-%   TimeFormat (name-value) - 'datetime' (default) or 'datenum'.
-%   OutputFormat (name-value) - 'timefirst' (default) or 'traditional'.
-%   ForceNew (name-value) - Refresh mode. Use false to reuse a complete
-%       cache, 0.5 (default) to check file timestamps, or true to refresh
-%       the source and reprocess it.
-%   SaveData (name-value) - Whether to save processed data. Default: true.
-%   BeQuiet (name-value) - Whether to suppress messages. Default: false.
-%   CallChain (name-value) - Cell array of caller names. Default: {}.
+%   TimeFormat (name-value) - Format of the epoch midpoints.
+%       Supported formats: 'datetime' and 'datenum'.
+%       Default time format: 'datetime'.
+%   OutputFormat (name-value) - Axis order of the coefficient arrays.
+%       Supported formats: 'timefirst' and 'traditional'.
+%       Default output format: 'timefirst'.
+%   ForceNew (name-value) - Whether to force refetching and processing data.
+%       false reuses a complete cache, 0.5 checks file timestamps and true
+%       refreshes the RL06 source and reprocesses it. Older releases use local files.
+%       Default refresh mode: 0.5.
+%   SaveData (name-value) - Whether to save the processed coefficients and dates.
+%       Default setting: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default setting: false.
 %
 % Output arguments
-%   deg1Plmt - Potential coefficients for just degree l = 1
-%       Data type: DOUBLE
-%       Dimension: [nmonths x 2 x 4] | [2 x 4 x nmonths]
-%           (depending on the OutputFormat input)
-%   deg1StdPlmt - Standard deviation of the potential coefficients
-%       The data type and dimension are the same as for deg1Plmt.
-%   dates - Time stamps of the coefficients
-%       The time stamps are the midpoints of the time intervals in the
-%       technical note.
-%       Datatype: DATETIME | DOUBLE
-%           (depending on the TimeFormat input)
-%       Dimension: [nmonths x 1]
+%   deg1Plmt - Degree-1 Stokes coefficients.
+%       Size: (nEpochs, 2, 4) for 'timefirst' or (2, 4, nEpochs) for 'traditional'.
+%   deg1StdPlmt - Standard deviation of degree-1 Stokes coefficients.
+%   dates - Epoch midpoints.
+%       Size: (nEpochs, 1).
+%
+% Output file content
+%   deg1Plmt - Degree-1 coefficients in (epoch, order, field) order.
+%   deg1StdPlmt - Standard deviations in the same layout as deg1Plmt.
+%   dates - Epoch midpoints.
 %
 % See also
-%   GRACE2PLMT (GRACE2PLMT_NEW), SOLVEDEG1
+%   DOWNLOADGRACETN13, GRACE2PLMT_NEW, SOLVEDEG1
 %
 % Data sources
 %   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_CSR_RL0603.txt
 %   For GFZ RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_GFZ_RL0603.txt
-%   For JPL RL 6.1, the GRACE/GRACE-FO Technical Note 13 is available at
-%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0601.txt
+%   For JPL RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
+%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0603.txt
 %       More recent versions of the JPL may be available after the time of this documentation.
 %
 % Last modified
@@ -59,12 +64,12 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     arguments (Input)
         Pcenter {mustBeA(Pcenter, {'char', 'string', 'cell'})} = 'CSR'
         Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric'})} = 'RL06'
-        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
-        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
-        options.ForceNew (1, 1) {mustBeNumericOrLogical} = 0.5
-        options.SaveData (1, 1) {mustBeNumericOrLogical} = true
-        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
-        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
+        options.TimeFormat (1, 1) string = "datetime"
+        options.OutputFormat (1, 1) string = "timefirst"
+        options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) logical = false
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
     arguments (Output)
@@ -74,48 +79,72 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     end
 
     if iscell(Pcenter)
+
         if nargin > 1 || numel(Pcenter) < 2
             error('ULMO:gracedeg1:InvalidSource', ...
-                'Supply the centre and release together in the source cell or as separate arguments.');
+            'Supply the centre and release together in the source cell or as separate arguments.');
         end
+
         Rlevel = Pcenter{2};
         Pcenter = Pcenter{1};
     end
+
     Pcenter = validatestring(Pcenter, {'CSR', 'GFZ', 'JPL'});
     Rlevel = normaliseGraceRelease(Rlevel);
+    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
+    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
     beQuiet = logical(options.BeQuiet);
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, string(mfilename)];
 
-    [inputPath, outputPath] = getIOfiles(Pcenter, Rlevel);
+    inPath = getInputFile(Pcenter, Rlevel);
+    outPath = regexprep(inPath, '\.txt$', '.mat');
 
     % Check if the output file already exists and is newer than the input
     vars = {'deg1Plmt', 'deg1StdPlmt', 'dates'};
 
-    if exist(outputPath, 'file') && ...
+    if exist(outPath, 'file') && ...
             (forceNew == 0 || ...
-            (forceNew == 1 && isolder(inputPath, outputPath, false))) && ...
-            all(ismember(vars, who('-file', outputPath)))
-        data = load(outputPath, vars{:});
+            (forceNew == 1 && isolder(inPath, outPath, false))) && ...
+            all(ismember(vars, who('-file', outPath)))
+        data = load(outPath, vars{:});
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'degree-1 data'));
+                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
         end
 
         [deg1Plmt, deg1StdPlmt, dates] = ...
-            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, options.TimeFormat, options.OutputFormat);
+            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, timeFormat, outputFormat);
 
         return
     end
 
     %% Reading the data
-    if ~exist(inputPath, 'file') || forceNew == 2
-        [inputPath, outputPath] = ...
-            downloadRemoteData(inputPath, outputPath, Pcenter, Rlevel, beQuiet, callChain);
+    if Rlevel == "RL06"
+
+        if ~isfile(inPath) || forceNew == 2
+
+            try
+                inPath = downloadGraceTN13(Pcenter, BeQuiet = beQuiet, CallChain = callChain);
+            catch exception
+                % A failed refresh can still use the previous local file.
+                if ~isfile(inPath)
+                    rethrow(exception)
+                end
+
+            end
+
+            outPath = regexprep(inPath, '\.txt$', '.mat');
+        end
+
+    elseif ~isfile(inPath)
+        error('GRACEDEG1:RemoteDataNotAvailable', ...
+            'Remote data for %s are unavailable. Expected local file %s.', ...
+            Rlevel, inPath);
     end
 
-    data = fileread(inputPath);
+    data = fileread(inPath);
     dataBarrier = 'end of header ===============================================================================';
     data = strsplit(data, dataBarrier);
     data = data{2};
@@ -144,54 +173,40 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
     % Create a save file
     if options.SaveData
-        save(outputPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
+        save(outPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'degree-1 data'));
+                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
         end
 
     end
 
     % Collect output
     [deg1Plmt, deg1StdPlmt, dates] = ...
-        formatoutput(deg1Plmt, deg1StdPlmt, dates, options.TimeFormat, options.OutputFormat);
+        formatoutput(deg1Plmt, deg1StdPlmt, dates, timeFormat, outputFormat);
 end
 
 %% Subfunctions
-% Get the input and output file names
-function [inputPath, outputPath] = getIOfiles(Pcenter, Rlevel)
-    % Where the original data files are kept
-    if exist(getenv('GRACEDATA'), 'dir')
-        dataFolder = fullfile(getenv('GRACEDATA'), 'Degree1');
-    else
-        dataFolder = fullfile(getenv('IFILES'), 'GRACE', 'Degree1');
+function inPath = getInputFile(pcentre, rlevel)
+
+    arguments (Input)
+        pcentre (1, 1) string {mustBeMember(pcentre, ["CSR", "GFZ", "JPL"])}
+        rlevel (1, 1) string {mustBeMember(rlevel, ["RL04", "RL05", "RL06"])}
     end
 
-    if ~exist(dataFolder, 'dir')
-        error(sprintf('%s:DataFolderNotFound', upper(mfilename)), ...
-            'Data folder %s does not exist', dataFolder)
+    arguments (Output)
+        inPath (1, 1) string
     end
 
-    % The name of the original data files
-    switch Rlevel
-        case 'RL06'
-            inputPattern = fullfile(dataFolder, ...
-                sprintf('TN-13_GEOC_%s_%s.txt', Pcenter, 'RL06*'));
+    folder = getGraceFolderPath('Degree1');
 
-            try
-                inputPath = fullfile(dir(inputPattern).folder, dir(inputPattern).name);
-            catch
-                inputPath = fullfile(dataFolder, 'placeholder.txt');
-            end
-
-        otherwise
-            inputPath = fullfile(dataFolder, ...
-                sprintf('deg1_%s_NH.txt', Rlevel));
+    if rlevel ~= "RL06"
+        inPath = fullfile(folder, sprintf('deg1_%s_NH.txt', rlevel));
+        return
     end
 
-    outputPath = replace(inputPath, '.txt', '.mat');
-
+    inPath = fullfile(folder, sprintf('TN-13_GEOC_%s_RL0603.txt', pcentre));
 end
 
 % Format outputs
@@ -205,70 +220,6 @@ function [deg1Plmt, deg1StdPlmt, dates] = ...
     if strcmp(outputFmt, 'traditional')
         deg1Plmt = permute(deg1Plmt, [2, 3, 1]);
         deg1StdPlmt = permute(deg1StdPlmt, [2, 3, 1]);
-    end
-
-end
-
-% Fetch remote data
-function [inputPath, outputPath] = ...
-        downloadRemoteData(inputPath, outputPath, Pcenter, Rlevel, beQuiet, callChain)
-
-    if ~strcmp(Rlevel, 'RL06')
-
-        if exist(inputPath, 'file')
-            return
-        end
-
-        error(sprintf('%s:RemoteDataNotAvailable', upper(mfilename)), ...
-            'Remote data for earlier releases (%s) not available', ...
-            Rlevel)
-
-    end
-
-    switch Pcenter
-        case 'CSR'
-            remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_CSR_RL0603.txt';
-        case 'GFZ'
-            remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_GFZ_RL0603.txt';
-        case 'JPL'
-            remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0601.txt';
-    end
-
-    inputFolder = fileparts(inputPath);
-
-    if ~exist(inputFolder, 'dir')
-        mkdir(inputFolder)
-    end
-
-    [~, inputFile, inputFileExt] = fileparts(remoteInputPath);
-    inputFile = [inputFile, inputFileExt];
-    inputPath = fullfile(inputFolder, inputFile);
-    outputPath = replace(inputPath, '.txt', '.mat');
-
-    try
-
-        if ~beQuiet
-            t = tic;
-            templine = 'this may take a while...';
-            fprintf('[ULMO>%s] Downloading TN-13, %s\n', ...
-                callchaintext(callChain), templine);
-        end
-
-        websave(inputPath, remoteInputPath);
-
-        if ~beQuiet
-            fprintf(repmat('\b', 1, length(templine) + 1));
-            fprintf('took %.1f seconds.\nMore recent releases may be available.\n', toc(t));
-        end
-
-    catch
-
-        if ~exist(inputPath, 'file')
-            error(sprintf('%s:InputDataNotFound', upper(mfilename)), ...
-                'Input file not found at %s\nAttempted to download from %s but failed', ...
-                inputPath, remoteInputPath)
-        end
-
     end
 
 end
