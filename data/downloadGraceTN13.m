@@ -11,7 +11,7 @@
 %   CallChain - Cell array of caller names for progress messages. Default is {}.
 %
 % Output arguments
-%   path - Full path to the published text file in Degree1 under GRACEDATA
+%   path - Path to the published text file in Degree1 under GRACEDATA
 %       or, when unset, under IFILES/GRACE. Each call refreshes the file from PO.DAAC.
 %
 % See also
