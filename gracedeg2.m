@@ -12,28 +12,34 @@
 %       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
 %       Default release: 'RL06'.
 %       A source cell supplies the release in its second element.
-%   TimeFormat (name-value) - 'datetime' (default) or 'datenum'.
-%   OutputFormat (name-value) - 'timefirst' (default) or 'traditional'.
-%   ForceNew (name-value) - Refresh mode. Use false to reuse a complete
-%       cache, 0.5 (default) to check file timestamps, or true to refresh
-%       the source and reprocess it.
-%   SaveData (name-value) - Whether to save processed data. Default: true.
-%   BeQuiet (name-value) - Whether to suppress messages. Default: false.
-%   CallChain (name-value) - Cell array of caller names. Default: {}.
+%   TimeFormat (name-value) - Format of the epoch midpoints.
+%       Supported formats: 'datetime' and 'datenum'.
+%       Default time format: 'datetime'.
+%   OutputFormat (name-value) - Axis order of the coefficient arrays.
+%       Supported formats: 'timefirst' and 'traditional'.
+%       Default output format: 'timefirst'.
+%   ForceNew (name-value) - Refresh mode.
+%       false reuses a complete cache, 0.5 checks file timestamps and true
+%       refreshes the RL06 source and reprocesses it. Older releases use local files.
+%       Default refresh mode: 0.5.
+%   SaveData (name-value) - Whether to save the processed coefficients and dates.
+%       Default setting: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default setting: false.
+%   CallChain (name-value) - String vector of caller names in call order.
+%       Default call chain: strings(1, 0).
 %
-% Outputs and saved variables
-%   c2030data - C20 and C30 coefficients from SLR
-%       Data type: DOUBLE
-%       Dimension: [nmonths x 2] | [2 x nmonths]
-%           (depending on the OutputFormat input)
-%   c2030std - Standard deviation of the SLR coefficients
-%       The data type and dimension are the same as for c2030data.
-%   dates - Time stamps of the coefficients
-%       The time stamps are the midpoints of the time intervals in the
-%       technical note.
-%       Datatype: DATETIME | DOUBLE
-%           (depending on the TimeFormat input)
-%       Dimension: [nmonths x 1]
+% Output arguments
+%   c2030data - Dimensionless C20 and C30 coefficients, in that order.
+%       Size: (nEpochs, 2) for 'timefirst' or (2, nEpochs) for 'traditional'.
+%   c2030std - Coefficient standard deviations in the same units and layout.
+%   dates - Column of epoch midpoints as datetime values or serial date numbers.
+%       Size: (nEpochs, 1).
+%
+% Output file content
+%   c2030data - C20 and C30 coefficients in (epoch, coefficient) order.
+%   c2030std - Standard deviations in the same layout as c2030data.
+%   dates - Column of datetime epoch midpoints.
 %
 % See also
 %   DOWNLOADGRACETN14
@@ -42,7 +48,7 @@
 %   For release level 6, the GRACE/GRACE-FO Technical Note 14 is available at
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
-% Last modified by
+% Last modified
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
@@ -50,12 +56,12 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     arguments (Input)
         Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric', 'cell'})} = 'RL06'
-        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
-        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
-        options.ForceNew (1, 1) {mustBeNumericOrLogical} = 0.5
+        options.TimeFormat (1, 1) string = "datetime"
+        options.OutputFormat (1, 1) string = "timefirst"
+        options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
         options.SaveData (1, 1) {mustBeNumericOrLogical} = true
         options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
-        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
     arguments (Output)
@@ -71,9 +77,11 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
         Rlevel = Rlevel{2};
     end
     Rlevel = normaliseGraceRelease(Rlevel);
+    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
+    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
     beQuiet = logical(options.BeQuiet);
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, string(mfilename)];
 
     [inputPath, outputPath] = getIOfiles(Rlevel);
 
@@ -91,7 +99,7 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
         end
 
         [c2030data, c2030std, dates] = ...
-            formatoutput(data.c2030data, data.c2030std, data.dates, options.TimeFormat, options.OutputFormat);
+            formatoutput(data.c2030data, data.c2030std, data.dates, timeFormat, outputFormat);
         return
     end
 
@@ -130,12 +138,21 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     % Collect output
     [c2030data, c2030std, dates] = ...
-        formatoutput(c2030data, c2030std, dates, options.TimeFormat, options.OutputFormat);
+        formatoutput(c2030data, c2030std, dates, timeFormat, outputFormat);
 end
 
 %% Subfunctions
 % Get the input and output file names
 function [inputPath, outputPath] = getIOfiles(Rlevel)
+
+    arguments (Input)
+        Rlevel (1, 1) string {mustBeMember(Rlevel, ["RL04", "RL05", "RL06"])}
+    end
+
+    arguments (Output)
+        inputPath (1, 1) string
+        outputPath (1, 1) string
+    end
 
     dataFolder = getGraceFolderPath('Degree2');
 

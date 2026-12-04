@@ -3,36 +3,58 @@
 % Syntax
 %   path = downloadGraceTN13()
 %   path = downloadGraceTN13(centre)
-%   path = downloadGraceTN13(centre, BeQuiet=true)
+%   path = downloadGraceTN13(__, Name=Value)
 %
 % Input arguments
-%   centre (optional) - Processing centre, 'CSR' (default), 'GFZ' or 'JPL'.
-%   BeQuiet - Whether to suppress the download message. Default is false.
-%   CallChain - Cell array of caller names for progress messages. Default is {}.
+%   centre (optional) - GRACE processing centre.
+%       Supported centres: 'CSR', 'GFZ' and 'JPL'.
+%       Default centre: 'CSR'.
+%   BeQuiet (name-value) - Whether to suppress the download message.
+%       Default setting: false.
+%   CallChain (name-value) - Caller names for the progress message, in call order.
+%       Data type: string vector.
+%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   path - Path to the published text file in Degree1 under GRACEDATA
-%       or, when unset, under IFILES/GRACE. Each call refreshes the file from PO.DAAC.
+%   path - String scalar containing the downloaded file's local path.
+%       Destination: Degree1 under GRACEDATA, or under IFILES/GRACE when GRACEDATA is unset.
+%
+% Output file content
+%   TN-13_GEOC_<centre>_<release>.txt - Published GRACE degree-1 series.
+%       Each GRCOF2 record gives the degree, order, cosine and sine coefficients,
+%       their standard deviations and the epoch bounds.
+%
+% Data sources
+%   PO.DAAC GRACE-FO technical notes. https://podaac.jpl.nasa.gov/gravity/gracefo-documentation
 %
 % See also
 %   GRACEDEG1, DOWNLOADGRACETN14
+%
+% Created by
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+
 function path = downloadGraceTN13(centre, options)
+
     arguments (Input)
-        centre {mustBeTextScalar} = 'CSR'
+        centre (1, 1) string = "CSR"
         options.BeQuiet (1, 1) logical = false
-        options.CallChain cell = {}
-    end
-    arguments (Output)
-        path (1, :) char
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
-    centre = validatestring(centre, {'CSR', 'GFZ', 'JPL'});
-    release = 'RL0603';
-    if strcmp(centre, 'JPL')
-        release = 'RL0601';
+    arguments (Output)
+        path (1, 1) string
     end
-    name = sprintf('TN-13_GEOC_%s_%s.txt', centre, release);
-    url = ['https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/', name];
+
+    centre = string(validatestring(centre, ["CSR", "GFZ", "JPL"]));
+    release = "RL0603";
+
+    if centre == "JPL"
+        release = "RL0601";
+    end
+
+    name = "TN-13_GEOC_" + centre + "_" + release + ".txt";
+    url = "https://archive.podaac.earthdata.nasa.gov/" + ...
+        "podaac-ops-cumulus-docs/gracefo/open/docs/" + name;
     path = downloadGraceTextFile(url, 'Degree1', 'TN13', ...
-        options.BeQuiet, [options.CallChain(:)', {mfilename}]);
+        options.BeQuiet, [options.CallChain, string(mfilename)]);
 end

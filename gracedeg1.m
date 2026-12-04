@@ -15,31 +15,38 @@
 %       numeric release from 4 up to but excluding 7. Numeric releases use
 %       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
 %       Default release: 'RL06'.
-%   TimeFormat (name-value) - 'datetime' (default) or 'datenum'.
-%   OutputFormat (name-value) - 'timefirst' (default) or 'traditional'.
-%   ForceNew (name-value) - Refresh mode. Use false to reuse a complete
-%       cache, 0.5 (default) to check file timestamps, or true to refresh
-%       the source and reprocess it.
-%   SaveData (name-value) - Whether to save processed data. Default: true.
-%   BeQuiet (name-value) - Whether to suppress messages. Default: false.
-%   CallChain (name-value) - Cell array of caller names. Default: {}.
+%   TimeFormat (name-value) - Format of the epoch midpoints.
+%       Supported formats: 'datetime' and 'datenum'.
+%       Default time format: 'datetime'.
+%   OutputFormat (name-value) - Axis order of the coefficient arrays.
+%       Supported formats: 'timefirst' and 'traditional'.
+%       Default output format: 'timefirst'.
+%   ForceNew (name-value) - Refresh mode.
+%       false reuses a complete cache, 0.5 checks file timestamps and true
+%       refreshes the RL06 source and reprocesses it. Older releases use local files.
+%       Default refresh mode: 0.5.
+%   SaveData (name-value) - Whether to save the processed coefficients and dates.
+%       Default setting: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default setting: false.
+%   CallChain (name-value) - String vector of caller names in call order.
+%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   deg1Plmt - Potential coefficients for just degree l = 1
-%       Data type: DOUBLE
-%       Dimension: [nmonths x 2 x 4] | [2 x 4 x nmonths]
-%           (depending on the OutputFormat input)
-%   deg1StdPlmt - Standard deviation of the potential coefficients
-%       The data type and dimension are the same as for deg1Plmt.
-%   dates - Time stamps of the coefficients
-%       The time stamps are the midpoints of the time intervals in the
-%       technical note.
-%       Datatype: DATETIME | DOUBLE
-%           (depending on the TimeFormat input)
-%       Dimension: [nmonths x 1]
+%   deg1Plmt - Degree-1 potential coefficients, indexed by epoch, order and field.
+%       Orders: 0 and 1. Fields: degree, order, cosine coefficient and sine coefficient.
+%       Size: (nEpochs, 2, 4) for 'timefirst' or (2, 4, nEpochs) for 'traditional'.
+%   deg1StdPlmt - Same layout, with the coefficient standard deviations in fields 3 and 4.
+%   dates - Column of epoch midpoints as datetime values or serial date numbers.
+%       Size: (nEpochs, 1).
+%
+% Output file content
+%   deg1Plmt - Degree-1 coefficients in (epoch, order, field) order.
+%   deg1StdPlmt - Standard deviations in the same layout as deg1Plmt.
+%   dates - Column of datetime epoch midpoints.
 %
 % See also
-%   DOWNLOADGRACETN13, GRACE2PLMT (GRACE2PLMT_NEW), SOLVEDEG1
+%   DOWNLOADGRACETN13, GRACE2PLMT_NEW, SOLVEDEG1
 %
 % Data sources
 %   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
@@ -59,12 +66,12 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     arguments (Input)
         Pcenter {mustBeA(Pcenter, {'char', 'string', 'cell'})} = 'CSR'
         Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric'})} = 'RL06'
-        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
-        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
-        options.ForceNew (1, 1) {mustBeNumericOrLogical} = 0.5
+        options.TimeFormat (1, 1) string = "datetime"
+        options.OutputFormat (1, 1) string = "timefirst"
+        options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
         options.SaveData (1, 1) {mustBeNumericOrLogical} = true
         options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
-        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
     arguments (Output)
@@ -83,9 +90,11 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     end
     Pcenter = validatestring(Pcenter, {'CSR', 'GFZ', 'JPL'});
     Rlevel = normaliseGraceRelease(Rlevel);
+    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
+    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
     beQuiet = logical(options.BeQuiet);
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, string(mfilename)];
 
     inputPath = getInputFile(Pcenter, Rlevel);
     outputPath = regexprep(inputPath, '\.txt$', '.mat');
@@ -105,7 +114,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
         end
 
         [deg1Plmt, deg1StdPlmt, dates] = ...
-            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, options.TimeFormat, options.OutputFormat);
+            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, timeFormat, outputFormat);
 
         return
     end
@@ -157,12 +166,22 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
     % Collect output
     [deg1Plmt, deg1StdPlmt, dates] = ...
-        formatoutput(deg1Plmt, deg1StdPlmt, dates, options.TimeFormat, options.OutputFormat);
+        formatoutput(deg1Plmt, deg1StdPlmt, dates, timeFormat, outputFormat);
 end
 
 %% Subfunctions
 % Prefer an existing RL06 text file. A cache can also be used on its own.
 function inputPath = getInputFile(Pcenter, Rlevel)
+
+    arguments (Input)
+        Pcenter (1, 1) string {mustBeMember(Pcenter, ["CSR", "GFZ", "JPL"])}
+        Rlevel (1, 1) string {mustBeMember(Rlevel, ["RL04", "RL05", "RL06"])}
+    end
+
+    arguments (Output)
+        inputPath (1, 1) string
+    end
+
     folder = getGraceFolderPath('Degree1');
     if ~strcmp(Rlevel, 'RL06')
         inputPath = fullfile(folder, sprintf('deg1_%s_NH.txt', Rlevel));
@@ -174,7 +193,7 @@ function inputPath = getInputFile(Pcenter, Rlevel)
         files = dir(fullfile(folder, [pattern, '.mat']));
     end
     if isempty(files)
-        inputPath = '';
+        inputPath = "";
         return
     end
     % When several releases are present, use the highest published suffix.
