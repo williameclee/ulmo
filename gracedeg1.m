@@ -39,7 +39,7 @@
 %       Dimension: [nmonths x 1]
 %
 % See also
-%   GRACE2PLMT (GRACE2PLMT_NEW), SOLVEDEG1
+%   DOWNLOADGRACETN13, GRACE2PLMT (GRACE2PLMT_NEW), SOLVEDEG1
 %
 % Data sources
 %   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
@@ -87,7 +87,8 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     beQuiet = logical(options.BeQuiet);
     callChain = [options.CallChain, {mfilename}];
 
-    [inputPath, outputPath] = getIOfiles(Pcenter, Rlevel);
+    inputPath = getInputFile(Pcenter, Rlevel);
+    outputPath = regexprep(inputPath, '\.txt$', '.mat');
 
     % Check if the output file already exists and is newer than the input
     vars = {'deg1Plmt', 'deg1StdPlmt', 'dates'};
@@ -111,8 +112,9 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
     %% Reading the data
     if ~exist(inputPath, 'file') || forceNew == 2
-        [inputPath, outputPath] = ...
-            downloadRemoteData(inputPath, outputPath, Pcenter, Rlevel, beQuiet, callChain);
+        download = @() downloadGraceTN13(Pcenter, BeQuiet=beQuiet, CallChain=callChain);
+        inputPath = refreshGraceCorrectionFile(inputPath, Rlevel, download, mfilename);
+        outputPath = regexprep(inputPath, '\.txt$', '.mat');
     end
 
     data = fileread(inputPath);
@@ -159,39 +161,26 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 end
 
 %% Subfunctions
-% Get the input and output file names
-function [inputPath, outputPath] = getIOfiles(Pcenter, Rlevel)
-    % Where the original data files are kept
-    if exist(getenv('GRACEDATA'), 'dir')
-        dataFolder = fullfile(getenv('GRACEDATA'), 'Degree1');
-    else
-        dataFolder = fullfile(getenv('IFILES'), 'GRACE', 'Degree1');
+% Prefer an existing RL06 text file. A cache can also be used on its own.
+function inputPath = getInputFile(Pcenter, Rlevel)
+    folder = graceDataFolder('Degree1');
+    if ~strcmp(Rlevel, 'RL06')
+        inputPath = fullfile(folder, sprintf('deg1_%s_NH.txt', Rlevel));
+        return
     end
-
-    if ~exist(dataFolder, 'dir')
-        error(sprintf('%s:DataFolderNotFound', upper(mfilename)), ...
-            'Data folder %s does not exist', dataFolder)
+    pattern = sprintf('TN-13_GEOC_%s_RL06*', Pcenter);
+    files = dir(fullfile(folder, [pattern, '.txt']));
+    if isempty(files)
+        files = dir(fullfile(folder, [pattern, '.mat']));
     end
-
-    % The name of the original data files
-    switch Rlevel
-        case 'RL06'
-            inputPattern = fullfile(dataFolder, ...
-                sprintf('TN-13_GEOC_%s_%s.txt', Pcenter, 'RL06*'));
-
-            try
-                inputPath = fullfile(dir(inputPattern).folder, dir(inputPattern).name);
-            catch
-                inputPath = fullfile(dataFolder, 'placeholder.txt');
-            end
-
-        otherwise
-            inputPath = fullfile(dataFolder, ...
-                sprintf('deg1_%s_NH.txt', Rlevel));
+    if isempty(files)
+        inputPath = '';
+        return
     end
-
-    outputPath = replace(inputPath, '.txt', '.mat');
-
+    % When several releases are present, use the highest published suffix.
+    names = sort({files.name});
+    [~, stem] = fileparts(names{end});
+    inputPath = fullfile(folder, [stem, '.txt']);
 end
 
 % Format outputs
@@ -205,70 +194,6 @@ function [deg1Plmt, deg1StdPlmt, dates] = ...
     if strcmp(outputFmt, 'traditional')
         deg1Plmt = permute(deg1Plmt, [2, 3, 1]);
         deg1StdPlmt = permute(deg1StdPlmt, [2, 3, 1]);
-    end
-
-end
-
-% Fetch remote data
-function [inputPath, outputPath] = ...
-        downloadRemoteData(inputPath, outputPath, Pcenter, Rlevel, beQuiet, callChain)
-
-    if ~strcmp(Rlevel, 'RL06')
-
-        if exist(inputPath, 'file')
-            return
-        end
-
-        error(sprintf('%s:RemoteDataNotAvailable', upper(mfilename)), ...
-            'Remote data for earlier releases (%s) not available', ...
-            Rlevel)
-
-    end
-
-    switch Pcenter
-        case 'CSR'
-            remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_CSR_RL0603.txt';
-        case 'GFZ'
-            remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_GFZ_RL0603.txt';
-        case 'JPL'
-            remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0601.txt';
-    end
-
-    inputFolder = fileparts(inputPath);
-
-    if ~exist(inputFolder, 'dir')
-        mkdir(inputFolder)
-    end
-
-    [~, inputFile, inputFileExt] = fileparts(remoteInputPath);
-    inputFile = [inputFile, inputFileExt];
-    inputPath = fullfile(inputFolder, inputFile);
-    outputPath = replace(inputPath, '.txt', '.mat');
-
-    try
-
-        if ~beQuiet
-            t = tic;
-            templine = 'this may take a while...';
-            fprintf('[ULMO>%s] Downloading TN-13, %s\n', ...
-                callchaintext(callChain), templine);
-        end
-
-        websave(inputPath, remoteInputPath);
-
-        if ~beQuiet
-            fprintf(repmat('\b', 1, length(templine) + 1));
-            fprintf('took %.1f seconds.\nMore recent releases may be available.\n', toc(t));
-        end
-
-    catch
-
-        if ~exist(inputPath, 'file')
-            error(sprintf('%s:InputDataNotFound', upper(mfilename)), ...
-                'Input file not found at %s\nAttempted to download from %s but failed', ...
-                inputPath, remoteInputPath)
-        end
-
     end
 
 end

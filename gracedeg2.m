@@ -35,6 +35,9 @@
 %           (depending on the TimeFormat input)
 %       Dimension: [nmonths x 1]
 %
+% See also
+%   DOWNLOADGRACETN14
+%
 % Data sources
 %   For release level 6, the GRACE/GRACE-FO Technical Note 14 is available at
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
@@ -94,7 +97,9 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     %% Processing raw data
     if ~exist(inputPath, 'file') || forceNew == 2
-        downloadRemoteData(inputPath, beQuiet, callChain);
+        download = @() downloadGraceTN14(BeQuiet=beQuiet, CallChain=callChain);
+        inputPath = refreshGraceCorrectionFile(inputPath, Rlevel, download, mfilename);
+        outputPath = regexprep(inputPath, '\.txt$', '.mat');
     end
 
     data = fileread(inputPath);
@@ -132,11 +137,7 @@ end
 % Get the input and output file names
 function [inputPath, outputPath] = getIOfiles(Rlevel)
 
-    if ~isempty(getenv('GRACEDATA'))
-        dataFolder = fullfile(getenv('GRACEDATA'), 'Degree2');
-    else
-        dataFolder = fullfile(getenv('IFILES'), 'GRACE', 'Degree2');
-    end
+    dataFolder = graceDataFolder('Degree2');
 
     % The name of the original data files
     switch Rlevel
@@ -149,45 +150,7 @@ function [inputPath, outputPath] = getIOfiles(Rlevel)
             inputPath = fullfile(dataFolder, 'deg1_RL04_NH.txt');
     end
 
-    outputPath = replace(inputPath, '.txt', '.mat');
-
-end
-
-% Fetch remote data
-function downloadRemoteData(inputPath, beQuiet, callChain)
-    remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt';
-
-    [~, inputFolder] = fileparts(inputPath);
-
-    if ~exist(inputFolder, 'dir')
-        mkdir(inputFolder)
-    end
-
-    try
-
-        if ~beQuiet
-            t = tic;
-            templine = 'this may take a while...';
-            fprintf('[ULMO>%s] Downloading TN-13, %s\n', ...
-                callchaintext(callChain), templine);
-        end
-
-        websave(inputPath, remoteInputPath);
-
-        if ~beQuiet
-            fprintf(repmat('\b', 1, length(templine) + 1));
-            fprintf('took %.1f seconds.\nMore recent releases may be available.\n', toc(t));
-        end
-
-    catch
-
-        if ~exist(inputPath, 'file')
-            error(sprintf('%s:InputDataNotFound', upper(mfilename)), ...
-                'Input file not found at %s\nAttempted to download from %s but failed', ...
-                inputPath, remoteInputPath)
-        end
-
-    end
+    outputPath = regexprep(inputPath, '\.txt$', '.mat');
 
 end
 
