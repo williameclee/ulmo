@@ -499,7 +499,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 {},                       {[], []}
                 {limits},                 {[], limits}
                 {'TimeStep', days(7)},    {7}
-                {'TimeStep', days(7)},    {days(7), []}
+                {[], 'TimeStep', days(7)}, {days(7), []}
                 {limits, 'TimeStep', 7},  {days(7), convertTo(limits, 'datenum')}
                 {limits, 'TimeStep', 'midmonth'}, {'MIDMONTH', limits}
             };
@@ -536,7 +536,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function rejectsConflictingTimeArguments(t)
             args = {'EN4c14', t.Polygon, 0};
             limits = t.Data.dates([1 3]);
-            for suffix = {{7, 'TimeStep', []}, {[], limits, 'TimeStep', 7}, {limits, []}}
+            for suffix = {{7, 'TimeStep', []}, {[], limits, 'TimeStep', 7}, {limits, []}, {limits, 7}}
                 values = suffix{1};
                 t.verifyError(@() steric2slept(args{:}, values{:}), ...
                     'ULMO:steric2slept:TimeArguments');

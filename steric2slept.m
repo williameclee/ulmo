@@ -144,7 +144,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         domain
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         timelim = []
-        legacyTimeRange {mustBeTimeRange} = []
+        legacyTimeRange = []
         options.Component (1, 1) string {mustBeStericComponent} = "total"
         options.Depth (1, 1) string {mustBeStericDepth} = "native"
         options.TimeStep {mustBeTimeStep}
