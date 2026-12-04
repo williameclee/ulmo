@@ -2,7 +2,7 @@
 %
 % Syntax
 %   [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product)
-%   [ssh, sshSigma, dates] = ssh2lonlatt(product, timestep, meshsize, timelim)
+%   [ssh, sshSigma, dates] = ssh2lonlatt(product, timelim, TimeStep="midmonth", MeshSize=1)
 %   [ssh, sshSigma, dates] = ssh2lonlatt(__, "Name", value)
 %
 % Input arguments
@@ -11,7 +11,11 @@
 %       for calendar-month means. Other products are 'MEaSUREs', 'ORAS5',
 %       'DT2024' and 'CMEMS'.
 %       Default product: 'MEaSUREs'
-%   timestep (optional) - Output sampling interval or averaging schedule.
+%   timelim (optional) - Inclusive start and end dates as datetime or datenum.
+%       Use -Inf or Inf as a numeric endpoint for an open-ended range.
+%       Size: two elements.
+%       Default range: [] (full record)
+%   TimeStep (name-value) - Output sampling interval or averaging schedule.
 %       Specify a number of days, a duration, 'midmonth' or 'GRACE'.
 %       'midmonth' averages native samples by calendar month. 'GRACE' uses
 %       CSR RL06 degree-60 solution windows. Both return window midpoints.
@@ -21,13 +25,10 @@
 %       'midmonth' uses the native epochs and the same grid cache as [],
 %       including when spatial interpolation is requested.
 %       Default interval: [] (native epochs)
-%   meshsize (optional) - Angular grid spacing, or [spacing, longitude origin].
+%   MeshSize (name-value) - Angular grid spacing, or [spacing, longitude origin].
+%       With LonOrigin alone, the spacing is 1/6 degree.
 %       Unit: degrees.
 %       Default spacing: [] (native grid unless LonOrigin is supplied)
-%   timelim (optional) - Inclusive start and end dates as datetime or datenum.
-%       Use -Inf or Inf as a numeric endpoint for an open-ended range.
-%       Size: two elements.
-%       Default range: [] (full record)
 %   LonOrigin (name-value) - Longitude at the centre of the output grid.
 %       Unit: degrees.
 %       Default origin: [] (180 degrees when a spacing is supplied)
@@ -89,15 +90,15 @@
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/08, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
-function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, timestep, meshsize, timelim, options)
+function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, timelim, options)
 
     arguments (Input)
         product SSHProduct {mustBeScalarOrEmpty} = 'MEaSUREs'
-        timestep {mustBeTimeStep} = []
-        meshsize = []
         timelim {mustBeTimeRange} = []
+        options.TimeStep {mustBeTimeStep} = []
+        options.MeshSize = []
         options.LonOrigin {mustBeFinite, mustBeReal} = []
         options.Interpolation {mustBeTextScalar} = 'linear'
         options.TimeFormat (1, :) DateFormat = 'datetime'
@@ -118,6 +119,8 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
         partialMonths (:, 1) logical
     end
 
+    timestep = options.TimeStep;
+    meshsize = options.MeshSize;
     lonOrigin = options.LonOrigin;
     intpMthd = options.Interpolation;
     timeFmt = char(options.TimeFormat);

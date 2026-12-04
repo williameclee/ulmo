@@ -745,25 +745,27 @@
         "purpose": "product name"
       },
       {
-        "name": "timestep",
-        "kind": "ordered",
-        "type": [
-          ["duration", ["numeric", ">0"]],
-          ["char", "choices={'midmonth'}"]
-        ],
-        "purpose": "interpolation time step"
-      },
-      {
-        "name": "meshsize",
-        "kind": "ordered",
-        "type": ["numeric", ">0"],
-        "purpose": "interpolation mesh size"
-      },
-      {
         "name": "timelim",
         "kind": "ordered",
         "type": [["numeric", "numel=2"], ["datetime", "numel=2"], ["numel=0"]],
         "purpose": "time range"
+      },
+      {
+        "name": "TimeStep",
+        "kind": "namevalue",
+        "type": [
+          ["numeric", "scalar", ">0"],
+          ["duration", "scalar"],
+          ["char", "choices={'midmonth','GRACE'}"],
+          ["numel=0"]
+        ],
+        "purpose": "sampling interval in days or averaging convention"
+      },
+      {
+        "name": "MeshSize",
+        "kind": "namevalue",
+        "type": [["numeric", "scalar"], ["numeric", "numel=2"], ["numel=0"]],
+        "purpose": "grid spacing in degrees or [spacing, longitude origin]"
       },
       {
         "name": "LonOrigin",
@@ -818,28 +820,27 @@
         "purpose": "product name"
       },
       {
-        "name": "timestep",
-        "kind": "ordered",
-        "type": [
-          ["duration", ["numeric", ">0"]],
-          ["char", "choices={'midmonth'}"]
-        ],
-        "purpose": "interpolation time step"
-      },
-      {
-        "name": "meshsize",
-        "kind": "ordered",
-        "type": [
-          ["numeric", ">0"],
-          ["numeric", "numel=2"]
-        ],
-        "purpose": "interpolation mesh size"
-      },
-      {
         "name": "timelim",
         "kind": "ordered",
         "type": [["numeric", "numel=2"], ["datetime", "numel=2"], ["numel=0"]],
         "purpose": "time range"
+      },
+      {
+        "name": "TimeStep",
+        "kind": "namevalue",
+        "type": [
+          ["numeric", "scalar", ">0"],
+          ["duration", "scalar"],
+          ["char", "choices={'midmonth','GRACE'}"],
+          ["numel=0"]
+        ],
+        "purpose": "sampling interval in days or averaging convention"
+      },
+      {
+        "name": "MeshSize",
+        "kind": "namevalue",
+        "type": [["numeric", "scalar"], ["numeric", "numel=2"], ["numel=0"]],
+        "purpose": "grid spacing in degrees or [spacing, longitude origin]"
       },
       {
         "name": "LonOrigin",
