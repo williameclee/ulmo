@@ -1,6 +1,6 @@
 %% DOWNLOADGRACETEXTFILE - Replaces a local technical note after its download succeeds.
 function path = downloadGraceTextFile(url, subfolder, product, beQuiet, callChain)
-    folder = graceDataFolder(subfolder);
+    folder = getGraceFolderPath(subfolder);
     if ~isfolder(folder)
         mkdir(folder);
     end

@@ -137,7 +137,7 @@ end
 % Get the input and output file names
 function [inputPath, outputPath] = getIOfiles(Rlevel)
 
-    dataFolder = graceDataFolder('Degree2');
+    dataFolder = getGraceFolderPath('Degree2');
 
     % The name of the original data files
     switch Rlevel

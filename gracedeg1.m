@@ -163,7 +163,7 @@ end
 %% Subfunctions
 % Prefer an existing RL06 text file. A cache can also be used on its own.
 function inputPath = getInputFile(Pcenter, Rlevel)
-    folder = graceDataFolder('Degree1');
+    folder = getGraceFolderPath('Degree1');
     if ~strcmp(Rlevel, 'RL06')
         inputPath = fullfile(folder, sprintf('deg1_%s_NH.txt', Rlevel));
         return
