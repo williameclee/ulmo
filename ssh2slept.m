@@ -89,9 +89,6 @@
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
-%
-% Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
@@ -254,7 +251,7 @@ function [path, tmp, cacheHit] = getoutputfile(product, domain, L, J, saveData, 
 end
 
 function [coeffs, dates, fit, basis] = fitRecord(product, domain, L, options)
-    [values, ~, dates, lon, lat, partialMonth] = ssh2lonlatt(product, TimeStep = options.TimeStep, ...
+    [values, ~, dates, lon, lat, partialMonth] = ssh2lonlatt(product, options.TimeStep, ...
         OutputFormat = 'ndgrid', Unit = 'm', BeQuiet = true);
     lon = lon(:);
     lat = lat(:);

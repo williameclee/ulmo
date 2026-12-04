@@ -28,8 +28,6 @@
 %       Use -Inf or Inf as a numeric endpoint for an open-ended range.
 %       Size: two elements.
 %       Default range: [] (full record)
-%   TimeStep (name-value) - Same sampling interval as the positional timestep.
-%       Specify the step once. Omit the positional inputs when using TimeStep.
 %   LonOrigin (name-value) - Longitude at the centre of the output grid.
 %       Unit: degrees.
 %       Default origin: [] (180 degrees when a spacing is supplied)
@@ -91,7 +89,7 @@
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, timestep, meshsize, timelim, options)
 
@@ -100,7 +98,6 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
         timestep {mustBeTimeStep} = []
         meshsize = []
         timelim {mustBeTimeRange} = []
-        options.TimeStep {mustBeTimeStep}
         options.LonOrigin {mustBeFinite, mustBeReal} = []
         options.Interpolation {mustBeTextScalar} = 'linear'
         options.TimeFormat (1, :) DateFormat = 'datetime'
@@ -119,14 +116,6 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
         lon (:, :) {mustBeReal, mustBeVector}
         lat (:, :) {mustBeReal, mustBeVector}
         partialMonths (:, 1) logical
-    end
-
-    if isfield(options, 'TimeStep')
-        if nargin >= 2
-            error('ULMO:ssh2lonlatt:DuplicateTimeStep', ...
-                'Specify the step once, either positionally or with TimeStep.');
-        end
-        timestep = options.TimeStep;
     end
 
     lonOrigin = options.LonOrigin;

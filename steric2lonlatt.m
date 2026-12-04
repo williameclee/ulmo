@@ -29,8 +29,6 @@
 %       Size: (1, 2) or (2, 1), or empty.
 %       Unit: days for datenum values.
 %       Default limits: [] (full record).
-%   TimeStep (name-value) - Same sampling interval as the positional timestep.
-%       Specify the step once. Omit the positional inputs when using TimeStep.
 %   LonOrigin (name-value) - Longitude centre of the interpolated grid.
 %       With meshsize alone, the grid is centred on 180 degrees east.
 %       Unit: degrees east.
@@ -146,7 +144,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timestep, meshsize, timelim, options)
@@ -156,7 +154,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         timestep {mustBeTimeStep} = []
         meshsize = []
         timelim {mustBeTimeRange} = []
-        options.TimeStep {mustBeTimeStep}
         options.LonOrigin {mustBeFinite, mustBeReal} = []
         options.Interpolation (1, 1) string = "linear"
         options.TimeFormat (1, 1) DateFormat = "datetime"
@@ -177,14 +174,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         lon (:, :)
         lat (:, :)
         halostericGmsl (:, 1) double
-    end
-
-    if isfield(options, 'TimeStep')
-        if nargin >= 2
-            error('ULMO:steric2lonlatt:DuplicateTimeStep', ...
-                'Specify the step once, either positionally or with TimeStep.');
-        end
-        timestep = options.TimeStep;
     end
 
     lonOrigin = options.LonOrigin;
