@@ -26,6 +26,24 @@ classdef graceTechnicalNoteDownloadTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function folderCreationIsOptional(testCase)
+            expected = fullfile(string(testCase.Root), 'Degree1');
+            testCase.verifyEqual(getGraceFolderPath('Degree1'), expected);
+            testCase.verifyFalse(isfolder(expected));
+            testCase.verifyEqual(getGraceFolderPath("Degree1", EnsureExists=true), expected);
+            testCase.verifyTrue(isfolder(expected));
+        end
+
+        function invalidInputsFailBeforeDownload(testCase)
+            testCase.verifyError(@() getGraceFolderPath(""), 'MATLAB:validators:mustBeNonzeroLengthText');
+            testCase.verifyError(@() downloadGraceTN13('other'), 'MATLAB:unrecognizedStringChoice');
+            testCase.verifyError(@() downloadGraceTN14(BeQuiet=true, CallChain=string(missing)), ...
+                'MATLAB:validators:mustBeNonmissing');
+            testCase.verifyError(@() gracedeg1(ForceNew=0.25), 'MATLAB:validators:mustBeMember');
+            testCase.verifyFalse(isfolder(testCase.Root));
+            testCase.verifyFalse(isfile('requests.txt'));
+        end
+
         function publishedSourcesAndDestinations(testCase)
             % Check each published URL and every returned file after all five transfers.
             podaac = "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/";
@@ -40,7 +58,7 @@ classdef graceTechnicalNoteDownloadTest < matlab.unittest.TestCase
             for k = 1:numel(downloads)
                 writelines(names(k), 'response.txt');
                 [message, actualPath] = evalc('downloads{k}()');
-                testCase.verifyEqual(string(actualPath), paths(k));
+                testCase.verifyEqual(actualPath, paths(k));
                 testCase.verifySubstring(message, "Downloading " + products(k) + " to " + paths(k));
             end
             testCase.verifyEqual(readlines('requests.txt', EmptyLineRule='skip'), urls);
@@ -49,13 +67,25 @@ classdef graceTechnicalNoteDownloadTest < matlab.unittest.TestCase
             end
         end
 
+        function downloadAcceptsStringAndCellCallers(testCase)
+            writelines("response", 'response.txt');
+            callers = ["gracedeg1", "gracedeg2"];
+            expected = callchaintext([callers, "downloadGraceTN14"]);
+            for chain = {callers, callers.', {'gracedeg1'; "gracedeg2"}}
+                message = evalc('downloadGraceTN14(CallChain=chain{1});');
+                testCase.verifySubstring(message, expected);
+            end
+            message = evalc('downloadGraceTN14(CallChain={});');
+            testCase.verifySubstring(message, callchaintext("downloadGraceTN14"));
+        end
+
         function interruptedRefresh(testCase)
             % Keep the original file, remove the partial transfer and honour the root fallback.
             setenv('GRACEDATA', '');
             writelines("original data", 'response.txt');
             [message, path] = evalc('downloadGraceTN11e(BeQuiet=true)');
             testCase.verifyEmpty(message);
-            testCase.verifyEqual(path, fullfile(getenv('IFILES'), 'GRACE', 'Degree2', 'TN11E.txt'));
+            testCase.verifyEqual(path, fullfile(string(getenv('IFILES')), 'GRACE', 'Degree2', 'TN11E.txt'));
             writelines("partial data", 'response.txt');
             writelines("fail", 'interrupt');
             testCase.verifyError(@() downloadGraceTN11e(BeQuiet=true), 'test:Interrupted');

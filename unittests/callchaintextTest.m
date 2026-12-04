@@ -52,6 +52,8 @@ classdef callchaintextTest < matlab.unittest.TestCase
             expectedOutput = strcat(expectedOutput, sprintf('<a href="matlab: open(''%s'')">%s</a>', which(funs{5}), funs{5}));
             actualOutput = callchaintext(funs);
             testCase.verifyEqual(actualOutput, expectedOutput);
+            testCase.verifyEqual(callchaintext(string(funs)), expectedOutput);
+            testCase.verifyEqual(callchaintext(string(funs(:))), expectedOutput);
         end
 
         function testInvalidInput(testCase)
