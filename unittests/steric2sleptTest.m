@@ -477,7 +477,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function timeRangeUsesLoaderValidator(t)
             date = t.Data.dates(5);
-            [~, selected] = steric2slept('EN4c14', t.Polygon, 0, [date date], ...
+            [~, selected] = steric2slept('EN4c14', t.Polygon, 0, [date, date], ...
                 GVN = {1, 1, 1}, BeQuiet = 1);
             t.verifyEqual(selected, date);
 
