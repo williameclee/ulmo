@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
 
@@ -155,8 +158,8 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function readerReturnsNativeMonthlyFlags(t)
             % Subsetting by time must keep flags aligned with the native grid.
             limits = t.Dates([3 4]);
-            [ssh, sigma, dates, lon, lat, partial] = ssh2lonlatt("NASASSHMonthly", ...
-                [], [], limits, OutputFormat = 'ndgrid', BeQuiet = true);
+            [ssh, sigma, dates, lon, lat, partial] = ssh2lonlatt("NASASSHMonthly", limits, ...
+                OutputFormat = 'ndgrid', BeQuiet = true);
             t.verifySize(ssh, [numel(lon), numel(lat), 2]);
             t.verifyEmpty(sigma);
             t.verifyEqual(dates, limits);
@@ -183,19 +186,19 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.PathFixture(blockers));
             expected = cell(1, 6);
             actual = cell(1, 6);
-            [expected{:}] = ssh2lonlatt('NASASSHMonthly', [], [], t.Dates([2 4]), ...
+            [expected{:}] = ssh2lonlatt('NASASSHMonthly', t.Dates([2 4]), ...
                 Unit = 'mm', OutputFormat = 'ndgrid', BeQuiet = true);
-            [actual{:}] = ssh2lonlatt('NASASSHMonthly', 'MIDMONTH', [], t.Dates([2 4]), ...
+            [actual{:}] = ssh2lonlatt('NASASSHMonthly', t.Dates([2 4]), TimeStep = 'MIDMONTH', ...
                 Unit = 'mm', OutputFormat = 'ndgrid', BeQuiet = true, ForceNew = true);
             t.verifyEqual(actual, expected);
             t.verifyEqual(readbinary(native), original);
             t.verifyNumElements(dir(fullfile(t.Folder, '*.mat')), 2);
 
             % Both requests reuse the same spatial cache.
-            [expected{1:5}] = ssh2lonlatt('NASASSHMonthly', [], 1, ...
+            [expected{1:5}] = ssh2lonlatt('NASASSHMonthly', MeshSize = 1, ...
                 OutputFormat = 'ndgrid', BeQuiet = true, SaveData = true);
             files = dir(fullfile(t.Folder, '*.mat'));
-            [actual{1:5}] = ssh2lonlatt('NASASSHMonthly', 'midmonth', 1, ...
+            [actual{1:5}] = ssh2lonlatt('NASASSHMonthly', TimeStep = 'midmonth', MeshSize = 1, ...
                 OutputFormat = 'ndgrid', BeQuiet = true, SaveData = true);
             t.verifyEqual(actual(1:5), expected(1:5));
             t.verifyNumElements(dir(fullfile(t.Folder, '*.mat')), numel(files));
@@ -297,13 +300,13 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 
         function readerAcceptsOpenDateRanges(t)
             % Infinite endpoints select the full record or the requested side of a date.
-            args = {'NASASSHMonthly', [], []};
-            [~, ~, dates] = ssh2lonlatt(args{:}, [-Inf Inf], BeQuiet = true);
+            product = 'NASASSHMonthly';
+            [~, ~, dates] = ssh2lonlatt(product, [-Inf Inf], BeQuiet = true);
             t.verifyEqual(dates, t.Dates);
             middle = datenum(t.Dates(2)); %#ok<DATNM>
-            [~, ~, dates] = ssh2lonlatt(args{:}, [-Inf middle], BeQuiet = true);
+            [~, ~, dates] = ssh2lonlatt(product, [-Inf middle], BeQuiet = true);
             t.verifyEqual(dates, t.Dates(1:2));
-            [~, ~, dates] = ssh2lonlatt(args{:}, [middle Inf], BeQuiet = true);
+            [~, ~, dates] = ssh2lonlatt(product, [middle Inf], BeQuiet = true);
             t.verifyEqual(dates, t.Dates(2:end));
             t.verifyError(@() ssh2slept('NASASSHMonthly', t.Polygon, 0, [-Inf Inf]), ...
             'ULMO:notValidTimeRange');

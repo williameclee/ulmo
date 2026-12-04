@@ -4,6 +4,9 @@
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericValidityMasksTest < matlab.unittest.TestCase
 
@@ -109,23 +112,23 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.data = data;
             testCase.writeNative();
 
-            deep = steric2lonlatt('EN4c14', 'midmonth', Depth = 'deep', BeQuiet = true);
-            full = steric2lonlatt('EN4c14', 'midmonth', Depth = 'full-depth', BeQuiet = true);
-            shallow = steric2lonlatt('EN4c14', 'midmonth', Depth = 'shallow', BeQuiet = true);
+            deep = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'deep', BeQuiet = true);
+            full = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'full-depth', BeQuiet = true);
+            shallow = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'shallow', BeQuiet = true);
             testCase.verifyEqual(full(1, 1), 2);
             testCase.verifyEqual(shallow(1, 1), 2);
             testCase.verifyTrue(isnan(deep(1, 1)));
             testCase.verifyEqual(deep(1, 2), 6);
 
             delete(testCase.nativePath);
-            cached = steric2lonlatt('EN4c14', 'midmonth', Depth = 'deep', BeQuiet = true);
+            cached = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(cached, deep);
         end
 
         function spatialMasksUseInterpolatedFields(testCase)
             % The midpoint beside shallow water has no finite interpolated
             % deep value. The adjacent midpoint retains intermittent coverage.
-            [spatial, ~, ~, lon, lat] = steric2lonlatt('EN4c14', [], 45, Depth = 'deep', BeQuiet = true);
+            [spatial, ~, ~, lon, lat] = steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true);
             cache = load(stericfilepath('EN4c14', [], 45, [], "linear"));
             shallowRow = lat == -45;
             shallowLon = lon == 45;
@@ -141,7 +144,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.verifyTrue(cache.deepOceanMask(deepRow, deepLon));
             testCase.verifyEqual(spatial(deepRow, deepLon, 1), 2.5, AbsTol = 1e-12);
             testCase.verifyTrue(isnan(spatial(deepRow, deepLon, 2)));
-            testCase.verifyEqual(steric2lonlatt('EN4c14', [], 45, Depth = 'deep', BeQuiet = true), spatial);
+            testCase.verifyEqual(steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true), spatial);
         end
 
         function spatialMasksWithTemporalProcessing(testCase)
@@ -151,12 +154,12 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.writeNative();
 
             [averaged, ~, ~, lon, lat] = steric2lonlatt( ...
-                'EN4c14', 'midmonth', 45, Depth = 'deep', BeQuiet = true);
+                'EN4c14', TimeStep = 'midmonth', MeshSize = 45, Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(averaged(lat == -45, lon == 45), 0);
             testCase.verifyEqual(averaged(lat == 0, lon == 135), 2.5, AbsTol = 1e-12);
 
             [interpolated, ~, dates, lon, lat] = steric2lonlatt( ...
-                'EN4c14', days(1), 45, Depth = 'deep', BeQuiet = true);
+                'EN4c14', TimeStep = days(1), MeshSize = 45, Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(dates(2), data.dates(1) + days(1));
             shallow = interpolated(lat == -45, lon == 45, :);
             testCase.verifyEqual(shallow, zeros(size(shallow)));
@@ -164,7 +167,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
 
         function fillingPrecedesTemporalInterpolationOnNativeGrid(testCase)
             % Interpolation uses the shallow-water zeros at the native dates.
-            [temporal, ~, dates] = steric2lonlatt('EN4c14', days(1), ...
+            [temporal, ~, dates] = steric2lonlatt('EN4c14', TimeStep = days(1), ...
                 Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(reshape(temporal(1, 1, :), [], 1), zeros(numel(dates), 1));
             testCase.verifyEqual(dates(2), testCase.data.dates(1) + days(1));
