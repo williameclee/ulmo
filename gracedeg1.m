@@ -10,10 +10,10 @@
 % Input arguments
 %   Pcenter (optional) - GRACE data centre ('CSR', 'GFZ' or 'JPL').
 %       A source cell supplies the centre and release in its first two elements.
-%       Default centre: 'CSR'. 
+%       Default centre: 'CSR'.
 %   Rlevel (optional) - Release label ('RL04', 'RL05' or 'RL06') or a
 %       numeric release from 4 up to but excluding 7. Numeric releases use
-%       their integer part, e.g. 6.3 selects 'RL06'. 
+%       their integer part, e.g. 6.3 selects 'RL06'.
 %       Only RL06 is guaranteed.
 %       Default release: 'RL06'.
 %   TimeFormat (name-value) - Format of the epoch midpoints.
@@ -188,12 +188,11 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 end
 
 %% Subfunctions
-% Prefer an existing RL06 text file. A cache can also be used on its own.
-function inPath = getInputFile(Pcenter, Rlevel)
+function inPath = getInputFile(pcentre, rlevel)
 
     arguments (Input)
-        Pcenter (1, 1) string {mustBeMember(Pcenter, ["CSR", "GFZ", "JPL"])}
-        Rlevel (1, 1) string {mustBeMember(Rlevel, ["RL04", "RL05", "RL06"])}
+        pcentre (1, 1) string {mustBeMember(pcentre, ["CSR", "GFZ", "JPL"])}
+        rlevel (1, 1) string {mustBeMember(rlevel, ["RL04", "RL05", "RL06"])}
     end
 
     arguments (Output)
@@ -202,27 +201,12 @@ function inPath = getInputFile(Pcenter, Rlevel)
 
     folder = getGraceFolderPath('Degree1');
 
-    if ~strcmp(Rlevel, 'RL06')
-        inPath = fullfile(folder, sprintf('deg1_%s_NH.txt', Rlevel));
+    if rlevel ~= "RL06"
+        inPath = fullfile(folder, sprintf('deg1_%s_NH.txt', rlevel));
         return
     end
 
-    pattern = sprintf('TN-13_GEOC_%s_RL06*', Pcenter);
-    files = dir(fullfile(folder, [pattern, '.txt']));
-
-    if isempty(files)
-        files = dir(fullfile(folder, [pattern, '.mat']));
-    end
-
-    if isempty(files)
-        inPath = "";
-        return
-    end
-
-    % When several releases are present, use the highest published suffix.
-    names = sort({files.name});
-    [~, stem] = fileparts(names{end});
-    inPath = fullfile(folder, [stem, '.txt']);
+    inPath = dir(fullfile(folder, sprintf('TN-13_GEOC_%s_RL0603.txt', pcentre)));
 end
 
 % Format outputs

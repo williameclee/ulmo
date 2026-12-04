@@ -160,15 +160,15 @@ end
 
 %% Subfunctions
 % Get the input and output file names
-function [inputPath, outputPath] = getIOfiles(Rlevel)
+function [inPath, outPath] = getIOfiles(Rlevel)
 
     arguments (Input)
         Rlevel (1, 1) string {mustBeMember(Rlevel, ["RL04", "RL05", "RL06"])}
     end
 
     arguments (Output)
-        inputPath (1, 1) string
-        outputPath (1, 1) string
+        inPath (1, 1) string
+        outPath (1, 1) string
     end
 
     dataFolder = getGraceFolderPath('Degree2');
@@ -176,15 +176,15 @@ function [inputPath, outputPath] = getIOfiles(Rlevel)
     % The name of the original data files
     switch Rlevel
         case 'RL06'
-            inputPath = fullfile(dataFolder, ...
+            inPath = fullfile(dataFolder, ...
             'TN-14_C30_C20_GSFC_SLR.txt');
         case 'RL05'
-            inputPath = fullfile(dataFolder, 'deg1_RL05_NH.txt');
+            inPath = fullfile(dataFolder, 'deg1_RL05_NH.txt');
         case 'RL04'
-            inputPath = fullfile(dataFolder, 'deg1_RL04_NH.txt');
+            inPath = fullfile(dataFolder, 'deg1_RL04_NH.txt');
     end
 
-    outputPath = regexprep(inputPath, '\.txt$', '.mat');
+    outPath = regexprep(inPath, '\.txt$', '.mat');
 
 end
 
