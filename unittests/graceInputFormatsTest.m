@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -16,6 +16,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     end
 
     properties (TestParameter)
+        reader = {@gracedeg1, @gracedeg2}
+        epochCount = {1, 3}
+        useCache = {false, true}
         missingVariable = {'gracePlmt', 'graceStdPlmt', 'dates'}
     end
 
@@ -161,6 +164,83 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(p(1, 7, 3), 9.571647583412e-7 +3e-10);
         end
 
+        function correctionOutputs(testCase, reader, epochCount, useCache)
+            % Check the three public outputs for text reads and cache hits.
+            testCase.corrections(epochCount);
+            [values, sigma, dates] = reader(SaveData=useCache, BeQuiet=true);
+            starts = datetime(2020, (1:epochCount)', 1);
+            testCase.verifyEqual(dates, starts + (starts + calmonths(1) - starts) / 2);
+            testCase.verifyClass(values, 'double');
+            testCase.verifyClass(sigma, 'double');
+            testCase.verifyEqual(nargout(reader), 3);
+
+            if isequal(reader, @gracedeg1)
+                positional = {'CSR', 6.3};
+                testCase.verifySize(values, [epochCount, 2, 4]);
+                order = [2, 3, 1];
+                testCase.verifyEqual(reader('CSR', SaveData=false), values);
+            else
+                positional = {6.3};
+                testCase.verifySize(values, [epochCount, 2]);
+                order = [2, 1];
+            end
+
+            testCase.verifySize(sigma, size(values));
+            oneOutput = reader(positional{:}, 'BeQuiet', uint8(2), 'SaveData', false, 'ForceNew', false);
+            testCase.verifyEqual(oneOutput, values);
+            [twoOutputs, second] = reader({'CSR', 'RL06'}, BeQuiet=true, SaveData=false, ForceNew=false);
+            testCase.verifyEqual(twoOutputs, values);
+            testCase.verifyEqual(second, sigma);
+            [traditional, traditionalSigma, serialDates] = reader({"CSR", 6.3, 60}, ...
+                TimeFormat="datenum", OutputFormat="traditional", ForceNew=false, SaveData=false);
+            testCase.verifyEqual(traditional, permute(values, order));
+            testCase.verifyEqual(traditionalSigma, permute(sigma, order));
+            testCase.verifyEqual(serialDates, datenum(dates)); %#ok<DATNM>
+            testCase.verifyNumElements(dir(fullfile(testCase.Scratch, 'Degree*', '*.mat')), double(useCache));
+        end
+
+        function correctionCacheModes(testCase, reader)
+            % A complete cache is reusable until a timestamp or forced refresh.
+            testCase.corrections(1);
+            original = reader(BeQuiet=true);
+            file = dir(fullfile(testCase.Scratch, 'Degree*', '*.mat'));
+            cachePath = fullfile(file.folder, file.name);
+            textPath = replace(cachePath, '.mat', '.txt');
+            cached = load(cachePath);
+            if isequal(reader, @gracedeg1)
+                name = 'deg1Plmt';
+            else
+                name = 'c2030data';
+            end
+            cached.(name) = original + 1;
+            save(cachePath, '-struct', 'cached');
+            source = java.io.File(textPath);
+            stamp = java.io.File(cachePath).lastModified();
+            testCase.assertTrue(source.setLastModified(stamp - 60000));
+            testCase.verifyEqual(reader(), cached.(name));
+            testCase.assertTrue(source.setLastModified(stamp + 60000));
+            testCase.verifyEqual(reader(ForceNew=false), cached.(name));
+            testCase.verifyEqual(reader(SaveData=false), original);
+            testCase.verifyEqual(load(cachePath), cached);
+
+            % Use the local technical note as the remote response for ForceNew=true.
+            testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            writelines(["function websave(destination, ~)", ...
+                "copyfile('response.txt', destination);", "end"], 'websave.m');
+            copyfile(textPath, 'response.txt');
+            writelines("Stale local source", textPath);
+            testCase.assertEqual(which('websave'), fullfile(pwd, 'websave.m'));
+            testCase.verifyEqual(reader(ForceNew=true, SaveData=false, BeQuiet=true), original);
+            testCase.verifyEqual(load(cachePath), cached);
+        end
+
+        function invalidCorrectionSource(testCase)
+            % Reject malformed and ambiguous source cells before accessing files.
+            testCase.verifyError(@() gracedeg1({'CSR'}), 'ULMO:gracedeg1:InvalidSource');
+            testCase.verifyError(@() gracedeg1({'CSR', 6}, 5), 'ULMO:gracedeg1:InvalidSource');
+            testCase.verifyError(@() gracedeg2({'CSR'}), 'ULMO:gracedeg2:InvalidSource');
+        end
+
         function cacheReuseAndForcedRefresh(testCase)
             % Reuse the saved field, then force a refresh at the same path.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
@@ -257,13 +337,17 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             fprintf(fid, fmt, records);
         end
 
-        function corrections(testCase)
+        function corrections(testCase, epochCount)
+            arguments
+                testCase
+                epochCount = 4
+            end
             mkdir(fullfile(testCase.Scratch, 'Degree1'));
             mkdir(fullfile(testCase.Scratch, 'Degree2'));
             fid = fopen(fullfile(testCase.Scratch, 'Degree1', 'TN-13_GEOC_CSR_RL06.txt'), 'w');
             fprintf(fid, 'end of header ===============================================================================\n');
 
-            for month = 1:4
+            for month = 1:epochCount
                 first = string(datetime(2020, month, 1, 'Format', 'yyyyMMdd'));
                 last = string(datetime(2020, month + 1, 1, 'Format', 'yyyyMMdd'));
                 fprintf(fid, 'GRCOF2 1 0 1e-10 0 1e-12 0 %s.0000 %s.0000 0\n', first, last);
@@ -274,7 +358,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             fid = fopen(fullfile(testCase.Scratch, 'Degree2', 'TN-14_C30_C20_GSFC_SLR.txt'), 'w');
             fprintf(fid, 'Product:\n');
 
-            for month = 1:4
+            for month = 1:epochCount
                 first = convertTo(datetime(2020, month, 1), 'modifiedjuliandate');
                 last = convertTo(datetime(2020, month + 1, 1), 'modifiedjuliandate');
                 fprintf(fid, '%.0f 0 %.16e 0 0.04 %.16e 0 0.05 %.0f 0\n', ...
