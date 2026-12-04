@@ -1,45 +1,25 @@
 %% GRACEDEG2 - Reads and formats the C20 and C30 spherical harmonic corrections from GRACE TN-14.
 %
 % Syntax
-%   [c2030data, c2030std, dates] = gracedeg2(Rlevel)
-%   [c2030data, c2030std, dates] = gracedeg2(__, 'Name', Value)
+%   [c2030data, c2030std, dates] = GRACEDEG2()
+%   [c2030data, c2030std, dates] = GRACEDEG2(Rlevel)
+%   [c2030data, c2030std, dates] = GRACEDEG2({Pcenter, Rlevel, ...})
+%   [c2030data, c2030std, dates] = GRACEDEG2(__, Name=Value)
 %
 % Input arguments
-%   Rlevel - Release level of the solution
-%       Either 'RL04','RL05', or 'RL06' (or numbers).
-%       The default release level is 'RL06'.
-%       Currently, only RL06 is guaranteed to work.
-%       When the first argument is a cell array, it is interpreted as
-%       {Pcenter, Rlevel}, and Pcenter is ignored.
-%       Data type: char | [numeric]
-%   TimeFormat - Format of the output time
-%       - 'datetime': Matlab DATETIME object
-%       - 'datenum': Matlab double in DATENUM format
-%       The default option is 'datetime'.
-%       Data type: char
-%   OutputFormat - Format of the output coefficients
-%       - 'timefirst': Coefficients are ordered as [time, lmcosi]
-%       - 'traditional': Coefficients are ordered as [lmcosi, time]
-%       The default option is 'timefirst' (to be consistent with
-%       GRACE2PLMT).
-%       Data type: char
-%	ForceNew - Logical flag to force reprocess of the data
-%		- true: Reprocess the data
-%		- false: Only reprocess if previous output is not found
-%		The default option is 'soft-true', only reprocessing the data if
-%       the output file is older than the input files. This option is not
-%       explicitly exposed; to enforce this option, set it to 0.5.
-%		Data types: logical | ([numeric])
-%	SaveData - Logical flag to save the data
-%		- true: Save the data to disk.
-%		- false: Do not save the data to disk.
-%		The default option is true.
-%		Data types: logical | ([numeric])
-%	BeQuiet - Logical flag to print messages
-%		- true: Suppress all messages.
-%		- false: Print all messages (usually for debugging).
-%		The default option is false.
-%		Data types: logical | ([numeric])
+%   Rlevel (optional) - Release label ('RL04', 'RL05' or 'RL06') or a
+%       numeric release from 4 up to but excluding 7. Numeric releases use
+%       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
+%       Default release: 'RL06'.
+%       A source cell supplies the release in its second element.
+%   TimeFormat (name-value) - 'datetime' (default) or 'datenum'.
+%   OutputFormat (name-value) - 'timefirst' (default) or 'traditional'.
+%   ForceNew (name-value) - Refresh mode. Use false to reuse a complete
+%       cache, 0.5 (default) to check file timestamps, or true to refresh
+%       the source and reprocess it.
+%   SaveData (name-value) - Whether to save processed data. Default: true.
+%   BeQuiet (name-value) - Whether to suppress messages. Default: false.
+%   CallChain (name-value) - Cell array of caller names. Default: {}.
 %
 % Outputs and saved variables
 %   c2030data - C20 and C30 coefficients from SLR
@@ -50,8 +30,8 @@
 %       The data type and dimension are the same as for c2030data.
 %   dates - Time stamps of the coefficients
 %       The time stamps are the midpoints of the time intervals in the
-%       techinical note.
-%       Datatype: DATATIME | DOUBLE
+%       technical note.
+%       Datatype: DATETIME | DOUBLE
 %           (depending on the TimeFormat input)
 %       Dimension: [nmonths x 1]
 %
@@ -60,14 +40,37 @@
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
 % Last modified by
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
-function varargout = gracedeg2(varargin)
-    %% Initialisation
-    % Parse inputs
-    [Rlevel, timeFmt, outputFmt, forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin{:});
+function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
+
+    arguments (Input)
+        Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric', 'cell'})} = 'RL06'
+        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
+        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
+        options.ForceNew (1, 1) {mustBeNumericOrLogical} = 0.5
+        options.SaveData (1, 1) {mustBeNumericOrLogical} = true
+        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
+        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
+    end
+
+    arguments (Output)
+        c2030data (:, :) {mustBeA(c2030data, 'double')}
+        c2030std (:, :) {mustBeA(c2030std, 'double')}
+        dates (:, 1) {mustBeA(dates, {'datetime', 'double'})}
+    end
+
+    if iscell(Rlevel)
+        if numel(Rlevel) < 2
+            error('ULMO:gracedeg2:InvalidSource', 'The second source cell element must contain the release.');
+        end
+        Rlevel = Rlevel{2};
+    end
+    Rlevel = normaliseGraceRelease(Rlevel);
+    forceNew = uint8(double(options.ForceNew) * 2);
+    beQuiet = logical(options.BeQuiet);
+    callChain = [options.CallChain, {mfilename}];
 
     [inputPath, outputPath] = getIOfiles(Rlevel);
 
@@ -84,9 +87,8 @@ function varargout = gracedeg2(varargin)
                 callchaintext(callChain), filehref(outputPath, 'C20/C30 data'));
         end
 
-        [data.c2030data, data.c2030std, data.dates] = ...
-            formatoutput(data.c2030data, data.c2030std, data.dates, timeFmt, outputFmt);
-        varargout = {data.c2030data, data.c2030std, data.dates};
+        [c2030data, c2030std, dates] = ...
+            formatoutput(data.c2030data, data.c2030std, data.dates, options.TimeFormat, options.OutputFormat);
         return
     end
 
@@ -111,7 +113,7 @@ function varargout = gracedeg2(varargin)
     c2030std = [data{5}, data{8}] * 1e-10;
 
     % Create a save file
-    if saveData
+    if options.SaveData
         save(outputPath, vars{:}, '-v7.3')
 
         if ~beQuiet
@@ -123,49 +125,10 @@ function varargout = gracedeg2(varargin)
 
     % Collect output
     [c2030data, c2030std, dates] = ...
-        formatoutput(c2030data, c2030std, dates, timeFmt, outputFmt);
-    varargout = {c2030data, c2030std, dates};
+        formatoutput(c2030data, c2030std, dates, options.TimeFormat, options.OutputFormat);
 end
 
 %% Subfunctions
-% Parse inputs
-function varargout = parseinputs(varargin)
-    ip = inputParser;
-    addOptional(ip, 'Rlevel', 'RL06', ...
-        @(x) (isscalar(x) && isnumeric(x) && x >= 4 && x < 7) || ...
-        ischar(validatestring(x, {'RL04', 'RL05', 'RL06'})));
-    addParameter(ip, 'TimeFormat', 'datetime', ...
-        @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
-    addParameter(ip, 'OutputFormat', 'timefirst', ...
-        @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
-    addParameter(ip, 'ForceNew', 0.5, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', true, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', false, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if ~isempty(varargin) && iscell(varargin{1})
-        varargin = [varargin{1}{2}, varargin(2:end)];
-    end
-
-    parse(ip, varargin{:});
-    Rlevel = ip.Results.Rlevel;
-    timeFmt = ip.Results.TimeFormat;
-    outputFmt = ip.Results.OutputFormat;
-    forceNew = uint8(double(ip.Results.ForceNew) * 2);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = logical(ip.Results.BeQuiet);
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if isnumeric(Rlevel)
-        Rlevel = sprintf('RL%02d', floor(Rlevel));
-    end
-
-    varargout = {Rlevel, timeFmt, outputFmt, forceNew, saveData, beQuiet, callChain};
-end
-
 % Get the input and output file names
 function [inputPath, outputPath] = getIOfiles(Rlevel)
 
