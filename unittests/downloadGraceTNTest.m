@@ -52,7 +52,7 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             % Check each published URL and every returned file after all five transfers.
             podaac = "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/";
             names = ["TN-13_GEOC_CSR_RL0603.txt"; "TN-13_GEOC_GFZ_RL0603.txt"
-                     "TN-13_GEOC_JPL_RL0601.txt"; "TN-14_C30_C20_GSFC_SLR.txt"; "TN11E.txt"];
+                     "TN-13_GEOC_JPL_RL0603.txt"; "TN-14_C30_C20_GSFC_SLR.txt"; "TN11E.txt"];
             urls = [podaac + names(1:4); "https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt"];
             products = ["TN13"; "TN13"; "TN13"; "TN14"; "TN11e"];
             folders = ["Degree1"; "Degree1"; "Degree1"; "Degree2"; "Degree2"];

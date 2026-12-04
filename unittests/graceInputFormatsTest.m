@@ -344,7 +344,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             end
             mkdir(fullfile(testCase.Scratch, 'Degree1'));
             mkdir(fullfile(testCase.Scratch, 'Degree2'));
-            fid = fopen(fullfile(testCase.Scratch, 'Degree1', 'TN-13_GEOC_CSR_RL06.txt'), 'w');
+            fid = fopen(fullfile(testCase.Scratch, 'Degree1', 'TN-13_GEOC_CSR_RL0603.txt'), 'w');
             fprintf(fid, 'end of header ===============================================================================\n');
 
             for month = 1:epochCount
