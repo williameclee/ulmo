@@ -1,7 +1,8 @@
 %% DOWNLOADGRACETEXTFILE - Replaces a local technical note after its download succeeds.
 %
 % Syntax
-%   path = downloadGraceTextFile(url, subfolder, product, beQuiet, callChain)
+%   path = downloadGraceTextFile(url, subfolder, product)
+%   path = downloadGraceTextFile(__, Name=Value)
 %
 % Input arguments
 %   url - URL of the published text file.
