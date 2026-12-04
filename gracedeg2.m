@@ -45,8 +45,7 @@
 %   DOWNLOADGRACETN14
 %
 % Data sources
-%   For release level 6, the GRACE/GRACE-FO Technical Note 14 is available at
-%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
+%   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
 % Last modified
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
@@ -59,8 +58,8 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
         options.TimeFormat (1, 1) string = "datetime"
         options.OutputFormat (1, 1) string = "timefirst"
         options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
-        options.SaveData (1, 1) {mustBeNumericOrLogical} = true
-        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) logical = false
         options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
@@ -71,11 +70,15 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
     end
 
     if iscell(Rlevel)
+
         if numel(Rlevel) < 2
-            error('ULMO:gracedeg2:InvalidSource', 'The second source cell element must contain the release.');
+            error('ULMO:gracedeg2:InvalidSource', ...
+            'The second source cell element must contain the release.');
         end
+
         Rlevel = Rlevel{2};
     end
+
     Rlevel = normaliseGraceRelease(Rlevel);
     timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
     outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
@@ -83,19 +86,19 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
     beQuiet = logical(options.BeQuiet);
     callChain = [options.CallChain, string(mfilename)];
 
-    [inputPath, outputPath] = getIOfiles(Rlevel);
+    [inPath, outPath] = getIOfiles(Rlevel);
 
     vars = {'c2030data', 'c2030std', 'dates'};
 
-    if exist(outputPath, 'file') && ...
+    if exist(outPath, 'file') && ...
             (forceNew == 0 || ...
-            forceNew == 1 && isolder(inputPath, outputPath, false)) && ...
-            all(ismember(vars, who('-file', outputPath)))
-        data = load(outputPath, 'c2030data', 'c2030std', 'dates');
+            forceNew == 1 && isolder(inPath, outPath, false)) && ...
+            all(ismember(vars, who('-file', outPath)))
+        data = load(outPath, 'c2030data', 'c2030std', 'dates');
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'C20/C30 data'));
+                callchaintext(callChain), filehref(outPath, 'C20/C30 data'));
         end
 
         [c2030data, c2030std, dates] = ...
@@ -105,23 +108,28 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     %% Processing raw data
     if Rlevel == "RL06"
-        if ~isfile(inputPath) || forceNew == 2
+
+        if ~isfile(inPath) || forceNew == 2
+
             try
-                inputPath = downloadGraceTN14(BeQuiet=beQuiet, CallChain=callChain);
+                inPath = downloadGraceTN14(BeQuiet = beQuiet, CallChain = callChain);
             catch exception
                 % A failed refresh can still use the previous local file.
-                if ~isfile(inputPath)
+                if ~isfile(inPath)
                     rethrow(exception)
                 end
+
             end
-            outputPath = regexprep(inputPath, '\.txt$', '.mat');
+
+            outPath = regexprep(inPath, '\.txt$', '.mat');
         end
-    elseif ~isfile(inputPath)
+
+    elseif ~isfile(inPath)
         error('GRACEDEG2:RemoteDataNotAvailable', ...
-            'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inputPath);
+            'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inPath);
     end
 
-    data = fileread(inputPath);
+    data = fileread(inPath);
     dataBarrier = 'Product:\n';
     data = strsplit(data, dataBarrier);
     data = data{2};
@@ -138,11 +146,11 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
 
     % Create a save file
     if options.SaveData
-        save(outputPath, vars{:}, '-v7.3')
+        save(outPath, vars{:}, '-v7.3')
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'processed C20/C30 data'));
+                callchaintext(callChain), filehref(outPath, 'processed C20/C30 data'));
         end
 
     end

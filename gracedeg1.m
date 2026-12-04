@@ -69,8 +69,8 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
         options.TimeFormat (1, 1) string = "datetime"
         options.OutputFormat (1, 1) string = "timefirst"
         options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
-        options.SaveData (1, 1) {mustBeNumericOrLogical} = true
-        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) logical = false
         options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
     end
 
@@ -81,13 +81,16 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     end
 
     if iscell(Pcenter)
+
         if nargin > 1 || numel(Pcenter) < 2
             error('ULMO:gracedeg1:InvalidSource', ...
-                'Supply the centre and release together in the source cell or as separate arguments.');
+            'Supply the centre and release together in the source cell or as separate arguments.');
         end
+
         Rlevel = Pcenter{2};
         Pcenter = Pcenter{1};
     end
+
     Pcenter = validatestring(Pcenter, {'CSR', 'GFZ', 'JPL'});
     Rlevel = normaliseGraceRelease(Rlevel);
     timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
@@ -96,21 +99,21 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     beQuiet = logical(options.BeQuiet);
     callChain = [options.CallChain, string(mfilename)];
 
-    inputPath = getInputFile(Pcenter, Rlevel);
-    outputPath = regexprep(inputPath, '\.txt$', '.mat');
+    inPath = getInputFile(Pcenter, Rlevel);
+    outPath = regexprep(inPath, '\.txt$', '.mat');
 
     % Check if the output file already exists and is newer than the input
     vars = {'deg1Plmt', 'deg1StdPlmt', 'dates'};
 
-    if exist(outputPath, 'file') && ...
+    if exist(outPath, 'file') && ...
             (forceNew == 0 || ...
-            (forceNew == 1 && isolder(inputPath, outputPath, false))) && ...
-            all(ismember(vars, who('-file', outputPath)))
-        data = load(outputPath, vars{:});
+            (forceNew == 1 && isolder(inPath, outPath, false))) && ...
+            all(ismember(vars, who('-file', outPath)))
+        data = load(outPath, vars{:});
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'degree-1 data'));
+                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
         end
 
         [deg1Plmt, deg1StdPlmt, dates] = ...
@@ -121,23 +124,29 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
     %% Reading the data
     if Rlevel == "RL06"
-        if ~isfile(inputPath) || forceNew == 2
+
+        if ~isfile(inPath) || forceNew == 2
+
             try
-                inputPath = downloadGraceTN13(Pcenter, BeQuiet=beQuiet, CallChain=callChain);
+                inPath = downloadGraceTN13(Pcenter, BeQuiet = beQuiet, CallChain = callChain);
             catch exception
                 % A failed refresh can still use the previous local file.
-                if ~isfile(inputPath)
+                if ~isfile(inPath)
                     rethrow(exception)
                 end
+
             end
-            outputPath = regexprep(inputPath, '\.txt$', '.mat');
+
+            outPath = regexprep(inPath, '\.txt$', '.mat');
         end
-    elseif ~isfile(inputPath)
+
+    elseif ~isfile(inPath)
         error('GRACEDEG1:RemoteDataNotAvailable', ...
-            'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inputPath);
+            'Remote data for %s are unavailable. Expected local file %s.', ...
+            Rlevel, inPath);
     end
 
-    data = fileread(inputPath);
+    data = fileread(inPath);
     dataBarrier = 'end of header ===============================================================================';
     data = strsplit(data, dataBarrier);
     data = data{2};
@@ -166,11 +175,11 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
     % Create a save file
     if options.SaveData
-        save(outputPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
+        save(outPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'degree-1 data'));
+                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
         end
 
     end
@@ -182,7 +191,7 @@ end
 
 %% Subfunctions
 % Prefer an existing RL06 text file. A cache can also be used on its own.
-function inputPath = getInputFile(Pcenter, Rlevel)
+function inPath = getInputFile(Pcenter, Rlevel)
 
     arguments (Input)
         Pcenter (1, 1) string {mustBeMember(Pcenter, ["CSR", "GFZ", "JPL"])}
@@ -190,27 +199,32 @@ function inputPath = getInputFile(Pcenter, Rlevel)
     end
 
     arguments (Output)
-        inputPath (1, 1) string
+        inPath (1, 1) string
     end
 
     folder = getGraceFolderPath('Degree1');
+
     if ~strcmp(Rlevel, 'RL06')
-        inputPath = fullfile(folder, sprintf('deg1_%s_NH.txt', Rlevel));
+        inPath = fullfile(folder, sprintf('deg1_%s_NH.txt', Rlevel));
         return
     end
+
     pattern = sprintf('TN-13_GEOC_%s_RL06*', Pcenter);
     files = dir(fullfile(folder, [pattern, '.txt']));
+
     if isempty(files)
         files = dir(fullfile(folder, [pattern, '.mat']));
     end
+
     if isempty(files)
-        inputPath = "";
+        inPath = "";
         return
     end
+
     % When several releases are present, use the highest published suffix.
     names = sort({files.name});
     [~, stem] = fileparts(names{end});
-    inputPath = fullfile(folder, [stem, '.txt']);
+    inPath = fullfile(folder, [stem, '.txt']);
 end
 
 % Format outputs
