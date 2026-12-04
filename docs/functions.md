@@ -58,6 +58,13 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `readGraceStokes` | Reads Stokes coefficients, their standard deviations, epoch times and optional Earth constants from GSM, GAC or GAD text files. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | GRACE | Supports RL05 SHM and RL06 YAML headers. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 
+### ESM Data Processing
+
+| Function name | Description | Package dependencies | Data dependencies | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `prepareesm` | Imports GFC files from a source folder into a compact harmonic NetCDF file. | | ESAESM2 six-hour GFC files | Batches external-drive inputs; invalidates derived caches on replacement. |
+| `esm2plmt` | Loads cached raw or calendar-month ESAESM2 harmonics with inclusive time selection and output truncation. | Gravity conversion dependencies for SD/POT | Prepared ESAESM2 NetCDF files | [Download, processing and plotting guide](earth-system-model-data.md). |
+
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
