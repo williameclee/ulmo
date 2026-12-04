@@ -9,11 +9,12 @@
 %
 % Input arguments
 %   Pcenter (optional) - GRACE data centre ('CSR', 'GFZ' or 'JPL').
-%       Default centre: 'CSR'. A source cell supplies the centre and release
-%       in its first two elements.
+%       A source cell supplies the centre and release in its first two elements.
+%       Default centre: 'CSR'. 
 %   Rlevel (optional) - Release label ('RL04', 'RL05' or 'RL06') or a
 %       numeric release from 4 up to but excluding 7. Numeric releases use
-%       their integer part, e.g. 6.3 selects 'RL06'. Only RL06 is guaranteed.
+%       their integer part, e.g. 6.3 selects 'RL06'. 
+%       Only RL06 is guaranteed.
 %       Default release: 'RL06'.
 %   TimeFormat (name-value) - Format of the epoch midpoints.
 %       Supported formats: 'datetime' and 'datenum'.
@@ -21,7 +22,7 @@
 %   OutputFormat (name-value) - Axis order of the coefficient arrays.
 %       Supported formats: 'timefirst' and 'traditional'.
 %       Default output format: 'timefirst'.
-%   ForceNew (name-value) - Refresh mode.
+%   ForceNew (name-value) - Whether to force refetching and processing data.
 %       false reuses a complete cache, 0.5 checks file timestamps and true
 %       refreshes the RL06 source and reprocesses it. Older releases use local files.
 %       Default refresh mode: 0.5.
@@ -29,21 +30,18 @@
 %       Default setting: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default setting: false.
-%   CallChain (name-value) - String vector of caller names in call order.
-%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   deg1Plmt - Degree-1 potential coefficients, indexed by epoch, order and field.
-%       Orders: 0 and 1. Fields: degree, order, cosine coefficient and sine coefficient.
+%   deg1Plmt - Degree-1 Stokes coefficients.
 %       Size: (nEpochs, 2, 4) for 'timefirst' or (2, 4, nEpochs) for 'traditional'.
-%   deg1StdPlmt - Same layout, with the coefficient standard deviations in fields 3 and 4.
-%   dates - Column of epoch midpoints as datetime values or serial date numbers.
+%   deg1StdPlmt - Standard deviation of degree-1 Stokes coefficients.
+%   dates - Epoch midpoints.
 %       Size: (nEpochs, 1).
 %
 % Output file content
 %   deg1Plmt - Degree-1 coefficients in (epoch, order, field) order.
 %   deg1StdPlmt - Standard deviations in the same layout as deg1Plmt.
-%   dates - Column of datetime epoch midpoints.
+%   dates - Epoch midpoints.
 %
 % See also
 %   DOWNLOADGRACETN13, GRACE2PLMT_NEW, SOLVEDEG1

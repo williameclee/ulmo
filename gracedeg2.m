@@ -18,7 +18,7 @@
 %   OutputFormat (name-value) - Axis order of the coefficient arrays.
 %       Supported formats: 'timefirst' and 'traditional'.
 %       Default output format: 'timefirst'.
-%   ForceNew (name-value) - Refresh mode.
+%   ForceNew (name-value) - Whether to force refetching and processing data.
 %       false reuses a complete cache, 0.5 checks file timestamps and true
 %       refreshes the RL06 source and reprocesses it. Older releases use local files.
 %       Default refresh mode: 0.5.
@@ -26,20 +26,18 @@
 %       Default setting: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default setting: false.
-%   CallChain (name-value) - String vector of caller names in call order.
-%       Default call chain: strings(1, 0).
 %
 % Output arguments
-%   c2030data - Dimensionless C20 and C30 coefficients, in that order.
+%   c2030data - C20 and C30 Stokes coefficients, in that order.
 %       Size: (nEpochs, 2) for 'timefirst' or (2, nEpochs) for 'traditional'.
-%   c2030std - Coefficient standard deviations in the same units and layout.
-%   dates - Column of epoch midpoints as datetime values or serial date numbers.
+%   c2030std - Coefficient standard deviations.
+%   dates - Epoch midpoint.
 %       Size: (nEpochs, 1).
 %
 % Output file content
 %   c2030data - C20 and C30 coefficients in (epoch, coefficient) order.
-%   c2030std - Standard deviations in the same layout as c2030data.
-%   dates - Column of datetime epoch midpoints.
+%   c2030std - Standard deviations of the coefficients.
+%   dates - Epoch midpoints.
 %
 % See also
 %   DOWNLOADGRACETN14
