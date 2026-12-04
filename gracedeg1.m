@@ -120,10 +120,21 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     end
 
     %% Reading the data
-    if ~exist(inputPath, 'file') || forceNew == 2
-        download = @() downloadGraceTN13(Pcenter, BeQuiet=beQuiet, CallChain=callChain);
-        inputPath = refreshGraceCorrectionFile(inputPath, Rlevel, download, mfilename);
-        outputPath = regexprep(inputPath, '\.txt$', '.mat');
+    if Rlevel == "RL06"
+        if ~isfile(inputPath) || forceNew == 2
+            try
+                inputPath = downloadGraceTN13(Pcenter, BeQuiet=beQuiet, CallChain=callChain);
+            catch exception
+                % A failed refresh can still use the previous local file.
+                if ~isfile(inputPath)
+                    rethrow(exception)
+                end
+            end
+            outputPath = regexprep(inputPath, '\.txt$', '.mat');
+        end
+    elseif ~isfile(inputPath)
+        error('GRACEDEG1:RemoteDataNotAvailable', ...
+            'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inputPath);
     end
 
     data = fileread(inputPath);

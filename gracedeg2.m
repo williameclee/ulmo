@@ -104,10 +104,21 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
     end
 
     %% Processing raw data
-    if ~exist(inputPath, 'file') || forceNew == 2
-        download = @() downloadGraceTN14(BeQuiet=beQuiet, CallChain=callChain);
-        inputPath = refreshGraceCorrectionFile(inputPath, Rlevel, download, mfilename);
-        outputPath = regexprep(inputPath, '\.txt$', '.mat');
+    if Rlevel == "RL06"
+        if ~isfile(inputPath) || forceNew == 2
+            try
+                inputPath = downloadGraceTN14(BeQuiet=beQuiet, CallChain=callChain);
+            catch exception
+                % A failed refresh can still use the previous local file.
+                if ~isfile(inputPath)
+                    rethrow(exception)
+                end
+            end
+            outputPath = regexprep(inputPath, '\.txt$', '.mat');
+        end
+    elseif ~isfile(inputPath)
+        error('GRACEDEG2:RemoteDataNotAvailable', ...
+            'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inputPath);
     end
 
     data = fileread(inputPath);
