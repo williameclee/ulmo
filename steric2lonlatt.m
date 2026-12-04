@@ -2,8 +2,8 @@
 %
 % Syntax
 %   [steric, stericSigma, dates] = STERIC2LONLATT(product)
-%   [steric, stericSigma, dates] = STERIC2LONLATT(product, timestep, meshsize)
-%   [steric, stericSigma, dates] = STERIC2LONLATT(product, timestep, meshsize, timelim)
+%   [steric, stericSigma, dates] = STERIC2LONLATT(product, timelim)
+%   [steric, stericSigma, dates] = STERIC2LONLATT(product, timelim, TimeStep="midmonth", MeshSize=1)
 %   [steric, stericSigma, dates] = STERIC2LONLATT(__, "Name", value)
 %   [steric, stericSigma, dates, lon, lat, halostericGmsl] = STERIC2LONLATT(__)
 %
@@ -11,28 +11,28 @@
 %   product (optional) - Prepared product: SIO, EN4c14, CMEMS, NOAA, ORAS5,
 %       JAMSTEC, ISAS, IPRC or IAPv4.
 %       Default product: EN4c14.
-%   timestep (optional) - Temporal interpolation step or averaging convention.
+%   timelim (optional) - Inclusive output time limits as datetime or datenum.
+%       Applied only to returned values; caches retain the complete processed record.
+%       Size: (1, 2) or (2, 1), or empty.
+%       Unit: days for datenum values.
+%       Default limits: [] (full record).
+%   TimeStep (name-value) - Temporal interpolation step or averaging convention.
 %       - Positive numeric scalar or duration for fixed steps
 %       - 'midmonth' for calendar-month means, or 'GRACE' for CSR RL06 degree-60
 %         solution windows. Both conventions average native samples and return
 %         window midpoints.
 %       Unit: days for numeric values.
 %       Default step: [] (native timestamps).
-%   meshsize (optional) - Spatial interpolation spacing.
+%   MeshSize (name-value) - Spatial interpolation spacing.
 %       A two-element [spacing, longitudeCentre] vector also sets LonOrigin
 %       when that option is empty.
 %       With LonOrigin alone, the spacing is 0.5 degrees.
 %       Unit: degrees.
 %       Default spacing: [] (no spatial interpolation unless LonOrigin is set).
-%   timelim (optional) - Inclusive output time limits as datetime or datenum.
-%       Applied only to returned values; caches retain the complete processed record.
-%       Size: (1, 2) or (2, 1), or empty.
-%       Unit: days for datenum values.
-%       Default limits: [] (full record).
 %   LonOrigin (name-value) - Longitude centre of the interpolated grid.
-%       With meshsize alone, the grid is centred on 180 degrees east.
+%       With MeshSize alone, the grid is centred on 180 degrees east.
 %       Unit: degrees east.
-%       Default centre: [] (no spatial interpolation unless meshsize is set).
+%       Default centre: [] (no spatial interpolation unless MeshSize is set).
 %   Interpolation (name-value) - Temporal and spatial interpolation method.
 %       An INTERP1 method, or 'mean' for fixed-step averaging in half-open
 %       windows centred on output dates. For 'midmonth' and 'GRACE', this
@@ -144,16 +144,16 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
-        product, timestep, meshsize, timelim, options)
+        product, timelim, options)
     %% Initialisation
     arguments (Input)
         product StericProduct {mustBeScalarOrEmpty} = 'EN4c14'
-        timestep {mustBeTimeStep} = []
-        meshsize = []
         timelim {mustBeTimeRange} = []
+        options.TimeStep {mustBeTimeStep} = []
+        options.MeshSize = []
         options.LonOrigin {mustBeFinite, mustBeReal} = []
         options.Interpolation (1, 1) string = "linear"
         options.TimeFormat (1, 1) DateFormat = "datetime"
@@ -176,6 +176,8 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         halostericGmsl (:, 1) double
     end
 
+    timestep = options.TimeStep;
+    meshsize = options.MeshSize;
     lonOrigin = options.LonOrigin;
     nativeDepth = product.nativeDepth();
 

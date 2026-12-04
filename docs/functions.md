@@ -86,6 +86,15 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `steric2gmsl` | Returns native global-mean steric sea level series for paired components and depths. | | Prepared native steric MAT file |
 | `steric2slept` | Fits steric fields to regional Slepian functions. | | |
 
+For `ssh2lonlatt` and `steric2lonlatt`, migrate positional sampling arguments as follows. The arguments shown follow `product`.
+
+| Request | Previous arguments | New arguments |
+| --- | --- | --- |
+| Native sampling over a time range | `[], [], timelim` | `timelim` |
+| Time step only | `step` | `TimeStep=step` |
+| Grid spacing only | `[], mesh` | `MeshSize=mesh` |
+| Range and both sampling options | `step, mesh, timelim` | `timelim, TimeStep=step, MeshSize=mesh` |
+
 #### Data Pre-Processing
 
 | Function name | Description | Package dependencies | Data dependencies |
