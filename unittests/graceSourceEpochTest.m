@@ -27,7 +27,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             writelines(["header:"; invalidYaml; "# End of YAML header"; ...
                         "GRCOF2 0 0 1 0 0 0 20020404.0000 20020501.0000 nnnn"], sourceFile);
             testCase.verifyError(@() readReferenceParameters(sourceFile), ...
-                'ULMO:parsegracesourcefile:InvalidHeader');
+                'ULMO:readGraceStokes:InvalidHeader');
         end
 
         function padsJplFullField(testCase)
@@ -37,7 +37,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             records = compose("GRCOF2 2 %d 0.5 0 0.25 0 20020404.0000 20020501.0000 nnnn", (0:2)');
             writelines(["# End of YAML header"; records], sourceFile);
 
-            [gravity, uncertainty] = parsegracesourcefile(sourceFile);
+            [gravity, uncertainty] = readGraceStokes(sourceFile);
             testCase.verifyEqual(gravity(1:3, :), [0 0 1 0; 1 0 0 0; 1 1 0 0]);
             testCase.verifyEqual(uncertainty(1:3, :), [0 0 0 0; 1 0 0 0; 1 1 0 0]);
         end
@@ -49,12 +49,12 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             record = "GRCOF2 0 0 1 0 0.25 0 20020404.1100 20020501.0000 nnnn";
             writelines([header; record], sourceFile);
 
-            [~, ~, midpoint, bounds] = parsegracesourcefile(sourceFile);
+            [~, ~, midpoint, bounds] = readGraceStokes(sourceFile);
             expected = [datetime(2002, 4, 4, 11, 0, 0), datetime(2002, 5, 1)];
             testCase.verifyEqual(bounds, expected);
             testCase.verifyEqual(midpoint, mean(expected));
 
-            [gravity, uncertainty, ~, ~, gm, radius] = parsegracesourcefile(sourceFile);
+            [gravity, uncertainty, ~, ~, gm, radius] = readGraceStokes(sourceFile);
             testCase.verifyEqual(gravity, [0, 0, 1, 0]);
             testCase.verifyEqual(uncertainty, [0, 0, 0.25, 0]);
             testCase.verifyEqual(gm, 3.986004415e14);
@@ -64,5 +64,5 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
 end
 
 function readReferenceParameters(sourceFile)
-    [~, ~, ~, ~, ~, ~] = parsegracesourcefile(sourceFile);
+    [~, ~, ~, ~, ~, ~] = readGraceStokes(sourceFile);
 end

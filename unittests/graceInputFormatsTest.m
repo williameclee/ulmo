@@ -56,7 +56,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify parsing and processing of legacy GRACE source file formats (e.g., GFZ RL05),
             % ensuring Earth parameters (GM, radius), dates, and POT unit scaling are correctly applied.
             f = testCase.fixture('GFZ', 'RL05', 90, 1, 'legacy', 6378136.46);
-            [g, s, d, dr, gm, radius] = parsegracesourcefile(f);
+            [g, s, d, dr, gm, radius] = readGraceStokes(f);
             testCase.verifySize(g, [4186, 4]);
             testCase.verifySize(s, size(g));
             testCase.verifyEqual(gm, 3.986004415e14);
@@ -70,14 +70,14 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify YAML header parsing for RL06 metadata and confirm that invalid/corrupted
             % header keys raise the expected parsing error.
             f = testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
-            [~, ~, ~, ~, gm, radius] = parsegracesourcefile(f);
+            [~, ~, ~, ~, gm, radius] = readGraceStokes(f);
             testCase.verifyEqual(gm, 3.986004415e14);
             testCase.verifyEqual(radius, 6378136.3);
             text = fileread(f);
             % Do not accidentally use the next attribute's value as GM.
             text = strrep(text, 'value: 3.986004415e14', 'missing: 3.986004415e14');
             fid = fopen(f, 'w'); fprintf(fid, '%s', text); fclose(fid);
-            testCase.verifyError(@() sixOutputs(f), 'ULMO:parsegracesourcefile:InvalidHeader');
+            testCase.verifyError(@() sixOutputs(f), 'ULMO:readGraceStokes:InvalidHeader');
         end
 
         function mixedJplDegrees(testCase)
@@ -137,7 +137,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify processing of CSR RL06 mascon (GSU) solutions with and without external Degree 1
             % (TN-13) and C20/C30 (TN-14) corrections applied to spherical harmonic coefficients and errors.
             f = testCase.fixture('CSR mascon', 'RL06', 720, 1, 'yaml', 6378136.3);
-            raw = parsegracesourcefile(f);
+            raw = readGraceStokes(f);
             [p, s] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV', ...
                 'Deg1Correction', false, 'C20Correction', false, 'C30Correction', false);
             raw(1, 3) = 0;
@@ -373,5 +373,5 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 end
 
 function sixOutputs(f)
-    [~, ~, ~, ~, ~, ~] = parsegracesourcefile(f);
+    [~, ~, ~, ~, ~, ~] = readGraceStokes(f);
 end

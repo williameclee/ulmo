@@ -1,16 +1,17 @@
-%% PARSEGRACESOURCEFILE - Read spherical harmonic coefficients from a GRACE source file.
+%% readGraceStokes - Reads Stokes coefficients from a GRACE text file.
 %
 % Syntax
+%   [gravSph, gravStdSph] = readGraceStokes(dataPath)
 %   [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
-%       parsegracesourcefile(dataPath)
+%       readGraceStokes(dataPath)
 %
 % Input arguments
 %   dataPath - Path to a GSM, GAC, or GAD text file with an RL05 SHM or RL06 YAML header.
 %
 % Output arguments
-%   gravSph - Gravity field spherical harmonics.
-%       Layout is in lmcosi order.
-%   gravStdSph - Gravity field stanard deviation spherical harmonics.
+%   gravSph - Stokes coefficients.
+%       Columns are degree, order, cosine coefficient and sine coefficient.
+%   gravStdSph - Standard deviations of the Stokes coefficients in the same layout.
 %   epochCentres - Midpoint of each epoch.
 %   epochRange - Start and end times of the epoch.
 %       Size: (1, 2).
@@ -22,19 +23,20 @@
 % Notes
 %   If the file starts at degree 2, the function inserts C00 = 1 and zeros
 %   for the remaining degree 0 and 1 coefficients and their uncertainties.
+%   Reading coefficients and epochs does not require the header constants.
 %   Requested reference parameters must have finite positive values.
 %
 % See also
-%   GRACE2PLMT (GRACE2PLMT_NEW), AOD1B2PLMT
+%   GRACE2PLMT_NEW, AOD1B2PLMT, GRACEEPOCHS
 %
 % Created by
 %   2025/05/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/01, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 function [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
-        parsegracesourcefile(dataPath)
+        readGraceStokes(dataPath)
 
     arguments (Input)
         dataPath
@@ -51,7 +53,7 @@ function [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
 
     %% Loading data
     if ~exist(dataPath, 'file')
-        error('ULMO:parsegracesourcefile:FileNotFound', ...
+        error('ULMO:readGraceStokes:FileNotFound', ...
             'File %s does not exist', dataPath)
     end
 
@@ -60,7 +62,7 @@ function [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
     dataStart = regexp(dataStr, '(?m)^GRCOF2[ \t]', 'once');
 
     if isempty(dataStart)
-        error('ULMO:parsegracesourcefile:InvalidFormat', ...
+        error('ULMO:readGraceStokes:InvalidFormat', ...
             'No GRCOF2 records found in %s', dataPath);
     end
 
@@ -81,7 +83,7 @@ function [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
 
     %% Quality check
     if size(gravSph, 1) ~= addmup(gravSph(end, 1))
-        error('ULMO:parsegracesourcefile:DataSizeNotMatch', ...
+        error('ULMO:readGraceStokes:DataSizeNotMatch', ...
             'Size of the gravity field (%d) does not match the expectation (%d) for degree %d', ...
             size(gravSph, 1), addmup(gravSph(end, 1)), gravSph(end, 1))
     end
@@ -124,7 +126,7 @@ function [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
         params = sscanf(regexprep(earth{1}, '[dD]', 'E'), '%f');
 
         if numel(params) < 2 || any(~isfinite(params(1:2))) || any(params(1:2) <= 0)
-            error('ULMO:parsegracesourcefile:InvalidHeader', ...
+            error('ULMO:readGraceStokes:InvalidHeader', ...
                 'Invalid EARTH parameters in %s', dataPath);
         end
 
@@ -192,6 +194,6 @@ function param = extractheadervalue(lines, paramName)
         break
     end
 
-    error('ULMO:parsegracesourcefile:InvalidHeader', ...
+    error('ULMO:readGraceStokes:InvalidHeader', ...
         'Missing or invalid %s in GRACE header', paramName);
 end

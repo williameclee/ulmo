@@ -58,7 +58,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
             [epochs, synthetic] = graceepochs(spec);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyEqual(epochs(~synthetic, :), testCase.Windows);
-            testCase.verifyError(@() readreference(spec), 'ULMO:parsegracesourcefile:InvalidHeader');
+            testCase.verifyError(@() readreference(spec), 'ULMO:readGraceStokes:InvalidHeader');
         end
 
         function radiusCheckIsOptionalAndIncludesTheFullRecord(testCase)
