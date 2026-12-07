@@ -36,9 +36,6 @@
 %   c2030std - Standard deviations of the coefficients.
 %   dates - Epoch midpoints.
 %
-% See also
-%   DOWNLOADGRACETN14, DOWNLOADGRACETN11E, READTN14TN11E
-%
 % Data sources
 %   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %   https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt
