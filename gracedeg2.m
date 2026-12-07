@@ -40,13 +40,13 @@
 %   dates - Epoch midpoints.
 %
 % See also
-%   DOWNLOADGRACETN14
+%   DOWNLOADGRACETN14, READTN14TN11E
 %
 % Data sources
 %   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
 function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
@@ -127,20 +127,7 @@ function [c2030data, c2030std, dates] = gracedeg2(Rlevel, options)
             'Remote data for %s are unavailable. Expected local file %s.', Rlevel, inPath);
     end
 
-    data = fileread(inPath);
-    dataBarrier = 'Product:\n';
-    data = strsplit(data, dataBarrier);
-    data = data{2};
-    data = textscan(data, repmat('%f', [1, 10]));
-
-    startDates = datetime(data{1}, ...
-        "ConvertFrom", 'modifiedjuliandate', "Format", 'yyyy/MM/dd hh:mm');
-    endDates = datetime(data{9}, ...
-        "ConvertFrom", 'modifiedjuliandate', "Format", 'yyyy/MM/dd hh:mm');
-    dates = mean([startDates, endDates], 2);
-
-    c2030data = [data{3}, data{6}];
-    c2030std = [data{5}, data{8}] * 1e-10;
+    [c2030data, c2030std, dates] = readTN14TN11e(inPath);
 
     % Create a save file
     if options.SaveData
