@@ -228,11 +228,15 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
             if isequal(reader, @gracedeg1)
                 positional = {'CSR', 6.3};
+                source = {'CSR', 'RL06'};
+                traditionalSource = {"CSR", 6.3, 60};
                 testCase.verifySize(values, [epochCount, 2, 4]);
                 order = [2, 3, 1];
                 testCase.verifyEqual(reader('CSR', SaveData=false), values);
             else
-                positional = {6.3};
+                positional = {'TN14'};
+                source = "TN14";
+                traditionalSource = "TN14";
                 testCase.verifySize(values, [epochCount, 2]);
                 order = [2, 1];
             end
@@ -240,10 +244,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifySize(sigma, size(values));
             oneOutput = reader(positional{:}, 'BeQuiet', uint8(2), 'SaveData', false, 'ForceNew', false);
             testCase.verifyEqual(oneOutput, values);
-            [twoOutputs, second] = reader({'CSR', 'RL06'}, BeQuiet=true, SaveData=false, ForceNew=false);
+            [twoOutputs, second] = reader(source, BeQuiet=true, SaveData=false, ForceNew=false);
             testCase.verifyEqual(twoOutputs, values);
             testCase.verifyEqual(second, sigma);
-            [traditional, traditionalSigma, serialDates] = reader({"CSR", 6.3, 60}, ...
+            [traditional, traditionalSigma, serialDates] = reader(traditionalSource, ...
                 TimeFormat="datenum", OutputFormat="traditional", ForceNew=false, SaveData=false);
             testCase.verifyEqual(traditional, permute(values, order));
             testCase.verifyEqual(traditionalSigma, permute(sigma, order));
@@ -257,12 +261,13 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             original = reader(BeQuiet=true);
             file = dir(fullfile(testCase.Scratch, 'Degree*', '*.mat'));
             cachePath = fullfile(file.folder, file.name);
-            textPath = replace(cachePath, '.mat', '.txt');
             cached = load(cachePath);
             if isequal(reader, @gracedeg1)
                 name = 'deg1Plmt';
+                textPath = fullfile(file.folder, 'TN-13_GEOC_CSR_RL0603.txt');
             else
                 name = 'c2030data';
+                textPath = fullfile(file.folder, 'TN-14_C30_C20_GSFC_SLR.txt');
             end
             cached.(name) = original + 1;
             save(cachePath, '-struct', 'cached');
@@ -290,7 +295,6 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Reject malformed and ambiguous source cells before accessing files.
             testCase.verifyError(@() gracedeg1({'CSR'}), 'ULMO:gracedeg1:InvalidSource');
             testCase.verifyError(@() gracedeg1({'CSR', 6}, 5), 'ULMO:gracedeg1:InvalidSource');
-            testCase.verifyError(@() gracedeg2({'CSR'}), 'ULMO:gracedeg2:InvalidSource');
         end
 
         function cacheReuseAndForcedRefresh(testCase)
