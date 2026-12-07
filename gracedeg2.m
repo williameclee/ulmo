@@ -67,7 +67,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
     beQuiet = logical(options.BeQuiet);
     callChain = [options.CallChain, string(mfilename)];
 
-    [download, inPath, outPath] = getIOfiles(product);
+    [downloadFun, inPath, outPath] = getIOfiles(product);
 
     vars = {'c2030data', 'c2030std', 'dates'};
 
@@ -89,7 +89,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
     %% Processing raw data
     if ~isfile(inPath) || forceNew == 2
-        inPath = download(BeQuiet = beQuiet, CallChain = callChain);
+        inPath = downloadFun(BeQuiet = beQuiet, CallChain = callChain);
     end
 
     [c2030data, c2030std, dates] = readTN14TN11e(inPath);
@@ -112,14 +112,14 @@ end
 
 %% Subfunctions
 % Select the downloader and both local files for the product.
-function [download, inPath, outPath] = getIOfiles(product)
+function [downloadFun, inPath, outPath] = getIOfiles(product)
 
     switch product
         case "TN14"
-            download = @downloadGraceTN14;
+            downloadFun = @downloadGraceTN14;
             textName = "TN-14_C30_C20_GSFC_SLR.txt";
         case "TN11e"
-            download = @downloadGraceTN11e;
+            downloadFun = @downloadGraceTN11e;
             textName = "TN11E.txt";
     end
 
