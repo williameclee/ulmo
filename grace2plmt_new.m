@@ -94,7 +94,7 @@
 %   readGraceStokes, GRACEDEG1, GRACEDEG2, SOLVEDEGREE1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/07, En-Chi Lee (williameclee@arizona.edu)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
     %% Initialisation
@@ -188,7 +188,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     % C20 and C30 correction setup
     if c20corr || c30corr
         [tnC2030, tnC2030Std, tnC2030dates] = ...
-            gracedeg2(Rlevel, "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
+            gracedeg2("TN14", "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
 
         if isMascon
             % GSU is relative to GGM05C, whereas TN-14 supplies full-field

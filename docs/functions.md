@@ -59,7 +59,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `readTN13` | Reads degree-1 Stokes coefficients, standard deviations and epoch midpoints from a local TN13 text file. | | GRACE TN13 | |
 | `readTN14TN11e` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints from a local SLR text file. | | GSFC TN14 or CSR TN11e | |
 | `gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
-| `gracedeg2` | Reads and converts GRACE TN-14 $\Delta C_{2,0}$/$\Delta C_{3,0}$ data to appropriate field and format. | | GRACE | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
+| `gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 (default) or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
