@@ -23,7 +23,6 @@
 %       Default setting: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default setting: false.
-%   CallChain (name-value) - Names of calling functions for progress messages.
 %
 % Output arguments
 %   c2030data - C20 and C30 Stokes coefficients, in that order.
