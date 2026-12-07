@@ -164,6 +164,34 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(p(1, 7, 3), 9.571647583412e-7 +3e-10);
         end
 
+        function tn14MatchesEachZonalCoefficient(testCase)
+            % January has competing rows, February only C20, and March only boundary rows.
+            for month = 1:3
+                testCase.fixture('CSR', 'RL06', 60, month, 'yaml', 6378136.3);
+            end
+            folder = fullfile(testCase.Scratch, 'Degree2');
+            mkdir(folder);
+            midpoints = datetime(2020, [1; 1; 1; 2; 3; 4], [8; 16; 20; 3; 1; 1]);
+            mjd = convertTo(midpoints, 'modifiedjuliandate');
+            c20 = -[1; 2; 3; 4; 5; 6] * 1e-4;
+            c30 = [1; NaN; 3; NaN; 5; 6] * 1e-7;
+            records = compose("%.0f 0 %.16e 0 %.2f %.16e 0 %.2f %.0f 0", ...
+                mjd - 1, c20, (1:6)' / 100, c30, (11:16)' / 100, mjd + 1);
+            writelines(["Product:"; records], fullfile(folder, 'TN-14_C30_C20_GSFC_SLR.txt'));
+
+            args = {'CSR', 'RL06', 60, 'GRAV', 'Deg1Correction', false};
+            [original, originalStd] = testCase.process(args{:}, 'C20Correction', false, 'C30Correction', false);
+            [actual, actualStd] = testCase.process(args{:});
+            expected = original(:, [4, 7], 3);
+            expectedStd = originalStd(:, [4, 7], 3);
+            expected(1:2, 1) = c20([2, 4]) + 0.108262982131e-2 / sqrt(5);
+            expected(1, 2) = c30(3);
+            expectedStd(1:2, 1) = [2; 4] * 1e-12;
+            expectedStd(1, 2) = 13e-12;
+            testCase.verifyEqual(actual(:, [4, 7], 3), expected, 'AbsTol', 1e-19);
+            testCase.verifyEqual(actualStd(:, [4, 7], 3), expectedStd, 'RelTol', 2 * eps);
+        end
+
         function tn13RecordsByEpochAndOrder(testCase)
             % Associate interleaved records with their midpoint and spherical harmonic order.
             path = fullfile(testCase.Scratch, 'TN13.txt');
