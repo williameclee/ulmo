@@ -86,7 +86,7 @@
 %
 % Notes
 %   Each enabled SLR coefficient uses the closest available midpoint strictly
-%   inside the GRACE epoch. Its standard deviation comes from the same row.
+%   inside the GRACE epoch.
 %   An unmatched coefficient retains its input value and standard deviation.
 %
 % Data sources
