@@ -56,6 +56,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `downloadGraceTN13` | Downloads RL06 degree-1 geocentre motion for CSR, GFZ or JPL. | | PO.DAAC | |
 | `downloadGraceTN14` | Downloads GSFC TN14 C20 and C30. | | PO.DAAC | |
 | `downloadGraceTN11e` | Downloads CSR TN11e C20 and C30. | | [UT/CSR](https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt) | Returns the path to `Degree2/TN11E.txt`. |
+| `readTN13` | Reads degree-1 Stokes coefficients, standard deviations and epoch midpoints from a local TN13 text file. | | GRACE TN13 | |
 | `gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `gracedeg2` | Reads and converts GRACE TN-14 $\Delta C_{2,0}$/$\Delta C_{3,0}$ data to appropriate field and format. | | GRACE | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |

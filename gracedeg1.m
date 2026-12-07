@@ -44,7 +44,7 @@
 %   dates - Epoch midpoints.
 %
 % See also
-%   DOWNLOADGRACETN13, GRACE2PLMT_NEW, SOLVEDEG1
+%   DOWNLOADGRACETN13, READTN13, GRACE2PLMT_NEW, SOLVEDEG1
 %
 % Data sources
 %   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
@@ -56,7 +56,7 @@
 %       More recent versions of the JPL may be available after the time of this documentation.
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/18, Chris Harig (charig@arizona.edu)
 
 function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
@@ -144,32 +144,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
             Rlevel, inPath);
     end
 
-    data = fileread(inPath);
-    dataBarrier = 'end of header ===============================================================================';
-    data = strsplit(data, dataBarrier);
-    data = data{2};
-    data = textscan(data, '%s%d%d%f%f%f%f%s%s%d');
-
-    %% Recasting data
-    % Load the date
-    deg1data = [double(data{2}), double(data{3}), data{4}, data{5}, data{6}, data{7}];
-    inputStartDates = datetime(data{8}, ...
-        "InputFormat", 'yyyyMMdd.hhmm', "Format", 'yyyy/MM/dd hh:mm');
-    inputEndDates = datetime(data{9}, ...
-        "InputFormat", 'yyyyMMdd.hhmm', "Format", 'yyyy/MM/dd hh:mm');
-    inputMeanDates = mean([inputStartDates, inputEndDates], 2);
-    [dates, ~, inputDateId] = unique(inputMeanDates, 'sorted');
-
-    % Recast the data to lmcosi format
-    deg1Plmt = zeros([length(dates), 2, 4]);
-    deg1StdPlmt = zeros([length(dates), 2, 4]);
-
-    for iData = 1:size(deg1data, 1)
-        deg1Plmt(inputDateId(iData), 1 + deg1data(iData, 2), :) = ...
-            deg1data(iData, [1, 2, 3, 4]);
-        deg1StdPlmt(inputDateId(iData), 1 + deg1data(iData, 2), :) = ...
-            deg1data(iData, [1, 2, 5, 6]);
-    end
+    [deg1Plmt, deg1StdPlmt, dates] = readTN13(inPath);
 
     % Create a save file
     if options.SaveData
