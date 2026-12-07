@@ -85,7 +85,9 @@
 %       Size: (N, 1).
 %
 % Notes
-%   See docs/grace-input-formats.md for source layouts and corrections.
+%   Each enabled SLR coefficient uses the closest available midpoint strictly
+%   inside the GRACE epoch. Its standard deviation comes from the same row.
+%   An unmatched coefficient retains its input value and standard deviation.
 %
 % Data sources
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
@@ -262,8 +264,8 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         if c20corr
             [gracePlm, graceStdPlm, isSuccess] = ...
-                replaceC20(gracePlm, graceStdPlm, date, dateRange, ...
-                tnC2030, tnC2030Std, tnC2030dates, logFid);
+                replaceSlrCoefficient(gracePlm, graceStdPlm, 4, date, dateRange, ...
+                tnC2030(:, 1), tnC2030Std(:, 1), tnC2030dates, logFid);
 
             if ~isSuccess
                 c20corrFailedDates = [c20corrFailedDates; date]; %#ok<AGROW>
@@ -274,8 +276,8 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
         % Now replace C3,0 if possible
         if c30corr
             [gracePlm, graceStdPlm, isSuccess] = ...
-                replaceC30(gracePlm, graceStdPlm, date, dateRange, ...
-                tnC2030, tnC2030Std, tnC2030dates, logFid);
+                replaceSlrCoefficient(gracePlm, graceStdPlm, 7, date, dateRange, ...
+                tnC2030(:, 2), tnC2030Std(:, 2), tnC2030dates, logFid);
 
             if ~isSuccess
                 c30corrFailedDates = [c30corrFailedDates; date]; %#ok<AGROW>
@@ -310,7 +312,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         if ~isempty(c30corrFailedDates)
             warning('ULMO:grace2plmt:NoTNReplacementAvailable', ...
-                'No C30 replacement for the following dates (likely because C30 replacement is only available for GFO):\n%s', ...
+                'No C30 replacement for the following dates:\n%s', ...
                 strjoin(string(c30corrFailedDates), ', '));
         end
 
@@ -692,57 +694,21 @@ function [gracePlm, graceStdPlm, successFlag] = ...
     graceStdPlm(2:3, 3:4) = squeeze(tnDeg1Std(iTn, :, 3:4));
 end
 
-% Do C20 correction
+% Replace one zonal coefficient and its standard deviation from the same SLR row.
 function [gracePlm, graceStdPlm, successFlag] = ...
-        replaceC20(gracePlm, graceStdPlm, date, dateRange, tnC2030, tnC2030Std, tnC2030dates, fid)
-    successFlag = true;
+        replaceSlrCoefficient(gracePlm, graceStdPlm, graceRow, date, dateRange, ...
+        values, sigma, slrMidpoints, fid)
+    row = matchSlrEpoch(dateRange, date, slrMidpoints, ~isnan(values));
+    successFlag = ~isempty(row);
+    degree = gracePlm(graceRow, 1);
 
-    iTn = tnC2030dates > dateRange(1) & tnC2030dates < dateRange(2) & ...
-        ~isnan(tnC2030(:, 1));
-
-    if ~any(iTn)
-        fprintf(fid, '  C20: (not replaced)   %+10.6e\n', ...
-            gracePlm(4, 3));
-        successFlag = false;
+    if ~successFlag
+        fprintf(fid, '  C%d0: (not replaced)   %+10.6e\n', degree, gracePlm(graceRow, 3));
         return
     end
 
-    if sum(iTn) > 1
-        % We have more than one month. Use the closest value
-        [~, iTn] = min(abs(date - tnC2030dates));
-    end
-
-    fprintf(fid, '  C20: %s %+13.6e -> %+13.6e\n', ...
-        date, gracePlm(4, 3), tnC2030(iTn, 1));
-
-    % Replacement
-    gracePlm(4, 3) = tnC2030(iTn, 1);
-    graceStdPlm(4, 3) = tnC2030Std(iTn, 1);
-end
-
-% Do C20 correction
-function [gracePlm, graceStdPlm, successFlag] = ...
-        replaceC30(gracePlm, graceStdPlm, date, dateRange, tnC2030, tnC2030Std, tnC2030dates, fid)
-    successFlag = true;
-    iTn = tnC2030dates > dateRange(1) & tnC2030dates < dateRange(2) & ...
-        ~isnan(tnC2030(:, 2));
-
-    if ~any(iTn)
-        fprintf(fid, '  C30: (not replaced)   %+10.6e\n', ...
-            gracePlm(7, 3));
-        successFlag = false;
-        return
-    end
-
-    if sum(iTn) > 1
-        % We have more than one month. Use the closest value
-        [~, iTn] = min(abs(date - tnC2030dates));
-    end
-
-    fprintf(fid, '  C30: %s %+13.6e -> %+13.6e\n', ...
-        date, gracePlm(7, 3), tnC2030(iTn, 2));
-
-    % Replacement
-    gracePlm(7, 3) = tnC2030(iTn, 2);
-    graceStdPlm(7, 3) = tnC2030Std(iTn, 2);
+    fprintf(fid, '  C%d0: %s %+13.6e -> %+13.6e\n', ...
+        degree, date, gracePlm(graceRow, 3), values(row));
+    gracePlm(graceRow, 3) = values(row);
+    graceStdPlm(graceRow, 3) = sigma(row);
 end
