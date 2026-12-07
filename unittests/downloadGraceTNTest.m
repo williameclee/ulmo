@@ -128,7 +128,11 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             testCase.verifyNotEqual(refreshed, first);
             writelines("fail", 'interrupt');
             writelines("partial data", 'response.txt');
-            testCase.verifyEqual(reader(ForceNew = true, BeQuiet = true), refreshed);
+            if isequal(reader, @gracedeg1)
+                testCase.verifyEqual(reader(ForceNew = true, BeQuiet = true), refreshed);
+            else
+                testCase.verifyError(@() reader(ForceNew = true, BeQuiet = true), 'test:Interrupted');
+            end
             delete(path);
             testCase.verifyEqual(reader(ForceNew = false, BeQuiet = true), refreshed);
             testCase.verifyNumElements(readlines('requests.txt', EmptyLineRule = 'skip'), 3);
@@ -202,6 +206,14 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             testCase.verifyEqual(gracedeg2(product, ForceNew=true), [1e-10, 3e-10]);
             testCase.verifyEqual(gracedeg2(product, ForceNew=false), [1e-10, 3e-10]);
             testCase.verifyEqual(readlines('requests.txt', EmptyLineRule='skip'), repmat(urls(selected), 2, 1));
+            % An interrupted refresh propagates the download error even with both local files present.
+            savedText = fileread(textPaths(selected));
+            savedCache = load(matPaths(selected));
+            writelines("partial data", 'response.txt');
+            writelines("fail", 'interrupt');
+            testCase.verifyError(@() gracedeg2(product, ForceNew=true), 'test:Interrupted');
+            testCase.verifyEqual(fileread(textPaths(selected)), savedText);
+            testCase.verifyEqual(load(matPaths(selected)), savedCache);
             testCase.verifyEqual(fileread(textPaths(~selected)), otherText);
             testCase.verifyEqual(load(matPaths(~selected)), otherCache);
         end

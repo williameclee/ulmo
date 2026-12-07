@@ -17,7 +17,7 @@
 %       Default output format: 'timefirst'.
 %   ForceNew (name-value) - Whether to force refetching and processing data.
 %       false reuses a complete cache, 0.5 checks file timestamps and true
-%       downloads and reprocesses the selected product.
+%       downloads and reprocesses the selected product. A failed download raises an error.
 %       Default refresh mode: 0.5.
 %   SaveData (name-value) - Whether to save the processed coefficients and dates.
 %       Default setting: true.
@@ -90,14 +90,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
     %% Processing raw data
     if ~isfile(inPath) || forceNew == 2
-        try
-            inPath = download(BeQuiet = beQuiet, CallChain = callChain);
-        catch exception
-            % A failed refresh can still use this product's previous local file.
-            if ~isfile(inPath)
-                rethrow(exception)
-            end
-        end
+        inPath = download(BeQuiet = beQuiet, CallChain = callChain);
     end
 
     [c2030data, c2030std, dates] = readTN14TN11e(inPath);
