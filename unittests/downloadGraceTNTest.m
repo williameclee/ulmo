@@ -7,6 +7,7 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         reader = {@gracedeg1, @gracedeg2}
+        product = {"TN14", "TN11e"}
         legacyRelease = {"RL04", "RL05"}
     end
 
@@ -149,16 +150,58 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfile('requests.txt'));
         end
 
-        function legacyDegree2UsesLocalFile(testCase)
-            % Missing legacy data must never trigger an RL06 download.
-            run = @() gracedeg2({'CSR', 'RL05'}, ForceNew=true, SaveData=false, BeQuiet=true);
-            testCase.verifyError(run, 'GRACEDEG2:RemoteDataNotAvailable');
-            folder = fullfile(testCase.Root, 'Degree2');
-            mkdir(folder);
-            writelines(["Product:"; "58849 0 1e-10 0 1 3e-10 0 1 58880 0"], ...
-                fullfile(folder, 'deg1_RL05_NH.txt'));
-            testCase.verifyNotEmpty(run());
+        function invalidDegree2ProductsFailBeforeIO(testCase)
+            % Only a scalar technical-note name identifies a degree-2 product.
+            for input = {"RL06", "unknown"}
+                testCase.verifyError(@() gracedeg2(input{1}), 'MATLAB:validators:mustBeMember');
+            end
+            for input = {6.3, {'CSR', 'RL05'}, {'TN14'}, ["TN14", "TN11e"]}
+                testCase.verifyError(@() gracedeg2(input{1}), 'MATLAB:validators:mustBeTextScalar');
+            end
+            testCase.verifyFalse(isfolder(testCase.Root));
             testCase.verifyFalse(isfile('requests.txt'));
+        end
+
+        function degree2ProductFiles(testCase, product)
+            % Seed the other product's cache, then download and refresh the requested product.
+            products = ["TN14", "TN11e"];
+            stems = ["TN-14_C30_C20_GSFC_SLR", "TN11E"];
+            urls = ["https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt", ...
+                    "https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt"];
+            rows = ["52368 0 -4.84e-4 0 0.16 NaN 0 NaN 52395 0", ...
+                    "52275 0 -4.83e-4 0 0.33 9.57e-7 0 0.50 52306 0"];
+            selected = products == product;
+            folder = getGraceFolderPath('Degree2', EnsureExists=true);
+            textPaths = fullfile(folder, stems + ".txt");
+            matPaths = fullfile(folder, stems + ".mat");
+
+            c2030data = [12, 34];
+            c2030std = [5, 6];
+            dates = datetime(2001, 1, 1);
+            save(matPaths(~selected), 'c2030data', 'c2030std', 'dates');
+            otherCache = load(matPaths(~selected));
+            [values, sigma, epochs] = gracedeg2(products(~selected), ForceNew=false);
+            testCase.verifyEqual(values, c2030data);
+            testCase.verifyEqual(sigma, c2030std);
+            testCase.verifyEqual(epochs, dates);
+            writelines(["Product:"; rows(~selected)], textPaths(~selected));
+            otherText = fileread(textPaths(~selected));
+
+            writelines(["Product:"; rows(selected)], 'response.txt');
+            [values, sigma, epochs] = gracedeg2(product, ForceNew=false);
+            [expected, expectedSigma, expectedDates] = readTN14TN11e(textPaths(selected));
+            testCase.verifyEqual(values, expected);
+            testCase.verifyEqual(sigma, expectedSigma);
+            testCase.verifyEqual(epochs, expectedDates);
+            stored = load(matPaths(selected));
+            testCase.verifyEqual(stored, struct('c2030data', values, 'c2030std', sigma, 'dates', epochs));
+
+            writelines(["Product:"; "58849 0 1e-10 0 1 3e-10 0 1 58880 0"], 'response.txt');
+            testCase.verifyEqual(gracedeg2(product, ForceNew=true), [1e-10, 3e-10]);
+            testCase.verifyEqual(gracedeg2(product, ForceNew=false), [1e-10, 3e-10]);
+            testCase.verifyEqual(readlines('requests.txt', EmptyLineRule='skip'), repmat(urls(selected), 2, 1));
+            testCase.verifyEqual(fileread(textPaths(~selected)), otherText);
+            testCase.verifyEqual(load(matPaths(~selected)), otherCache);
         end
 
     end
