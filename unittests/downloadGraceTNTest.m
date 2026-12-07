@@ -7,6 +7,7 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         reader = {@gracedeg1, @gracedeg2}
+        legacyRelease = {"RL04", "RL05"}
     end
 
     methods (TestMethodSetup)
@@ -132,23 +133,30 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             testCase.verifyNumElements(readlines('requests.txt', EmptyLineRule = 'skip'), 3);
         end
 
-        function legacyReleaseUsesLocalFiles(testCase, reader)
-            % Missing legacy data must never trigger an RL06 download.
-            identifier = [upper(func2str(reader)), ':RemoteDataNotAvailable'];
-            run = @() reader({'CSR', 'RL05'}, ForceNew = true, SaveData = false, BeQuiet = true);
-            testCase.verifyError(run, identifier);
-
-            if isequal(reader, @gracedeg1)
-                folder = fullfile(testCase.Root, 'Degree1');
-                lines = ["end of header ==============================================================================="
-                         "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"];
-            else
-                folder = fullfile(testCase.Root, 'Degree2');
-                lines = ["Product:"; "58849 0 1e-10 0 1 3e-10 0 1 58880 0"];
-            end
-
+        function legacyDegree1UsesLocalFile(testCase, legacyRelease)
+            % Both legacy releases use their local text file, including on forced refresh.
+            run = @() gracedeg1({'CSR', legacyRelease}, ForceNew=true, SaveData=false, BeQuiet=true);
+            testCase.verifyError(run, 'GRACEDEG1:RemoteDataNotAvailable');
+            folder = fullfile(testCase.Root, 'Degree1');
             mkdir(folder);
-            writelines(lines, fullfile(folder, 'deg1_RL05_NH.txt'));
+            writelines(["end of header ==============================================================================="
+                        "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], ...
+                fullfile(folder, "deg1_" + legacyRelease + "_NH.txt"));
+            [values, sigma, dates] = run();
+            testCase.verifyEqual(squeeze(values), [1, 0, 1e-10, 0; 0, 0, 0, 0]);
+            testCase.verifyEqual(squeeze(sigma), [1, 0, 1e-12, 0; 0, 0, 0, 0]);
+            testCase.verifyEqual(dates, datetime(2020, 1, 16, 12, 0, 0));
+            testCase.verifyFalse(isfile('requests.txt'));
+        end
+
+        function legacyDegree2UsesLocalFile(testCase)
+            % Missing legacy data must never trigger an RL06 download.
+            run = @() gracedeg2({'CSR', 'RL05'}, ForceNew=true, SaveData=false, BeQuiet=true);
+            testCase.verifyError(run, 'GRACEDEG2:RemoteDataNotAvailable');
+            folder = fullfile(testCase.Root, 'Degree2');
+            mkdir(folder);
+            writelines(["Product:"; "58849 0 1e-10 0 1 3e-10 0 1 58880 0"], ...
+                fullfile(folder, 'deg1_RL05_NH.txt'));
             testCase.verifyNotEmpty(run());
             testCase.verifyFalse(isfile('requests.txt'));
         end

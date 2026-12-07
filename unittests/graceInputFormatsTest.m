@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -162,6 +162,58 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(p(1, 4, 3), ...
                 -4.841694573200e-4 +2e-10 +0.108262982131e-2 / sqrt(5), 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 7, 3), 9.571647583412e-7 +3e-10);
+        end
+
+        function tn13RecordsByEpochAndOrder(testCase)
+            % Associate interleaved records with their midpoint and spherical harmonic order.
+            path = fullfile(testCase.Scratch, 'TN13.txt');
+            writelines(["TN13 test data"
+                        "end of header ==============================================================================="
+                        "GRCOF2 1 1 4e-10 -5e-10 4e-12 5e-12 20200201.0030 20200301.0130 0"
+                        "GRCOF2 1 1 -2e-10 3e-10 2e-12 3e-12 20200101.0000 20200201.0000 0"
+                        "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], path);
+            [values, sigma, dates] = readTN13(path);
+
+            expected = zeros(2, 2, 4);
+            expected(1, 1, :) = [1, 0, 1e-10, 0];
+            expected(1, 2, :) = [1, 1, -2e-10, 3e-10];
+            expected(2, 2, :) = [1, 1, 4e-10, -5e-10];
+            expectedSigma = zeros(2, 2, 4);
+            expectedSigma(1, 1, :) = [1, 0, 1e-12, 0];
+            expectedSigma(1, 2, :) = [1, 1, 2e-12, 3e-12];
+            expectedSigma(2, 2, :) = [1, 1, 4e-12, 5e-12];
+            testCase.verifyEqual(values, expected);
+            testCase.verifyEqual(sigma, expectedSigma);
+            testCase.verifyEqual(dates, [datetime(2020, 1, 16, 12, 0, 0); datetime(2020, 2, 15, 13, 0, 0)]);
+        end
+
+        function degree1SourceForms(testCase)
+            % Distinct records identify the selected centre in all three outputs.
+            folder = fullfile(testCase.Scratch, 'Degree1');
+            mkdir(folder);
+            centres = ["CSR", "GFZ", "JPL"];
+            for iCentre = 1:numel(centres)
+                record = compose("GRCOF2 1 0 %d 0 %d 0 2020010%d.0000 2020010%d.0000 0", ...
+                    -iCentre, 10 + iCentre, iCentre, iCentre + 2);
+                writelines(["end of header ==============================================================================="; record], ...
+                    fullfile(folder, "TN-13_GEOC_" + centres(iCentre) + "_RL0603.txt"));
+            end
+
+            % Each row contains the positional inputs and the expected centre index.
+            cases = {{},                  1
+                     {"JPL"},             3
+                     {'GFZ', 'RL06'},     2
+                     {"JPL", 6.3},        3
+                     {{'CSR', 'RL06'}},   1
+                     {{"GFZ", 6.3, 60}},  2};
+            for iCase = 1:size(cases, 1)
+                args = cases{iCase, 1};
+                iCentre = cases{iCase, 2};
+                [values, sigma, dates] = gracedeg1(args{:}, SaveData=false, BeQuiet=true);
+                testCase.verifyEqual(squeeze(values), [1, 0, -iCentre, 0; 0, 0, 0, 0]);
+                testCase.verifyEqual(squeeze(sigma), [1, 0, 10 + iCentre, 0; 0, 0, 0, 0]);
+                testCase.verifyEqual(dates, datetime(2020, 1, iCentre + 1));
+            end
         end
 
         function correctionOutputs(testCase, reader, epochCount, useCache)
