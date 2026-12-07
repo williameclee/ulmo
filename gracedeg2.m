@@ -8,7 +8,6 @@
 % Input arguments
 %   product (optional) - Satellite laser ranging series, "TN14" or "TN11e".
 %       Default product: "TN14".
-%       For former RL06 release or source-cell calls, pass "TN14".
 %   TimeFormat (name-value) - Format of the epoch midpoints.
 %       Supported formats: 'datetime' and 'datenum'.
 %       Default time format: 'datetime'.
