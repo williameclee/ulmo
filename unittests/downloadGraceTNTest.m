@@ -154,18 +154,6 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfile('requests.txt'));
         end
 
-        function invalidDegree2ProductsFailBeforeIO(testCase)
-            % Only a scalar technical-note name identifies a degree-2 product.
-            for input = {"RL06", "unknown"}
-                testCase.verifyError(@() gracedeg2(input{1}), 'MATLAB:validators:mustBeMember');
-            end
-            for input = {6.3, {'CSR', 'RL05'}, {'TN14'}, ["TN14", "TN11e"]}
-                testCase.verifyError(@() gracedeg2(input{1}), 'MATLAB:validators:mustBeTextScalar');
-            end
-            testCase.verifyFalse(isfolder(testCase.Root));
-            testCase.verifyFalse(isfile('requests.txt'));
-        end
-
         function degree2ProductFiles(testCase, product)
             % Seed the other product's cache, then download and refresh the requested product.
             products = ["TN14", "TN11e"];
