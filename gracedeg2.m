@@ -50,7 +50,7 @@
 function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
     arguments (Input)
-        product {mustBeTextScalar, mustBeMember(product, ["TN14", "TN11e"])} = "TN14"
+        product (1, 1) string {mustBeMember(product, ["TN14", "TN11e"])} = "TN14"
         options.TimeFormat (1, 1) string = "datetime"
         options.OutputFormat (1, 1) string = "timefirst"
         options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
