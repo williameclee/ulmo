@@ -125,15 +125,15 @@ function [download, inPath, outPath] = getIOfiles(product)
     switch product
         case "TN14"
             download = @downloadGraceTN14;
-            stem = "TN-14_C30_C20_GSFC_SLR";
+            textName = "TN-14_C30_C20_GSFC_SLR.txt";
         case "TN11e"
             download = @downloadGraceTN11e;
-            stem = "TN11E";
+            textName = "TN11E.txt";
     end
 
     dataFolder = getGraceFolderPath('Degree2');
-    inPath = fullfile(dataFolder, stem + ".txt");
-    outPath = fullfile(dataFolder, stem + ".mat");
+    inPath = fullfile(dataFolder, textName);
+    outPath = fullfile(dataFolder, product + ".mat");
 end
 
 % Format outputs

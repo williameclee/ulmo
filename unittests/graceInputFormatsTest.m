@@ -261,12 +261,13 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             original = reader(BeQuiet=true);
             file = dir(fullfile(testCase.Scratch, 'Degree*', '*.mat'));
             cachePath = fullfile(file.folder, file.name);
-            textPath = replace(cachePath, '.mat', '.txt');
             cached = load(cachePath);
             if isequal(reader, @gracedeg1)
                 name = 'deg1Plmt';
+                textPath = fullfile(file.folder, 'TN-13_GEOC_CSR_RL0603.txt');
             else
                 name = 'c2030data';
+                textPath = fullfile(file.folder, 'TN-14_C30_C20_GSFC_SLR.txt');
             end
             cached.(name) = original + 1;
             save(cachePath, '-struct', 'cached');

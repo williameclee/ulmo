@@ -165,15 +165,15 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
         function degree2ProductFiles(testCase, product)
             % Seed the other product's cache, then download and refresh the requested product.
             products = ["TN14", "TN11e"];
-            stems = ["TN-14_C30_C20_GSFC_SLR", "TN11E"];
+            textNames = ["TN-14_C30_C20_GSFC_SLR.txt", "TN11E.txt"];
             urls = ["https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt", ...
                     "https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt"];
             rows = ["52368 0 -4.84e-4 0 0.16 NaN 0 NaN 52395 0", ...
                     "52275 0 -4.83e-4 0 0.33 9.57e-7 0 0.50 52306 0"];
             selected = products == product;
             folder = getGraceFolderPath('Degree2', EnsureExists=true);
-            textPaths = fullfile(folder, stems + ".txt");
-            matPaths = fullfile(folder, stems + ".mat");
+            textPaths = fullfile(folder, textNames);
+            matPaths = fullfile(folder, ["TN14.mat", "TN11e.mat"]);
 
             c2030data = [12, 34];
             c2030std = [5, 6];
@@ -193,6 +193,8 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             testCase.verifyEqual(values, expected);
             testCase.verifyEqual(sigma, expectedSigma);
             testCase.verifyEqual(epochs, expectedDates);
+            files = dir(fullfile(folder, '*.mat'));
+            testCase.verifyEqual(sort(string({files.name})), sort(["TN14.mat", "TN11e.mat"]));
             stored = load(matPaths(selected));
             testCase.verifyEqual(stored, struct('c2030data', values, 'c2030std', sigma, 'dates', epochs));
 
