@@ -17,7 +17,7 @@
 %       Default output format: 'timefirst'.
 %   ForceNew (name-value) - Whether to force refetching and processing data.
 %       false reuses a complete cache, 0.5 checks file timestamps and true
-%       downloads and reprocesses the selected product. A failed download raises an error.
+%       downloads and reprocesses the selected product.
 %       Default refresh mode: 0.5.
 %   SaveData (name-value) - Whether to save the processed coefficients and dates.
 %       Default setting: true.
