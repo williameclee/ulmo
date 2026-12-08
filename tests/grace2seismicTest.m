@@ -55,7 +55,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ULMO_SEISMIC_FIXTURE.sigma = ULMO_SEISMIC_FIXTURE.plmt;
             ULMO_SEISMIC_FIXTURE.sigma(:, :, 3:4) = 0.01;
             testCase.addTeardown(@() clearfixture());
-            copyfile(fullfile(testCase.Root, 'unittests', 'fixtures', 'seismic', ...
+            copyfile(fullfile(testCase.Root, 'tests', 'fixtures', 'seismic', ...
                 'grace2plmt_new.m.txt'), fullfile(testCase.Scratch, 'grace2plmt_new.m'));
             clear grace2plmt_new
             testCase.addTeardown(@() clearloader());
@@ -162,7 +162,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ULMO_SEISMIC_FIXTURE.storage(:, :, 3:4) = 0.25 * ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4);
             ULMO_SEISMIC_FIXTURE.storage(:, 1:3, 3:4) = NaN;
             ULMO_SEISMIC_FIXTURE.gldasCalls = 0;
-            copyfile(fullfile(testCase.Root, 'unittests', 'fixtures', 'seismic', ...
+            copyfile(fullfile(testCase.Root, 'tests', 'fixtures', 'seismic', ...
                 'seismicgldas.m.txt'), fullfile(testCase.Scratch, 'seismicgldas.m'));
             clear seismicgldas
             testCase.addTeardown(@() cleargldas());
