@@ -6,21 +6,16 @@
 %
 % Syntax
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new()
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldata, Unit)
+%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, Unit)
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(__, ...
 %       "RecomputeDegree1", {"IncludeC21S21", true})
 %
 % Input arguments
-%   Pcenter (optional) - GRACE data centre.
-%       Options: 'CSR', 'GFZ', 'JPL' or 'CSR mascon'.
-%       Default centre: 'CSR'.
-%   Rlevel (optional) - Release name or number.
-%       RL05 and RL06 are supported; RL04 loading is not implemented.
-%       Default release level: 'RL06'.
-%   Ldata (optional) - Product bandwidth.
-%       RL05 uses CSR=60 and GFZ/JPL=90; JPL months may stop at 60.
-%       CSR mascon uses 720. These product limits override Ldata.
-%       Default bandwidth: 60.
+%   product (optional) - GRACE source as {centre, release, source degree}.
+%       Centres: CSR, GFZ, JPL or CSR mascon.
+%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
+%       RL05 uses degree 60 for CSR and 90 for GFZ/JPL. CSR mascon uses 720.
+%       Default product: {'CSR', 'RL06', 60}.
 %   Unit (optional) - Output coefficient unit.
 %       'SD': surface mass density in kg/m^2, equivalent to mm of fresh
 %       water. 'GRAV' and 'POT' follow the CONVERTGRAVITY conventions.
@@ -68,6 +63,8 @@
 %   BeQuiet (name-value) - Whether to report progress.
 %       false: full reporting; 0.5: reduced reporting; true: silent.
 %       Default reporting level: 0.5.
+%   CallChain (name-value) - Calling functions to include in progress messages.
+%       Default chain: the current function.
 %
 % Output arguments
 %   gracePlmt - GRACE spherical harmonic coefficients.
@@ -97,17 +94,15 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
-function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldata, unit, options)
+function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, options)
     arguments (Input)
-        Pcenter (1,1) string = "CSR"
-        Rlevel {mustBeRelease} = 'RL06'
-        Ldata (1,1) double {mustBePositive} = 60
-        unit (1,1) string = "SD"
-        options.TimeRange {mustBeEpochPair}
+        product {mustBeGraceProduct} = {'CSR', 'RL06', 60}
+        unit (1,1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])} = "SD"
+        options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.Deg1Correction (1,1) logical
         options.C20Correction (1,1) logical
         options.C30Correction (1,1) logical
-        options.RecomputeDegree1 {mustBeRecomputation} = false
+        options.RecomputeDegree1 {mustBeGraceRecomputation} = false
         options.OutputFormat (1,1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.TimeFormat (1,1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
         options.Loutput (1,1) double {mustBePositive}
@@ -118,80 +113,20 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
         options.CallChain cell {mustBeNonempty}
     end
 
-    Ldata = round(Ldata);
-    unit = validatestring(unit, {'GRAV', 'POT', 'SD'});
-    timelim = [];
-    if isfield(options, 'TimeRange')
-        timelim = options.TimeRange;
-    end
+    product = resolveGraceProduct(product);
+    [Pcenter, Rlevel, Ldata] = product{:};
+    corrections = gracecorrections(Rlevel, options);
+    timelim = graceTimeRange(options);
     redoDeg1 = options.RecomputeDegree1;
-    outputFmt = options.OutputFormat;
-    timeFmt = options.TimeFormat;
     Loutput = [];
     if isfield(options, 'Loutput')
         Loutput = options.Loutput;
     end
-    loveNumSrc = char(options.LoveNumSource);
     forceNew = uint8(options.ForceNew * 2);
-    saveData = options.SaveData;
     beQuiet = uint8(options.BeQuiet * 2);
     callChain = {mfilename};
     if isfield(options, 'CallChain')
         callChain = [options.CallChain, callChain];
-    end
-
-    if isnumeric(Rlevel)
-        Rlevel = sprintf('RL%02d', floor(Rlevel));
-    end
-
-    Pcenter = validatestring(Pcenter, {'CSR', 'CSR mascon', 'GFZ', 'JPL'});
-    Rlevel = validatestring(Rlevel, {'RL04', 'RL05', 'RL06'});
-
-    % Product bandwidth controls the rectangular output and cache identity.
-    if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'CSR mascon solution only has L=720, overriding input Ldata value of %d.', Ldata);
-        Ldata = 720;
-    elseif strcmp(Pcenter, 'CSR') && strcmp(Rlevel, 'RL05') && Ldata ~= 60
-        warning('ULMO:grace2plmt:InvalidLdata', ...
-            'CSR RL05 input is degree 60; overriding Ldata=%d. Use Loutput to resize output.', Ldata);
-        Ldata = 60;
-    elseif (strcmpi(Pcenter, 'JPL') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'JPL RL05 contains degree 60/90 files; using Ldata=90 instead of %d. Use Loutput to truncate.', Ldata);
-        Ldata = 90;
-    elseif (strcmpi(Pcenter, 'GFZ') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'GFZ RL05 solution only has L=90, overriding input Ldata value of %d.', Ldata);
-        Ldata = 90;
-    end
-
-    if strcmp(Rlevel, 'RL06')
-        deg1corr = ~isfield(options, 'Deg1Correction') || options.Deg1Correction;
-        c20corr = ~isfield(options, 'C20Correction') || options.C20Correction;
-        c30corr = ~isfield(options, 'C30Correction') || options.C30Correction;
-    else
-        % RL05 replacement series are not implemented. Omitted flags
-        % default to false; reject explicit true instead of ignoring intent.
-        correctionNames = {'Deg1Correction', 'C20Correction', 'C30Correction'};
-
-        for k = 1:numel(correctionNames)
-            name = correctionNames{k};
-
-            if isfield(options, name) && options.(name)
-                error('ULMO:grace2plmt:UnsupportedCorrection', ...
-                    '%s is not supported for %s. Omit it or set it to false.', name, Rlevel);
-            end
-
-        end
-
-        deg1corr = false;
-        c20corr = false;
-        c30corr = false;
-    end
-
-    if ~isempty(timelim) && isnumeric(timelim)
-        timelim = datetime(timelim, "ConvertFrom", 'datenum');
     end
 
     if isequal(redoDeg1, true) || ischar(redoDeg1)
@@ -204,7 +139,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
 
     % Find the coefficient files
     [inputFolder, outputPath, logPath] = getIOpaths( ...
-        Pcenter, Rlevel, Ldata, unit, loveNumSrc, deg1corr, c20corr, c30corr);
+        Pcenter, Rlevel, Ldata, unit, options.LoveNumSource, corrections.Deg1Correction, corrections.C20Correction, corrections.C30Correction);
 
     % If this file already exists, load it.  Otherwise, or if we force it, make
     % a new one (e.g. you added extra months to the database).
@@ -224,14 +159,14 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
         % Correct the dimensionless field, then convert it for this cache.
         [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
             grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
-            deg1corr, c20corr, c30corr, beQuiet, logPath);
+            corrections.Deg1Correction, corrections.C20Correction, corrections.C30Correction, beQuiet, logPath);
         % Convert to requested output field/unit
         conversionArgs = {'GRAV', unit, 'EquatorRadius', equatorRadius, ...
-            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', loveNumSrc};
+            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', options.LoveNumSource};
         gracePlmt = convertgravity(gracePlmt, conversionArgs{:});
         graceStdPlmt = convertgravity(graceStdPlmt, conversionArgs{:});
 
-        if saveData
+        if options.SaveData
             save(outputPath, ...
                 vars{:}, 'gravityParam', 'equatorRadius');
 
@@ -248,8 +183,8 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
     % Recalculate degree 1 coefficients
     if iscell(redoDeg1)
         [myDeg1, myDeg1Std, myDeg1Dates, ~, coeffLocs] = ...
-            solvedegree1(Pcenter, Rlevel, Ldata, redoDeg1{:}, "Unit", unit, ...
-            "BeQuiet", beQuiet, "CallChain", callChain);
+            solvedegree1(product, redoDeg1{:}, "Unit", unit, ...
+            "BeQuiet", options.BeQuiet, "CallChain", callChain);
 
         [matched, dateIndex] = ismember(dates, myDeg1Dates);
         assert(all(matched), 'ULMO:MissingLowDegreeDates', ...
@@ -266,7 +201,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
 
     % Format output
     [gracePlmt, graceStdPlmt, dates] = ...
-        formatoutput(gracePlmt, graceStdPlmt, dates, timelim, outputFmt, timeFmt, Loutput);
+        formatoutput(gracePlmt, graceStdPlmt, dates, timelim, options.OutputFormat, options.TimeFormat, Loutput);
 end
 
 %% Subfunctions
@@ -648,22 +583,4 @@ function [gracePlm, graceStdPlm, successFlag] = replaceC2030(...
         degree, date, gracePlm(graceRow, 3), values(row));
     gracePlm(graceRow, 3) = values(row);
     graceStdPlm(graceRow, 3) = sigma(row);
-end
-
-function mustBeRelease(value)
-    if ~((ischar(value) && isrow(value)) || isStringScalar(value) || (isnumeric(value) && isscalar(value)))
-        error('ULMO:grace2plmt_new:InvalidInput', 'Specify a release name or number.');
-    end
-end
-
-function mustBeEpochPair(value)
-    if ~((isdatetime(value) || isnumeric(value)) && numel(value) == 2)
-        error('ULMO:grace2plmt_new:InvalidInput', 'Specify two epoch bounds.');
-    end
-end
-
-function mustBeRecomputation(value)
-    if isempty(value) || ~((islogical(value) && isscalar(value)) || iscell(value) || ischar(value))
-        error('ULMO:grace2plmt_new:InvalidInput', 'Specify a logical flag, a GIA model or solver arguments.');
-    end
 end
