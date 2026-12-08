@@ -4,15 +4,14 @@
 %   txt = callchaintext([fun1, fun2, ...])
 %
 % Input arguments
-%   fun - Function name as a character vector or string scalar
+%   funs - Ordered caller function names.
+%       Consecutive duplicates appear only once.
 %
 % Output arguments
-%   txt - Call stack as a character vector with clickable links to the
-%       functions
+%   txt - String with a clickable link for each caller.
 %
 % Last modified
-%   2026/02/14, williameclee@arizona.edu (@williameclee)
-%      - Removed consecutive identical functions from the input list
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 function callChainTxt = callchaintext(funs)
 
@@ -24,33 +23,21 @@ function callChainTxt = callchaintext(funs)
         callChainTxt char {mustBeTextScalar}
     end
 
-    if iscell(funs)
+    funs = reshape(string(funs), 1, []);
 
-        if any(cellfun(@(x) ~(ischar(x) || isstring(x)), funs))
-            error('All elements of must be a string');
-        end
-
-    else
-        funs = {funs};
-    end
-
-    funs = cellfun(@char, funs, "UniformOutput", false);
-    funs = funs(:)'; % Ensure funs is a row cell vector
-
-    % Handle empty input: return an empty string scalar for an empty call chain.
-    if all(cellfun(@isempty, funs))
+    if all(funs == "")
         callChainTxt = '';
         return
     end
 
-    % Remove consecutive identical elements
-    if length(funs) > 1
-        funs = funs([true, ~strcmp(funs(1:end - 1), funs(2:end))]);
+    funs = funs([true, funs(2:end) ~= funs(1:end - 1)]);
+    links = strings(size(funs));
+
+    for iCaller = 1:numel(funs)
+        links(iCaller) = sprintf('<a href="matlab: open(''%s'')">%s</a>', ...
+            which(funs(iCaller)), funs(iCaller));
     end
 
-    callChainTxt = cellfun(@(x) ...
-        sprintf('<a href="matlab: open(''%s'')">%s</a>', which(x), x), funs, ...
-        "UniformOutput", false);
-    callChainTxt = char(strjoin(callChainTxt, '>'));
+    callChainTxt = char(join(links, ">"));
 
 end

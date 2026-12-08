@@ -8,7 +8,7 @@
 # Temporary files
 gausslegendrecof.mat
 examples/giacomparison_example.mat
-unittests/unittests.m
+tests/unittests.m
 *_processor.m
 
 # Personal files

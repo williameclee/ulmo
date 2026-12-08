@@ -77,10 +77,10 @@
 %       Dimension: [nmonths x 1]
 %
 % See also
-%   GRACEDEG1, GRACEDEG2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
+%   readGraceStokes, GRACEDEG1, GRACEDEG2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 %   2014/02/27, Chris Harig (charig@princeton.edu)
 %   2011/05/17, F J Simons (fjsimons@alum.mit.edu)
 
@@ -167,7 +167,7 @@ function [aod1bPlmt, aod1bStdPlmt, dates, equatorRadius, gravityParam] = ...
 
         % load gravity coefficients
         inputPath = fullfile(inputFolder, inputFiles{iDate});
-        [gracePlm, graceStdPlm, date] = parsegracesourcefile(inputPath);
+        [gracePlm, graceStdPlm, date] = readGraceStokes(inputPath);
         aod1bPlmt(iDate, :, :) = gracePlm;
         aod1bStdPlmt(iDate, :, :) = graceStdPlm;
         dates(iDate) = date;
@@ -175,7 +175,7 @@ function [aod1bPlmt, aod1bStdPlmt, dates, equatorRadius, gravityParam] = ...
 
     %% Converting unit
     [~, ~, ~, ~, gravityParam, equatorRadius] = ...
-        parsegracesourcefile(inputPath);
+        readGraceStokes(inputPath);
 
     if strcmp(unit, 'POT')
         return

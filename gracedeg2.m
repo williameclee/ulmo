@@ -1,231 +1,131 @@
-%% GRACEDEG2 - Reads and formats the C20 and C30 spherical harmonic corrections from GRACE TN-14.
+%% GRACEDEG2 - Reads and formats the C20 and C30 spherical harmonic corrections from GSFC TN14 or CSR TN11e.
 %
 % Syntax
-%   [c2030data, c2030std, dates] = gracedeg2(Rlevel)
-%   [c2030data, c2030std, dates] = gracedeg2(__, 'Name', Value)
+%   [c2030data, c2030std, dates] = GRACEDEG2()
+%   [c2030data, c2030std, dates] = GRACEDEG2(product)
+%   [c2030data, c2030std, dates] = GRACEDEG2(__, Name=Value)
 %
 % Input arguments
-%   Rlevel - Release level of the solution
-%       Either 'RL04','RL05', or 'RL06' (or numbers).
-%       The default release level is 'RL06'.
-%       Currently, only RL06 is guaranteed to work.
-%       When the first argument is a cell array, it is interpreted as
-%       {Pcenter, Rlevel}, and Pcenter is ignored.
-%       Data type: char | [numeric]
-%   TimeFormat - Format of the output time
-%       - 'datetime': Matlab DATETIME object
-%       - 'datenum': Matlab double in DATENUM format
-%       The default option is 'datetime'.
-%       Data type: char
-%   OutputFormat - Format of the output coefficients
-%       - 'timefirst': Coefficients are ordered as [time, lmcosi]
-%       - 'traditional': Coefficients are ordered as [lmcosi, time]
-%       The default option is 'timefirst' (to be consistent with
-%       GRACE2PLMT).
-%       Data type: char
-%	ForceNew - Logical flag to force reprocess of the data
-%		- true: Reprocess the data
-%		- false: Only reprocess if previous output is not found
-%		The default option is 'soft-true', only reprocessing the data if
-%       the output file is older than the input files. This option is not
-%       explicitly exposed; to enforce this option, set it to 0.5.
-%		Data types: logical | ([numeric])
-%	SaveData - Logical flag to save the data
-%		- true: Save the data to disk.
-%		- false: Do not save the data to disk.
-%		The default option is true.
-%		Data types: logical | ([numeric])
-%	BeQuiet - Logical flag to print messages
-%		- true: Suppress all messages.
-%		- false: Print all messages (usually for debugging).
-%		The default option is false.
-%		Data types: logical | ([numeric])
+%   product (optional) - Satellite laser ranging series, "TN14" or "TN11e".
+%       Default product: "TN14".
+%   TimeFormat (name-value) - Format of the epoch midpoints.
+%       Supported formats: 'datetime' and 'datenum'.
+%       Default time format: 'datetime'.
+%   OutputFormat (name-value) - Axis order of the coefficient arrays.
+%       Supported formats: 'timefirst' and 'traditional'.
+%       Default output format: 'timefirst'.
+%   ForceNew (name-value) - Whether to force refetching and processing data.
+%       false reuses a complete cache, 0.5 checks file timestamps and true
+%       downloads and reprocesses the selected product.
+%       Default refresh mode: 0.5.
+%   SaveData (name-value) - Whether to save the processed coefficients and dates.
+%       Default setting: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default setting: false.
 %
-% Outputs and saved variables
-%   c2030data - C20 and C30 coefficients from SLR
-%       Data type: DOUBLE
-%       Dimension: [nmonths x 2] | [2 x nmonths]
-%           (depending on the OutputFormat input)
-%   c2030std - Standard deviation of the SLR coefficients
-%       The data type and dimension are the same as for c2030data.
-%   dates - Time stamps of the coefficients
-%       The time stamps are the midpoints of the time intervals in the
-%       techinical note.
-%       Datatype: DATATIME | DOUBLE
-%           (depending on the TimeFormat input)
-%       Dimension: [nmonths x 1]
+% Output arguments
+%   c2030data - C20 and C30 Stokes coefficients, in that order.
+%       Size: (nEpochs, 2) for 'timefirst' or (2, nEpochs) for 'traditional'.
+%   c2030std - Coefficient standard deviations.
+%   dates - Epoch midpoint.
+%       Size: (nEpochs, 1).
+%
+% Output file content
+%   c2030data - C20 and C30 coefficients in (epoch, coefficient) order.
+%   c2030std - Standard deviations of the coefficients.
+%   dates - Epoch midpoints.
 %
 % Data sources
-%   For release level 6, the GRACE/GRACE-FO Technical Note 14 is available at
-%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
+%   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
+%   https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt
 %
-% Last modified by
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+% Last modified
+%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
-function varargout = gracedeg2(varargin)
-    %% Initialisation
-    % Parse inputs
-    [Rlevel, timeFmt, outputFmt, forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin{:});
+function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
-    [inputPath, outputPath] = getIOfiles(Rlevel);
+    arguments (Input)
+        product (1, 1) string {mustBeMember(product, ["TN14", "TN11e"])} = "TN14"
+        options.TimeFormat (1, 1) string = "datetime"
+        options.OutputFormat (1, 1) string = "timefirst"
+        options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) logical = false
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
+    end
+
+    arguments (Output)
+        c2030data (:, :) {mustBeA(c2030data, 'double')}
+        c2030std (:, :) {mustBeA(c2030std, 'double')}
+        dates (:, 1) {mustBeA(dates, {'datetime', 'double'})}
+    end
+
+    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
+    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
+    forceNew = uint8(double(options.ForceNew) * 2);
+    beQuiet = logical(options.BeQuiet);
+    callChain = [options.CallChain, string(mfilename)];
+
+    [downloadFun, inPath, outPath] = getIOfiles(product);
 
     vars = {'c2030data', 'c2030std', 'dates'};
 
-    if exist(outputPath, 'file') && ...
+    if exist(outPath, 'file') && ...
             (forceNew == 0 || ...
-            forceNew == 1 && isolder(inputPath, outputPath, false)) && ...
-            all(ismember(vars, who('-file', outputPath)))
-        data = load(outputPath, 'c2030data', 'c2030std', 'dates');
+            forceNew == 1 && isfile(inPath) && isolder(inPath, outPath, false)) && ...
+            all(ismember(vars, who('-file', outPath)))
+        data = load(outPath, 'c2030data', 'c2030std', 'dates');
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'C20/C30 data'));
+                callchaintext(callChain), filehref(outPath, 'C20/C30 data'));
         end
 
-        [data.c2030data, data.c2030std, data.dates] = ...
-            formatoutput(data.c2030data, data.c2030std, data.dates, timeFmt, outputFmt);
-        varargout = {data.c2030data, data.c2030std, data.dates};
+        [c2030data, c2030std, dates] = ...
+            formatoutput(data.c2030data, data.c2030std, data.dates, timeFormat, outputFormat);
         return
     end
 
     %% Processing raw data
-    if ~exist(inputPath, 'file') || forceNew == 2
-        downloadRemoteData(inputPath, beQuiet, callChain);
+    if ~isfile(inPath) || forceNew == 2
+        inPath = downloadFun(BeQuiet = beQuiet, CallChain = callChain);
     end
 
-    data = fileread(inputPath);
-    dataBarrier = 'Product:\n';
-    data = strsplit(data, dataBarrier);
-    data = data{2};
-    data = textscan(data, repmat('%f', [1, 10]));
-
-    startDates = datetime(data{1}, ...
-        "ConvertFrom", 'modifiedjuliandate', "Format", 'yyyy/MM/dd hh:mm');
-    endDates = datetime(data{9}, ...
-        "ConvertFrom", 'modifiedjuliandate', "Format", 'yyyy/MM/dd hh:mm');
-    dates = mean([startDates, endDates], 2);
-
-    c2030data = [data{3}, data{6}];
-    c2030std = [data{5}, data{8}] * 1e-10;
+    [c2030data, c2030std, dates] = readTN14TN11e(inPath);
 
     % Create a save file
-    if saveData
-        save(outputPath, vars{:}, '-v7.3')
+    if options.SaveData
+        save(outPath, vars{:}, '-v7.3')
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'processed C20/C30 data'));
+                callchaintext(callChain), filehref(outPath, 'processed C20/C30 data'));
         end
 
     end
 
     % Collect output
     [c2030data, c2030std, dates] = ...
-        formatoutput(c2030data, c2030std, dates, timeFmt, outputFmt);
-    varargout = {c2030data, c2030std, dates};
+        formatoutput(c2030data, c2030std, dates, timeFormat, outputFormat);
 end
 
 %% Subfunctions
-% Parse inputs
-function varargout = parseinputs(varargin)
-    ip = inputParser;
-    addOptional(ip, 'Rlevel', 'RL06', ...
-        @(x) (isscalar(x) && isnumeric(x) && x >= 4 && x < 7) || ...
-        ischar(validatestring(x, {'RL04', 'RL05', 'RL06'})));
-    addParameter(ip, 'TimeFormat', 'datetime', ...
-        @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
-    addParameter(ip, 'OutputFormat', 'timefirst', ...
-        @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
-    addParameter(ip, 'ForceNew', 0.5, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', true, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', false, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
+% Select the downloader and both local files for the product.
+function [downloadFun, inPath, outPath] = getIOfiles(product)
 
-    if ~isempty(varargin) && iscell(varargin{1})
-        varargin = [varargin{1}{2}, varargin(2:end)];
+    switch product
+        case "TN14"
+            downloadFun = @downloadGraceTN14;
+            textName = "TN-14_C30_C20_GSFC_SLR.txt";
+        case "TN11e"
+            downloadFun = @downloadGraceTN11e;
+            textName = "TN11E.txt";
     end
 
-    parse(ip, varargin{:});
-    Rlevel = ip.Results.Rlevel;
-    timeFmt = ip.Results.TimeFormat;
-    outputFmt = ip.Results.OutputFormat;
-    forceNew = uint8(double(ip.Results.ForceNew) * 2);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = logical(ip.Results.BeQuiet);
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if isnumeric(Rlevel)
-        Rlevel = sprintf('RL%02d', floor(Rlevel));
-    end
-
-    varargout = {Rlevel, timeFmt, outputFmt, forceNew, saveData, beQuiet, callChain};
-end
-
-% Get the input and output file names
-function [inputPath, outputPath] = getIOfiles(Rlevel)
-
-    if ~isempty(getenv('GRACEDATA'))
-        dataFolder = fullfile(getenv('GRACEDATA'), 'Degree2');
-    else
-        dataFolder = fullfile(getenv('IFILES'), 'GRACE', 'Degree2');
-    end
-
-    % The name of the original data files
-    switch Rlevel
-        case 'RL06'
-            inputPath = fullfile(dataFolder, ...
-            'TN-14_C30_C20_GSFC_SLR.txt');
-        case 'RL05'
-            inputPath = fullfile(dataFolder, 'deg1_RL05_NH.txt');
-        case 'RL04'
-            inputPath = fullfile(dataFolder, 'deg1_RL04_NH.txt');
-    end
-
-    outputPath = replace(inputPath, '.txt', '.mat');
-
-end
-
-% Fetch remote data
-function downloadRemoteData(inputPath, beQuiet, callChain)
-    remoteInputPath = 'https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt';
-
-    [~, inputFolder] = fileparts(inputPath);
-
-    if ~exist(inputFolder, 'dir')
-        mkdir(inputFolder)
-    end
-
-    try
-
-        if ~beQuiet
-            t = tic;
-            templine = 'this may take a while...';
-            fprintf('[ULMO>%s] Downloading TN-13, %s\n', ...
-                callchaintext(callChain), templine);
-        end
-
-        websave(inputPath, remoteInputPath);
-
-        if ~beQuiet
-            fprintf(repmat('\b', 1, length(templine) + 1));
-            fprintf('took %.1f seconds.\nMore recent releases may be available.\n', toc(t));
-        end
-
-    catch
-
-        if ~exist(inputPath, 'file')
-            error(sprintf('%s:InputDataNotFound', upper(mfilename)), ...
-                'Input file not found at %s\nAttempted to download from %s but failed', ...
-                inputPath, remoteInputPath)
-        end
-
-    end
-
+    dataFolder = getGraceFolderPath('Degree2');
+    inPath = fullfile(dataFolder, textName);
+    outPath = fullfile(dataFolder, product + ".mat");
 end
 
 % Format outputs
