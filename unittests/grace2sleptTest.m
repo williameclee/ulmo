@@ -1,26 +1,53 @@
-product = {'CSR', 'RL06', 60};
+%% GRACE2SLEPTTEST - Checks regional projections of a selected Stokes field.
+classdef grace2sleptTest < matlab.unittest.TestCase
 
-domainNames = {'indian', 'npacific'};
-incs = [60, 90];
-bufs = [0, 1];
-L = 18;
-
-for iDom = 1:length(domainNames)
-    domainName = domainNames{iDom};
-
-    for iInc = 1:length(incs)
-        inc = incs(iInc);
-
-        for iBuf = 1:length(bufs)
-            buf = bufs(iBuf);
-            domain = GeoDomain(domainName, "Buffer", buf, "Inclination", inc);
-            S0 = grace2slept(product, domain.Lonlat, 0, L, ...
-                [], [], [], [], 'SD', 1);
-            S = grace2slept_new(product, domain, L, "Unit", 'SD', "ForceNew", true, "SaveData", false);
-
-            assert(isequal(S0, S))
-        end
-
+    properties (TestParameter)
+        domainName = {'indian', 'npacific'}
+        buffer = {0, 1}
     end
 
+    methods (Test)
+        function projectsSelectedField(testCase, domainName, buffer)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            import matlab.unittest.fixtures.EnvironmentVariableFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            for name = ["GRACE", "GRACEDATA", "IFILES", "ORIGINALGRACEDATA"]
+                testCase.applyFixture(EnvironmentVariableFixture(name, folder));
+            end
+
+            % Only C20 and C21 contribute to these two orthonormal modes.
+            domain = GeoDomain(domainName, 'Buffer', buffer);
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, ronm] = addmon(2);
+            G = zeros(9, 2);
+            G(ronm == 4, :) = [3, 4] / 5;
+            G(ronm == 5, :) = [4, -3] / 5;
+            V = [0.9; 0.8]; N = 2; EL = []; EM = [];
+            mkdir(fullfile(folder, 'GLMALPHA'));
+            save(fullfile(folder, 'GLMALPHA', sprintf('glmalpha-%s-2-2.mat', domain.Id)), ...
+                'G', 'V', 'N', 'EL', 'EM');
+
+            inputFolder = fullfile(folder, 'RL06', 'CSR');
+            mkdir(inputFolder);
+            testCase.assertTrue(java.io.File(inputFolder).setLastModified(946684800000));
+            [~, ~, ~, lmcosi] = addmon(60);
+            gracePlmt = repmat(permute(lmcosi, [3, 1, 2]), 2, 1, 1);
+            graceStdPlmt = gracePlmt;
+            gracePlmt(:, [4, 5], 3) = [1, 2; 3, 4];
+            graceStdPlmt(:, [4, 5], 3) = [2, 1; 4, 3];
+            dates = datetime(2020, [1; 2], 15);
+            source = fullfile(folder, 'CSR_RL06_alldata_60_GRAV.mat');
+            save(source, 'gracePlmt', 'graceStdPlmt', 'dates');
+            args = {{'CSR', 6, 60}, domain, 2, 0, 0, 0, 'Truncation', 2, 'Unit', 'GRAV', ...
+                'BeQuiet', true};
+            [values, sigma, midpoints] = grace2slept_new(args{:});
+            testCase.verifyEqual(values, [11, -2; 25, 0] / 5, 'AbsTol', 1e-14);
+            testCase.verifyEqual(sigma, sqrt([52, 73; 288, 337]) / 5, 'AbsTol', 1e-14);
+            testCase.verifyEqual(midpoints, dates);
+
+            delete(source);
+            [cached, cachedStd] = grace2slept_new(args{:});
+            testCase.verifyEqual(cached, values);
+            testCase.verifyEqual(cachedStd, sigma);
+        end
+    end
 end

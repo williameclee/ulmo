@@ -72,6 +72,58 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function rejectsOtherProductForms(testCase)
+            % Product validation must precede reads and writes to the GRACE cache.
+            product = {'CSR', 'RL06', 3};
+            domain = GeoDomain('alloceans');
+            dates = datetime(2003, [1 2], 15);
+            testCase.verifyError(@() grace2plmt_new(product), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() solvedegree1(product), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() grace2slept_new(product{:}), 'ULMO:grace2slept_new:InvalidInput');
+            testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
+            testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.mat')));
+        end
+
+        function trendAcceptsProductCell(testCase)
+            % A cache hit exercises positional and named product inputs.
+            domain = GeoDomain('alloceans');
+            dates = datetime(2003, [1 2], 15);
+            product = {'GFZ', 'RL06', 60};
+            folder = fullfile(testCase.Folder, 'GRACE2TREND');
+            mkdir(folder);
+            G2T = struct('Domain', domain, 'L', 3, 'TimeRange', dates, ...
+                'Product', {product}, 'Corrections', {{false, true, true, true}}, ...
+                'Date', dates, 'Total', [1 2], 'TotalError', 0, 'TotalFit', [], ...
+                'FitParams', [], 'FitParamErrors', []);
+            save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
+            opts = {'GIACorrection', false, 'Normalisation', false, 'SaveData', false};
+            [~, positional] = grace2trend(domain, 3, dates, 1, product, opts{:});
+            [~, named] = grace2trend(domain, 3, dates, 1, DataProduct=product, ...
+                GIACorrection=false, Normalisation=false, SaveData=false);
+            testCase.verifyEqual(positional, G2T.Total);
+            testCase.verifyEqual(named, G2T.Total);
+        end
+
+        function forwardsRecomputationPreset(testCase)
+            % The preset supplies the selected product once and uses Lsle=180.
+            global JOINT_LOW_DEGREE_FIXTURE
+            testCase.seedGraceCache('SD');
+            domain = GeoDomain('alloceans', 'Buffer', 0.5);
+            dates = JOINT_LOW_DEGREE_FIXTURE.dates;
+            coeffStds = JOINT_LOW_DEGREE_FIXTURE.coeffStds(:, 1:3);
+            presets = {true, 'Caron'};
+            models = ["ICE6GD", "Caron"];
+            for iModel = 1:2
+                coeffs = iModel * JOINT_LOW_DEGREE_FIXTURE.coeffs(:, 1:3);
+                name = sprintf('CSRRL063_%s-Ld3_Ls180-%s-SD.mat', models(iModel), domain.Id);
+                save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
+                field = grace2plmt_new('CSR', 'RL06', 3, RecomputeDegree1=presets{iModel}, ...
+                    ForceNew=false, SaveData=false, BeQuiet=true);
+                testCase.verifyEqual(field(:, 2, 3), coeffs(:, 1));
+                testCase.verifyEqual(field(:, 3, 3:4), reshape(coeffs(:, 2:3), [], 1, 2));
+            end
+        end
+
         function realSolverPreservesDates(testCase, dateCase)
             % Exercise date matching without replacing either reader or solver.
             global JOINT_LOW_DEGREE_FIXTURE
@@ -95,7 +147,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.seedJointCache(coeffs, coeffStds, dates);
             opts = solverOptions(true, true);
             [actual, actualStd, actualDates, field, locs] = ...
-                solvedegree1({'CSR', 'RL06', 3}, opts{:});
+                solvedegree1('CSR', 'RL06', 3, opts{:});
             testCase.verifyEqual(actual, coeffs);
             testCase.verifyEqual(actualStd, coeffStds);
             testCase.verifyEqual(actualDates, dates);
@@ -185,7 +237,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.installFixtures('jointlowdegreesolver');
             testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
             opts = solverOptions(includeC20, includeC30);
-            [baseline, baselineStd, dates] = solvedegree1({'CSR', 'RL06', 3}, ...
+            [baseline, baselineStd, dates] = solvedegree1('CSR', 'RL06', 3, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
             gia = zeros(size(JOINT_LOW_DEGREE_FIXTURE.p));
             gia(:, :, 3:4) = reshape(1:60, 3, 10, 2) / 20;
@@ -194,7 +246,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % degrees 0/1 must be ignored, while estimated higher degrees return.
             JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) = ...
                 JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) + gia(:, 4:end, 3:4);
-            [actual, actualStd, actualDates] = solvedegree1({'CSR', 'RL06', 3}, ...
+            [actual, actualStd, actualDates] = solvedegree1('CSR', 'RL06', 3, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
             locs = expectedLocations(includeC20, includeC30);
             expected = baseline;
@@ -241,7 +293,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             end
 
             [actual, actualStd, actualDates, actualPlmt, actualLocs] = ...
-                solvedegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
+                solvedegree1('CSR', 'RL06', 3, opts{:}, 'Unit', unit);
             factors = densityFactors(degrees, unit);
             expected = coeffs(keep, :) .* factors;
             expectedStd = coeffStds(keep, :) .* abs(factors);
@@ -258,7 +310,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(actualLocs, locs);
             testCase.verifyEqual(actualPlmt, expectedPlmt, 'RelTol', 1e-13);
             [fourC, fourS, fourDates, fourPlmt] = ...
-                solvedegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
+                solvedegree1('CSR', 'RL06', 3, opts{:}, 'Unit', unit);
             testCase.verifyEqual(fourC, actual);
             testCase.verifyEqual(fourS, actualStd);
             testCase.verifyEqual(fourDates, actualDates);
