@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/09, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -174,11 +174,11 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
         function tn14MatchesEachZonalCoefficient(testCase)
             % January has competing rows, February only C20, and March only boundary rows.
             for month = 1:3
-                testCase.fixture('CSR', 'RL06', 60, month, 'yaml', 6378136.3);
+                testCase.fixture('CSR', 'RL06', 60, month, 'yaml', 6378136.3, 2017);
             end
             folder = fullfile(testCase.Scratch, 'Degree2');
             mkdir(folder);
-            midpoints = datetime(2020, [1; 1; 1; 2; 3; 4], [8; 16; 20; 3; 1; 1]);
+            midpoints = datetime(2017, [1; 1; 1; 2; 3; 4], [8; 16; 20; 3; 1; 1]);
             mjd = convertTo(midpoints, 'modifiedjuliandate');
             c20 = -[1; 2; 3; 4; 5; 6] * 1e-4;
             c30 = [1; NaN; 3; NaN; 5; 6] * 1e-7;
@@ -197,6 +197,30 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             expectedStd(1, 2) = 13e-12;
             testCase.verifyEqual(actual(:, [4, 7], 3), expected, 'AbsTol', 1e-19);
             testCase.verifyEqual(actualStd(:, [4, 7], 3), expectedStd, 'RelTol', 2 * eps);
+        end
+
+        function tn11eReplacesC30OnlyForGraceFO(testCase)
+            % March 2005 and June 2018 have both SLR coefficients. July 2018 lacks C30.
+            starts = datetime([2005; 2018; 2018], [3; 6; 7], 1);
+            for iDate = 1:numel(starts)
+                testCase.fixture('CSR', 'RL06', 4, month(starts(iDate)), 'yaml', 6378136.3, year(starts(iDate)));
+            end
+            folder = fullfile(testCase.Scratch, 'Degree2');
+            mkdir(folder);
+            c20 = [-4.81; -4.82; -4.83] * 1e-4;
+            c30 = [8.1e-7; 8.2e-7; NaN];
+            records = compose("%.0f 0 %.16e 0 %.2f %.16e 0 %.2f %.0f 0", ...
+                convertTo(starts, 'modifiedjuliandate'), c20, [0.11; 0.12; 0.13], ...
+                c30, [0.21; 0.22; NaN], convertTo(starts + calmonths(1), 'modifiedjuliandate'));
+            writelines(["Product:"; records], fullfile(folder, 'TN11E.txt'));
+
+            args = {'CSR', 'RL06', 60, 'GRAV', 'Deg1Correction', false};
+            [raw, rawStd] = testCase.process(args{:}, 'C2030Correction', 'none');
+            [actual, actualStd] = testCase.process(args{:}, 'C2030Correction', 'TN11e');
+            testCase.verifyEqual(actual(:, 4, 3), c20 + 0.108262982131e-2 / sqrt(5), 'AbsTol', 1e-19);
+            testCase.verifyEqual(actualStd(:, 4, 3), [11; 12; 13] * 1e-12, 'RelTol', 2 * eps);
+            testCase.verifyEqual(actual(:, 7, 3), [raw(1, 7, 3); c30(2); raw(3, 7, 3)]);
+            testCase.verifyEqual(actualStd(:, 7, 3), [rawStd(1, 7, 3); 22e-12; rawStd(3, 7, 3)], 'RelTol', 2 * eps);
         end
 
         function tn14OutputUnits(testCase, outputRequest)
@@ -476,7 +500,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
         end
 
-        function f = fixture(testCase, center, release, L, month, format, radius)
+        function f = fixture(testCase, center, release, L, month, format, radius, epochYear)
+            if nargin < 8
+                epochYear = 2020;
+            end
             folder = fullfile(testCase.Scratch, release, center);
             if ~isfolder(folder), mkdir(folder); end
 
@@ -495,8 +522,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 prefix = 'GSM'; suffix = 'UTCSR_BA01_0600.txt';
             end
 
-            f = fullfile(folder, sprintf('%s-2_2020%03d-2020%03d_TEST_%s', ...
-                prefix, month * 30, month * 30 + 29, suffix));
+            startDate = datetime(epochYear, month, 1, 'Format', 'yyyyMMdd');
+            endDate = startDate + calmonths(1);
+            f = fullfile(folder, sprintf('%s-2_%d%03d-%d%03d_TEST_%s', prefix, ...
+                year(startDate), day(startDate, 'dayofyear'), year(endDate - days(1)), day(endDate - days(1), 'dayofyear'), suffix));
             fid = fopen(f, 'w'); cleanup = onCleanup(@() fclose(fid));
 
             if strcmp(format, 'legacy')
@@ -510,8 +539,6 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             [order, degree] = addmon(L);
             first = 1;
             if strcmp(center, 'JPL'), first = 4; end
-            startDate = datetime(2020, month, 1, 'Format', 'yyyyMMdd');
-            endDate = startDate + calmonths(1);
             records = [degree(first:end), order(first:end), ...
                            1e-10 * (degree(first:end) + 1), 1e-11 * order(first:end), ...
                            repmat([1e-12 2e-12], numel(order) - first + 1, 1)]';
