@@ -1,11 +1,11 @@
-%% GRACE2SLEPT - Takes GRACE data created by GRACE2PLMT and projects onto a Slepian basis.
+%% GRACE2SLEPT_NEW - Takes GRACE data created by GRACE2PLMT and projects onto a Slepian basis.
 %
 % Syntax
-%   [slept, stdSlept, dates] = GRACE2SLEPT(product, domain, L)
+%   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(product, domain, L)
 %   [slept, stdSlept, dates] = ...
-%       GRACE2SLEPT(product, r, buf, L, phi, theta, omega, Truncation)
-%   [slept, stdSlept, dates] = GRACE2SLEPT(__, 'Name', Value)
-%   [__, domain, G, eigfun, V, N] = GRACE2SLEPT(__)
+%       GRACE2SLEPT_NEW(product, domain, L, phi, theta, omega, Truncation)
+%   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(__, 'Name', Value)
+%   [__, domain, G, eigfun, V, N] = GRACE2SLEPT_NEW(__)
 %
 % Input arguments
 %   product - The name of the data product
@@ -15,15 +15,14 @@
 %       - the dataproduct bandwidth.
 %       The default product is {'CSR', 'RL06', 60}.
 %       Data type: cell array
-%   r - Radius of the concentration region in degrees
+%   domain - Concentration region or polar cap radius in degrees
 %       - A string of the domain of interest. It must be a function that
 %           returns the coordinates of the domain.
 %       - A cell array of the domain of interest (string) and the buffer
 %           value (scalar): {domain, buf}.
 %       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
 %       - A GeoDomain object.
-%   buf - Distance in degrees that the region outline will be enlarged
-%              by BUFFERM [default: 0]
+%       A domain cell can specify the buffer distance in degrees.
 %   L - Bandwidth of the window
 %       - A scalar value for the highpass bandwidth of the window.
 %       - A 2-element vector for the bandpass bandwidth of the window.
@@ -107,14 +106,81 @@
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
 
-function varargout = grace2slept_new(varargin)
-    %% Initialisation
-    % Parse inputs
-    [product, domain, L, phi, theta, omega, unit, loveNumSrc, timelim, ...
-         truncation, ...
-         corrections, redoDeg1, ...
-         outputFmt, timeFmt, forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin{:});
+function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, inputTheta, inputOmega, inputTruncation, ...
+        unit, timeRange, inputForceNew, inputMoreRegionSpecs, options)
+    arguments (Input)
+        product {mustBeProduct} = {'CSR', 'RL06', 60}
+        domain = 'greenland'
+        bandwidth = 60
+        inputPhi = 0
+        inputTheta = 0
+        inputOmega = 0
+        inputTruncation = []
+        unit = 'SD'
+        timeRange = []
+        inputForceNew = false
+        inputMoreRegionSpecs = {}
+        options.Product {mustBeProduct} = product
+        options.Domain {mustBeDomain} = domain
+        options.L {mustBeBandwidth} = bandwidth
+        options.phi {mustBeNumeric, mustBeScalarOrEmpty} = inputPhi
+        options.theta {mustBeNumeric, mustBeScalarOrEmpty} = inputTheta
+        options.omega {mustBeNumeric, mustBeScalarOrEmpty} = inputOmega
+        options.Truncation {mustBeTruncation} = inputTruncation
+        options.Unit {mustBeUnit} = unit
+        options.TimeRange {mustBeDates} = timeRange
+        options.ForceNew {mustBeNumericOrLogical, mustBeScalarOrEmpty} = inputForceNew
+        options.MoreRegionSpecs {mustBeA(options.MoreRegionSpecs, "cell")} = inputMoreRegionSpecs
+        options.Deg1Correction {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
+        options.C2030Correction = []
+        options.RecomputeDegree1 {mustBeRecomputation} = []
+        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
+        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
+        options.LoveNumSource {mustBeTextScalar} = 'ISSM'
+        options.SaveData {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
+        options.BeQuiet (1,1) {mustBeNumericOrLogical} = false
+        options.CallChain {mustBeA(options.CallChain, "cell")} = {}
+    end
+
+    product = conddefval(options.Product, {'CSR', 'RL06', 60});
+    domain = conddefval(options.Domain, 'greenland');
+    L = conddefval(options.L, 60);
+    phi = conddefval(options.phi, 0);
+    theta = conddefval(options.theta, 0);
+    omega = conddefval(options.omega, 0);
+    unit = char(conddefval(options.Unit, 'SD'));
+    loveNumSrc = char(options.LoveNumSource);
+    domainSpecs = options.MoreRegionSpecs;
+    truncation = options.Truncation;
+    timelim = options.TimeRange;
+    forceNew = conddefval(logical(options.ForceNew), false);
+    saveData = conddefval(logical(options.SaveData), true);
+    beQuiet = logical(options.BeQuiet);
+    corrections = gracecorrections(product{2}, options.Deg1Correction, options.C2030Correction);
+    redoDeg1 = options.RecomputeDegree1;
+    outputFmt = options.OutputFormat;
+    timeFmt = options.TimeFormat;
+    callChain = [options.CallChain, {mfilename}];
+
+    if isnumeric(product{2})
+        product{2} = ['RL0', num2str(product{2})];
+    end
+
+    % Change the domain to a GeoDomain object if appropriate
+    if ischar(domain) || isstring(domain) && exist(domain, 'file')
+        domain = GeoDomain(domain, domainSpecs{:});
+    elseif iscell(domain) && length(domain) == 2
+        domain = ...
+            GeoDomain(domain{1}, "Buffer", domain{2}, ...
+            domainSpecs{:});
+    elseif iscell(domain) && length(domain) >= 3
+        domain = GeoDomain(domain{:}, domainSpecs{:});
+    end
+
+    if ~isempty(redoDeg1) && ~isequal(redoDeg1, false)
+        forceNew = true;
+        saveData = false;
+    end
 
     % Figure out if it's low-pass or band-pass
     bp = length(L) == 2;
@@ -169,7 +235,7 @@ function varargout = grace2slept_new(varargin)
     %% Processing GRACE data
     % Use GRACE2PLMT to get the GRACE data
     [plmt, stdPlmt, dates] = ...
-        grace2plmt_new(product, "Unit", unit, "LoveNumSource", loveNumSrc, ...
+        grace2plmt_new(product{:}, "Unit", unit, "LoveNumSource", loveNumSrc, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
         "RecomputeDegree1", redoDeg1, "SaveData", saveData, ...
@@ -218,120 +284,6 @@ function varargout = grace2slept_new(varargin)
 end
 
 %% Subfunctions
-% Parse inputs
-function varargout = parseinputs(varargin)
-    dfOpt.Product = {'CSR', 'RL06', 60};
-    dfOpt.Domain = 'greenland';
-    dfOpt.L = 60;
-    dfOpt.CapSpecs = 0;
-    dfOpt.Truncation = [];
-    dfOpt.Unit = 'SD';
-    dfOpt.LoveNumSrc = 'ISSM';
-    dfOpt.OutputFormat = 'timefirst';
-    dfOpt.TimeFormat = 'datetime';
-    dfOpt.ForceNew = false;
-    dfOpt.SaveData = true;
-
-    ip = inputParser;
-    addOptional(ip, 'Product', dfOpt.Product, ...
-        @(x) (iscell(x) && length(x) == 3) || isempty(x));
-    addOptional(ip, 'Domain', dfOpt.Domain, ...
-        @(x) (ischar(x)) || isstring(x) || iscell(x) || ...
-        isa(x, 'GeoDomain') || (isnumeric(x) && (size(x, 2) == 2 || isscalar(x))) || ...
-        (isempty(x)));
-    addOptional(ip, 'L', dfOpt.L, ...
-        @(x) (isnumeric(x) && (length(x) <= 2)) || (isempty(x)));
-    addOptional(ip, 'phi', dfOpt.CapSpecs, ...
-        @(x) (isnumeric(x) && isscalar(x)) || (isempty(x)));
-    addOptional(ip, 'theta', dfOpt.CapSpecs, ...
-        @(x) (isnumeric(x) && isscalar(x)) || (isempty(x)));
-    addOptional(ip, 'omega', dfOpt.CapSpecs, ...
-        @(x) (isnumeric(x) && isscalar(x)) || (isempty(x)));
-    addOptional(ip, 'Truncation', dfOpt.Truncation, ...
-        @(x) ((isnumeric(x) && isscalar(x) && x > 0) || ...
-        strcmp(x, 'N')) || (isempty(x)));
-    addOptional(ip, 'Unit', dfOpt.Unit, ...
-        @(x) ischar(x) || isstring(x) || isempty(x));
-    addOptional(ip, 'TimeRange', [], ...
-        @(x) isempty(x) || ((isdatetime(x) || isnumeric(x))));
-    addOptional(ip, 'ForceNew', dfOpt.ForceNew, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addOptional(ip, 'MoreRegionSpecs', {}, @iscell);
-    addParameter(ip, 'LoveNumSource', dfOpt.LoveNumSrc, @(x) ischar(x) || isstring(x));
-    addParameter(ip, 'SaveData', [], ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'BeQuiet', false, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'Deg1Correction', [], ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C2030Correction', []);
-    addParameter(ip, 'RecomputeDegree1', [], ...
-        @(x) islogical(x) || iscell(x) || ischar(x) || isempty(x));
-    addParameter(ip, 'OutputFormat', dfOpt.OutputFormat, ...
-        @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
-    addParameter(ip, 'TimeFormat', dfOpt.TimeFormat, ...
-        @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if numel(varargin) >= 3 && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
-            any(strcmpi(varargin{1}, {'CSR', 'CSR mascon', 'GFZ', 'JPL'})) && ...
-            ((isnumeric(varargin{2}) && isscalar(varargin{2})) || ...
-            startsWith(string(varargin{2}), 'RL', 'IgnoreCase', true)) && ...
-            isnumeric(varargin{3}) && isscalar(varargin{3}) && varargin{3} > 0
-        varargin = [{varargin(1:3)}, varargin(4:end)];
-    end
-
-    parse(ip, varargin{:});
-
-    product = conddefval(ip.Results.Product, dfOpt.Product);
-    domain = conddefval(ip.Results.Domain, dfOpt.Domain);
-    L = conddefval(ip.Results.L, dfOpt.L);
-    phi = conddefval(ip.Results.phi, dfOpt.CapSpecs);
-    theta = conddefval(ip.Results.theta, dfOpt.CapSpecs);
-    omega = conddefval(ip.Results.omega, dfOpt.CapSpecs);
-    unit = char(conddefval(ip.Results.Unit, dfOpt.Unit));
-    loveNumSource = ...
-        char(conddefval(ip.Results.LoveNumSource, dfOpt.LoveNumSrc));
-    domainSpecs = ip.Results.MoreRegionSpecs;
-    J = conddefval(ip.Results.Truncation, dfOpt.Truncation);
-    timeRange = ip.Results.TimeRange;
-    forceNew = conddefval(logical(ip.Results.ForceNew), dfOpt.ForceNew);
-    saveData = conddefval(logical(ip.Results.SaveData), dfOpt.SaveData);
-    beQuiet = logical(ip.Results.BeQuiet);
-    corrections = gracecorrections(product{2}, ip.Results.Deg1Correction, ip.Results.C2030Correction);
-    redoDeg1 = ip.Results.RecomputeDegree1;
-    outputFmt = ip.Results.OutputFormat;
-    timeFmt = ip.Results.TimeFormat;
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if isnumeric(product{2})
-        product{2} = ['RL0', num2str(product{2})];
-    end
-
-    % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, 'file')
-        domain = GeoDomain(domain, domainSpecs{:});
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, ...
-            domainSpecs{:});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:}, domainSpecs{:});
-    end
-
-    if ~isempty(redoDeg1) && ~isequal(redoDeg1, false)
-        forceNew = true;
-        saveData = false;
-    end
-
-    varargout = ...
-        {product, domain, L, ...
-         phi, theta, omega, unit, loveNumSource, timeRange, J, ...
-         corrections, redoDeg1, ...
-         outputFmt, timeFmt, ...
-         forceNew, saveData, beQuiet, callChain};
-end
-
 function outputPath = getoutputfile(domain, L, ...
         product, truncation, unit, bp, ...
         corrections, loveNumSrc)
@@ -468,4 +420,48 @@ function domainType = domainType(domain)
         error('Unknown domain type')
     end
 
+end
+
+function mustBeProduct(value)
+    if ~(isempty(value) || (iscell(value) && numel(value) == 3))
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify the product as {centre, release, degree}.');
+    end
+end
+
+function mustBeDomain(value)
+    if ~(isempty(value) || ischar(value) || isstring(value) || iscell(value) || ...
+            isa(value, 'GeoDomain') || (isnumeric(value) && (isscalar(value) || size(value, 2) == 2)))
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify a geographic domain.');
+    end
+end
+
+function mustBeBandwidth(value)
+    if ~(isnumeric(value) && numel(value) <= 2)
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify a scalar or a pair of bandwidths.');
+    end
+end
+
+function mustBeTruncation(value)
+    if ~(isempty(value) || strcmp(value, 'N') || ...
+            (isnumeric(value) && isscalar(value) && value > 0))
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify a positive truncation or N.');
+    end
+end
+
+function mustBeUnit(value)
+    if ~(isempty(value) || ischar(value) || isstring(value))
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify an output unit.');
+    end
+end
+
+function mustBeDates(value)
+    if ~(isempty(value) || isdatetime(value) || isnumeric(value))
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify datetime or numeric epoch bounds.');
+    end
+end
+
+function mustBeRecomputation(value)
+    if ~(isempty(value) || islogical(value) || iscell(value) || ischar(value))
+        error('ULMO:grace2slept_new:InvalidInput', 'Specify a logical flag, a GIA model or solver arguments.');
+    end
 end

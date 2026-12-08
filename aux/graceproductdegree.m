@@ -2,6 +2,12 @@
 % RL05 products and CSR mascon have fixed source degrees.
 
 function Ldata = graceproductdegree(Pcenter, Rlevel, Ldata)
+    arguments (Input)
+        Pcenter {mustBeTextScalar}
+        Rlevel {mustBeTextScalar}
+        Ldata (1,1) {mustBeNumeric, mustBePositive}
+    end
+
     if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
         warning("ULMO:grace2plmt:InvalidLdata", ...
             'CSR mascon solution only has L=720, overriding input Ldata value of %d.', Ldata);

@@ -3,6 +3,12 @@
 % in degree order for use in processed filenames.
 
 function corrections = gracecorrections(release, deg1, series)
+    arguments (Input)
+        release
+        deg1 {mustBeNumericOrLogical, mustBeScalarOrEmpty, mustBeReal}
+        series
+    end
+
     if isnumeric(release)
         release = sprintf('RL%02d', floor(release));
     end
@@ -10,7 +16,6 @@ function corrections = gracecorrections(release, deg1, series)
     if isempty(deg1)
         deg1 = rl06;
     end
-    validateattributes(deg1, {'numeric', 'logical'}, {'scalar', 'real'});
     if isempty(series) || isequal(series, "")
         if rl06
             series = "TN14";

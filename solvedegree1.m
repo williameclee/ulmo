@@ -4,7 +4,6 @@
 %
 % Syntax
 %   [coeffs, coeffStds, dates] = solvedegree1()
-%   [coeffs, coeffStds, dates] = solvedegree1(product, "Name", value)
 %   [coeffs, coeffStds, dates] = solvedegree1(Pcenter, Rlevel, Ldata, ...
 %       Ltruncation, Lsle, GiaModel, OceanDomain)
 %   [coeffs, coeffStds, dates, gracePlmt, coeffLocs] = solvedegree1(__)
@@ -15,8 +14,7 @@
 %
 % Input arguments
 %   Pcenter (optional) - GRACE data centre.
-%       Options: 'CSR', 'GFZ' or 'JPL'. Alternatively, pass the cell array
-%       product = {Pcenter, Rlevel, Ldata} as the first argument.
+%       Options: 'CSR', 'GFZ' or 'JPL'.
 %       Default centre: 'CSR'.
 %   Rlevel (optional) - Release name.
 %       Options: 'RL04', 'RL05' or 'RL06'. Available data and corrections
@@ -174,13 +172,98 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = solvedegree1(varargin)
-    %% Initialisation
-    % Parse inputs
-    [prod, Lused, Lsle, giaMdl, ocnDom, ...
-         inclC2030, inclCS21, mthd, timelim, unit, solveOpts, ...
-         forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin);
+function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncation, inputLsle, inputGiaModel, ...
+        inputOceanDomain, inputMethod, inputTimeRange, inputUnit, options)
+    arguments (Input)
+        centre {mustBeTextScalar} = 'CSR'
+        release = 'RL06'
+        sourceDegree = 60
+        inputLtruncation = []
+        inputLsle = 96
+        inputGiaModel = 'ice6gd'
+        inputOceanDomain = GeoDomain('alloceans', 'Buffer', 0.5)
+        inputMethod = 'fingerprint'
+        inputTimeRange = []
+        inputUnit = 'SD'
+        options.Pcenter {mustBeTextScalar} = centre
+        options.Rlevel {mustBeTextScalar} = release
+        options.Ldata (1,1) {mustBeNumeric, mustBePositive} = sourceDegree
+        options.Ltruncation {mustBeNumeric, mustBeScalarOrEmpty, mustBePositive} = inputLtruncation
+        options.Lsle (1,1) {mustBeNumeric, mustBePositive} = inputLsle
+        options.GiaModel {mustBeTextScalar} = inputGiaModel
+        options.OceanDomain {mustBeA(options.OceanDomain, "GeoDomain")} = inputOceanDomain
+        options.IncludeC2030 (1,1) {mustBeA(options.IncludeC2030, "logical")} = false
+        options.C2030Correction = []
+        options.IncludeC20
+        options.IncludeC30
+        options.Method {validatestring(options.Method, {'fingerprint', 'uniform'})} = inputMethod
+        options.TimeRange {mustBeDates} = inputTimeRange
+        options.Unit {validatestring(options.Unit, {'GRAV', 'POT', 'SD'})} = inputUnit
+        options.IncludeC21S21 (1,1) {mustBeA(options.IncludeC21S21, "logical")} = false
+        options.RotationFeedback (1,1) {mustBeNumericOrLogical, mustBeMember(options.RotationFeedback, [0 1])} = true
+        options.OceanKernel {mustBeNumeric} = []
+        options.EarthResponseKernel {mustBeNumeric} = []
+        options.ForcingKernel {mustBeNumeric} = []
+        options.RelativeTolerance (1,1) {mustBeNumeric, mustBeFinite, mustBePositive, mustBeLessThan(options.RelativeTolerance, 1)} = 1e-12
+        options.Tolerance (1,1) {mustBeNumeric, mustBeFinite, mustBeNonnegative} = 1e-6
+        options.SleMaxIter (1,1) {mustBeNumeric, mustBeFinite, mustBeInteger, mustBePositive} = 100
+        options.ForceNew (1,1) {mustBeNumericOrLogical} = false
+        options.SaveData (1,1) {mustBeNumericOrLogical} = true
+        options.BeQuiet (1,1) {mustBeNumericOrLogical} = 0.5
+        options.CallChain {mustBeA(options.CallChain, "cell")} = {}
+    end
+
+    % MATLAB accepts unique option prefixes. Reserve the former single-coefficient names.
+    if isfield(options, 'IncludeC20') || isfield(options, 'IncludeC30')
+        error('ULMO:solvedegree1:RetiredOption', 'Use IncludeC2030 to estimate C20 and C30 together.');
+    end
+
+    pcenter = validatestring(options.Pcenter, {'CSR', 'GFZ', 'JPL'});
+    rlevel = validatestring(options.Rlevel, {'RL04', 'RL05', 'RL06'});
+    Ldata = options.Ldata;
+    Lused = conddefval(options.Ltruncation, Ldata);
+    Ldata = graceproductdegree(pcenter, rlevel, Ldata);
+    Lsle = options.Lsle;
+    giaMdl = options.GiaModel;
+    ocnDom = options.OceanDomain;
+    inclC2030 = options.IncludeC2030;
+    inclCS21 = options.IncludeC21S21;
+    mthd = options.Method;
+    timelim = options.TimeRange;
+    unit = options.Unit;
+    forceNew = logical(options.ForceNew);
+    saveData = logical(options.SaveData);
+    beQuiet = double(options.BeQuiet) * 2;
+    callChain = [options.CallChain, {mfilename}];
+
+    if options.Tolerance == 0
+        error('ULMO:solvedegree1:InvalidTolerance', 'Tolerance must be positive.');
+    end
+
+    solveOpts = struct('RelativeTolerance', options.RelativeTolerance, ...
+        'Tolerance', options.Tolerance, 'SleMaxIter', options.SleMaxIter, ...
+        'RotationFeedback', logical(options.RotationFeedback), ...
+        'OceanKernel', options.OceanKernel, ...
+        'EarthResponseKernel', options.EarthResponseKernel, ...
+        'ForcingKernel', options.ForcingKernel);
+
+    inputNotes = gracecorrections(rlevel, false, options.C2030Correction);
+    solveOpts.C2030Correction = inputNotes.C2030Correction;
+    if inclC2030
+        if Lsle < 3
+            error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
+        end
+        solveOpts.C2030Correction = "none";
+    end
+
+    if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
+        giaMdl = 'ICE6GD';
+    elseif contains(lower(giaMdl), 'caron')
+        giaMdl = replace(giaMdl, 'caron', 'Caron');
+    elseif contains(lower(giaMdl), 'paulson')
+        giaMdl = replace(giaMdl, 'paulson', 'Paulson');
+    end
+    prod = {pcenter, rlevel, Ldata};
 
     [coeffLocs, coeffIds, degrees] = lowdegreecoefficients(inclC2030, inclC2030, inclCS21);
     dataPath = getoutputfile(prod, giaMdl, inclC2030, inclCS21, ...
@@ -326,119 +409,6 @@ end
 
 %% Subfunctions
 % Parse input arguments
-function varargout = parseinputs(inputs)
-    % Set default parameters
-    dfOpt.Pcenter = 'CSR';
-    dfOpt.Rlevel = 'RL06';
-    dfOpt.Ldata = 60;
-    dfOpt.Ltruncation = [];
-    dfOpt.Lsle = 96;
-    dfOpt.GiaModel = 'ice6gd';
-    dfOpt.OceanDomain = GeoDomain('alloceans', "Buffer", 0.5); % Sun et al. (2016)
-    dfOpt.Method = 'fingerprint';
-    % Construct input parser
-    ip = inputParser;
-    ip.PartialMatching = false; % IncludeC20 was a separate, retired option.
-    addOptional(ip, 'Pcenter', dfOpt.Pcenter, ...
-        @(x) ischar(validatestring(x, {'CSR', 'GFZ', 'JPL'})));
-    addOptional(ip, 'Rlevel', dfOpt.Rlevel, ...
-        @(x) ischar(validatestring(x, {'RL04', 'RL05', 'RL06'})));
-    addOptional(ip, 'Ldata', dfOpt.Ldata, ...
-        @(x) isscalar(x) && isnumeric(x) && x > 0);
-    addOptional(ip, 'Ltruncation', dfOpt.Ltruncation, ...
-        @(x) (isscalar(x) && isnumeric(x) && x > 0) || isempty(x));
-    addOptional(ip, 'Lsle', dfOpt.Lsle, ...
-        @(x) isscalar(x) && isnumeric(x) && x > 0);
-    addOptional(ip, 'GiaModel', dfOpt.GiaModel, ...
-        @(x) ischar(x));
-    addOptional(ip, 'OceanDomain', dfOpt.OceanDomain, ...
-        @(x) isa(x, 'GeoDomain'));
-    addParameter(ip, 'IncludeC2030', false, @(x) islogical(x) && isscalar(x));
-    addParameter(ip, 'C2030Correction', []);
-    addParameter(ip, 'IncludeC21S21', false, @(x) islogical(x) && isscalar(x));
-    addOptional(ip, 'Method', dfOpt.Method, ...
-        @(x) ischar(validatestring(x, {'fingerprint', 'uniform'})));
-    addOptional(ip, 'TimeRange', [], ...
-        @(x) isempty(x) || isdatetime(x) || isnumeric(x));
-    addOptional(ip, 'Unit', 'SD', ...
-        @(x) ischar(validatestring(x, {'GRAV', 'POT', 'SD'})));
-    valdLimit = @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x >= 1 && x == fix(x);
-    valdTol = @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x >= 0;
-    addParameter(ip, 'RotationFeedback', true, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x) && isreal(x) && ismember(x, [0, 1]));
-    addParameter(ip, 'OceanKernel', [], @isnumeric);
-    addParameter(ip, 'EarthResponseKernel', [], @isnumeric);
-    addParameter(ip, 'ForcingKernel', [], @isnumeric);
-    addParameter(ip, 'RelativeTolerance', 1e-12, ...
-        @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x > 0 && x < 1);
-    addParameter(ip, 'Tolerance', 1e-6, valdTol);
-    addParameter(ip, 'SleMaxIter', 100, valdLimit);
-    addParameter(ip, 'ForceNew', false, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', true, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', 0.5, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if ~isempty(inputs) && iscell(inputs{1})
-        inputs = [inputs{1}, inputs(2:end)];
-    end
-
-    parse(ip, inputs{:});
-
-    pcenter = validatestring(ip.Results.Pcenter, {'CSR', 'GFZ', 'JPL'});
-    rlevel = validatestring(ip.Results.Rlevel, {'RL04', 'RL05', 'RL06'});
-    Ldata = ip.Results.Ldata;
-    Lused = conddefval(ip.Results.Ltruncation, Ldata);
-    Ldata = graceproductdegree(pcenter, rlevel, Ldata);
-    Lsle = ip.Results.Lsle;
-    giaMdl = ip.Results.GiaModel;
-    ocnDom = ip.Results.OceanDomain;
-    inclC2030 = ip.Results.IncludeC2030;
-    inclC21S21 = ip.Results.IncludeC21S21;
-    mthd = ip.Results.Method;
-    timelim = ip.Results.TimeRange;
-    unit = ip.Results.Unit;
-    forceNew = logical(ip.Results.ForceNew);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = double(ip.Results.BeQuiet) * 2;
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if ip.Results.Tolerance == 0
-        error('ULMO:solvedegree1:InvalidTolerance', 'Tolerance must be positive.');
-    end
-
-    solveOpts = struct('RelativeTolerance', ip.Results.RelativeTolerance, ...
-        'Tolerance', ip.Results.Tolerance, 'SleMaxIter', ip.Results.SleMaxIter, ...
-        'RotationFeedback', logical(ip.Results.RotationFeedback), ...
-        'OceanKernel', ip.Results.OceanKernel, ...
-        'EarthResponseKernel', ip.Results.EarthResponseKernel, ...
-        'ForcingKernel', ip.Results.ForcingKernel);
-
-    inputNotes = gracecorrections(rlevel, false, ip.Results.C2030Correction);
-    solveOpts.C2030Correction = inputNotes.C2030Correction;
-    if inclC2030
-        if Lsle < 3
-            error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
-        end
-        solveOpts.C2030Correction = "none";
-    end
-
-    if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
-        giaMdl = 'ICE6GD';
-    elseif contains(lower(giaMdl), 'caron')
-        giaMdl = replace(giaMdl, 'caron', 'Caron');
-    elseif contains(lower(giaMdl), 'paulson')
-        giaMdl = replace(giaMdl, 'paulson', 'Paulson');
-    end
-
-    varargout = ...
-        {{pcenter, rlevel, Ldata}, Lused, Lsle, giaMdl, ocnDom, ...
-          inclC2030, inclC21S21, mthd, timelim, unit, solveOpts, ...
-          forceNew, saveData, beQuiet, callChain};
-end
-
 % Validate caller-supplied matrices when computing coefficients.
 function validatekernels(options, L)
     names = {'OceanKernel', 'EarthResponseKernel', 'ForcingKernel'};
@@ -551,7 +521,7 @@ function out = formatoutput( ...
         return
     end
 
-    [gracePlmt, ~, graceDates] = grace2plmt_new(product, ...
+    [gracePlmt, ~, graceDates] = grace2plmt_new(product{:}, ...
         "Deg1Correction", false, "C2030Correction", c2030Correction, ...
         "SaveData", saveData, ...
         "Unit", unit, "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
@@ -588,4 +558,10 @@ function plm = putcoeffs(plm, coeffs, coeffLocs)
         plm(coeffLocs(iCoeff, 1), 2 + coeffLocs(iCoeff, 2), :) = coeffs(iCoeff, :);
     end
 
+end
+
+function mustBeDates(value)
+    if ~(isempty(value) || isdatetime(value) || isnumeric(value))
+        error('ULMO:solvedegree1:InvalidInput', 'Specify datetime or numeric epoch bounds.');
+    end
 end

@@ -136,7 +136,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             end
             for retired = ["C20Correction", "C30Correction"]
                 testCase.verifyError(@() grace2plmt_new(args{:}, retired, false), ...
-                    'MATLAB:InputParser:UnmatchedParameter');
+                    'MATLAB:TooManyInputs');
             end
 
         end
