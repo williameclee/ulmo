@@ -370,7 +370,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     % Frederik's GRS.m program, don't bother with the higher degrees
     if ~isMascon
         wgs84C20 = 0.108262982131e-2 * -1 / sqrt(5); % will be row 4
-        wgs84C40 = -0.237091120053e-5 * -1 / sqrt(5); % will be row 11
+        wgs84C40 = -0.237091120053e-5 * -1 / 3; % sqrt(2*l + 1) = 3 at degree 4
         gracePlmt(:, 4, 3) = gracePlmt(:, 4, 3) - wgs84C20;
         gracePlmt(:, 11, 3) = gracePlmt(:, 11, 3) - wgs84C40;
     end
