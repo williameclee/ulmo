@@ -202,8 +202,7 @@ function varargout = solvedegree1(product, Lused, options)
         callChain = [options.CallChain, callChain];
     end
 
-    inputNotes = gracecorrections(product{2}, options);
-    options.C2030Correction = inputNotes.C2030Correction;
+    options.C2030Correction = gracecorrections(product{2}, options).C2030Correction;
     if options.IncludeC2030
         if options.Lsle < 3
             error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
