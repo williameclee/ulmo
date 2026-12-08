@@ -185,9 +185,9 @@ function varargout = solvedegree1(pcenter, rlevel, Ldata, Lused, Lsle, giaMdl, o
         options.C2030Correction string {mustBeScalarOrEmpty} = []
         options.IncludeC20
         options.IncludeC30
-        options.Method (1,1) string {validatestring(options.Method, {'fingerprint', 'uniform'})} = 'fingerprint'
+        options.Method (1,1) string {mustBeMember(options.Method, ["fingerprint", "uniform"])} = "fingerprint"
         options.TimeRange {mustBeDates} = []
-        options.Unit (1,1) string {validatestring(options.Unit, {'GRAV', 'POT', 'SD'})} = 'SD'
+        options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])} = "SD"
         options.IncludeC21S21 (1,1) logical = false
         options.RotationFeedback (1,1) logical = true
         options.OceanKernel double = []
