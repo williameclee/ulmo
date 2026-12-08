@@ -24,9 +24,10 @@
 %   GIACorrection (name-value) - GIA model to subtract. Use false to disable
 %       the correction or true to select Paulson07.
 %       Default model: 'ICE-6G_D'.
-%   Deg1Correction, C20Correction, C30Correction (name-value) - Whether to apply
-%       the degree-1, C20 and C30 replacement series, respectively.
-%       Default selection: enabled for RL06 and disabled for earlier releases.
+%   Deg1Correction (name-value) - Whether to apply TN13.
+%       Default selection: enabled for RL06.
+%   C2030Correction (name-value) - SLR replacement series, "TN14", "TN11e" or "none".
+%       Default series: "TN14" for RL06 and "none" for earlier releases.
 %   Normalisation (name-value) - Whether to express mass as water-equivalent height.
 %       Default option: true.
 %   OnlyTrend (name-value) - Whether to return only the linear fit component.
@@ -54,6 +55,9 @@
 %       coefficient evaluated at those months in the same format
 %   sleptRes - Residual time series for each Slepian coefficient
 %
+% Output file content
+%   creationDate - UTC datetime when the cache was written.
+%
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
@@ -66,8 +70,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
         options.GIACorrection {mustBeNonempty, mustBeModelOrFlag} = 'ICE-6G_D'
         options.Deg1Correction (1,1) logical
-        options.C20Correction (1,1) logical
-        options.C30Correction (1,1) logical
+        options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
         options.Truncation double {mustBeNonempty}
         options.Normalisation (1,1) logical = true
         options.OnlyTrend (1,1) logical = false
@@ -92,7 +95,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
     end
 
     [outputPath, ~, outputExists] = outputfile(domain);
-    corrections = {gia, selection.Deg1Correction, selection.C20Correction, selection.C30Correction};
+    corrections = {gia, selection.Deg1Correction, selection.C2030Correction};
 
     %% Loading precomuted data
     if nargout <= 6 && ~options.ForceNew
@@ -138,11 +141,11 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
     end
 
     %% Loading data
-    correctionArgs = namedargs2cell(rmfield(options, setdiff(fieldnames(options), fieldnames(selection))));
     [slept, ~, date, ~, G, ~, V, N] = ...
         grace2slept_new(product, domain, L, ...
         "TimeRange", timeRange, "Unit", 'SD', ...
-        correctionArgs{:}, "BeQuiet", options.BeQuiet);
+        "Deg1Correction", selection.Deg1Correction, "C2030Correction", selection.C2030Correction, ...
+        "SaveData", options.SaveData, "BeQuiet", options.BeQuiet);
 
     % Correct for GIA
     if gia
@@ -184,7 +187,8 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         G2T(h).FitParams = fitparams;
         G2T(h).FitParamErrors = fitparamerrors;
 
-        save(outputPath, 'G2T');
+        creationDate = datetime('now', 'TimeZone', 'UTC');
+        save(outputPath, 'G2T', 'creationDate');
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...

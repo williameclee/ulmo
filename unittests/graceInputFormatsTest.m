@@ -12,14 +12,14 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     end
 
     properties (Constant, Access = private)
-        CacheName = 'CSR_RL05_alldata_nDeg1_nC20_nC30_60_GRAV.mat'
+        CacheName = 'CSR0560.mat'
     end
 
     properties (TestParameter)
         reader = {@gracedeg1, @gracedeg2}
         epochCount = {1, 3}
         useCache = {false, true}
-        missingVariable = {'gracePlmt', 'graceStdPlmt', 'dates'}
+        missingVariable = {'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius'}
         outputRequest = {{'GRAV', 'ISSM'}, {'POT', 'ISSM'}, {'SD', 'ISSM'}, {'SD', 'Wahr'}}
     end
 
@@ -119,16 +119,23 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify the correction contract for RL05 data, ensuring default/disabled corrections behave
             % identically and requesting unsupported corrections (Degree 1, C20, C30) raises an error.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
-            expected = testCase.process('CSR', 'RL05', 60, 'GRAV');
+            expected = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', BeQuiet=true, SaveData=true);
             actual = testCase.process('CSR', 'RL05', 60, 'GRAV', ...
-                'Deg1Correction', false, 'C20Correction', false, 'C30Correction', false);
+                'Deg1Correction', false, 'C2030Correction', 'none');
             testCase.verifyEqual(actual, expected);
             testCase.verifyError(@() grace2plmt_new({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
                 'MATLAB:validation:IncompatibleSize');
 
-            for name = {'Deg1Correction', 'C20Correction', 'C30Correction'}
-                testCase.verifyError(@() testCase.process('CSR', 'RL05', 60, 'GRAV', name{1}, true), ...
+            args = {{'CSR', 'RL05', 60}, 'GRAV', 'ForceNew', false};
+            testCase.verifyError(@() grace2plmt_new(args{:}, Deg1Correction=true), ...
                 'ULMO:grace2plmt:UnsupportedCorrection');
+            for series = ["TN14", "TN11e"]
+                testCase.verifyError(@() grace2plmt_new(args{:}, C2030Correction=series), ...
+                    'ULMO:grace2plmt:UnsupportedCorrection');
+            end
+            for retired = ["C20Correction", "C30Correction"]
+                testCase.verifyError(@() grace2plmt_new(args{:}, retired, false), ...
+                    'MATLAB:TooManyInputs');
             end
 
         end
@@ -139,7 +146,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             f = testCase.fixture('CSR mascon', 'RL06', 720, 1, 'yaml', 6378136.3);
             raw = readGraceStokes(f);
             [p, s] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV', ...
-                'Deg1Correction', false, 'C20Correction', false, 'C30Correction', false);
+                'Deg1Correction', false, 'C2030Correction', 'none');
             raw(1, 3) = 0;
             testCase.verifyEqual(squeeze(p), raw);
             testCase.corrections();
@@ -180,7 +187,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             writelines(["Product:"; records], fullfile(folder, 'TN-14_C30_C20_GSFC_SLR.txt'));
 
             args = {'CSR', 'RL06', 60, 'GRAV', 'Deg1Correction', false};
-            [original, originalStd] = testCase.process(args{:}, 'C20Correction', false, 'C30Correction', false);
+            [original, originalStd] = testCase.process(args{:}, 'C2030Correction', 'none');
             [actual, actualStd] = testCase.process(args{:});
             expected = original(:, [4, 7], 3);
             expectedStd = originalStd(:, [4, 7], 3);
@@ -199,9 +206,12 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             january = testCase.fixture('CSR', 'RL06', 4, 1, 'yaml', 6378100);
             february = testCase.fixture('CSR', 'RL06', 5, 2, 'yaml', radius);
             testCase.corrections(2);
-            args = {{'CSR', 'RL06', 60}, unit, 'LoveNumSource', source, ...
+            args = {'LoveNumSource', source, ...
                 'BeQuiet', true, 'TimeFormat', 'datetime'};
-            [values, sigma, dates] = grace2plmt_new(args{:}, ForceNew=true, SaveData=true);
+            % Seed the base cache in one unit, then remove all raw input.
+            grace2plmt_new({'CSR', 'RL06', 60}, 'GRAV', args{:}, ForceNew=true, SaveData=true);
+            delete(january, february);
+            [values, sigma, dates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false);
 
             % Columns are C20 (relative to WGS84), C30, C21 and S21.
             stokes = [-4.841694573200e-4 + 2e-10 + 0.108262982131e-2 / sqrt(5), ...
@@ -237,25 +247,38 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             constants = load(fullfile(cache.folder, cache.name), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, radius);
-            delete(january, february);
-            [loaded, loadedStd, loadedDates] = grace2plmt_new(args{:}, ForceNew=false);
-            testCase.verifyEqual(loaded, values);
-            testCase.verifyEqual(loadedStd, sigma);
-            testCase.verifyEqual(loadedDates, dates);
+            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false, ...
+                Loutput=3, TimeRange=dates([2 2]), OutputFormat="traditional");
+            testCase.verifyEqual(loaded, squeeze(values(2, 1:10, :)));
+            testCase.verifyEqual(loadedStd, squeeze(sigma(2, 1:10, :)));
+            testCase.verifyEqual(loadedDates, dates(2));
         end
 
-        function reusesConvertedPotentialCache(testCase)
-            % A unit-specific POT cache already stores geoid heights in metres.
-            gracePlmt = reshape([0, 0, 0.25, 0], 1, 1, 4);
-            graceStdPlmt = reshape([0, 0, 0.006, 0], 1, 1, 4);
-            dates = datetime(2020, 1, 16);
-            save(fullfile(testCase.Scratch, 'CSR_RL06_alldata_60.mat'), ...
-                'gracePlmt', 'graceStdPlmt', 'dates');
-            [values, sigma, midpoints] = grace2plmt_new({'CSR', 'RL06', 60}, 'POT', ...
-                ForceNew=false, BeQuiet=true, TimeFormat='datetime');
-            testCase.verifyEqual(values, gracePlmt);
-            testCase.verifyEqual(sigma, graceStdPlmt);
-            testCase.verifyEqual(midpoints, dates);
+        function sixCorrectionCombinations(testCase)
+            testCase.fixture('CSR', 'RL06', 4, 1, 'yaml', 6378100);
+            testCase.corrections(1);
+            % TN11e supplies a distinct C20 and no usable C30 this month.
+            writelines(["Product:"; "58849 0 -0.00047 0 0.12 NaN 0 NaN 58880 0"], ...
+                fullfile(testCase.Scratch, 'Degree2', 'TN11E.txt'));
+            series = ["none", "TN14", "TN11e"];
+            names = ["CSR0660", "CSR0660-TN14", "CSR0660-TN11e"
+                     "CSR0660-TN13", "CSR0660-TN13_TN14", "CSR0660-TN13_TN11e"];
+            offset = 0.108262982131e-2 / sqrt(5);
+            c20 = [3e-10, -4.841694573200e-4 + 2e-10, -0.00047] + offset;
+            c30 = [4e-10, 9.571647583412e-7 + 3e-10, 4e-10];
+            c20Std = [1e-12, 4e-12, 1.2e-11];
+            c30Std = [1e-12, 5e-12, 1e-12];
+            for deg1 = [false, true]
+                for iSeries = 1:3
+                    grace2plmt_new({'CSR', 'RL06', 60}, 'POT', ForceNew=false, BeQuiet=true, ...
+                        Deg1Correction=deg1, C2030Correction=series(iSeries));
+                    data = load(fullfile(testCase.Scratch, names(deg1+1, iSeries) + ".mat"));
+                    testCase.verifyEqual(data.gracePlmt(1, [4 7], 3), [c20(iSeries), c30(iSeries)], 'AbsTol', 1e-19);
+                    testCase.verifyEqual(data.graceStdPlmt(1, [4 7], 3), [c20Std(iSeries), c30Std(iSeries)], 'AbsTol', 1e-25);
+                    testCase.verifyEqual(data.gracePlmt(1, 2, 3), (2 - deg1) * 1e-10);
+                end
+            end
+            testCase.verifyNumElements(dir(fullfile(testCase.Scratch, '*.mat')), 6);
         end
 
         function tn13RecordsByEpochAndOrder(testCase)
@@ -396,14 +419,18 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
             gracePlmt = -999; graceStdPlmt = -999; dates = NaT;
             cachePath = fullfile(testCase.Scratch, testCase.CacheName);
-            save(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates');
+            gravityParam = 3.986004415e14; equatorRadius = 6378136.3;
+            save(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
             cached = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(cached, gracePlmt);
+            before = datetime('now', 'TimeZone', 'UTC');
             [p, sigma, dates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', true, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifySize(p, [1, 1891, 4]);
             stored = load(cachePath);
+            testCase.verifyGreaterThanOrEqual(stored.creationDate, before);
+            testCase.verifyLessThanOrEqual(stored.creationDate, datetime('now', 'TimeZone', 'UTC'));
             testCase.verifyEqual(stored.gracePlmt, p);
             testCase.verifyEqual(stored.graceStdPlmt, sigma);
             testCase.verifyEqual(stored.dates, dates);
@@ -423,15 +450,21 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 testCase.process('CSR', 'RL05', 60, 'GRAV', 'TimeFormat', 'datetime');
 
             cachePath = fullfile(testCase.Scratch, testCase.CacheName);
-            partial = rmfield(expected, missingVariable);
+            testCase.verifyFalse(isfile(cachePath));
+            complete = expected;
+            complete.gravityParam = 3.986004415e14;
+            complete.equatorRadius = 6378136.3;
+            partial = rmfield(complete, missingVariable);
             save(cachePath, '-struct', 'partial');
+            grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
+            testCase.verifyEqual(load(cachePath), partial);
             [actual.gracePlmt, actual.graceStdPlmt, actual.dates] = ...
                 grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
 
             testCase.verifyEqual(actual, expected);
-            saved = load(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates');
-            testCase.verifyEqual(saved, expected);
+            saved = load(cachePath);
+            testCase.verifyEqual(rmfield(saved, 'creationDate'), complete);
         end
 
     end

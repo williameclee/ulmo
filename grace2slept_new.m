@@ -26,9 +26,10 @@
 %   MoreRegionSpecs (name-value) - Additional GeoDomain constructor arguments.
 %   Truncation (name-value) - Number of retained Slepian modes, or 'N' for
 %       the Shannon number. The default retains all modes.
-%   Deg1Correction, C20Correction, C30Correction (name-value) - Whether to apply
-%       the degree-1, C20 and C30 replacement series, respectively.
-%       Default selection: enabled for RL06 and disabled for earlier releases.
+%   Deg1Correction (name-value) - Whether to apply TN13.
+%       Default selection: enabled for RL06.
+%   C2030Correction (name-value) - SLR replacement series, "TN14", "TN11e" or "none".
+%       Default series: "TN14" for RL06 and "none" for earlier releases.
 %   RecomputeDegree1 (name-value) - Whether to recompute low-degree coefficients.
 %       Accepts a logical flag, a GIA model name or a cell of solver arguments.
 %       Default option: false.
@@ -43,7 +44,7 @@
 %   ForceNew (name-value) - Whether to recompute the projection.
 %       Default option: false.
 %   SaveData (name-value) - Whether to save the projection.
-%       Default option: true. An explicit request to save a recomputed field is disabled.
+%       Default option: true. Low-degree recomputation bypasses the projection cache.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default option: false.
 %
@@ -69,6 +70,9 @@
 %   V - The eigenvalues in this ordering
 %   N - The Shannon number
 %
+% Output file content
+%   creationDate - UTC datetime when the cache was written.
+%
 % See also
 %   GRACE2PLMT (GRACE2PLMT_NEW), PLM2SLEP
 %
@@ -86,28 +90,21 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
         theta (1,1) double = 0
         omega (1,1) double = 0
         options.Truncation {mustBeTruncation}
-        options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])}
+        options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])} = "SD"
         options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.MoreRegionSpecs cell {mustBeNonempty}
         options.Deg1Correction (1,1) logical
-        options.C20Correction (1,1) logical
-        options.C30Correction (1,1) logical
+        options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
         options.RecomputeDegree1 {mustBeGraceRecomputation} = false
         options.OutputFormat (1,1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.TimeFormat (1,1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datetime"
         options.LoveNumSource (1,1) string = "ISSM"
         options.ForceNew (1,1) logical = false
-        options.SaveData (1,1) logical
+        options.SaveData (1,1) logical = true
         options.BeQuiet (1,1) logical = false
         options.CallChain cell {mustBeNonempty}
     end
 
-    cacheUnit = '';
-    if isfield(options, 'Unit')
-        cacheUnit = options.Unit;
-    else
-        options.Unit = "SD";
-    end
     domainSpecs = {};
     if isfield(options, 'MoreRegionSpecs')
         domainSpecs = options.MoreRegionSpecs;
@@ -123,11 +120,8 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
 
     domain = resolveRegionalDomain(domain, domainSpecs{:});
 
-    if ~isfield(options, 'SaveData')
-        options.SaveData = true;
-    elseif options.SaveData && ~isequal(options.RecomputeDegree1, false)
-        warning(sprintf('%s:CannotSaveData', upper(mfilename)), ...
-            'Saving data with recompute degree 1 is not supported');
+    if ~isequal(options.RecomputeDegree1, false)
+        options.ForceNew = true;
         options.SaveData = false;
     end
 
@@ -152,8 +146,8 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
 
     % Output file
     outputPath = getoutputfile(domain, L, ...
-        product, truncation, cacheUnit, bp, ...
-        options);
+        product, truncation, options.Unit, bp, ...
+        corrections, options.LoveNumSource);
 
     %% Loading existing data
     % If this expansion already exists, load it.  Otherwise, or if we force
@@ -188,8 +182,8 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     [plmt, stdPlmt, dates] = ...
         grace2plmt_new(product, options.Unit, "LoveNumSource", options.LoveNumSource, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
-        "Deg1Correction", corrections.Deg1Correction, "C20Correction", corrections.C20Correction, ...
-        "C30Correction", corrections.C30Correction, "RecomputeDegree1", options.RecomputeDegree1, ...
+        "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
+        "RecomputeDegree1", options.RecomputeDegree1, "SaveData", options.SaveData, ...
         "BeQuiet", options.BeQuiet, "CallChain", callChain);
 
     % Limit everything to the window bandwidth
@@ -216,7 +210,8 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     stdSlept = sqrt(((G .^ 2)' * (stdPlmst .^ 2)')');
 
     if options.SaveData
-        save(outputPath, vars{:}, '-v7.3');
+        creationDate = datetime('now', 'TimeZone', 'UTC');
+        save(outputPath, 'creationDate', vars{:}, '-v7.3');
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -236,7 +231,7 @@ end
 %% Subfunctions
 function outputPath = getoutputfile(domain, L, ...
         product, truncation, unit, bp, ...
-        options)
+        corrections, loveNumSrc)
 
     % Folder
     if ~isempty(getenv('GRACE'))
@@ -258,11 +253,12 @@ function outputPath = getoutputfile(domain, L, ...
         Lstr = sprintf('%i', L);
     end
 
-    productStr = sprintf('%s_%s_%d', product{:});
+    productStr = sprintf('%s%s%d%s', erase(product{1}, " "), ...
+        extractAfter(upper(string(product{2})), 'RL'), product{3}, corrections.Suffix);
 
     if strcmpi(unit, 'SD')
          % Sanitize love number source for use in filenames (remove whitespace)
-        loveNumSrcSanitized = regexprep(options.LoveNumSource, '\s+', '');
+        loveNumSrcSanitized = regexprep(loveNumSrc, '\s+', '');
         unit = sprintf('%s_%s', unit, loveNumSrcSanitized);
     end
 
@@ -288,18 +284,6 @@ function outputPath = getoutputfile(domain, L, ...
                 'grace2slept-%s-%s-%s-%i-%s.mat', ...
                 productStr, domainId, Lstr, truncation, unit);
 
-    end
-
-    if isfield(options, 'Deg1Correction') && ~options.Deg1Correction
-        outputFile = strrep(outputFile, '.mat', '-nDeg1.mat');
-    end
-
-    if isfield(options, 'C20Correction') && ~options.C20Correction
-        outputFile = strrep(outputFile, '.mat', '-nC20.mat');
-    end
-
-    if isfield(options, 'C30Correction') && ~options.C30Correction
-        outputFile = strrep(outputFile, '.mat', '-nC30.mat');
     end
 
     outputPath = fullfile(outputFolder, outputFile);

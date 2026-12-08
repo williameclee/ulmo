@@ -1,8 +1,7 @@
 %% GRACE2PLMT_NEW - Reads and corrects GRACE spherical harmonic time series.
 % Reads CSR, GFZ and JPL Level-2 GSM products or CSR mascon GSU harmonics.
 % GSM fields use a WGS84 reference; GSU fields retain GGM05C. Coefficients
-% and formal standard deviations are cached in the requested output unit
-% before optional low-degree recomputation.
+% and formal standard deviations are cached in dimensionless Stokes units.
 %
 % Syntax
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new()
@@ -27,17 +26,14 @@
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement series.
 %       GSU uses CSR TN-13. RL05 rejects explicit true.
 %       Default option: true for RL06; false for RL05.
-%   C20Correction (name-value) - Whether to apply the SLR C20 replacement series.
-%       GSU uses updates relative to GGM05C. RL05 rejects explicit true.
-%       Default option: true for RL06; false for RL05.
-%   C30Correction (name-value) - Whether to apply the SLR C30 replacement series.
-%       GSU uses updates relative to GGM05C. RL05 rejects explicit true.
-%       Default option: true for RL06; false for RL05.
+%   C2030Correction (name-value) - SLR series for both C20 and C30.
+%       Options: "TN14" (GSFC), "TN11e" (CSR), or "none".
+%       Default series: "TN14" for RL06, "none" for RL05.
 %   RecomputeDegree1 (name-value) - Low-degree recomputation options.
 %       false: retain the field after the selected replacement corrections.
 %       true: solve at Lsle=180 with the product bandwidth and default ocean domain.
 %       A GIA model name selects that model for the preset. A cell array passes explicit arguments
-%       to SOLVEDEGREE1, including IncludeC20, IncludeC30 and IncludeC21S21.
+%       to SOLVEDEGREE1, including IncludeC2030 and IncludeC21S21.
 %       All returned coefficients and uncertainties are inserted by harmonic
 %       location and matched date; missing dates fail.
 %       Default option: false.
@@ -78,6 +74,12 @@
 %   dates - Midpoints of the input intervals in TimeFormat.
 %       Size: (N, 1).
 %
+% Output file content
+%   gracePlmt, graceStdPlmt - Full dimensionless time-first lmcosi arrays.
+%   dates - Datetime column vector of epoch midpoints.
+%   gravityParam, equatorRadius - Source constants in m^3/s^2 and m.
+%   creationDate - UTC datetime when the cache was written.
+%
 % Notes
 %   Each enabled SLR coefficient uses the closest available midpoint strictly
 %   inside the GRACE epoch.
@@ -98,8 +100,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, option
         unit (1,1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])} = "SD"
         options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.Deg1Correction (1,1) logical
-        options.C20Correction (1,1) logical
-        options.C30Correction (1,1) logical
+        options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
         options.RecomputeDegree1 {mustBeGraceRecomputation} = false
         options.OutputFormat (1,1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.TimeFormat (1,1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
@@ -137,11 +138,11 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, option
 
     % Find the coefficient files
     [inputFolder, outputPath, logPath] = getIOpaths( ...
-        Pcenter, Rlevel, Ldata, unit, options.LoveNumSource, corrections.Deg1Correction, corrections.C20Correction, corrections.C30Correction);
+        Pcenter, Rlevel, Ldata, corrections);
 
     % If this file already exists, load it.  Otherwise, or if we force it, make
     % a new one (e.g. you added extra months to the database).
-    vars = {'gracePlmt', 'graceStdPlmt', 'dates'};
+    vars = {'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius'};
 
     if exist(outputPath, 'file') && ...
             (forceNew == 0 || ...
@@ -154,19 +155,16 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, option
         end
 
     else
-        % Correct the dimensionless field, then convert it for this cache.
+        % Read and correct the full dimensionless field.
         [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
             grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
-            corrections.Deg1Correction, corrections.C20Correction, corrections.C30Correction, beQuiet, logPath);
-        % Convert to requested output field/unit
-        conversionArgs = {'GRAV', unit, 'EquatorRadius', equatorRadius, ...
-            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', options.LoveNumSource};
-        gracePlmt = convertgravity(gracePlmt, conversionArgs{:});
-        graceStdPlmt = convertgravity(graceStdPlmt, conversionArgs{:});
-
+            corrections, options.SaveData, beQuiet, logPath);
         if options.SaveData
-            save(outputPath, ...
-                vars{:}, 'gravityParam', 'equatorRadius');
+            creationDate = datetime('now', 'TimeZone', 'UTC');
+            tmp = [tempname(fileparts(outputPath)), '.mat'];
+            cleanup = onCleanup(@() deletefileifpresent(tmp));
+            save(tmp, vars{:}, 'creationDate', '-v7.3');
+            movefile(tmp, outputPath, 'f');
 
             if beQuiet <= 1
                 fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -178,10 +176,19 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, option
     end
 
     %% Post-processing and formatting
+    conversionArgs = {'GravityParam', gravityParam, 'EquatorRadius', equatorRadius, ...
+        'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', options.LoveNumSource};
+    gracePlmt = convertgravity(gracePlmt, 'GRAV', unit, conversionArgs{:});
+    graceStdPlmt = convertgravity(graceStdPlmt, 'GRAV', unit, conversionArgs{:});
+
     % Recalculate degree 1 coefficients
     if iscell(redoDeg1)
+        if ~options.SaveData
+            redoDeg1 = [redoDeg1(:).', {'SaveData', false}];
+        end
         [myDeg1, myDeg1Std, myDeg1Dates, ~, coeffLocs] = ...
             solvedegree1(product, redoDeg1{:}, "Unit", unit, ...
+            "C2030Correction", corrections.C2030Correction, ...
             "BeQuiet", options.BeQuiet, "CallChain", callChain);
 
         [matched, dateIndex] = ismember(dates, myDeg1Dates);
@@ -206,7 +213,7 @@ end
 % Read and correct the full time series in dimensionless Stokes units.
 function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
         grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
-        deg1corr, c20corr, c30corr, beQuiet, logPath)
+        corrections, saveData, beQuiet, logPath)
     %% Computing the coefficients
     logFid = fopen(logPath, 'w');
     logCleanup = onCleanup(@() fclose(logFid));
@@ -222,12 +229,13 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     isMascon = strcmp(Pcenter, 'CSR mascon');
 
     % C20 and C30 correction setup
-    if c20corr || c30corr
+    if corrections.C2030Correction ~= "none"
         [tnC2030, tnC2030Std, tnC2030dates] = ...
-            gracedeg2("TN14", "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
+            gracedeg2(corrections.C2030Correction, "SaveData", saveData, ...
+            "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
 
         if isMascon
-            % GSU is relative to GGM05C, whereas TN-14 supplies full-field
+            % GSU is relative to GGM05C, whereas SLR supplies full-field
             % coefficients. Subtract the zero-tide GGM05C C20/C30 values
             % (also listed as the means in TN-14); sigmas are unchanged.
             % https://download.csr.utexas.edu/pub/grace/GGM05/GGM05C.ICGEM
@@ -244,9 +252,10 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
         deg1Pcenter = Pcenter;
     end
 
-    if deg1corr
+    if corrections.Deg1Correction
         [tnDeg1, tnDeg1Std, tnDeg1dates] = ...
-            gracedeg1(deg1Pcenter, Rlevel, "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
+            gracedeg1(deg1Pcenter, Rlevel, "SaveData", saveData, ...
+            "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
     end
 
     % Preallocation
@@ -289,7 +298,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         fprintf(logFid, '%s - %s\n', date, inputFiles{iDate});
 
-        if deg1corr
+        if corrections.Deg1Correction
             [gracePlm, graceStdPlm, isSuccess] = ...
                 replaceDeg1(gracePlm, graceStdPlm, date, dateRange, ...
                 tnDeg1, tnDeg1Std, tnDeg1dates, logFid);
@@ -300,7 +309,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         end
 
-        if c20corr
+        if corrections.C2030Correction ~= "none"
             [gracePlm, graceStdPlm, isSuccess] = ...
                 replaceC2030(gracePlm, graceStdPlm, 4, date, dateRange, ...
                 tnC2030(:, 1), tnC2030Std(:, 1), tnC2030dates, logFid);
@@ -309,10 +318,6 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
                 c20corrFailedDates = [c20corrFailedDates; date]; %#ok<AGROW>
             end
 
-        end
-
-        % Now replace C3,0 if possible
-        if c30corr
             [gracePlm, graceStdPlm, isSuccess] = ...
                 replaceC2030(gracePlm, graceStdPlm, 7, date, dateRange, ...
                 tnC2030(:, 2), tnC2030Std(:, 2), tnC2030dates, logFid);
@@ -418,7 +423,7 @@ end
 
 % Get the input folder and output file names
 function [inputFolder, outputPath, logPath] = ...
-        getIOpaths(Pcenter, Rlevel, Ldata, unit, loveNumSrc, deg1corr, c20corr, c30corr)
+        getIOpaths(Pcenter, Rlevel, Ldata, corrections)
 
     if ~isempty(getenv('ORIGINALGRACEDATA'))
         inputFolder = fullfile(getenv('ORIGINALGRACEDATA'), ...
@@ -438,29 +443,7 @@ function [inputFolder, outputPath, logPath] = ...
         outputFolder = fullfile(getenv('IFILES'), 'GRACE');
     end
 
-    switch unit % no otherwise case since input validity is already checked
-        case 'POT'
-            outputFile = sprintf('%s_%s_alldata_%s.mat', ...
-                replace(Pcenter, " ", ""), Rlevel, num2str(Ldata));
-        case 'GRAV'
-            outputFile = sprintf('%s_%s_alldata_%s_%s.mat', ...
-                replace(Pcenter, " ", ""), Rlevel, num2str(Ldata), unit);
-        case 'SD'
-            outputFile = sprintf('%s_%s_%s_alldata_%s_%s.mat', ...
-                replace(Pcenter, " ", ""), Rlevel, num2str(Ldata), unit, replace(loveNumSrc, " ", ""));
-    end
-
-    if ~c30corr
-        outputFile = strrep(outputFile, 'alldata', 'alldata_nC30');
-    end
-
-    if ~c20corr
-        outputFile = strrep(outputFile, 'alldata', 'alldata_nC20');
-    end
-
-    if ~deg1corr
-        outputFile = strrep(outputFile, 'alldata', 'alldata_nDeg1');
-    end
+    outputFile = sprintf('%s%s%d%s.mat', erase(Pcenter, " "), Rlevel(3:end), Ldata, corrections.Suffix);
 
     outputPath = fullfile(outputFolder, outputFile);
     logPath = fullfile(outputFolder, sprintf('%s_log.txt', upper(mfilename)));

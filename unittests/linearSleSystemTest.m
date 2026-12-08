@@ -19,8 +19,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         kernelSource = {"ocean", "sle", "all"}
         rotation = {false, true}
         method = {"fingerprint", "uniform"}
-        c20 = {false, true}
-        c30 = {false, true}
+        c2030 = {false, true}
         cs21 = {false, true}
     end
 
@@ -150,13 +149,13 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
 
         end
 
-        function selectedMapsAndPublicSolver(testCase, method, c20, c30, cs21, rotation)
+        function selectedMapsAndPublicSolver(testCase, method, c2030, cs21, rotation)
             global JOINT_LOW_DEGREE_FIXTURE
             f = JOINT_LOW_DEGREE_FIXTURE;
             ocnKer = f.kernel;
             [earthRespKer, forcKer] = prepareslekernels(3, ocnKer, RotationFeedback = rotation);
             [A, KF] = explicitSystem(ocnKer, earthRespKer);
-            [locs, ids] = lowdegreecoefficients(c20, c30, cs21);
+            [locs, ids] = lowdegreecoefficients(c2030, c2030, cs21);
 
             if method == "fingerprint"
                 expOcnResp = f.kernel(ids, :) * (A \ KF) * (eye(16) - f.kernel);
@@ -198,10 +197,10 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
                 expLoad(4:end, :) = expLoad(4:end, :) + gia(ids(4:end), :);
             end
 
-            opts = {'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', cs21, ...
+            opts = {'IncludeC21S21', cs21, ...
                         'Method', char(method), 'ForceNew', true, 'SaveData', false, 'BeQuiet', true};
             [actlCoeffs, actlCoeffStds, dates, ~, actlLocs] = solvedegree1( ...
-                {'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), opts{:}, ...
+                {'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), opts{:}, 'IncludeC2030', c2030, ...
                 'RotationFeedback', rotation);
             testCase.verifyEqual(actlCoeffs, expLoad.', 'AbsTol', 2e-11);
             testCase.verifyEqual(actlCoeffStds, expLoadStd.', 'AbsTol', 2e-11);
@@ -210,7 +209,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             % Independently check the central coefficients against converged iteration.
             if rotation || method == "uniform"
                 legacy = solvedegree1_iteration('CSR', 'RL06', 3, 3, 3, 'ICE6GD', ...
-                    GeoDomain('alloceans'), opts{:}, ...
+                    GeoDomain('alloceans'), opts{:}, 'IncludeC20', c2030, 'IncludeC30', c2030, ...
                     'Tolerance', 1e-12, 'SleTolerance', 1e-14);
                 testCase.verifyEqual(actlCoeffs, legacy, 'AbsTol', 2e-9);
             end
@@ -267,7 +266,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             testCase.verifyGreaterThan(norm(withRotation - withoutRotation), 1e-8);
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
             dom = GeoDomain('alloceans');
-            stem = sprintf('CSRRL063_ICE6GD-Ld3_Ls3-%s', dom.Id);
+            stem = sprintf('CSR063_TN14-ICE6GD-Ld3_Ls3-%s', dom.Id);
             testCase.verifyEqual(sort({files.name}), sort({[stem, '-SLFrot-SD.mat'], [stem, '-SLF-SD.mat']}));
             % Remove valid source data to verify each filename is read independently.
             JOINT_LOW_DEGREE_FIXTURE.p = [];
@@ -318,7 +317,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         function paddedInputsIgnoreImportedUnknowns(testCase, method)
             global JOINT_LOW_DEGREE_FIXTURE
             f = JOINT_LOW_DEGREE_FIXTURE;
-            [~, ids] = lowdegreecoefficients(false, true, true);
+            [~, ids] = lowdegreecoefficients(true, true, true);
             ocnKer = f.kernel;
             [earthRespKer, forcKer] = prepareslekernels(3, ocnKer);
             [kn2unknMap, knIds] = preparelowdegreemap(ocnKer, earthRespKer, forcKer, ids, Method = method);
@@ -330,12 +329,12 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             expd = kn2unknMap * x(knIds, :);
             expd(4:end, :) = expd(4:end, :) + gia(ids(4:end), :);
             args = {{'CSR', 'RL06', 3}, 2, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
-                        'IncludeC30', true, 'IncludeC21S21', true, 'Method', char(method), ...
+                        'IncludeC2030', true, 'IncludeC21S21', true, 'Method', char(method), ...
                         'SaveData', false, 'BeQuiet', true};
             [actl, actlStd] = solvedegree1(args{:});
             testCase.verifyEqual(actl, expd.', 'AbsTol', 2e-11);
             testCase.verifyEqual(actlStd, sqrt((kn2unknMap .^ 2) * (sigma(knIds, :) .^ 2)).', 'AbsTol', 2e-11);
-            [locs, ~] = lowdegreecoefficients(false, true, true);
+            [locs, ~] = lowdegreecoefficients(true, true, true);
 
             for j = 1:size(locs, 1)
                 JOINT_LOW_DEGREE_FIXTURE.p(:, locs(j, 1), locs(j, 2) + 2) = 1e9;
@@ -391,27 +390,23 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             'ULMO:solveslesystem:NonConvergence');
         end
 
-        function originalCacheNamesAndExplicitRecomputation(testCase)
+        function separatesLegacyResultsAndReusesNewCache(testCase)
             args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
                         'Method', 'uniform', 'SaveData', true, 'BeQuiet', true};
-            [legacy, legacyStd] = solvedegree1_iteration(args{:});
+            [~, legacyStd] = solvedegree1_iteration(args{:});
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
             testCase.verifyNumElements(files, 1);
             dom = GeoDomain('alloceans');
             testCase.verifyEqual(files.name, ...
                 sprintf('CSRRL063_ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', dom.Id));
-            [loaded, loadedStd] = solvedegree1(args{:});
-            testCase.verifyEqual(loaded, legacy);
-            testCase.verifyEqual(loadedStd, legacyStd);
-            [fresh, freshStd] = solvedegree1(args{:}, 'ForceNew', true, 'SaveData', false);
+            [fresh, freshStd] = solvedegree1(args{:});
+            testCase.verifyGreaterThan(norm(freshStd - legacyStd), 1e-8);
             stored = load(fullfile(files.folder, files.name));
             testCase.verifyEqual(stored.coeffStds, legacyStd);
-            testCase.verifyGreaterThan(norm(freshStd - legacyStd), 1e-8);
-            solvedegree1(args{:}, 'ForceNew', true);
             [loaded, loadedStd] = solvedegree1(args{:}, 'RelativeTolerance', 1e-10, 'Tolerance', 1e-5);
             testCase.verifyEqual(loaded, fresh);
             testCase.verifyEqual(loadedStd, freshStd);
-            testCase.verifyNumElements(dir(fullfile(files.folder, '*.mat')), 1);
+            testCase.verifyNumElements(dir(fullfile(files.folder, '*.mat')), 2);
             testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'Degree1', 'maps')));
         end
 

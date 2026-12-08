@@ -35,10 +35,12 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             gracePlmt(:, [4, 5], 3) = [1, 2; 3, 4];
             graceStdPlmt(:, [4, 5], 3) = [2, 1; 4, 3];
             dates = datetime(2020, [1; 2], 15);
-            source = fullfile(folder, 'CSR_RL06_alldata_60_GRAV.mat');
-            save(source, 'gracePlmt', 'graceStdPlmt', 'dates');
+            gravityParam = 3.986004415e14;
+            equatorRadius = 6378136.3;
+            source = fullfile(folder, 'CSR0660-TN13_TN11e.mat');
+            save(source, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
             args = {{'CSR', 'RL06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
-                'BeQuiet', true};
+                'C2030Correction', 'TN11e', 'BeQuiet', true};
             [values, sigma, midpoints] = grace2slept_new(args{:});
             testCase.verifyEqual(values, [11, -2; 25, 0] / 5, 'AbsTol', 1e-14);
             testCase.verifyEqual(sigma, sqrt([52, 73; 288, 337]) / 5, 'AbsTol', 1e-14);
