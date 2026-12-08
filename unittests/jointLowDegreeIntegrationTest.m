@@ -12,8 +12,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
     end
 
     properties (TestParameter)
-        includeC20 = {false, true}
-        includeC30 = {false, true}
+        includeC2030 = {false, true}
         unit = {'SD', 'POT', 'GRAV'}
         filtered = {false, true}
         dateCase = {'reordered', 'extra'}
@@ -93,7 +92,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             coeffStds = coeffStds(order, :);
             dates = dates(order);
             testCase.seedJointCache(coeffs, coeffStds, dates);
-            opts = solverOptions(true, true);
+            opts = solverOptions(true);
             [actual, actualStd, actualDates, field, locs] = ...
                 solvedegree1({'CSR', 'RL06', 3}, opts{:});
             testCase.verifyEqual(actual, coeffs);
@@ -184,7 +183,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % Both GRACE reads use the caller's series. Each solve has its own cache.
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreesolver');
-            opts = solverOptions(false, false);
+            opts = solverOptions(false);
             product = {'CSR', 'RL06', 3};
             for series = ["TN14", "TN11e", "none"]
                 JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
@@ -200,13 +199,74 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 testCase.verifyEqual(cachedStd, sigma);
                 testCase.verifyEqual(cachedField, field);
             end
-            testCase.verifyNumElements(dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat')), 3);
+            files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
+            domain = GeoDomain('alloceans');
+            suffix = "-ICE6GD-WC21S21-Ld3_Ls3-" + domain.Id + "-uniform-SD.mat";
+            testCase.verifyEqual(sort(string({files.name})), ...
+                sort(["CSR063_TN14", "CSR063_TN11e", "CSR063"] + suffix));
+        end
+
+        function pairedSolverReusesOneCache(testCase)
+            % Supply the original GRACE field without any SLR files.
+            testCase.seedGraceCache();
+            delete(fullfile(testCase.Folder, 'CSR063-TN14.mat'), ...
+                fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat'));
+            testCase.installFixtures('jointlowdegreesolver', {'gia2plmt', 'kernelcp_new'});
+            product = {'CSR', 'RL06', 3};
+            domain = GeoDomain('alloceans');
+            args = {product, 'Ltruncation', 3, 'Lsle', 3, 'Method', 'uniform', ...
+                'OceanDomain', domain, 'IncludeC2030', true, 'BeQuiet', true};
+            folder = fullfile(testCase.Folder, 'Degree1', 'new');
+            suffix = "-Ld3_Ls3-" + domain.Id + "-uniform-SD.mat";
+            % Old single-coefficient caches contain different columns.
+            coeffs = NaN; coeffStds = NaN; dates = NaT;
+            for oldFlag = ["C20", "C30"]
+                save(fullfile(folder, "CSRRL063_ICE6GD-W" + oldFlag + suffix), ...
+                    'coeffs', 'coeffStds', 'dates');
+            end
+
+            [values, sigma, dates, field, locations] = solvedegree1(args{:}, C2030Correction="TN11e");
+            testCase.verifyEqual(locations, [2 1; 3 1; 3 2; 4 1; 7 1]);
+            testCase.verifyTrue(all(isfinite(values), 'all'));
+            testCase.verifyTrue(all(isfinite(sigma), 'all'));
+            path = fullfile(folder, "CSR063-ICE6GD-WC2030" + suffix);
+            before = load(path, 'creationDate');
+            for selection = ["TN14", "none"]
+                [cached, cachedStd, cachedDates, cachedField] = solvedegree1(args{:}, C2030Correction=selection);
+                testCase.verifyEqual(cached, values);
+                testCase.verifyEqual(cachedStd, sigma);
+                testCase.verifyEqual(cachedDates, dates);
+                testCase.verifyEqual(cachedField, field);
+            end
+            testCase.verifyEqual(load(path, 'creationDate'), before);
+            testCase.verifyNumElements(dir(fullfile(folder, '*.mat')), 3);
+        end
+
+        function rejectsRetiredZonalOptions(testCase)
+            for name = ["IncludeC20", "IncludeC30"]
+                testCase.verifyError(@() solvedegree1({'CSR', 'RL06', 3}, 'BeQuiet', true, name, true), ...
+                    'MATLAB:InputParser:UnmatchedParameter');
+            end
+        end
+
+        function usesRl05SourceBandwidth(testCase)
+            % JPL RL05 uses a degree-90 source even when the solve uses degree 3.
+            domain = GeoDomain('alloceans');
+            coeffs = ones(1, 3);
+            coeffStds = coeffs / 10;
+            dates = datetime(2005, 1, 15);
+            filename = sprintf('JPL0590-ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
+            save(fullfile(testCase.Folder, 'Degree1', 'new', filename), 'coeffs', 'coeffStds', 'dates');
+            args = {'JPL', 'RL05', 60, 3, 3, 'ICE6GD', domain, 'Method', 'uniform', 'BeQuiet', true};
+            [actual, sigma] = solvedegree1(args{:});
+            testCase.verifyEqual(actual, coeffs);
+            testCase.verifyEqual(sigma, coeffStds);
         end
 
         function solverIgnoresInputDegreeOne(testCase)
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreesolver');
-            opts = solverOptions(false, false);
+            opts = solverOptions(false);
             args = [{'CSR', 'RL06', 3}, opts, {'ForceNew', true, 'SaveData', false}];
             [value, sigma, dates, field] = solvedegree1(args{:});
             % Missing C10, C11, S11 and their uncertainties cannot affect a fresh solve.
@@ -275,11 +335,11 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual([defaultValue csrValue], [2 3]);
         end
 
-        function restoresNonzeroGia(testCase, includeC20, includeC30)
+        function restoresNonzeroGia(testCase, includeC2030)
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreesolver');
             testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
-            opts = solverOptions(includeC20, includeC30);
+            opts = solverOptions(includeC2030);
             [baseline, baselineStd, dates] = solvedegree1({'CSR', 'RL06', 3}, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
             gia = zeros(size(JOINT_LOW_DEGREE_FIXTURE.p));
@@ -291,7 +351,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) + gia(:, 4:end, 3:4);
             [actual, actualStd, actualDates] = solvedegree1({'CSR', 'RL06', 3}, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
-            locs = expectedLocations(includeC20, includeC30);
+            locs = expectedLocations(includeC2030);
             expected = baseline;
 
             for k = 4:size(locs, 1)
@@ -303,31 +363,26 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(actualDates, dates);
         end
 
-        function formatsMixedDegreeOutputs(testCase, includeC20, includeC30, unit, filtered)
+        function formatsMixedDegreeOutputs(testCase, includeC2030, unit, filtered)
             global JOINT_LOW_DEGREE_FIXTURE
             % Use the real reader and solver together, backed only by synthetic caches.
             testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
             testCase.assertEqual(which('grace2plmt_new'), fullfile(testCase.Repo, 'grace2plmt_new.m'));
             testCase.seedGraceCache();
-            [locs, degrees] = expectedLocations(includeC20, includeC30);
+            [locs, degrees] = expectedLocations(includeC2030);
             n = size(locs, 1);
             coeffs = reshape(1:3 * n, 3, n) .* (-1) .^ (1:n);
             coeffStds = reshape(1:3 * n, 3, n) / 100;
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
             domain = GeoDomain('alloceans');
-            flag = 'C21S21';
-
-            if includeC30
-                flag = ['C30', flag];
+            if includeC2030
+                prefix = 'CSR063-ICE6GD-WC2030C21S21';
+            else
+                prefix = 'CSR063_TN14-ICE6GD-WC21S21';
             end
-
-            if includeC20
-                flag = ['C20', flag];
-            end
-
-            filename = sprintf('CSRRL063_ICE6GD-W%s-Ld3_Ls3-%s-uniform-SD.mat', flag, domain.Id);
+            filename = sprintf('%s-Ld3_Ls3-%s-uniform-SD.mat', prefix, domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), 'coeffs', 'coeffStds', 'dates');
-            opts = solverOptions(includeC20, includeC30);
+            opts = solverOptions(includeC2030);
             keep = 1:3;
 
             if filtered
@@ -366,17 +421,20 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
         function seedJointCache(testCase, coeffs, coeffStds, dates)
             domain = GeoDomain('alloceans');
-            filename = sprintf('CSRRL063_ICE6GD-WC20C30C21S21-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
+            filename = sprintf('CSR063-ICE6GD-WC2030C21S21-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), ...
                 'coeffs', 'coeffStds', 'dates');
         end
 
-        function installFixtures(testCase, group)
+        function installFixtures(testCase, group, names)
             import matlab.unittest.fixtures.PathFixture
             folder = fullfile(testCase.Folder, group);
             mkdir(folder);
             source = fullfile(testCase.Repo, 'unittests', 'fixtures', group);
             files = dir(fullfile(source, '*.txt'));
+            if nargin == 3
+                files = files(ismember({files.name}, strcat(names, '.m.txt')));
+            end
 
             for k = 1:numel(files)
                 copyfile(fullfile(source, files(k).name), fullfile(folder, erase(files(k).name, '.txt')));
@@ -392,7 +450,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
             gravityParam = 3.986004415e14;
             equatorRadius = 6378136.3;
-            for name = ["CSR063-TN13_TN14.mat", "CSR063-TN14.mat"]
+            for name = ["CSR063-TN13_TN14.mat", "CSR063-TN14.mat", "CSR063.mat"]
                 save(fullfile(testCase.Folder, name), ...
                     'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
             end
@@ -402,32 +460,27 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
 end
 
-function opts = solverOptions(c20, c30)
+function opts = solverOptions(c2030)
     opts = {'Ltruncation', 3, 'Lsle', 3, 'GIAModel', 'ICE6GD', ...
                 'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
-                'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', true, 'BeQuiet', true};
+                'IncludeC2030', c2030, 'IncludeC21S21', true, 'BeQuiet', true};
 end
 
 function varargout = readJoint()
-    opts = solverOptions(true, true);
+    opts = solverOptions(true);
     [varargout{1:nargout}] = grace2plmt_new('CSR', 'RL06', 3, 'Unit', 'SD', ...
         'RecomputeDegree1', opts, 'TimeFormat', 'datetime', ...
         'ForceNew', false, 'SaveData', false, 'BeQuiet', true);
 end
 
-function [locs, degrees] = expectedLocations(c20, c30)
+function [locs, degrees] = expectedLocations(c2030)
     % Explicit harmonic locations, independent of lowdegreecoefficients.
     locs = [2, 1; 3, 1; 3, 2];
     degrees = [1, 1, 1];
 
-    if c20
-        locs = [locs; 4, 1];
-        degrees = [degrees, 2];
-    end
-
-    if c30
-        locs = [locs; 7, 1];
-        degrees = [degrees, 3];
+    if c2030
+        locs = [locs; 4, 1; 7, 1];
+        degrees = [degrees, 2, 3];
     end
 
     locs = [locs; 5, 1; 5, 2];
