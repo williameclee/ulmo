@@ -137,34 +137,58 @@ function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, input
         options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
         options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
         options.LoveNumSource (1,1) string = "ISSM"
-        options.SaveData {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
+        options.SaveData {mustBeNumericOrLogical, mustBeScalarOrEmpty} = true
         options.BeQuiet (1,1) {mustBeNumericOrLogical} = false
         options.CallChain {mustBeA(options.CallChain, "cell")} = {}
     end
 
-    product = conddefval(options.Product, {'CSR', 'RL06', 60});
-    domain = conddefval(options.Domain, 'greenland');
-    L = conddefval(options.L, 60);
-    phi = conddefval(options.phi, 0);
-    theta = conddefval(options.theta, 0);
-    omega = conddefval(options.omega, 0);
-    unit = char(conddefval(options.Unit, 'SD'));
+    product = options.Product;
+    domain = options.Domain;
+    L = options.L;
+    phi = options.phi;
+    theta = options.theta;
+    omega = options.omega;
+    unit = char(options.Unit);
     loveNumSrc = char(options.LoveNumSource);
     domainSpecs = options.MoreRegionSpecs;
     truncation = options.Truncation;
     timelim = options.TimeRange;
-    forceNew = conddefval(logical(options.ForceNew), false);
-    saveData = conddefval(logical(options.SaveData), true);
+    forceNew = ~isempty(options.ForceNew) && logical(options.ForceNew);
+    saveData = isempty(options.SaveData) || logical(options.SaveData);
     beQuiet = logical(options.BeQuiet);
-    corrections = gracecorrections(product{2}, options.Deg1Correction, options.C2030Correction);
     redoDeg1 = options.RecomputeDegree1;
     outputFmt = options.OutputFormat;
     timeFmt = options.TimeFormat;
     callChain = [options.CallChain, {mfilename}];
 
+    % Empty positional placeholders select the same region and rotation as omission.
+    if isempty(product)
+        product = {'CSR', 'RL06', 60};
+    end
+    if isempty(domain)
+        domain = 'greenland';
+    end
+    if isempty(L)
+        L = 60;
+    end
+    if isempty(phi)
+        phi = 0;
+    end
+    if isempty(theta)
+        theta = 0;
+    end
+    if isempty(omega)
+        omega = 0;
+    end
+    if isempty(unit)
+        unit = 'SD';
+    end
+
     if isnumeric(product{2})
         product{2} = ['RL0', num2str(product{2})];
     end
+
+    corrections = gracecorrections(product{2}, options.Deg1Correction, options.C2030Correction);
 
     % Change the domain to a GeoDomain object if appropriate
     if ischar(domain) || isstring(domain) && exist(domain, 'file')
@@ -195,8 +219,8 @@ function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, input
     % Check if you want the Shannon number of eigenfunctions
     if strcmp(truncation, 'N')
         truncation = ceil((L(end) + 1) ^ 2 * domain.Spharea);
-    else
-        truncation = conddefval(truncation, ldim);
+    elseif isempty(truncation)
+        truncation = ldim;
     end
 
     % Output file

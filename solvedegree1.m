@@ -221,7 +221,10 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
     pcenter = validatestring(options.Pcenter, {'CSR', 'GFZ', 'JPL'});
     rlevel = validatestring(options.Rlevel, {'RL04', 'RL05', 'RL06'});
     Ldata = options.Ldata;
-    Lused = conddefval(options.Ltruncation, Ldata);
+    Lused = options.Ltruncation;
+    if isempty(Lused)
+        Lused = Ldata;
+    end
     Ldata = graceproductdegree(pcenter, rlevel, Ldata);
     Lsle = options.Lsle;
     giaMdl = options.GiaModel;

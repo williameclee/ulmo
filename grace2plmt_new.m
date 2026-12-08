@@ -127,9 +127,13 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
     Pcenter = options.Pcenter;
     Rlevel = options.Rlevel;
     Ldata = round(options.Ldata);
-    unit = validatestring(conddefval(options.Unit, 'SD'), {'GRAV', 'POT', 'SD'});
+    unit = options.Unit;
+    if isempty(unit)
+        unit = 'SD'; % A projection can explicitly request the reader's default unit.
+    end
+    unit = validatestring(unit, {'GRAV', 'POT', 'SD'});
     timelim = options.TimeRange;
-    redoDeg1 = conddefval(options.RecomputeDegree1, false);
+    redoDeg1 = options.RecomputeDegree1;
     outputFmt = options.OutputFormat;
     timeFmt = options.TimeFormat;
     Loutput = options.Loutput;
@@ -153,7 +157,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         timelim = datetime(timelim, "ConvertFrom", 'datenum');
     end
 
-    if isequal(redoDeg1, true) || ischar(redoDeg1)
+    if isequal(redoDeg1, true) || (ischar(redoDeg1) && ~isempty(redoDeg1))
         giaModel = 'ice6gd';
         if ischar(redoDeg1)
             giaModel = redoDeg1;
@@ -207,7 +211,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
     graceStdPlmt = convertgravity(graceStdPlmt, 'GRAV', unit, conversionArgs{:});
 
     % Recalculate degree 1 coefficients
-    if iscell(redoDeg1)
+    if iscell(redoDeg1) && ~isempty(redoDeg1)
         if ~saveData
             redoDeg1 = [redoDeg1(:).', {'SaveData', false}];
         end
