@@ -25,6 +25,10 @@ function row = matchSlrEpoch(epochBounds, epochMidpoint, slrMidpoints, available
         available (:, 1) logical
     end
 
+    arguments (Output)
+        row double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive}
+    end
+
     candidates = find(available & slrMidpoints > epochBounds(1) & slrMidpoints < epochBounds(2));
     [~, nearest] = min(abs(slrMidpoints(candidates) - epochMidpoint));
     row = candidates(nearest);
