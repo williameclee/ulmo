@@ -298,7 +298,7 @@ data. Plotting does not change the coefficients or the source data.
 ## Validation
 
 ```sh
-python3 -B -m pytest unittests/test_esm_download.py
+python3 -B -m pytest tests/test_esm_download.py
 ```
 
 The downloader tests require pytest and run offline using temporary directories
@@ -308,8 +308,8 @@ resumable annual downloads, local corruption detection, and component selection.
 Run the MATLAB regression tests with:
 
 ```matlab
-assertSuccess(runtests(["unittests/esm2plmtTest.m", "unittests/epochStatisticsTest.m", ...
-    "unittests/shncTest.m"]));
+assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/epochStatisticsTest.m", ...
+    "tests/shncTest.m"]));
 ```
 
 They exercise inclusive time selection, calendar boundaries and leap years,

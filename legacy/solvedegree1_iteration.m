@@ -124,7 +124,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
 function varargout = solvedegree1_iteration(varargin)
     %% Initialisation
@@ -346,8 +346,8 @@ end
 % coefficients zeroed. GIA retains timefirst layout for restoration.
 function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
         prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet)
-    [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod{:}, ...
-        "Unit", 'SD', "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+    [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod, "SD", ...
+        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     % First truncate, then pad
     sdPlmt = ensureplmdegree(sdPlmt, Lused);
@@ -504,7 +504,10 @@ function varargout = parseinputs(inputs)
     pcenter = ip.Results.Pcenter;
     rlevel = ip.Results.Rlevel;
     Ldata = ip.Results.Ldata;
-    Lused = conddefval(ip.Results.Ltruncation, Ldata);
+    Lused = ip.Results.Ltruncation;
+    if isempty(Lused)
+        Lused = Ldata;
+    end
     Lsle = ip.Results.Lsle;
     giaMdl = ip.Results.GiaModel;
     ocnDom = ip.Results.OceanDomain;
@@ -604,8 +607,12 @@ function out = formatoutput( ...
         return
     end
 
-    [gracePlmt, ~, graceDates] = grace2plmt_new(product, ...
-        "Unit", unit, "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+    rangeArgs = {};
+    if ~isempty(timelim)
+        rangeArgs = {'TimeRange', timelim};
+    end
+    [gracePlmt, ~, graceDates] = grace2plmt_new(product, unit, rangeArgs{:}, ...
+        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
 
     [matched, dateIdx] = ismember(graceDates, dates);
