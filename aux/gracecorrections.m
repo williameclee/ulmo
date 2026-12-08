@@ -1,29 +1,28 @@
 %% GRACECORRECTIONS - Resolves the technical notes requested for a GRACE release.
-% Empty options use the release defaults. Suffix lists the requested notes
+% Omitted options use the release defaults. Suffix lists the requested notes
 % in degree order for use in processed filenames.
 
-function corrections = gracecorrections(release, deg1, series)
+function corrections = gracecorrections(release, options)
     arguments (Input)
         release
-        deg1 logical {mustBeScalarOrEmpty}
-        series string {mustBeScalarOrEmpty}
+        options (1,1) struct
     end
 
     if isnumeric(release)
         release = sprintf('RL%02d', floor(release));
     end
     rl06 = strcmpi(release, 'RL06');
-    if isempty(deg1)
-        deg1 = rl06;
+    deg1 = rl06;
+    if isfield(options, 'Deg1Correction')
+        deg1 = options.Deg1Correction;
     end
-    if isempty(series) || isequal(series, "")
-        if rl06
-            series = "TN14";
-        else
-            series = "none";
-        end
+    if isfield(options, 'C2030Correction')
+        series = options.C2030Correction;
+    elseif rl06
+        series = "TN14";
+    else
+        series = "none";
     end
-    mustBeMember(series, ["TN14", "TN11e", "none"]);
     if ~rl06 && (deg1 || series ~= "none")
         error('ULMO:grace2plmt:UnsupportedCorrection', ...
             'Degree-1 and SLR replacement products are unsupported for %s.', release);

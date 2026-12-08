@@ -46,11 +46,8 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             testCase.verifyEqual(sigma, sqrt([52, 73; 288, 337]) / 5, 'AbsTol', 1e-14);
             testCase.verifyEqual(midpoints, dates);
 
-            % Explicit empty rotation angles and omitted angles give the same projection.
-            [withPlaceholders, placeholderStd] = grace2slept_new(args{1:3}, [], [], [], args{4:end}, ...
-                ForceNew=true, SaveData=false);
-            testCase.verifyEqual(withPlaceholders, values);
-            testCase.verifyEqual(placeholderStd, sigma);
+            testCase.verifyError(@() grace2slept_new(args{1:3}, [], args{4:end}), ...
+                'MATLAB:validation:IncompatibleSize');
 
             delete(source);
             [cached, cachedStd] = grace2slept_new(args{:});

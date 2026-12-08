@@ -200,7 +200,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             opts = {'IncludeC21S21', cs21, ...
                         'Method', char(method), 'ForceNew', true, 'SaveData', false, 'BeQuiet', true};
             [actlCoeffs, actlCoeffStds, dates, ~, actlLocs] = solvedegree1( ...
-                'CSR', 'RL06', 3, 3, 3, 'ICE6GD', GeoDomain('alloceans'), opts{:}, 'IncludeC2030', c2030, ...
+                'CSR', 'RL06', 3, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), opts{:}, 'IncludeC2030', c2030, ...
                 'RotationFeedback', rotation);
             testCase.verifyEqual(actlCoeffs, expLoad.', 'AbsTol', 2e-11);
             testCase.verifyEqual(actlCoeffStds, expLoadStd.', 'AbsTol', 2e-11);
@@ -328,7 +328,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             x(5:end, :) = x(5:end, :) - gia(5:end, :);
             expd = kn2unknMap * x(knIds, :);
             expd(4:end, :) = expd(4:end, :) + gia(ids(4:end), :);
-            args = {'CSR', 'RL06', 3, 2, 3, 'ICE6GD', GeoDomain('alloceans'), ...
+            args = {'CSR', 'RL06', 3, 2, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
                         'IncludeC2030', true, 'IncludeC21S21', true, 'Method', char(method), ...
                         'SaveData', false, 'BeQuiet', true};
             [actl, actlStd] = solvedegree1(args{:});
@@ -391,7 +391,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         end
 
         function separatesLegacyResultsAndReusesNewCache(testCase)
-            args = {'CSR', 'RL06', 3, 3, 3, 'ICE6GD', GeoDomain('alloceans'), ...
+            args = {'CSR', 'RL06', 3, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
                         'Method', 'uniform', 'SaveData', true, 'BeQuiet', true};
             [~, legacyStd] = solvedegree1_iteration(args{:});
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
@@ -441,5 +441,5 @@ end
 
 % Default fingerprint call with synthetic degree-3 input and output in SD.
 function args = solverArgs()
-    args = {'CSR', 'RL06', 3, 3, 3, 'ICE6GD', GeoDomain('alloceans'), 'BeQuiet', true};
+    args = {'CSR', 'RL06', 3, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'BeQuiet', true};
 end

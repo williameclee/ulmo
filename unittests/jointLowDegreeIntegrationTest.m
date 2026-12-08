@@ -81,6 +81,18 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyError(@() solvedegree1(Unit="grav"), id);
         end
 
+        function rejectsEmptyInputs(testCase)
+            sizeError = 'MATLAB:validation:IncompatibleSize';
+            emptyError = 'MATLAB:validators:mustBeNonempty';
+            testCase.verifyError(@() solvedegree1('CSR', 'RL06', 60, []), sizeError);
+            testCase.verifyError(@() solvedegree1(OceanKernel=[]), emptyError);
+            testCase.verifyError(@() grace2plmt_new('CSR', 'RL06', 60, []), sizeError);
+            testCase.verifyError(@() grace2plmt_new(TimeRange=[]), 'ULMO:grace2plmt_new:InvalidInput');
+            testCase.verifyError(@() grace2slept_new(SaveData=[]), sizeError);
+            testCase.verifyError(@() grace2slept_new(RecomputeDegree1=[]), 'ULMO:grace2slept_new:InvalidInput');
+            testCase.verifyError(@() grace2trend('greenland', 3, datetime(2003, [1 2], 15), []), emptyError);
+        end
+
         function rejectsOtherProductForms(testCase)
             % Product validation must precede reads and writes to the GRACE cache.
             product = {'CSR', 'RL06', 3};
@@ -275,7 +287,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.installFixtures('jointlowdegreesolver', {'gia2plmt', 'kernelcp_new'});
             product = {'CSR', 'RL06', 3};
             domain = GeoDomain('alloceans');
-            args = {product{:}, 3, 3, 'ICE6GD', domain, 'Method', 'uniform', ...
+            args = {product{:}, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...
                  'IncludeC2030', true, 'BeQuiet', true};
             folder = fullfile(testCase.Folder, 'Degree1', 'new');
             suffix = "-Ld3_Ls3-" + domain.Id + "-uniform-SD.mat";
@@ -318,7 +330,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = datetime(2005, 1, 15);
             filename = sprintf('JPL0590-ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), 'coeffs', 'coeffStds', 'dates');
-            args = {'JPL', 'RL05', 60, 3, 3, 'ICE6GD', domain, 'Method', 'uniform', 'BeQuiet', true};
+            args = {'JPL', 'RL05', 60, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', 'BeQuiet', true};
             [actual, sigma] = solvedegree1(args{:});
             testCase.verifyEqual(actual, coeffs);
             testCase.verifyEqual(sigma, coeffStds);
@@ -370,7 +382,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyNotEqual(recomputed, otherField);
             testCase.verifyEqual(load(otherPath), other);
             delete(defaultPath, otherPath);
-            testCase.verifyEqual(grace2slept_new(args{:}, C2030Correction=[]), ordinary);
+            testCase.verifyError(@() grace2slept_new(args{:}, C2030Correction=[]), ...
+                'MATLAB:validation:IncompatibleSize');
             [cached, cachedStd] = grace2slept_new(args{:}, C2030Correction="TN11e");
             testCase.verifyEqual(cached, otherField);
             testCase.verifyEqual(cachedStd, otherStd);
@@ -522,7 +535,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 end
 
 function opts = solverOptions(c2030)
-    opts = {3, 3, 'ICE6GD', GeoDomain('alloceans'), 'Method', 'uniform', ...
+    opts = {3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
                 'IncludeC2030', double(c2030), 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 
