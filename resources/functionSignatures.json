@@ -232,407 +232,6 @@
       }
     ]
   },
-  "grace2plmt_new": {
-    "purpose": "Load GRACE spherical harmonic coefficients",
-    "inputs": [
-      {
-        "name": "product",
-        "type": ["cell:GRACE_product", "size=1,3"],
-        "kind": "required",
-        "purpose": "product code"
-      },
-      {
-        "name": "unit",
-        "type": ["char", "choices={'SD','POT','GRAV'}"],
-        "kind": "ordered",
-        "purpose": "output field"
-      },
-      {
-        "name": "TimeRange",
-        "type": [
-          ["numeric", "numel=2"],
-          ["datetime", "numel=2"]
-        ],
-        "kind": "ordered",
-        "purpose": "time range"
-      },
-      {
-        "name": "OutputFormat",
-        "type": ["char", "choices={'timefirst','traditional'}"],
-        "kind": "namevalue",
-        "purpose": "dimension order of output"
-      },
-      {
-        "name": "TimeFormat",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "kind": "namevalue",
-        "purpose": "Type of the time vector"
-      },
-      {
-        "name": "LoveNumSource",
-        "type": ["char"],
-        "kind": "namevalue",
-        "purpose": "source of load Love numbers"
-      }
-    ]
-  },
-  "grace2plmt_new": {
-    "purpose": "Load GRACE spherical harmonic coefficients",
-    "inputs": [
-      {
-        "name": "Pcenter",
-        "type": ["char", "choices={'CSR', 'JPL', 'GFZ'}"],
-        "kind": "required",
-        "purpose": "data centre"
-      },
-      {
-        "name": "Rlevel",
-        "type": ["char", "choices={'RL06'}"],
-        "kind": "required",
-        "purpose": "release level"
-      },
-      {
-        "name": "L",
-        "type": ["numeric", "choices={60,96}"],
-        "kind": "required",
-        "purpose": "SH d/o"
-      },
-      {
-        "name": "unit",
-        "type": ["char", "choices={'SD','POT','GRAV'}"],
-        "kind": "ordered",
-        "purpose": "output field"
-      },
-      {
-        "name": "TimeRange",
-        "type": [
-          ["numeric", "numel=2"],
-          ["datetime", "numel=2"]
-        ],
-        "kind": "ordered",
-        "purpose": "time range"
-      },
-      {
-        "name": "OutputFormat",
-        "type": ["char", "choices={'timefirst','traditional'}"],
-        "kind": "namevalue",
-        "purpose": "dimension order of output"
-      },
-      {
-        "name": "TimeFormat",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "kind": "namevalue",
-        "purpose": "Type of the time vector"
-      },
-      {
-        "name": "LoveNumSource",
-        "type": ["char"],
-        "kind": "namevalue",
-        "purpose": "source of load Love numbers"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "plmt",
-        "type": [
-          ["numeric", "size=N,4,N"],
-          ["numeric", "size=N,N,4"]
-        ],
-        "purpose": "GRACE SH coefficients"
-      },
-      {
-        "name": "std",
-        "type": [
-          ["numeric", "size=N,4,N"],
-          ["numeric", "size=N,N,4"]
-        ],
-        "purpose": "STD of GRACE SH coefficients"
-      }
-    ]
-  },
-  "grace2slept_new": {
-    "inputs": [
-      {
-        "name": "product",
-        "kind": "required",
-        "type": ["cell:GRACE_product", "numel=3"],
-        "purpose": "product code"
-      },
-      {
-        "name": "domain",
-        "kind": "required",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
-        "purpose": "region of interest"
-      },
-      {
-        "name": "L",
-        "kind": "required",
-        "type": ["numeric", "integer", "scalar", ">0"],
-        "purpose": "maximum SH d/o"
-      },
-      {
-        "name": "Truncation",
-        "kind": "namevalue",
-        "type": [["numeric", "integer", "scalar", ">0"]],
-        "purpose": "number of Slepian functions"
-      },
-      {
-        "name": "Unit",
-        "kind": "namevalue",
-        "type": ["char", "choices={'SD','POT'}"],
-        "purpose": "output field"
-      },
-      {
-        "name": "TimeRange",
-        "kind": "namevalue",
-        "type": [
-          ["numeric", "numel=2"],
-          ["datetime", "numel=2"]
-        ],
-        "purpose": "time range"
-      },
-      {
-        "name": "Deg1Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply degree 1 correction"
-      },
-      {
-        "name": "C20Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C20 correction"
-      },
-      {
-        "name": "C30Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C30 correction"
-      },
-      {
-        "name": "RecomputeDegree1",
-        "kind": "namevalue",
-        "type": [["logical", "scalar"], ["cell"]],
-        "purpose": "specs to recompute degree 1 coefficients"
-      },
-      {
-        "name": "ForceNew",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "re-process data?"
-      },
-      {
-        "name": "SaveData",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "save results?"
-      },
-      {
-        "name": "BeQuiet",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "log to screen?"
-      },
-      {
-        "name": "TimeFormat",
-        "kind": "namevalue",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "purpose": "Type of the time vector"
-      }
-    ]
-  },
-  "grace2slept_new": {
-    "inputs": [
-      {
-        "name": "product",
-        "kind": "required",
-        "type": ["cell:GRACE_product", "numel=3"],
-        "purpose": "product code"
-      },
-      {
-        "name": "radius",
-        "kind": "required",
-        "type": ["numeric", "scalar", ">0"],
-        "purpose": "radius of the cap"
-      },
-      {
-        "name": "L",
-        "kind": "required",
-        "type": ["numeric", "integer", "scalar", ">0"],
-        "purpose": "maximum SH d/o"
-      },
-      {
-        "name": "phi",
-        "kind": "ordered",
-        "type": ["numeric", "scalar", "real"]
-      },
-      {
-        "name": "theta",
-        "kind": "ordered",
-        "type": ["numeric", "scalar", "real"]
-      },
-      {
-        "name": "omega",
-        "kind": "ordered",
-        "type": ["numeric", "scalar", "real"]
-      },
-      {
-        "name": "Truncation",
-        "kind": "namevalue",
-        "type": [["numeric", "integer", "scalar", ">0"]],
-        "purpose": "number of Slepian functions"
-      },
-      {
-        "name": "Unit",
-        "kind": "namevalue",
-        "type": ["char", "choices={'SD','POT'}"],
-        "purpose": "output field"
-      },
-      {
-        "name": "TimeRange",
-        "kind": "namevalue",
-        "type": [
-          ["numeric", "numel=2"],
-          ["datetime", "numel=2"]
-        ],
-        "purpose": "time range"
-      },
-      {
-        "name": "Deg1Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply degree 1 correction"
-      },
-      {
-        "name": "C20Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C20 correction"
-      },
-      {
-        "name": "C30Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C30 correction"
-      },
-      {
-        "name": "ForceNew",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "re-process data?"
-      },
-      {
-        "name": "SaveData",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "save results?"
-      },
-      {
-        "name": "BeQuiet",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "log to screen?"
-      },
-      {
-        "name": "TimeFormat",
-        "kind": "namevalue",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "purpose": "Type of the time vector"
-      },
-      {
-        "name": "RecomputeDegree1",
-        "kind": "namevalue",
-        "type": [["logical", "scalar"], ["cell"]],
-        "purpose": "specs to recompute degree 1 coefficients"
-      }
-    ]
-  },
-  "gracedeg1": {
-    "inputs": [
-      {
-        "name": "Pcenter",
-        "kind": "required",
-        "type": ["char", "choices={'CSR', 'JPL', 'GFZ'}"],
-        "purpose": "data centre"
-      },
-      {
-        "name": "Rlevel",
-        "kind": "required",
-        "type": ["char", "choices={'RL06'}"],
-        "purpose": "release level"
-      },
-      {
-        "name": "TimeFormat",
-        "kind": "namevalue",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "purpose": "type of the time vector"
-      },
-      {
-        "name": "OutputFormat",
-        "kind": "namevalue",
-        "type": ["char", "choices={'timefirst','traditional'}"],
-        "purpose": "dimension order of output"
-      },
-      {
-        "name": "ForceNew",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "re-do computation?"
-      },
-      {
-        "name": "SaveData",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "save results?"
-      },
-      {
-        "name": "BeQuiet",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "log to screen?"
-      }
-    ]
-  },
-  "gracedeg2": {
-    "inputs": [
-      {
-        "name": "Rlevel",
-        "kind": "required",
-        "type": ["char", "choices={'RL06'}"],
-        "purpose": "release level"
-      },
-      {
-        "name": "TimeFormat",
-        "kind": "namevalue",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "purpose": "type of the time vector"
-      },
-      {
-        "name": "OutputFormat",
-        "kind": "namevalue",
-        "type": ["char", "choices={'timefirst','traditional'}"],
-        "purpose": "dimension order of output"
-      },
-      {
-        "name": "ForceNew",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "re-process data?"
-      },
-      {
-        "name": "SaveData",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "save results?"
-      },
-      {
-        "name": "BeQuiet",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "log to screen?"
-      }
-    ]
-  },
   "grace2fingerprint": {
     "inputs": [
       {
@@ -745,25 +344,27 @@
         "purpose": "product name"
       },
       {
-        "name": "timestep",
-        "kind": "ordered",
-        "type": [
-          ["duration", ["numeric", ">0"]],
-          ["char", "choices={'midmonth'}"]
-        ],
-        "purpose": "interpolation time step"
-      },
-      {
-        "name": "meshsize",
-        "kind": "ordered",
-        "type": ["numeric", ">0"],
-        "purpose": "interpolation mesh size"
-      },
-      {
         "name": "timelim",
         "kind": "ordered",
         "type": [["numeric", "numel=2"], ["datetime", "numel=2"], ["numel=0"]],
         "purpose": "time range"
+      },
+      {
+        "name": "TimeStep",
+        "kind": "namevalue",
+        "type": [
+          ["numeric", "scalar", ">0"],
+          ["duration", "scalar"],
+          ["char", "choices={'midmonth','GRACE'}"],
+          ["numel=0"]
+        ],
+        "purpose": "sampling interval in days or averaging convention"
+      },
+      {
+        "name": "MeshSize",
+        "kind": "namevalue",
+        "type": [["numeric", "scalar"], ["numeric", "numel=2"], ["numel=0"]],
+        "purpose": "grid spacing in degrees or [spacing, longitude origin]"
       },
       {
         "name": "LonOrigin",
@@ -818,28 +419,27 @@
         "purpose": "product name"
       },
       {
-        "name": "timestep",
-        "kind": "ordered",
-        "type": [
-          ["duration", ["numeric", ">0"]],
-          ["char", "choices={'midmonth'}"]
-        ],
-        "purpose": "interpolation time step"
-      },
-      {
-        "name": "meshsize",
-        "kind": "ordered",
-        "type": [
-          ["numeric", ">0"],
-          ["numeric", "numel=2"]
-        ],
-        "purpose": "interpolation mesh size"
-      },
-      {
         "name": "timelim",
         "kind": "ordered",
         "type": [["numeric", "numel=2"], ["datetime", "numel=2"], ["numel=0"]],
         "purpose": "time range"
+      },
+      {
+        "name": "TimeStep",
+        "kind": "namevalue",
+        "type": [
+          ["numeric", "scalar", ">0"],
+          ["duration", "scalar"],
+          ["char", "choices={'midmonth','GRACE'}"],
+          ["numel=0"]
+        ],
+        "purpose": "sampling interval in days or averaging convention"
+      },
+      {
+        "name": "MeshSize",
+        "kind": "namevalue",
+        "type": [["numeric", "scalar"], ["numeric", "numel=2"], ["numel=0"]],
+        "purpose": "grid spacing in degrees or [spacing, longitude origin]"
       },
       {
         "name": "LonOrigin",

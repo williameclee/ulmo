@@ -82,7 +82,10 @@ loading, GIA, coefficient selection, units and dates. It never
 calls `solvesle`. `Method="uniform"` builds the analytical uniform-ocean map
 without an SLE solve; its low-level call is
 `preparelowdegreemap(oceanKernel, [], [], unknownIds, Method="uniform")`.
-Both methods support joint C20, C30 and C21/S21 estimates.
+Both methods always estimate C10, C11 and S11. Set `IncludeC2030=true` to
+estimate C20 and C30 together. Both internal GRACE reads then skip SLR
+replacement. With the default `IncludeC2030=false`, `C2030Correction`
+selects the C20/C30 inputs. `IncludeC21S21` independently adds C21 and S21.
 
 `preparelowdegreemap` builds a map on every call and performs no file I/O.
 The returned map can be reused in memory while the kernels, coefficient
@@ -90,10 +93,18 @@ selection and numerical settings remain fixed.
 
 `solvedegree1` retains its coefficient-result cache. `ForceNew=true` bypasses
 that cache and prepares a fresh map; `SaveData=false` prevents new coefficient
-result writes. Coefficient results use the original filenames, with no solver,
-version or accuracy suffix. Existing cached results are loaded as stored,
-including results from the previous solver. The caller decides when to use
-`ForceNew`, including after solver, numerical-setting, observation or model changes.
+result writes. Solver filenames start with the product, optional input technical
+note and GIA model, for example `CSR0660_TN11e-ICE6GD`. Using the original
+GRACE coefficients gives `CSR0660-ICE6GD`. Estimating both zonal coefficients
+gives `CSR0660-ICE6GD-WC2030` for every SLR selection. The additional-coefficient
+flag is `-WC21S21` for C21/S21 alone or `-WC2030C21S21` for both pairs.
+A complete filename is `CSR0660_TN11e-ICE6GD-Ld60_Ls96-Alloceans0-0.5-SLFrot-SD.mat`.
+
+Fingerprint cache filenames end in `-SLFrot-SD.mat` with
+rotational feedback and `-SLF-SD.mat` without it. Uniform caches use
+`-uniform-SD.mat`. After upgrading, the first fingerprint request creates a
+cache under the new name if saving is enabled. Use `ForceNew` after changing
+solver settings, observations or models when a fresh calculation is required.
 
 ## Uncertainty and numerical settings
 
