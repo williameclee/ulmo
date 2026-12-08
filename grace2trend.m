@@ -37,8 +37,6 @@
 %       Default option: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default reporting level: 0.5.
-%   CallChain (name-value) - Calling functions to include in progress messages.
-%       Default chain: the current function.
 %
 % Output arguments
 %   date - Time stamps of the time series in DATETIME format
