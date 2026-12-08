@@ -5,6 +5,11 @@
 
 function [p, s, dates] = grace2plmt_new(varargin)
     global JOINT_LOW_DEGREE_FIXTURE
+    if isfield(JOINT_LOW_DEGREE_FIXTURE, 'readSelections')
+        deg1 = varargin{find(cellfun(@(arg) isequal(arg, "Deg1Correction"), varargin), 1) + 1};
+        series = varargin{find(cellfun(@(arg) isequal(arg, "C2030Correction"), varargin), 1) + 1};
+        JOINT_LOW_DEGREE_FIXTURE.readSelections{end + 1} = {deg1, series};
+    end
     p = JOINT_LOW_DEGREE_FIXTURE.p;
     s = JOINT_LOW_DEGREE_FIXTURE.s;
     dates = JOINT_LOW_DEGREE_FIXTURE.dates;

@@ -31,7 +31,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             temp = testCase.applyFixture(TemporaryFolderFixture);
             testCase.Folder = temp.Folder;
 
-            for name = {'GRACEDATA', 'ORIGINALGRACEDATA', 'IFILES'}
+            for name = {'GRACEDATA', 'ORIGINALGRACEDATA', 'IFILES', 'GRACE'}
                 original = getenv(name{1});
                 testCase.addTeardown(@() setenv(name{1}, original));
                 setenv(name{1}, temp.Folder);
@@ -75,7 +75,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function realSolverPreservesDates(testCase, dateCase)
             % Exercise date matching without replacing either reader or solver.
             global JOINT_LOW_DEGREE_FIXTURE
-            testCase.seedGraceCache('SD');
+            testCase.seedGraceCache();
             f = JOINT_LOW_DEGREE_FIXTURE;
             coeffs = f.coeffs;
             coeffStds = f.coeffStds;
@@ -108,17 +108,17 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 expectedStd(:, f.locs(k, 1), 2 + f.locs(k, 2)) = f.coeffStds(:, k);
             end
 
-            testCase.verifyEqual(field, expectedField);
+            testCase.verifyEqual(field, expectedField, 'RelTol', 1e-13);
             [readerField, readerStd, readerDates] = readJoint();
-            testCase.verifyEqual(readerField, expectedField);
-            testCase.verifyEqual(readerStd, expectedStd);
+            testCase.verifyEqual(readerField, expectedField, 'RelTol', 1e-13);
+            testCase.verifyEqual(readerStd, expectedStd, 'RelTol', 1e-13);
             testCase.verifyEqual(readerDates, f.dates);
         end
 
         function realSolverRejectsMissingDates(testCase, missingDateCase)
             % Detect missing coverage even when both caches have the same row count.
             global JOINT_LOW_DEGREE_FIXTURE
-            testCase.seedGraceCache('SD');
+            testCase.seedGraceCache();
             f = JOINT_LOW_DEGREE_FIXTURE;
             coeffs = f.coeffs;
             coeffStds = f.coeffStds;
@@ -140,7 +140,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreereader');
             testCase.assertEqual(which('grace2plmt_new'), fullfile(testCase.Repo, 'grace2plmt_new.m'));
-            testCase.seedGraceCache('SD');
+            testCase.seedGraceCache();
             f = JOINT_LOW_DEGREE_FIXTURE;
 
             if strcmp(dateCase, 'reordered')
@@ -165,19 +165,96 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             end
 
             % Whole-array comparison also checks that unrelated fields are untouched.
-            testCase.verifyEqual(actual, expected);
-            testCase.verifyEqual(actualStd, expectedStd);
+            testCase.verifyEqual(actual, expected, 'RelTol', 1e-13);
+            testCase.verifyEqual(actualStd, expectedStd, 'RelTol', 1e-13);
             testCase.verifyEqual(dates, f.dates);
         end
 
         function rejectsMissingSolverDates(testCase)
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreereader');
-            testCase.seedGraceCache('SD');
+            testCase.seedGraceCache();
             JOINT_LOW_DEGREE_FIXTURE.solverDates(2) = [];
             JOINT_LOW_DEGREE_FIXTURE.coeffs(2, :) = [];
             JOINT_LOW_DEGREE_FIXTURE.coeffStds(2, :) = [];
             testCase.verifyError(@() readJoint(), 'ULMO:MissingLowDegreeDates');
+        end
+
+        function solverUsesSelectedInput(testCase)
+            % Both GRACE reads use the caller's series. Each solve has its own cache.
+            global JOINT_LOW_DEGREE_FIXTURE
+            testCase.installFixtures('jointlowdegreesolver');
+            opts = solverOptions(false, false);
+            product = {'CSR', 'RL06', 3};
+            for series = ["TN14", "TN11e", "none"]
+                JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
+                [value, sigma, ~, field] = solvedegree1(product, opts{:}, ...
+                    Deg1Correction=false, C2030Correction=series);
+                selection = {false, series};
+                testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {selection, selection});
+                JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
+                [cached, cachedStd, ~, cachedField] = solvedegree1(product, opts{:}, ...
+                    Deg1Correction=false, C2030Correction=series);
+                testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {selection});
+                testCase.verifyEqual(cached, value);
+                testCase.verifyEqual(cachedStd, sigma);
+                testCase.verifyEqual(cachedField, field);
+            end
+            testCase.verifyNumElements(dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat')), 3);
+        end
+
+        function projectionKeepsSelectionsSeparate(testCase)
+            testCase.installFixtures('jointlowdegreereader');
+            testCase.seedGraceCache();
+            defaultPath = fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat');
+            other = load(defaultPath);
+            other.gracePlmt(:, 4, 3) = 2 * other.gracePlmt(:, 4, 3);
+            other.graceStdPlmt(:, 4, 3) = 3 * other.graceStdPlmt(:, 4, 3);
+            otherPath = fullfile(testCase.Folder, 'CSR063-TN13_TN11e.mat');
+            save(otherPath, '-struct', 'other');
+
+            % An identity basis exposes the two fields directly in harmonic order.
+            domain = GeoDomain('alloceans');
+            folder = fullfile(testCase.Folder, 'GLMALPHA');
+            mkdir(folder);
+            G = eye(16); V = (16:-1:1)'; N = 16; EL = []; EM = [];
+            save(fullfile(folder, sprintf('glmalpha-%s-3-16.mat', domain.Id)), 'G', 'V', 'N', 'EL', 'EM');
+            args = {{'CSR', 'RL06', 3}, domain, 3, 0, 0, 0, 'BeQuiet', true};
+            [ordinary, sigma] = grace2slept_new(args{:});
+            [otherField, otherStd] = grace2slept_new(args{:}, C2030Correction="TN11e");
+            testCase.verifyNotEqual(otherField, ordinary);
+            testCase.verifyNotEqual(otherStd, sigma);
+            global JOINT_LOW_DEGREE_FIXTURE
+            JOINT_LOW_DEGREE_FIXTURE.solverSeries = "";
+            recomputed = grace2slept_new(args{:}, C2030Correction="TN11e", RecomputeDegree1=true);
+            testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.solverSeries, "TN11e");
+            testCase.verifyNotEqual(recomputed, otherField);
+            testCase.verifyEqual(load(otherPath), other);
+            delete(defaultPath, otherPath);
+            testCase.verifyEqual(grace2slept_new(args{:}, C2030Correction=[]), ordinary);
+            [cached, cachedStd] = grace2slept_new(args{:}, C2030Correction="TN11e");
+            testCase.verifyEqual(cached, otherField);
+            testCase.verifyEqual(cachedStd, otherStd);
+        end
+
+        function trendLooksUpRequestedSeries(testCase)
+            % A legacy Boolean record can coexist with records for both named series.
+            folder = fullfile(testCase.Folder, 'GRACE2TREND');
+            mkdir(folder);
+            domain = GeoDomain('alloceans');
+            dates = datetime(2003, [1 2], 15);
+            product = {'CSR', 'RL06', 3};
+            selections = {{false, true, true, true}, {false, true, "TN14"}, {false, true, "TN11e"}};
+            for iRecord = 1:3
+                G2T(iRecord) = struct('Domain', domain, 'L', 3, 'TimeRange', dates, ...
+                    'Product', {product}, 'Corrections', {selections{iRecord}}, 'Date', dates, ...
+                    'Total', iRecord, 'TotalError', 0, 'TotalFit', [], 'FitParams', [], 'FitParamErrors', []);
+            end
+            save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
+            args = {domain, 3, dates, 1, product, 'GIACorrection', false, 'Normalisation', false};
+            [~, defaultValue] = grace2trend(args{:});
+            [~, csrValue] = grace2trend(args{:}, C2030Correction="TN11e");
+            testCase.verifyEqual([defaultValue csrValue], [2 3]);
         end
 
         function restoresNonzeroGia(testCase, includeC20, includeC30)
@@ -213,7 +290,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % Use the real reader and solver together, backed only by synthetic caches.
             testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
             testCase.assertEqual(which('grace2plmt_new'), fullfile(testCase.Repo, 'grace2plmt_new.m'));
-            testCase.seedGraceCache(unit);
+            testCase.seedGraceCache();
             [locs, degrees] = expectedLocations(includeC20, includeC30);
             n = size(locs, 1);
             coeffs = reshape(1:3 * n, 3, n) .* (-1) .^ (1:n);
@@ -290,22 +367,15 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(folder));
         end
 
-        function seedGraceCache(testCase, unit)
+        function seedGraceCache(testCase)
             global JOINT_LOW_DEGREE_FIXTURE
-            gracePlmt = convertField(JOINT_LOW_DEGREE_FIXTURE.p, unit);
-            graceStdPlmt = convertField(JOINT_LOW_DEGREE_FIXTURE.s, unit);
+            gracePlmt = convertField(JOINT_LOW_DEGREE_FIXTURE.p, 'GRAV');
+            graceStdPlmt = convertField(JOINT_LOW_DEGREE_FIXTURE.s, 'GRAV');
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
-
-            switch unit
-                case 'SD'
-                    filename = 'CSR_RL06_3_alldata_SD_ISSM.mat';
-                case 'GRAV'
-                    filename = 'CSR_RL06_alldata_3_GRAV.mat';
-                case 'POT'
-                    filename = 'CSR_RL06_alldata_3.mat';
-            end
-
-            save(fullfile(testCase.Folder, filename), 'gracePlmt', 'graceStdPlmt', 'dates');
+            gravityParam = 3.986004415e14;
+            equatorRadius = 6378136.3;
+            save(fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat'), ...
+                'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
         end
 
     end
