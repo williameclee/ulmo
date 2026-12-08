@@ -4,7 +4,7 @@
 % Add slepian_alpha to the path before running this class.
 %
 % Syntax
-%   results = runtests('unittests/solvesleMassConservationTest.m')
+%   results = runtests('tests/solvesleMassConservationTest.m')
 %
 % Created by
 %   2026/10/24, En-Chi Lee (williameclee@gmail.com)

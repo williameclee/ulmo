@@ -1,7 +1,7 @@
 %% STERIC2SLEPTTEST - Verifies complete steric projections and correction metadata.
 %
 % Syntax
-%   results = runtests('unittests/steric2sleptTest.m')
+%   results = runtests('tests/steric2sleptTest.m')
 %
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)

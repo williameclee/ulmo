@@ -5,7 +5,7 @@
 % and no construction for uniform loading.
 %
 % Syntax
-%   results = runtests('unittests/oceanVarianceKernelTest.m')
+%   results = runtests('tests/oceanVarianceKernelTest.m')
 %
 % Created by
 %   2026/10/27, En-Chi Lee (williameclee@gmail.com)
@@ -55,9 +55,9 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
         function degree1BuildsOnce(testCase, mthd)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
-            repo = fileparts(fileparts(mfilename('fullpath')));
+            testFolder = fileparts(mfilename('fullpath'));
             folder = testCase.applyFixture(TemporaryFolderFixture);
-            fixtures = fullfile(repo, 'unittests', 'fixtures', 'degree1convergence');
+            fixtures = fullfile(testFolder, 'fixtures', 'degree1convergence');
             files = dir(fullfile(fixtures, '*.txt'));
 
             for k = 1:numel(files)

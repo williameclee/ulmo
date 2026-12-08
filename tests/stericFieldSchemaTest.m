@@ -1,7 +1,7 @@
 %% STERICFIELDSCHEMATEST - Test shared steric metadata and caller requirements.
 %
 % Syntax
-%   results = runtests('unittests/stericFieldSchemaTest.m')
+%   results = runtests('tests/stericFieldSchemaTest.m')
 %
 % Notes
 %   Uses temporary MAT files under an isolated IFILES folder. Tests distinguish

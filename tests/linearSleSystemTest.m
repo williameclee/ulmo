@@ -28,14 +28,15 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         function configure(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
-            repo = fileparts(fileparts(mfilename('fullpath')));
+            testFolder = fileparts(mfilename('fullpath'));
+            repo = fileparts(testFolder);
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'domains')));
             temp = testCase.applyFixture(TemporaryFolderFixture);
             testCase.Folder = temp.Folder;
-            fixtures = fullfile(repo, 'unittests', 'fixtures', 'jointlowdegreesolver');
+            fixtures = fullfile(testFolder, 'fixtures', 'jointlowdegreesolver');
             files = dir(fullfile(fixtures, '*.txt'));
 
             for j = 1:numel(files)

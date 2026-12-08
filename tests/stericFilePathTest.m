@@ -1,7 +1,7 @@
 %% STERICFILEPATHTEST - Checks native and derived steric cache filenames.
 %
 % Syntax
-%   results = runtests('unittests/stericFilePathTest.m')
+%   results = runtests('tests/stericFilePathTest.m')
 %
 % Notes
 %   Checks exact native, temporal and spatial
