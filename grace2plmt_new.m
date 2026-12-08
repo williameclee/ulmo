@@ -85,8 +85,6 @@
 %   Each enabled SLR coefficient uses the closest available midpoint strictly
 %   inside the GRACE epoch.
 %   An unmatched coefficient retains its input value and standard deviation.
-%   Rebuild existing TN11e-corrected caches that include original GRACE epochs
-%   with ForceNew=true and regenerate results derived from those caches.
 %
 % Data sources
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
