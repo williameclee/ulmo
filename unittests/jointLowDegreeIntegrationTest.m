@@ -85,7 +85,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         end
 
         function trendAcceptsProductCell(testCase)
-            % A cache hit exercises positional and named product inputs.
+            % The cached record identifies the product passed in the fifth position.
             domain = GeoDomain('alloceans');
             dates = datetime(2003, [1 2], 15);
             product = {'GFZ', 'RL06', 60};
@@ -98,10 +98,9 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
             opts = {'GIACorrection', false, 'Normalisation', false, 'SaveData', false};
             [~, positional] = grace2trend(domain, 3, dates, 1, product, opts{:});
-            [~, named] = grace2trend(domain, 3, dates, 1, DataProduct=product, ...
-                GIACorrection=false, Normalisation=false, SaveData=false);
             testCase.verifyEqual(positional, G2T.Total);
-            testCase.verifyEqual(named, G2T.Total);
+            testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product, opts{:}, ...
+                DataProduct=product), 'MATLAB:TooManyInputs');
         end
 
         function forwardsRecomputationPreset(testCase)
@@ -365,14 +364,13 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 end
 
 function opts = solverOptions(c20, c30)
-    opts = {'Ltruncation', 3, 'Lsle', 3, 'GIAModel', 'ICE6GD', ...
-                'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
+    opts = {3, 3, 'ICE6GD', GeoDomain('alloceans'), 'Method', 'uniform', ...
                 'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 
 function varargout = readJoint()
     opts = solverOptions(true, true);
-    [varargout{1:nargout}] = grace2plmt_new('CSR', 'RL06', 3, 'Unit', 'SD', ...
+    [varargout{1:nargout}] = grace2plmt_new('CSR', 'RL06', 3, 'SD', ...
         'RecomputeDegree1', opts, 'TimeFormat', 'datetime', ...
         'ForceNew', false, 'SaveData', false, 'BeQuiet', true);
 end

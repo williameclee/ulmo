@@ -91,7 +91,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -151,11 +151,11 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
     Ldata = prod{3};
 
     if redoDeg1
-        deg1Args = {"Lsle", Lsle, "GIAModel", giaMdl, "OceanDomain", ocnDom, "Unit", 'SD', "IncludeC21S21", redoCS21};
+        deg1Args = {[], Lsle, giaMdl, ocnDom, "IncludeC21S21", redoCS21};
     end
 
     [sdPlmt, sdStdPlmt, dates] = ...
-        grace2plmt_new(prod{:}, "RecomputeDegree1", deg1Args, "Unit", 'SD', ...
+        grace2plmt_new(prod{:}, "RecomputeDegree1", deg1Args, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     sdPlmt = ensureplmdegree(sdPlmt, Ldata);

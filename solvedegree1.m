@@ -168,34 +168,20 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
-function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncation, inputLsle, inputGiaModel, ...
-        inputOceanDomain, inputIncludeC20, inputIncludeC30, inputMethod, ...
-        inputTimeRange, inputUnit, options)
+function varargout = solvedegree1(pcenter, rlevel, Ldata, Lused, Lsle, giaMdl, ocnDom, options)
     arguments (Input)
-        centre (1,1) string = "CSR"
-        release = 'RL06'
-        sourceDegree = 60
-        inputLtruncation = []
-        inputLsle = 96
-        inputGiaModel = 'ice6gd'
-        inputOceanDomain = GeoDomain('alloceans', 'Buffer', 0.5)
-        inputIncludeC20 = false
-        inputIncludeC30 = false
-        inputMethod = 'fingerprint'
-        inputTimeRange = []
-        inputUnit = 'SD'
-        options.Pcenter (1,1) string = centre
-        options.Rlevel (1,1) string = release
-        options.Ldata (1,1) double {mustBePositive} = sourceDegree
-        options.Ltruncation double {mustBeScalarOrEmpty, mustBePositive} = inputLtruncation
-        options.Lsle (1,1) double {mustBePositive} = inputLsle
-        options.GiaModel (1,1) string = inputGiaModel
-        options.OceanDomain (1,1) GeoDomain = inputOceanDomain
-        options.IncludeC20 (1,1) logical = inputIncludeC20
-        options.IncludeC30 (1,1) logical = inputIncludeC30
-        options.Method (1,1) string {validatestring(options.Method, {'fingerprint', 'uniform'})} = inputMethod
-        options.TimeRange {mustBeDates} = inputTimeRange
-        options.Unit (1,1) string {validatestring(options.Unit, {'GRAV', 'POT', 'SD'})} = inputUnit
+        pcenter (1,1) string = "CSR"
+        rlevel (1,1) string = 'RL06'
+        Ldata (1,1) double {mustBePositive} = 60
+        Lused double {mustBeScalarOrEmpty, mustBePositive} = []
+        Lsle (1,1) double {mustBePositive} = 96
+        giaMdl (1,1) string = 'ice6gd'
+        ocnDom (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
+        options.IncludeC20 (1,1) logical = false
+        options.IncludeC30 (1,1) logical = false
+        options.Method (1,1) string {validatestring(options.Method, {'fingerprint', 'uniform'})} = 'fingerprint'
+        options.TimeRange {mustBeDates} = []
+        options.Unit (1,1) string {validatestring(options.Unit, {'GRAV', 'POT', 'SD'})} = 'SD'
         options.IncludeC21S21 (1,1) logical = false
         options.RotationFeedback (1,1) logical = true
         options.OceanKernel double = []
@@ -210,16 +196,11 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
         options.CallChain cell = {}
     end
 
-    pcenter = validatestring(options.Pcenter, {'CSR', 'GFZ', 'JPL'});
-    rlevel = validatestring(options.Rlevel, {'RL04', 'RL05', 'RL06'});
-    Ldata = options.Ldata;
-    Lused = options.Ltruncation;
+    pcenter = validatestring(pcenter, {'CSR', 'GFZ', 'JPL'});
+    rlevel = validatestring(rlevel, {'RL04', 'RL05', 'RL06'});
     if isempty(Lused)
         Lused = Ldata;
     end
-    Lsle = options.Lsle;
-    giaMdl = options.GiaModel;
-    ocnDom = options.OceanDomain;
     inclC20 = options.IncludeC20;
     inclC30 = options.IncludeC30;
     inclCS21 = options.IncludeC21S21;
@@ -369,7 +350,7 @@ end
 function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
         prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet)
     [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod{:}, ...
-        "Unit", 'SD', "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     % First truncate, then pad
     sdPlmt = ensureplmdegree(sdPlmt, Lused);
@@ -506,8 +487,8 @@ function out = formatoutput( ...
         return
     end
 
-    [gracePlmt, ~, graceDates] = grace2plmt_new(product{:}, ...
-        "Unit", unit, "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+    [gracePlmt, ~, graceDates] = grace2plmt_new(product{:}, unit, ...
+        "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
 
     [matched, dateIdx] = ismember(graceDates, dates);

@@ -3,7 +3,7 @@
 % Syntax
 %   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(product, domain, L)
 %   [slept, stdSlept, dates] = ...
-%       GRACE2SLEPT_NEW(product, domain, L, phi, theta, omega, Truncation)
+%       GRACE2SLEPT_NEW(product, domain, L, phi, theta, omega, Truncation=J)
 %   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(__, 'Name', Value)
 %   [__, domain, G, eigfun, V, N] = GRACE2SLEPT_NEW(__)
 %
@@ -30,6 +30,8 @@
 %       Data type: numeric (array)
 %   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
 %       rotation of the center of the tapers in degrees
+%
+% Name-value arguments
 %   Truncation - Number of largest eigenfunctions in which to expand
 %       - 'N': The Shannon number of eigenfunctions.
 %       The default is all of them.
@@ -106,31 +108,19 @@
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
 
-function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, inputTheta, inputOmega, inputTruncation, ...
-        unit, timeRange, inputForceNew, inputMoreRegionSpecs, options)
+function varargout = grace2slept_new(product, domain, L, phi, theta, omega, options)
     arguments (Input)
         product {mustBeProduct} = {'CSR', 'RL06', 60}
-        domain = 'greenland'
-        bandwidth = 60
-        inputPhi = 0
-        inputTheta = 0
-        inputOmega = 0
-        inputTruncation = []
-        unit = []
-        timeRange = []
-        inputForceNew = false
-        inputMoreRegionSpecs = {}
-        options.Product {mustBeProduct} = product
-        options.Domain {mustBeDomain} = domain
-        options.L double {mustBeBandwidth} = bandwidth
-        options.phi double {mustBeScalarOrEmpty} = inputPhi
-        options.theta double {mustBeScalarOrEmpty} = inputTheta
-        options.omega double {mustBeScalarOrEmpty} = inputOmega
-        options.Truncation {mustBeTruncation} = inputTruncation
-        options.Unit string {mustBeScalarOrEmpty} = unit
-        options.TimeRange {mustBeDates} = timeRange
-        options.ForceNew logical {mustBeScalarOrEmpty} = inputForceNew
-        options.MoreRegionSpecs cell = inputMoreRegionSpecs
+        domain {mustBeDomain} = 'greenland'
+        L double {mustBeBandwidth} = 60
+        phi double {mustBeScalarOrEmpty} = 0
+        theta double {mustBeScalarOrEmpty} = 0
+        omega double {mustBeScalarOrEmpty} = 0
+        options.Truncation {mustBeTruncation} = []
+        options.Unit string {mustBeScalarOrEmpty} = []
+        options.TimeRange {mustBeDates} = []
+        options.ForceNew logical {mustBeScalarOrEmpty} = false
+        options.MoreRegionSpecs cell = {}
         options.Deg1Correction logical {mustBeScalarOrEmpty} = []
         options.C20Correction logical {mustBeScalarOrEmpty} = []
         options.C30Correction logical {mustBeScalarOrEmpty} = []
@@ -143,12 +133,6 @@ function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, input
         options.CallChain cell = {}
     end
 
-    product = options.Product;
-    domain = options.Domain;
-    L = options.L;
-    phi = options.phi;
-    theta = options.theta;
-    omega = options.omega;
     unit = char(options.Unit);
     loveNumSrc = char(options.LoveNumSource);
     domainSpecs = options.MoreRegionSpecs;
@@ -262,7 +246,7 @@ function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, input
     %% Processing GRACE data
     % Use GRACE2PLMT to get the GRACE data
     [plmt, stdPlmt, dates] = ...
-        grace2plmt_new(product{:}, "Unit", unit, "LoveNumSource", loveNumSrc, ...
+        grace2plmt_new(product{:}, unit, "LoveNumSource", loveNumSrc, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "Deg1Correction", deg1corr, "C20Correction", c20corr, "C30Correction", c30corr, "RecomputeDegree1", redoDeg1, ...
         "BeQuiet", beQuiet, "CallChain", callChain);

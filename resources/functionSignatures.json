@@ -265,7 +265,7 @@
           ["numeric", "numel=2"],
           ["datetime", "numel=2"]
         ],
-        "kind": "ordered",
+        "kind": "namevalue",
         "purpose": "time range"
       },
       {

@@ -25,7 +25,7 @@
 %       'SD': surface mass density in kg/m^2, equivalent to mm of fresh
 %       water. 'GRAV' and 'POT' follow the CONVERTGRAVITY conventions.
 %       Default unit: 'SD'.
-%   TimeRange (optional) - Inclusive start and end dates for the output.
+%   TimeRange (name-value) - Inclusive start and end dates for the output.
 %       Accepts datetime or datenum values.
 %       Size: (1, 2) or (2, 1).
 %       Default range: [] (all dates).
@@ -97,18 +97,13 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
-function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sourceDegree, unit, timeRange, options)
+function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldata, unit, options)
     arguments (Input)
-        centre (1,1) string = "CSR"
-        release = 'RL06'
-        sourceDegree = 60
-        unit = 'SD'
-        timeRange = []
-        options.Pcenter (1,1) string = centre
-        options.Rlevel {mustBeRelease} = release
-        options.Ldata (1,1) double {mustBePositive} = sourceDegree
-        options.Unit string {mustBeScalarOrEmpty} = unit
-        options.TimeRange {mustBeEpochPair} = timeRange
+        Pcenter (1,1) string = "CSR"
+        Rlevel {mustBeRelease} = 'RL06'
+        Ldata (1,1) double {mustBePositive} = 60
+        unit string {mustBeScalarOrEmpty} = 'SD'
+        options.TimeRange {mustBeEpochPair} = []
         options.Deg1Correction logical {mustBeScalarOrEmpty} = []
         options.C20Correction logical {mustBeScalarOrEmpty} = []
         options.C30Correction logical {mustBeScalarOrEmpty} = []
@@ -123,10 +118,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         options.CallChain cell = {}
     end
 
-    Pcenter = options.Pcenter;
-    Rlevel = options.Rlevel;
-    Ldata = round(options.Ldata);
-    unit = options.Unit;
+    Ldata = round(Ldata);
     if isempty(unit) || unit == ""
         unit = 'SD'; % A projection can explicitly request the reader's default unit.
     end
@@ -201,7 +193,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         if ischar(redoDeg1)
             giaModel = redoDeg1;
         end
-        redoDeg1 = {'Lsle', 180, 'GiaModel', giaModel};
+        redoDeg1 = {[], 180, giaModel};
     end
 
     % Find the coefficient files
