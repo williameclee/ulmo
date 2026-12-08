@@ -40,7 +40,7 @@
 %       false: retain the field after the selected replacement corrections.
 %       true: use the preset solver arguments; a GIA model name selects
 %       that model for the preset. A cell array passes explicit arguments
-%       to SOLVEDEGREE1, including IncludeC20, IncludeC30 and IncludeC21S21.
+%       to SOLVEDEGREE1, including IncludeC2030 and IncludeC21S21.
 %       All returned coefficients and uncertainties are inserted by harmonic
 %       location and matched date; missing dates fail.
 %       Default option: false.
@@ -432,25 +432,7 @@ function varargout = parseinputs(varargin)
     Pcenter = validatestring(Pcenter, {'CSR', 'CSR mascon', 'GFZ', 'JPL'});
     Rlevel = validatestring(Rlevel, {'RL04', 'RL05', 'RL06'});
 
-    % Product bandwidth controls the rectangular output and cache identity.
-    if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'CSR mascon solution only has L=720, overriding input Ldata value of %d.', Ldata);
-        Ldata = 720;
-    elseif strcmp(Pcenter, 'CSR') && strcmp(Rlevel, 'RL05') && Ldata ~= 60
-        warning('ULMO:grace2plmt:InvalidLdata', ...
-            'CSR RL05 input is degree 60; overriding Ldata=%d. Use Loutput to resize output.', Ldata);
-        Ldata = 60;
-    elseif (strcmpi(Pcenter, 'JPL') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'JPL RL05 contains degree 60/90 files; using Ldata=90 instead of %d. Use Loutput to truncate.', Ldata);
-        Ldata = 90;
-    elseif (strcmpi(Pcenter, 'GFZ') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'GFZ RL05 solution only has L=90, overriding input Ldata value of %d.', Ldata);
-        Ldata = 90;
-    end
-
+    Ldata = graceproductdegree(Pcenter, Rlevel, Ldata);
     corrections = gracecorrections(Rlevel, ip.Results.Deg1Correction, ip.Results.C2030Correction);
 
     if ~isempty(timelim) && isnumeric(timelim)

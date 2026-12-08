@@ -1,5 +1,5 @@
 %% SOLVEDEGREE1 - Jointly estimates low-degree GRACE coefficients.
-% Estimates degree 1 and optional C20, C30, C21 and S21 using an ocean
+% Estimates degree 1 and optional C20/C30 and C21/S21 pairs using an ocean
 % constraint and the specified GIA model, following Sun et al. (2016).
 %
 % Syntax
@@ -34,9 +34,8 @@
 %       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
 %   C2030Correction - Input SLR series ("TN14", "TN11e" or "none").
 %       Defaults to "TN14" for RL06 and "none" for RL05.
-%   IncludeC20 (name-value) - Also estimate C20.
-%       Default option: false.
-%   IncludeC30 (name-value) - Also estimate C30.
+%   IncludeC2030 (name-value) - Whether to estimate C20 and C30 together.
+%       When true, both GRACE reads skip the SLR replacement.
 %       Default option: false.
 %   IncludeC21S21 (name-value) - Also estimate C21 and S21 jointly.
 %       Scalar logical.
@@ -87,9 +86,9 @@
 %
 % Output arguments
 %   coeffs - Estimated coefficients.
-%       Column order: C10, C11, S11, optional C20, optional C30, then
+%       Column order: C10, C11, S11, optional pair C20, C30, then
 %       optional C21, S21. N is the number of dates and
-%       K = 3 + IncludeC20 + IncludeC30 + 2 * IncludeC21S21.
+%       K = 3 + 2 * IncludeC2030 + 2 * IncludeC21S21.
 %       Size: (N, K).
 %       Unit: selected Unit; 'SD' uses kg/m^2.
 %   coeffStds - Formal standard deviations.
@@ -179,11 +178,12 @@ function varargout = solvedegree1(varargin)
     %% Initialisation
     % Parse inputs
     [prod, Lused, Lsle, giaMdl, ocnDom, ...
-         inclC20, inclC30, inclCS21, mthd, timelim, unit, solveOpts, ...
+         inclC2030, inclCS21, mthd, timelim, unit, solveOpts, ...
          forceNew, saveData, beQuiet, callChain] = ...
         parseinputs(varargin);
 
-    dataPath = getoutputfile(prod, giaMdl, inclC20, inclC30, inclCS21, ...
+    [coeffLocs, coeffIds, degrees] = lowdegreecoefficients(inclC2030, inclC2030, inclCS21);
+    dataPath = getoutputfile(prod, giaMdl, inclC2030, inclCS21, ...
         Lused, Lsle, ocnDom, mthd, solveOpts.RotationFeedback, solveOpts.C2030Correction);
 
     vars = {'coeffs', 'coeffStds', 'dates'};
@@ -198,7 +198,7 @@ function varargout = solvedegree1(varargin)
         end
 
         varargout = formatoutput(data.coeffs, data.coeffStds, data.dates, ...
-            timelim, unit, nargout, [inclC20, inclC30, inclCS21], ...
+            timelim, unit, nargout, coeffLocs, degrees, ...
             prod, beQuiet, solveOpts.C2030Correction, saveData);
 
         return
@@ -206,7 +206,7 @@ function varargout = solvedegree1(varargin)
     end
 
     [coeffs, coeffStds, dates] = solvedegree1Core(prod, Lused, Lsle, ...
-        giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts, saveData);
+        giaMdl, coeffLocs, coeffIds, ocnDom, mthd, beQuiet, solveOpts, saveData);
 
     if saveData
         creationDate = datetime('now', 'TimeZone', 'UTC');
@@ -220,15 +220,14 @@ function varargout = solvedegree1(varargin)
     end
 
     varargout = formatoutput(coeffs, coeffStds, dates, timelim, unit, nargout, ...
-        [inclC20, inclC30, inclCS21], prod, beQuiet, solveOpts.C2030Correction, saveData);
+        coeffLocs, degrees, prod, beQuiet, solveOpts.C2030Correction, saveData);
 
 end
 
 % Heart of the programme
 function [coeffs, coeffStds, dates] = solvedegree1Core( ...
-        prod, Lused, Lsle, giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts, saveData)
+        prod, Lused, Lsle, giaMdl, coeffLocs, coeffIds, ocnDom, mthd, beQuiet, solveOpts, saveData)
     %% Initialisation
-    [coeffLocs, coeffIds] = lowdegreecoefficients(inclC20, inclC30, inclCS21);
     nCoeffs = numel(coeffIds);
     kerOrder = kernelorder(Lsle);
 
@@ -336,11 +335,10 @@ function varargout = parseinputs(inputs)
     dfOpt.Lsle = 96;
     dfOpt.GiaModel = 'ice6gd';
     dfOpt.OceanDomain = GeoDomain('alloceans', "Buffer", 0.5); % Sun et al. (2016)
-    dfOpt.IncludeC20 = false;
-    dfOpt.IncludeC30 = false;
     dfOpt.Method = 'fingerprint';
     % Construct input parser
     ip = inputParser;
+    ip.PartialMatching = false; % IncludeC20 was a separate, retired option.
     addOptional(ip, 'Pcenter', dfOpt.Pcenter, ...
         @(x) ischar(validatestring(x, {'CSR', 'GFZ', 'JPL'})));
     addOptional(ip, 'Rlevel', dfOpt.Rlevel, ...
@@ -355,10 +353,7 @@ function varargout = parseinputs(inputs)
         @(x) ischar(x));
     addOptional(ip, 'OceanDomain', dfOpt.OceanDomain, ...
         @(x) isa(x, 'GeoDomain'));
-    addOptional(ip, 'IncludeC20', dfOpt.IncludeC20, ...
-        @(x) islogical(x) || isnumeric(x));
-    addOptional(ip, 'IncludeC30', dfOpt.IncludeC30, ...
-        @(x) islogical(x) || isnumeric(x));
+    addParameter(ip, 'IncludeC2030', false, @(x) islogical(x) && isscalar(x));
     addParameter(ip, 'C2030Correction', []);
     addParameter(ip, 'IncludeC21S21', false, @(x) islogical(x) && isscalar(x));
     addOptional(ip, 'Method', dfOpt.Method, ...
@@ -392,15 +387,15 @@ function varargout = parseinputs(inputs)
 
     parse(ip, inputs{:});
 
-    pcenter = ip.Results.Pcenter;
-    rlevel = ip.Results.Rlevel;
+    pcenter = validatestring(ip.Results.Pcenter, {'CSR', 'GFZ', 'JPL'});
+    rlevel = validatestring(ip.Results.Rlevel, {'RL04', 'RL05', 'RL06'});
     Ldata = ip.Results.Ldata;
     Lused = conddefval(ip.Results.Ltruncation, Ldata);
+    Ldata = graceproductdegree(pcenter, rlevel, Ldata);
     Lsle = ip.Results.Lsle;
     giaMdl = ip.Results.GiaModel;
     ocnDom = ip.Results.OceanDomain;
-    inclC20 = logical(ip.Results.IncludeC20);
-    inclC30 = logical(ip.Results.IncludeC30);
+    inclC2030 = ip.Results.IncludeC2030;
     inclC21S21 = ip.Results.IncludeC21S21;
     mthd = ip.Results.Method;
     timelim = ip.Results.TimeRange;
@@ -423,6 +418,12 @@ function varargout = parseinputs(inputs)
 
     inputNotes = gracecorrections(rlevel, false, ip.Results.C2030Correction);
     solveOpts.C2030Correction = inputNotes.C2030Correction;
+    if inclC2030
+        if Lsle < 3
+            error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
+        end
+        solveOpts.C2030Correction = "none";
+    end
 
     if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
         giaMdl = 'ICE6GD';
@@ -434,7 +435,7 @@ function varargout = parseinputs(inputs)
 
     varargout = ...
         {{pcenter, rlevel, Ldata}, Lused, Lsle, giaMdl, ocnDom, ...
-          inclC20, inclC30, inclC21S21, mthd, timelim, unit, solveOpts, ...
+          inclC2030, inclC21S21, mthd, timelim, unit, solveOpts, ...
           forceNew, saveData, beQuiet, callChain};
 end
 
@@ -481,7 +482,7 @@ end
 
 % Get the input and output file names
 function outPath = getoutputfile( ...
-        prod, giaMdl, inclC20, inclC30, inclC21S21, Lused, Lsle, ocnDom, mthd, doRotation, c2030Correction)
+        prod, giaMdl, inclC2030, inclC21S21, Lused, Lsle, ocnDom, mthd, doRotation, c2030Correction)
     outFolder = fullfile(getenv('GRACEDATA'), 'Degree1', 'new');
 
     if ~exist(outFolder, 'dir')
@@ -490,12 +491,8 @@ function outPath = getoutputfile( ...
 
     moreCoeffFlag = '';
 
-    if inclC20
-        moreCoeffFlag = [moreCoeffFlag, 'C20'];
-    end
-
-    if inclC30
-        moreCoeffFlag = [moreCoeffFlag, 'C30'];
+    if inclC2030
+        moreCoeffFlag = 'C2030';
     end
 
     if inclC21S21
@@ -518,25 +515,22 @@ function outPath = getoutputfile( ...
             mthdFlag = '-uniform';
     end
 
-    prodFlag = sprintf('%s%s%d', prod{:});
-    % Keep existing solver filenames for the release's default SLR series.
-    defaults = gracecorrections(prod{2}, false, []);
-    if c2030Correction ~= defaults.C2030Correction
-        prodFlag = sprintf('%s-%s', prodFlag, c2030Correction);
+    prodFlag = sprintf('%s%s%d', prod{1}, prod{2}(3:end), prod{3});
+    if c2030Correction ~= "none"
+        prodFlag = sprintf('%s_%s', prodFlag, c2030Correction);
     end
     deg1Flag = sprintf('%s%s-Ld%d_Ls%d-%s%s', ...
         giaMdl, moreCoeffFlag, ...
         Lused, Lsle, ocnDom.Id, mthdFlag);
 
-    outFile = sprintf('%s_%s-SD.mat', prodFlag, deg1Flag);
+    outFile = sprintf('%s-%s-SD.mat', prodFlag, deg1Flag);
 
     outPath = fullfile(outFolder, outFile);
 end
 
 % Format the output
 function out = formatoutput( ...
-        coeffs, coeffStds, dates, timelim, unit, nOut, includeC2030, product, beQuiet, c2030Correction, saveData)
-    [coeffLocs, ~, degrees] = lowdegreecoefficients(includeC2030(1), includeC2030(2), includeC2030(3));
+        coeffs, coeffStds, dates, timelim, unit, nOut, coeffLocs, degrees, product, beQuiet, c2030Correction, saveData)
 
     for iCoeff = 1:numel(degrees)
         coeffs(:, iCoeff) = convertgravity(coeffs(:, iCoeff), 'SD', unit, ...
