@@ -2,59 +2,44 @@
 %
 % Syntax
 %   [date, total] = grace2trend(domain)
-%   [date, total] = grace2trend(domain, L, timelim, fitwhat)
-%   [date, total] = grace2trend(domain, L, timelim, fitwhat, product, GIACorrection=gia)
+%   [date, total] = grace2trend(domain, L, timeRange, fitwhat)
+%   [date, total] = grace2trend(domain, L, timeRange, fitwhat, product, GIACorrection=gia)
 %   [date, total] = grace2trend(__, 'Name', Value)
 %   [date, total, totalerror, totalfit, f, ferror] = grace2trend(__)
 %   [__, slept, sleptSig, sleptRes] = grace2trend(__)
 %
 % Input arguments
-%   domain - The domain of interest
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A GeoDomain object.
-%   L - The bandwith of the spherical harmonic coefficients
-%       - A scalar L, denoting the maximum degree of the SH coefficients.
-%       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
-%           degree of the SH coefficients.
-%   timelim - The time range of GRACE data
-%       A 2-by-1 datetime or timenum array specifying the starting and
-%       ending time of the GRACE data used.
-%       The default range uses all data available.
-%   fitwhat - The functions that you would like to fit to the time series
-%       data
-%       The format of this array is as follows:
-%       [P, T1, T2, T3, ...] where
-%       - P is either 0/1/2/3 to fit up to either a mean/linear/quadratic/
-%           cubic function (if increasing the power of the function reduces
-%           variance enough)
-%       - Tn is the period in days of a function (i.e. 365.0)
-%       Any # of desired periodic functions [days] (including zero) can be
-%       included.
-%   product - The name of the data product
-%       This is a cell array with three parts:
-%       - the data center ('CSR', 'GFZ', or 'JPL'),
-%       - the release level ('RL04', 'RL05', or 'RL06'),
-%       - the dataproduct bandwidth.
-%       The default product is {'CSR', 'RL06', 60}.
-%
-% Name-value arguments
-%   GIACorrection - Whether to apply the GIA correction or which model to use
-%       When set to FALSE, no corrections are applied.
-%       The default option is the ICE6G_D (VM5a) solution as used in the
-%       CSR mascon solution.
-%   Deg1Correction - Whether to apply TN13. Defaults to true for RL06.
-%   C2030Correction - SLR series ("TN14", "TN11e" or "none").
-%       Defaults to "TN14" for RL06 and "none" for RL05.
-%   ForceNew - Wether or not you want to force recomputation
-%       The default option is false.
-%   SaveData - Wether or not you want to save the output data
-%       The default option is true.
-%   BeQuiet - Wether or not you want to suppress output
-%       The default option is false.
+%   domain - GeoDomain, geographic function name or domain constructor arguments.
+%       Use {name, buffer} for a buffered domain.
+%   L (optional) - Maximum degree or pair [Lmin, Lmax] for the regional basis.
+%       Default bandwidth: 30.
+%   timeRange (optional) - Inclusive pair of datetime bounds.
+%       Default range: 1 January 2003 to 31 December 2022.
+%   fitwhat (optional) - Polynomial degree followed by periodic terms in days.
+%       Default fit: [3, 365.25, 182.625, 161].
+%   product (optional) - GRACE source as {centre, release, source degree}.
+%       Centres: CSR, GFZ, JPL or CSR mascon.
+%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
+%       Default product: {'CSR', 'RL06', 60}.
+%   GIACorrection (name-value) - GIA model to subtract. Use false to disable
+%       the correction or true to select Paulson07.
+%       Default model: 'ICE-6G_D'.
+%   Deg1Correction (name-value) - Whether to apply TN13.
+%       Default selection: enabled for RL06.
+%   C2030Correction (name-value) - SLR replacement series, "TN14", "TN11e" or "none".
+%       Default series: "TN14" for RL06 and "none" for earlier releases.
+%   Normalisation (name-value) - Whether to express mass as water-equivalent height.
+%       Default option: true.
+%   OnlyTrend (name-value) - Whether to return only the linear fit component.
+%       Default option: false.
+%   ForceNew (name-value) - Whether to recompute the trend.
+%       Default option: false.
+%   SaveData (name-value) - Whether to save the computed trend.
+%       Default option: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default reporting level: 0.5.
+%   CallChain (name-value) - Calling functions to include in progress messages.
+%       Default chain: the current function.
 %
 % Output arguments
 %   date - Time stamps of the time series in DATETIME format
@@ -80,41 +65,32 @@
 
 function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options)
     arguments (Input)
-        domain {mustBeNonempty, mustBeDomain}
+        domain {mustBeNonempty, mustBeGraceDomain(domain, "trend")}
         L double {mustBeNonempty} = 30
-        timeRange datetime {mustBeDatePair} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
+        timeRange datetime {mustBeNonempty, mustBeTimeRange} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
         fitwhat double {mustBeNonempty} = [3, 365.25, 182.625, 161]
-        product {mustBeProduct} = {'CSR', 'RL06', 60}
+        product {mustBeGraceProduct} = {'CSR', 'RL06', 60}
         options.GIACorrection {mustBeNonempty, mustBeModelOrFlag} = 'ICE-6G_D'
         options.Deg1Correction (1,1) logical
         options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
         options.Truncation double {mustBeNonempty}
-        options.BeQuiet (1,1) double = 0.5
-        options.SaveData (1,1) logical = true
-        options.ForceNew (1,1) logical = false
         options.Normalisation (1,1) logical = true
         options.OnlyTrend (1,1) logical = false
-        options.CallChain cell {mustBeNonempty} = {mfilename}
+        options.ForceNew (1,1) logical = false
+        options.SaveData (1,1) logical = true
+        options.BeQuiet (1,1) double = 0.5
+        options.CallChain cell {mustBeNonempty}
     end
 
+    product = resolveGraceProduct(product);
     gia = options.GIACorrection;
     selection = gracecorrections(product{2}, options);
-    beQuiet = uint8(options.BeQuiet * 2);
-    saveData = options.SaveData;
-    forceNew = options.ForceNew;
-    normalise = options.Normalisation;
-    onlytrend = options.OnlyTrend;
-    callChain = [options.CallChain, {mfilename}];
-
-    % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
-        domain = GeoDomain(domain);
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+    callChain = {mfilename};
+    if isfield(options, 'CallChain')
+        callChain = [options.CallChain, callChain];
     end
+
+    domain = resolveGraceDomain(domain);
 
     if islogical(gia) && gia
         gia = 'Paulson07';
@@ -124,7 +100,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
     corrections = {gia, selection.Deg1Correction, selection.C2030Correction};
 
     %% Loading precomuted data
-    if nargout <= 6 && ~forceNew
+    if nargout <= 6 && ~options.ForceNew
 
         if outputExists
             load(outputPath, 'G2T');
@@ -140,13 +116,13 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
                 fitparams = G2T(iExp).FitParams;
                 fitparamerrors = G2T(iExp).FitParamErrors;
 
-                if onlytrend
+                if options.OnlyTrend
                     totalfit = totalfit(:, 2);
                     fitparams = fitparams(2);
                     fitparamerrors = fitparamerrors(2);
                 end
 
-                if normalise
+                if options.Normalisation
                     [total, totalerror, totalfit, fitparams, fitparamerrors] = ...
                         mass2weq({total, totalerror, totalfit, fitparams, fitparamerrors}, domain);
                     % total = mass2weq(total, domain);
@@ -171,12 +147,12 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         grace2slept_new(product, domain, L, ...
         "TimeRange", timeRange, "Unit", 'SD', ...
         "Deg1Correction", selection.Deg1Correction, "C2030Correction", selection.C2030Correction, ...
-        "SaveData", saveData, "BeQuiet", beQuiet);
+        "SaveData", options.SaveData, "BeQuiet", options.BeQuiet);
 
     % Correct for GIA
     if gia
         [~, giaSlept] = ...
-            gia2slept(date, gia, domain, L, "BeQuiet", beQuiet);
+            gia2slept(date, gia, domain, L, "BeQuiet", options.BeQuiet);
         slept = slept - giaSlept;
     end
 
@@ -184,14 +160,14 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
     [sleptSig, sleptRes, ~, ~, total, alphavarall, fitparams, ...
          fitparamerrors, totalfit] = ...
         slept2resid_new(slept, date, fitwhat, "Domain", domain, ...
-        "Unit", 'year', "BeQuiet", beQuiet);
+        "Unit", 'year', "BeQuiet", options.BeQuiet);
 
     totalerror = sqrt(alphavarall);
     total = total(:)';
     date = date(:)';
 
     %% Saving and output
-    if saveData
+    if options.SaveData
 
         if outputExists
             load(outputPath, 'G2T');
@@ -216,20 +192,20 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         creationDate = datetime('now', 'TimeZone', 'UTC');
         save(outputPath, 'G2T', 'creationDate');
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
                 callchaintext(callChain), filehref(outputPath, 'data'));
         end
 
     end
 
-    if onlytrend
+    if options.OnlyTrend
         totalfit = totalfit(:, 2);
         fitparams = fitparams(2);
         fitparamerrors = fitparamerrors(2);
     end
 
-    if normalise
+    if options.Normalisation
         [total, totalerror, totalfit, fitparams, fitparamerrors] = ...
             mass2weq({total, totalerror, totalfit, fitparams, fitparamerrors}, domain);
         % total = mass2weq(total, domain);
@@ -279,23 +255,8 @@ function iExp = ...
 
 end
 
-function mustBeProduct(value)
-    if ~iscell(value) || numel(value) ~= 3
-        error('ULMO:grace2trend:InvalidInput', 'Specify the product as {centre, release, degree}.');
-    end
-end
 
-function mustBeDomain(value)
-    if ~(ischar(value) || isstring(value) || iscell(value) || isa(value, 'GeoDomain'))
-        error('ULMO:grace2trend:InvalidInput', 'Specify a geographic domain.');
-    end
-end
 
-function mustBeDatePair(value)
-    if numel(value) ~= 2
-        error('ULMO:grace2trend:InvalidInput', 'Specify two datetime epoch bounds.');
-    end
-end
 
 function mustBeModelOrFlag(value)
     if ~(ischar(value) || istruefalse(value))

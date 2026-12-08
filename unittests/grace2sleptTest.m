@@ -39,7 +39,7 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             equatorRadius = 6378136.3;
             source = fullfile(folder, 'CSR0660-TN13_TN11e.mat');
             save(source, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
-            args = {{'CSR', 6, 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
+            args = {{'CSR', 'RL06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
                 'C2030Correction', 'TN11e', 'BeQuiet', true};
             [values, sigma, midpoints] = grace2slept_new(args{:});
             testCase.verifyEqual(values, [11, -2; 25, 0] / 5, 'AbsTol', 1e-14);

@@ -8,9 +8,6 @@ function corrections = gracecorrections(release, options)
         options (1,1) struct
     end
 
-    if isnumeric(release)
-        release = sprintf('RL%02d', floor(release));
-    end
     rl06 = strcmpi(release, 'RL06');
     deg1 = rl06;
     if isfield(options, 'Deg1Correction')

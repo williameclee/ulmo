@@ -119,14 +119,14 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify the correction contract for RL05 data, ensuring default/disabled corrections behave
             % identically and requesting unsupported corrections (Degree 1, C20, C30) raises an error.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
-            expected = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', BeQuiet=true, SaveData=true);
+            expected = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', BeQuiet=true, SaveData=true);
             actual = testCase.process('CSR', 'RL05', 60, 'GRAV', ...
                 'Deg1Correction', false, 'C2030Correction', 'none');
             testCase.verifyEqual(actual, expected);
-            testCase.verifyError(@() grace2plmt_new('CSR', 'RL05', 60, Deg1Correction=[]), ...
+            testCase.verifyError(@() grace2plmt_new({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
                 'MATLAB:validation:IncompatibleSize');
 
-            args = {'CSR', 'RL05', 60, 'GRAV', 'ForceNew', false};
+            args = {{'CSR', 'RL05', 60}, 'GRAV', 'ForceNew', false};
             testCase.verifyError(@() grace2plmt_new(args{:}, Deg1Correction=true), ...
                 'ULMO:grace2plmt:UnsupportedCorrection');
             for series = ["TN14", "TN11e"]
@@ -209,9 +209,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             args = {'LoveNumSource', source, ...
                 'BeQuiet', true, 'TimeFormat', 'datetime'};
             % Seed the base cache in one unit, then remove all raw input.
-            grace2plmt_new('CSR', 'RL06', 60, 'GRAV', args{:}, ForceNew=true, SaveData=true);
+            grace2plmt_new({'CSR', 'RL06', 60}, 'GRAV', args{:}, ForceNew=true, SaveData=true);
             delete(january, february);
-            [values, sigma, dates] = grace2plmt_new('CSR', 'RL06', 60, unit, args{:}, ForceNew=false);
+            [values, sigma, dates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false);
 
             % Columns are C20 (relative to WGS84), C30, C21 and S21.
             stokes = [-4.841694573200e-4 + 2e-10 + 0.108262982131e-2 / sqrt(5), ...
@@ -247,7 +247,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             constants = load(fullfile(cache.folder, cache.name), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, radius);
-            [loaded, loadedStd, loadedDates] = grace2plmt_new('CSR', 'RL06', 60, unit, args{:}, ForceNew=false, ...
+            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false, ...
                 Loutput=3, TimeRange=dates([2 2]), OutputFormat="traditional");
             testCase.verifyEqual(loaded, squeeze(values(2, 1:10, :)));
             testCase.verifyEqual(loadedStd, squeeze(sigma(2, 1:10, :)));
@@ -270,7 +270,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             c30Std = [1e-12, 5e-12, 1e-12];
             for deg1 = [false, true]
                 for iSeries = 1:3
-                    grace2plmt_new('CSR', 6, 60, 'POT', ForceNew=false, BeQuiet=true, ...
+                    grace2plmt_new({'CSR', 'RL06', 60}, 'POT', ForceNew=false, BeQuiet=true, ...
                         Deg1Correction=deg1, C2030Correction=series(iSeries));
                     data = load(fullfile(testCase.Scratch, names(deg1+1, iSeries) + ".mat"));
                     testCase.verifyEqual(data.gracePlmt(1, [4 7], 3), [c20(iSeries), c30(iSeries)], 'AbsTol', 1e-19);
@@ -421,11 +421,11 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             cachePath = fullfile(testCase.Scratch, testCase.CacheName);
             gravityParam = 3.986004415e14; equatorRadius = 6378136.3;
             save(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
-            cached = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+            cached = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(cached, gracePlmt);
             before = datetime('now', 'TimeZone', 'UTC');
-            [p, sigma, dates] = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+            [p, sigma, dates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', true, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifySize(p, [1, 1891, 4]);
             stored = load(cachePath);
@@ -436,7 +436,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(stored.dates, dates);
             testCase.verifyNumElements(dir(fullfile(testCase.Scratch, '*.mat')), 1);
             rmdir(fullfile(testCase.Scratch, 'RL05'), 's');
-            [loaded, loadedStd, loadedDates] = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(loaded, p);
             testCase.verifyEqual(loadedStd, sigma);
@@ -456,10 +456,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             complete.equatorRadius = 6378136.3;
             partial = rmfield(complete, missingVariable);
             save(cachePath, '-struct', 'partial');
-            grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
+            grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
             testCase.verifyEqual(load(cachePath), partial);
             [actual.gracePlmt, actual.graceStdPlmt, actual.dates] = ...
-                grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+                grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
 
             testCase.verifyEqual(actual, expected);
@@ -472,7 +472,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     methods
 
         function varargout = process(~, center, release, L, unit, varargin)
-            [varargout{1:nargout}] = grace2plmt_new(center, release, L, unit, ...
+            [varargout{1:nargout}] = grace2plmt_new({center, release, L}, unit, ...
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
         end
 

@@ -8,72 +8,47 @@
 %   [__, domain, G, eigfun, V, N] = GRACE2SLEPT_NEW(__)
 %
 % Input arguments
-%   product - The name of the data product
-%       This is a cell array with three parts:
-%       - the data center ('CSR', 'GFZ', or 'JPL'),
-%       - the release level ('RL04', 'RL05', or 'RL06'),
-%       - the dataproduct bandwidth.
-%       The default product is {'CSR', 'RL06', 60}.
-%       Data type: cell array
-%   domain - Concentration region or polar cap radius in degrees
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A GeoDomain object.
-%       A domain cell can specify the buffer distance in degrees.
-%   L - Bandwidth of the window
-%       - A scalar value for the highpass bandwidth of the window.
-%       - A 2-element vector for the bandpass bandwidth of the window.
-%       The default value is 60.
-%       Data type: numeric (array)
-%   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
-%       rotation of the center of the tapers in degrees
-%
-% Name-value arguments
-%   Truncation - Number of largest eigenfunctions in which to expand
-%       - 'N': The Shannon number of eigenfunctions.
-%       The default is all of them.
-%   Unit - Unit of the output
-%       See GRACE2PLMT (GRACE2PLMT_NEW) for the available options. This
-%       function does not check the vailidity of the input.
-%       The default option is whatever the default is for GRACE2PLMT (as of
-%       right now, SD).
-%       Data type: char or string
-%   LoveNumSource - Source of load Love numbers
-%       - 'ISSM': Love numbers from the Ice Sheet System Model (ISSM)
-%       - 'Wahr': Love numbers as used in slepian_delta package
-%       - 'ALMA3 <model>': Love numbers from the ALMA3 models (currently
-%           has to be added manually)
-%       The default source is 'ISSM'.
-%   Deg1Correction - Whether to apply TN13. Defaults to true for RL06.
-%   C2030Correction - SLR series ("TN14", "TN11e" or "none").
-%       Defaults to "TN14" for RL06 and "none" for RL05.
-%   RecomputeDegree1 - Logical flag to recompute the degree 1 coefficients
-%       See GRACE2PLMT (GRACE2PLMT_NEW) for more details.
-%       The default option is whatever the default is for GRACE2PLMT (as
-%       of right now, no recomputation).
-%       Data type: logical | char | cell array
-%   TimeRange - Time range of the output
-%       When specified, the output will be truncated to the specified time
-%       range.
-%       The default time range includes all available data.
-%       Data type: datetime array | ([numeric] array)
-%   ForceNew - Logical flag to force reprocess of the data
-%       The default option is false.
-%       Data type: logical | ([numeric])
-%	SaveData - Logical flag to save the data
-%		- true: Save the data to disk.
-%		- false: Do not save the data to disk.
-%       When recomputing the degree 1 coefficients, no data is saved.
-%		The default option is true.
-%		Data types: logical | ([numeric])
-%	BeQuiet - Logical flag to print messages
-%		- true: Suppress all messages.
-%		- false: Print all messages (usually for debugging).
-%		The default option is false.
-%		Data types: logical | ([numeric])
+%   product (optional) - GRACE source as {centre, release, source degree}.
+%       Centres: CSR, GFZ, JPL or CSR mascon.
+%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
+%       Default product: {'CSR', 'RL06', 60}.
+%   domain (optional) - Named GeoDomain, domain name or constructor arguments,
+%       polar-cap radius in degrees, or an N-by-2 longitude/latitude polygon.
+%       Use {name, buffer} for a buffered domain.
+%       Default domain: 'greenland'.
+%   L (optional) - Maximum degree or pair [Lmin, Lmax] for a band-pass basis.
+%       Default bandwidth: 60.
+%   phi, theta, omega (optional) - Longitude, colatitude and anticlockwise
+%       azimuth of the taper centre, in degrees.
+%       Default angles: [0, 0, 0].
+%   TimeRange (name-value) - Inclusive pair of datetimes or serial date numbers.
+%       Default range: all available dates.
+%   MoreRegionSpecs (name-value) - Additional GeoDomain constructor arguments.
+%   Truncation (name-value) - Number of retained Slepian modes, or 'N' for
+%       the Shannon number. The default retains all modes.
+%   Deg1Correction (name-value) - Whether to apply TN13.
+%       Default selection: enabled for RL06.
+%   C2030Correction (name-value) - SLR replacement series, "TN14", "TN11e" or "none".
+%       Default series: "TN14" for RL06 and "none" for earlier releases.
+%   RecomputeDegree1 (name-value) - Whether to recompute low-degree coefficients.
+%       Accepts a logical flag, a GIA model name or a cell of solver arguments.
+%       Default option: false.
+%   LoveNumSource (name-value) - Load Love numbers for surface mass density.
+%       Default source: "ISSM".
+%   Unit (name-value) - Coefficient unit, "GRAV", "POT" or "SD".
+%       Default unit: "SD".
+%   OutputFormat (name-value) - Coefficient layout, "timefirst" or "traditional".
+%       Default format: "timefirst".
+%   TimeFormat (name-value) - Date representation, "datetime" or "datenum".
+%       Default format: "datetime".
+%   ForceNew (name-value) - Whether to recompute the projection.
+%       Default option: false.
+%   SaveData (name-value) - Whether to save the projection.
+%       Default option: true. Low-degree recomputation bypasses the projection cache.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default option: false.
+%   CallChain (name-value) - Calling functions to include in progress messages.
+%       Default chain: the current function.
 %
 % Output arguments
 %   slept - Slepian coefficients of the gravity field
@@ -110,69 +85,46 @@
 
 function varargout = grace2slept_new(product, domain, L, phi, theta, omega, options)
     arguments (Input)
-        product {mustBeProduct} = {'CSR', 'RL06', 60}
-        domain {mustBeNonempty, mustBeDomain} = 'greenland'
+        product {mustBeGraceProduct} = {'CSR', 'RL06', 60}
+        domain {mustBeNonempty, mustBeGraceDomain(domain, "projection")} = 'greenland'
         L double {mustBeBandwidth} = 60
         phi (1,1) double = 0
         theta (1,1) double = 0
         omega (1,1) double = 0
         options.Truncation {mustBeTruncation}
-        options.Unit (1,1) string = "SD"
-        options.TimeRange {mustBeDates}
-        options.ForceNew (1,1) logical = false
+        options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])} = "SD"
+        options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.MoreRegionSpecs cell {mustBeNonempty}
         options.Deg1Correction (1,1) logical
         options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
-        options.RecomputeDegree1 {mustBeRecomputation} = false
+        options.RecomputeDegree1 {mustBeGraceRecomputation} = false
         options.OutputFormat (1,1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.TimeFormat (1,1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datetime"
         options.LoveNumSource (1,1) string = "ISSM"
+        options.ForceNew (1,1) logical = false
         options.SaveData (1,1) logical = true
         options.BeQuiet (1,1) logical = false
         options.CallChain cell {mustBeNonempty}
     end
 
-    unit = char(options.Unit);
-    loveNumSrc = char(options.LoveNumSource);
     domainSpecs = {};
     if isfield(options, 'MoreRegionSpecs')
         domainSpecs = options.MoreRegionSpecs;
     end
-    timelim = [];
-    if isfield(options, 'TimeRange')
-        timelim = options.TimeRange;
-    end
-    forceNew = options.ForceNew;
-    saveData = options.SaveData;
-    beQuiet = options.BeQuiet;
-    redoDeg1 = options.RecomputeDegree1;
-    outputFmt = options.OutputFormat;
-    timeFmt = options.TimeFormat;
+    timelim = graceTimeRange(options);
     callChain = {mfilename};
     if isfield(options, 'CallChain')
         callChain = [options.CallChain, callChain];
     end
 
-    if isnumeric(product{2})
-        product{2} = ['RL0', num2str(product{2})];
-    end
-
+    product = resolveGraceProduct(product);
     corrections = gracecorrections(product{2}, options);
 
-    % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, 'file')
-        domain = GeoDomain(domain, domainSpecs{:});
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, ...
-            domainSpecs{:});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:}, domainSpecs{:});
-    end
+    domain = resolveGraceDomain(domain, domainSpecs{:});
 
-    if ~isequal(redoDeg1, false)
-        forceNew = true;
-        saveData = false;
+    if ~isequal(options.RecomputeDegree1, false)
+        options.ForceNew = true;
+        options.SaveData = false;
     end
 
     % Figure out if it's low-pass or band-pass
@@ -196,24 +148,24 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
 
     % Output file
     outputPath = getoutputfile(domain, L, ...
-        product, truncation, unit, bp, ...
-        corrections, loveNumSrc);
+        product, truncation, options.Unit, bp, ...
+        corrections, options.LoveNumSource);
 
     %% Loading existing data
     % If this expansion already exists, load it.  Otherwise, or if we force
     % it, make a new one (e.g. if you added extra months to the database).
     vars = {'slept', 'stdSlept', 'dates'};
 
-    if ~forceNew && exist(outputPath, 'file') && all(ismember(vars, who('-file', outputPath)))
+    if ~options.ForceNew && exist(outputPath, 'file') && all(ismember(vars, who('-file', outputPath)))
         data = load(outputPath, vars{:});
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(outputPath, 'localised GRACE data'));
         end
 
         [slept, stdSlept, dates] = ...
-            formatoutput(data.slept, data.stdSlept, data.dates, timelim, outputFmt, timeFmt);
+            formatoutput(data.slept, data.stdSlept, data.dates, timelim, options.OutputFormat, options.TimeFormat);
 
         if nargout <= 4
             varargout = {slept, stdSlept, dates, domain};
@@ -221,7 +173,7 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
         end
 
         [G, CC, V, N] = ...
-            getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, beQuiet);
+            getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
         varargout = {slept, stdSlept, dates, domain, G, CC, V, N};
 
         return
@@ -230,11 +182,11 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     %% Processing GRACE data
     % Use GRACE2PLMT to get the GRACE data
     [plmt, stdPlmt, dates] = ...
-        grace2plmt_new(product{:}, unit, "LoveNumSource", loveNumSrc, ...
+        grace2plmt_new(product, options.Unit, "LoveNumSource", options.LoveNumSource, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
-        "RecomputeDegree1", redoDeg1, "SaveData", saveData, ...
-        "BeQuiet", beQuiet, "CallChain", callChain);
+        "RecomputeDegree1", options.RecomputeDegree1, "SaveData", options.SaveData, ...
+        "BeQuiet", options.BeQuiet, "CallChain", callChain);
 
     % Limit everything to the window bandwidth
     if size(plmt, 2) > addmup(maxL)
@@ -247,7 +199,7 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     end
 
     [G, CC, V, N, ronmW] = ...
-        getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, beQuiet);
+        getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
 
     nDates = length(dates);
     % GRACE
@@ -259,11 +211,11 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     stdPlmst = stdPlmst(:, ronmW(1:(maxL + 1) ^ 2)); % nDates x nCoeffs
     stdSlept = sqrt(((G .^ 2)' * (stdPlmst .^ 2)')');
 
-    if saveData
+    if options.SaveData
         creationDate = datetime('now', 'TimeZone', 'UTC');
         save(outputPath, 'creationDate', vars{:}, '-v7.3');
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
                 callchaintext(callChain), filehref(outputPath, 'localised GRACE data'));
         end
@@ -271,7 +223,7 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     end
 
     [slept, stdSlept, dates] = ...
-        formatoutput(slept, stdSlept, dates, timelim, outputFmt, timeFmt);
+        formatoutput(slept, stdSlept, dates, timelim, options.OutputFormat, options.TimeFormat);
 
     % Collect output
     varargout = {slept, stdSlept, dates, domain, G, CC, V, N};
@@ -417,18 +369,7 @@ function domainType = domainType(domain)
 
 end
 
-function mustBeProduct(value)
-    if ~(iscell(value) && numel(value) == 3)
-        error('ULMO:grace2slept_new:InvalidInput', 'Specify the product as {centre, release, degree}.');
-    end
-end
 
-function mustBeDomain(value)
-    if ~(ischar(value) || isstring(value) || iscell(value) || ...
-            isa(value, 'GeoDomain') || (isnumeric(value) && (isscalar(value) || size(value, 2) == 2)))
-        error('ULMO:grace2slept_new:InvalidInput', 'Specify a geographic domain.');
-    end
-end
 
 function mustBeBandwidth(value)
     if isempty(value) || numel(value) > 2
@@ -440,17 +381,5 @@ function mustBeTruncation(value)
     if ~(strcmp(value, 'N') || ...
             (isnumeric(value) && isscalar(value) && value > 0))
         error('ULMO:grace2slept_new:InvalidInput', 'Specify a positive truncation or N.');
-    end
-end
-
-function mustBeDates(value)
-    if ~((isdatetime(value) || isnumeric(value)) && numel(value) == 2)
-        error('ULMO:grace2slept_new:InvalidInput', 'Specify datetime or numeric epoch bounds.');
-    end
-end
-
-function mustBeRecomputation(value)
-    if isempty(value) || ~((islogical(value) && isscalar(value)) || iscell(value) || ischar(value))
-        error('ULMO:grace2slept_new:InvalidInput', 'Specify a logical flag, a GIA model or solver arguments.');
     end
 end
