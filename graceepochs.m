@@ -45,13 +45,13 @@
 %
 % See also
 %   FILLGRACEEPOCHS, AVERAGEEPOCHS, SSH2LONLATT, STERIC2LONLATT,
-%   GRACE2PLMT, PARSEGRACESOURCEFILE
+%   GRACE2PLMT, readGraceStokes
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/04, En-Chi Lee (williameclee@arizona.edu)
 
 function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
 
@@ -119,9 +119,9 @@ function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
         path = fullfile(files(iFile).folder, files(iFile).name);
 
         if nargout >= 3
-            [~, ~, ~, epochs(iFile, :), ~, radii(iFile)] = parsegracesourcefile(path);
+            [~, ~, ~, epochs(iFile, :), ~, radii(iFile)] = readGraceStokes(path);
         else
-            [~, ~, ~, epochs(iFile, :)] = parsegracesourcefile(path);
+            [~, ~, ~, epochs(iFile, :)] = readGraceStokes(path);
         end
 
     end

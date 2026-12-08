@@ -20,6 +20,10 @@ See [Linear sea-level and low-degree solvers](docs/linear-sle.md) for the shared
 2. Add the repository folder and subfolders to your MATLAB path.
 3. Install the dependencies listed below and ensure their paths are configured properly, and the search order is set correctly (ULMO should be at the top of the order in `pathdef.m`).
 
+## Tests
+
+After configuring the dependencies, run the MATLAB suite from the repository root with `runtests("tests", IncludeSubfolders=true)`.
+
 ## Cached data
 
 ULMO uses unversioned cache filenames and does not store or validate a cache version in the file. A reader can reuse a cache when it contains all the variables that reader needs. If any required variable is missing, the reader regenerates the data and saves them at the same path when saving is enabled.
@@ -38,4 +42,4 @@ Functions in this repository may call or overwrite functions from the following 
 
 ---
 
-Last modified: 2026/11/09, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)
+Last modified: 2026/12/08, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)
