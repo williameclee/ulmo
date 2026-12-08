@@ -176,8 +176,6 @@ function varargout = solvedegree1(product, Lused, options)
         options.OceanDomain (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
         options.IncludeC2030 (1,1) logical = false
         options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
-        options.IncludeC20
-        options.IncludeC30
         options.Method (1,1) string {mustBeMember(options.Method, ["fingerprint", "uniform"])} = "fingerprint"
         options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])} = "SD"
@@ -193,11 +191,6 @@ function varargout = solvedegree1(product, Lused, options)
         options.SaveData (1,1) logical = true
         options.BeQuiet (1,1) double = 0.5
         options.CallChain cell {mustBeNonempty}
-    end
-
-    % MATLAB accepts unique option prefixes. Reserve the former single-coefficient names.
-    if isfield(options, 'IncludeC20') || isfield(options, 'IncludeC30')
-        error('ULMO:solvedegree1:RetiredOption', 'Use IncludeC2030 to estimate C20 and C30 together.');
     end
 
     product = resolveGraceSHProduct(product, "GSM");

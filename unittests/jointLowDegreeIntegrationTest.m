@@ -376,13 +376,6 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(folder, '*.mat')), 3);
         end
 
-        function rejectsRetiredZonalOptions(testCase)
-            for name = ["IncludeC20", "IncludeC30"]
-                testCase.verifyError(@() solvedegree1({'CSR', 'RL06', 3}, 'BeQuiet', true, name, true), ...
-                    'ULMO:solvedegree1:RetiredOption');
-            end
-        end
-
         function usesRl05SourceBandwidth(testCase)
             % JPL RL05 uses a degree-90 source even when the solve uses degree 3.
             domain = GeoDomain('alloceans');
