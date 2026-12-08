@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -20,6 +20,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
         epochCount = {1, 3}
         useCache = {false, true}
         missingVariable = {'gracePlmt', 'graceStdPlmt', 'dates'}
+        outputRequest = {{'GRAV', 'ISSM'}, {'POT', 'ISSM'}, {'SD', 'ISSM'}, {'SD', 'Wahr'}}
     end
 
     methods (TestMethodSetup)
@@ -190,6 +191,72 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             expectedStd(1, 2) = 13e-12;
             testCase.verifyEqual(actual(:, [4, 7], 3), expected, 'AbsTol', 1e-19);
             testCase.verifyEqual(actualStd(:, [4, 7], 3), expectedStd, 'RelTol', 2 * eps);
+        end
+
+        function tn14OutputUnits(testCase, outputRequest)
+            % Convert TN14 replacements, ordinary coefficients and their sigmas together.
+            [unit, source] = outputRequest{:};
+            radius = 6378200;
+            january = testCase.fixture('CSR', 'RL06', 4, 1, 'yaml', 6378100);
+            february = testCase.fixture('CSR', 'RL06', 5, 2, 'yaml', radius);
+            testCase.corrections(2);
+            args = {'CSR', 'RL06', 60, unit, 'LoveNumSource', source, ...
+                'BeQuiet', true, 'TimeFormat', 'datetime'};
+            [values, sigma, dates] = grace2plmt_new(args{:}, ForceNew=true, SaveData=true);
+
+            % Columns are C20 (relative to WGS84), C30, C21 and S21.
+            stokes = [-4.841694573200e-4 + 2e-10 + 0.108262982131e-2 / sqrt(5), ...
+                9.571647583412e-7 + 3e-10, 3e-10, 1e-11];
+            stokesStd = [4e-12, 5e-12, 1e-12, 2e-12];
+            scale = ones(size(stokes));
+            if strcmp(unit, 'POT')
+                scale = radius * scale;
+            elseif strcmp(unit, 'SD')
+                degree = [2, 3, 2, 2];
+                k = zeros(size(degree)); % Synthetic ISSM fixture
+                if strcmp(source, 'Wahr')
+                    k = [-0.303, -0.194, -0.303, -0.303];
+                end
+                scale = radius * (5517 / 3) * (2 * degree + 1) ./ (1 + k);
+            end
+            coefficients = [values(:, 4, 3), values(:, 7, 3), values(:, 5, 3), values(:, 5, 4)];
+            deviations = [sigma(:, 4, 3), sigma(:, 7, 3), sigma(:, 5, 3), sigma(:, 5, 4)];
+            testCase.verifyEqual(coefficients, repmat(stokes .* scale, 2, 1), 'RelTol', 1e-12);
+            testCase.verifyEqual(deviations, repmat(stokesStd .* scale, 2, 1), 'RelTol', 1e-12);
+            testCase.verifyEqual(dates, datetime(2020, [1; 2], [16; 15], 12, 0, 0));
+
+            [order, degree] = addmon(60);
+            labels = repmat(permute([degree(:), order(:)], [3, 1, 2]), 2, 1, 1);
+            testCase.verifyEqual(values(:, :, 1:2), labels);
+            testCase.verifyEqual(sigma(:, :, 1:2), labels);
+            missing = repmat(degree(:)' > [4; 5], 1, 1, 2);
+            testCase.verifyEqual(isnan(values(:, :, 3:4)), missing);
+            testCase.verifyEqual(isnan(sigma(:, :, 3:4)), missing);
+
+            cache = dir(fullfile(testCase.Scratch, '*.mat'));
+            testCase.assertNumElements(cache, 1);
+            constants = load(fullfile(cache.folder, cache.name), 'gravityParam', 'equatorRadius');
+            testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
+            testCase.verifyEqual(constants.equatorRadius, radius);
+            delete(january, february);
+            [loaded, loadedStd, loadedDates] = grace2plmt_new(args{:}, ForceNew=false);
+            testCase.verifyEqual(loaded, values);
+            testCase.verifyEqual(loadedStd, sigma);
+            testCase.verifyEqual(loadedDates, dates);
+        end
+
+        function reusesConvertedPotentialCache(testCase)
+            % A unit-specific POT cache already stores geoid heights in metres.
+            gracePlmt = reshape([0, 0, 0.25, 0], 1, 1, 4);
+            graceStdPlmt = reshape([0, 0, 0.006, 0], 1, 1, 4);
+            dates = datetime(2020, 1, 16);
+            save(fullfile(testCase.Scratch, 'CSR_RL06_alldata_60.mat'), ...
+                'gracePlmt', 'graceStdPlmt', 'dates');
+            [values, sigma, midpoints] = grace2plmt_new('CSR', 'RL06', 60, 'POT', ...
+                ForceNew=false, BeQuiet=true, TimeFormat='datetime');
+            testCase.verifyEqual(values, gracePlmt);
+            testCase.verifyEqual(sigma, graceStdPlmt);
+            testCase.verifyEqual(midpoints, dates);
         end
 
         function tn13RecordsByEpochAndOrder(testCase)
