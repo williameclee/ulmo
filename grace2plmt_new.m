@@ -1,7 +1,8 @@
 %% GRACE2PLMT_NEW - Reads and corrects GRACE spherical harmonic time series.
 % Reads CSR, GFZ and JPL Level-2 GSM products or CSR mascon GSU harmonics.
-% GSM fields use a WGS84 reference; GSU fields retain GGM05C. Processed
-% coefficients are cached before optional low-degree recomputation.
+% GSM fields use a WGS84 reference; GSU fields retain GGM05C. Coefficients
+% and formal standard deviations are cached in the requested output unit
+% before optional low-degree recomputation.
 %
 % Syntax
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new()
@@ -96,7 +97,7 @@
 %   readGraceStokes, GRACEDEG1, GRACEDEG2, SOLVEDEGREE1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/07, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
     %% Initialisation
@@ -125,10 +126,15 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
         end
 
     else
-        % Reload from the raw data
+        % Correct the dimensionless field, then convert it for this cache.
         [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
-            grace2plmtCore(Pcenter, Rlevel, Ldata, unit, loveNumSrc, inputFolder, ...
+            grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
             deg1corr, c20corr, c30corr, beQuiet, logPath);
+        % Convert to requested output field/unit
+        conversionArgs = {'GRAV', unit, 'EquatorRadius', equatorRadius, ...
+            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', loveNumSrc};
+        gracePlmt = convertgravity(gracePlmt, conversionArgs{:});
+        graceStdPlmt = convertgravity(graceStdPlmt, conversionArgs{:});
 
         if saveData
             save(outputPath, ...
@@ -169,9 +175,9 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
 end
 
 %% Subfunctions
-% Heart of the programme
+% Read and correct the full time series in dimensionless Stokes units.
 function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
-        grace2plmtCore(Pcenter, Rlevel, Ldata, unit, loveNumSrc, inputFolder, ...
+        grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
         deg1corr, c20corr, c30corr, beQuiet, logPath)
     %% Computing the coefficients
     logFid = fopen(logPath, 'w');
@@ -243,9 +249,13 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         end
 
-        % load gravity coefficients
+        % Grab the constants used for conversion from the final file
         inputPath = fullfile(inputFolder, inputFiles{iDate});
-        [gracePlm, graceStdPlm, date, dateRange] = readGraceStokes(inputPath);
+        if iDate == nDates
+            [gracePlm, graceStdPlm, date, dateRange, gravityParam, equatorRadius] = readGraceStokes(inputPath);
+        else
+            [gracePlm, graceStdPlm, date, dateRange] = readGraceStokes(inputPath);
+        end
         gracePlm(1, 3) = 0;
         dates(iDate) = date;
 
@@ -318,7 +328,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
     end
 
-    % WGS84 reference setup
+    % GSU already describes updates to GGM05C. Apply the WGS84 offsets to GSM.
     % For now just hardcode the even zonal coefficients (J), later use
     % Frederik's GRS.m program, don't bother with the higher degrees
     if ~isMascon
@@ -328,20 +338,6 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
         gracePlmt(:, 11, 3) = gracePlmt(:, 11, 3) - wgs84C40;
     end
 
-    % Mascon GSU coefficients already describe updates to GGM05C; applying
-    % the full-field WGS84 subtraction would introduce static zonal offsets.
-
-    %% Converting unit
-    % Use the actual parameters stored in the file instead of from FRALMANAC
-    [~, ~, ~, ~, gravityParam, equatorRadius] = readGraceStokes(inputPath);
-
-    % Convert gravity to the desired unit
-    gracePlmt = convertgravity(gracePlmt, 'GRAV', unit, ...
-        "EquatorRadius", equatorRadius, ...
-        "InputFormat", 'lmcosi', "TimeDim", 'timefirst', "LoveNumSource", loveNumSrc);
-    graceStdPlmt = convertgravity(graceStdPlmt, 'GRAV', unit, ...
-        "EquatorRadius", equatorRadius, ...
-        "InputFormat", 'lmcosi', "TimeDim", 'timefirst', "LoveNumSource", loveNumSrc);
 end
 
 % Parse input arguments
