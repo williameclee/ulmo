@@ -10,7 +10,9 @@ function [p, s, dates] = grace2plmt_new(varargin)
         ip = inputParser;
         ip.KeepUnmatched = true;
         addParameter(ip, 'RecomputeDegree1', false);
-        parse(ip, varargin{4:end});
+        assert(isequal(varargin{1}, {'CSR', 'RL06', 2}));
+        assert(isequal(string(varargin{2}), "SD"), 'Fingerprint forcing must use surface density.');
+        parse(ip, varargin{3:end});
         DEGREE1_CONVERGENCE_FIXTURE.degree1Args = ip.Results.RecomputeDegree1;
         if ~isfield(v, 'readCount')
             v.readCount = 0;

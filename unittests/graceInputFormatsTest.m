@@ -123,7 +123,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             actual = testCase.process('CSR', 'RL05', 60, 'GRAV', ...
                 'Deg1Correction', false, 'C20Correction', false, 'C30Correction', false);
             testCase.verifyEqual(actual, expected);
-            testCase.verifyError(@() grace2plmt_new('CSR', 'RL05', 60, Deg1Correction=[]), ...
+            testCase.verifyError(@() grace2plmt_new({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
                 'MATLAB:validation:IncompatibleSize');
 
             for name = {'Deg1Correction', 'C20Correction', 'C30Correction'}
@@ -199,7 +199,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             january = testCase.fixture('CSR', 'RL06', 4, 1, 'yaml', 6378100);
             february = testCase.fixture('CSR', 'RL06', 5, 2, 'yaml', radius);
             testCase.corrections(2);
-            args = {'CSR', 'RL06', 60, unit, 'LoveNumSource', source, ...
+            args = {{'CSR', 'RL06', 60}, unit, 'LoveNumSource', source, ...
                 'BeQuiet', true, 'TimeFormat', 'datetime'};
             [values, sigma, dates] = grace2plmt_new(args{:}, ForceNew=true, SaveData=true);
 
@@ -251,7 +251,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, 16);
             save(fullfile(testCase.Scratch, 'CSR_RL06_alldata_60.mat'), ...
                 'gracePlmt', 'graceStdPlmt', 'dates');
-            [values, sigma, midpoints] = grace2plmt_new('CSR', 'RL06', 60, 'POT', ...
+            [values, sigma, midpoints] = grace2plmt_new({'CSR', 'RL06', 60}, 'POT', ...
                 ForceNew=false, BeQuiet=true, TimeFormat='datetime');
             testCase.verifyEqual(values, gracePlmt);
             testCase.verifyEqual(sigma, graceStdPlmt);
@@ -397,10 +397,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             gracePlmt = -999; graceStdPlmt = -999; dates = NaT;
             cachePath = fullfile(testCase.Scratch, testCase.CacheName);
             save(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates');
-            cached = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+            cached = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(cached, gracePlmt);
-            [p, sigma, dates] = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+            [p, sigma, dates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', true, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifySize(p, [1, 1891, 4]);
             stored = load(cachePath);
@@ -409,7 +409,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(stored.dates, dates);
             testCase.verifyNumElements(dir(fullfile(testCase.Scratch, '*.mat')), 1);
             rmdir(fullfile(testCase.Scratch, 'RL05'), 's');
-            [loaded, loadedStd, loadedDates] = grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(loaded, p);
             testCase.verifyEqual(loadedStd, sigma);
@@ -426,7 +426,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             partial = rmfield(expected, missingVariable);
             save(cachePath, '-struct', 'partial');
             [actual.gracePlmt, actual.graceStdPlmt, actual.dates] = ...
-                grace2plmt_new('CSR', 'RL05', 60, 'GRAV', ...
+                grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
 
             testCase.verifyEqual(actual, expected);
@@ -439,7 +439,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     methods
 
         function varargout = process(~, center, release, L, unit, varargin)
-            [varargout{1:nargout}] = grace2plmt_new(center, release, L, unit, ...
+            [varargout{1:nargout}] = grace2plmt_new({center, release, L}, unit, ...
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
         end
 

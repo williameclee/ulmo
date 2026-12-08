@@ -61,7 +61,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
         function forwardsJointOptions(testCase, redoDegree1)
             global DEGREE1_CONVERGENCE_FIXTURE
             runFingerprint('RecomputeDegree1', redoDegree1, ...
-                'RecomputeC21S21', true, 'SaveData', false);
+                'RecomputeC21S21', true, 'Unit', 'GRAV', 'SaveData', false);
             args = DEGREE1_CONVERGENCE_FIXTURE.degree1Args;
             testCase.assertClass(args, 'cell');
             opts = struct(args{:});

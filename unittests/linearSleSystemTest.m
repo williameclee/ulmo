@@ -201,7 +201,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             opts = {'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', cs21, ...
                         'Method', char(method), 'ForceNew', true, 'SaveData', false, 'BeQuiet', true};
             [actlCoeffs, actlCoeffStds, dates, ~, actlLocs] = solvedegree1( ...
-                'CSR', 'RL06', 3, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), opts{:}, ...
+                {'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), opts{:}, ...
                 'RotationFeedback', rotation);
             testCase.verifyEqual(actlCoeffs, expLoad.', 'AbsTol', 2e-11);
             testCase.verifyEqual(actlCoeffStds, expLoadStd.', 'AbsTol', 2e-11);
@@ -329,7 +329,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             x(5:end, :) = x(5:end, :) - gia(5:end, :);
             expd = kn2unknMap * x(knIds, :);
             expd(4:end, :) = expd(4:end, :) + gia(ids(4:end), :);
-            args = {'CSR', 'RL06', 3, 2, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
+            args = {{'CSR', 'RL06', 3}, 2, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
                         'IncludeC30', true, 'IncludeC21S21', true, 'Method', char(method), ...
                         'SaveData', false, 'BeQuiet', true};
             [actl, actlStd] = solvedegree1(args{:});
@@ -381,7 +381,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             testCase.verifyError(@() solvesle(args{:}), ...
             'ULMO:solvesle:InvalidTolerance');
             testCase.verifyError(@() solvedegree1('Tolerance', 0, 'BeQuiet', true), ...
-            'ULMO:solvedegree1:InvalidTolerance');
+            'MATLAB:validators:mustBePositive');
         end
 
         function mapFailureIsReported(testCase)
@@ -392,7 +392,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         end
 
         function originalCacheNamesAndExplicitRecomputation(testCase)
-            args = {'CSR', 'RL06', 3, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
+            args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
                         'Method', 'uniform', 'SaveData', true, 'BeQuiet', true};
             [legacy, legacyStd] = solvedegree1_iteration(args{:});
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
@@ -446,5 +446,5 @@ end
 
 % Default fingerprint call with synthetic degree-3 input and output in SD.
 function args = solverArgs()
-    args = {'CSR', 'RL06', 3, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'BeQuiet', true};
+    args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'BeQuiet', true};
 end

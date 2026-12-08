@@ -37,7 +37,7 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             dates = datetime(2020, [1; 2], 15);
             source = fullfile(folder, 'CSR_RL06_alldata_60_GRAV.mat');
             save(source, 'gracePlmt', 'graceStdPlmt', 'dates');
-            args = {{'CSR', 6, 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
+            args = {{'CSR', 'RL06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
                 'BeQuiet', true};
             [values, sigma, midpoints] = grace2slept_new(args{:});
             testCase.verifyEqual(values, [11, -2; 25, 0] / 5, 'AbsTol', 1e-14);
