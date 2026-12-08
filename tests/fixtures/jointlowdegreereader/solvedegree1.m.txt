@@ -1,0 +1,18 @@
+%% SOLVEDEGREE1 - Returns labelled joint estimates for reader date-alignment tests.
+%
+% Created by
+%   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+
+function [c, s, dates, p, locs] = solvedegree1(varargin)
+    global JOINT_LOW_DEGREE_FIXTURE
+    if isfield(JOINT_LOW_DEGREE_FIXTURE, 'solverSeries')
+        names = cellfun(@(arg) isequal(arg, "C2030Correction"), varargin);
+        JOINT_LOW_DEGREE_FIXTURE.solverSeries = varargin{find(names, 1) + 1};
+    end
+    f = JOINT_LOW_DEGREE_FIXTURE;
+    c = f.coeffs;
+    s = f.coeffStds;
+    dates = f.solverDates;
+    p = [];
+    locs = f.locs;
+end

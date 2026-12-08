@@ -1,13 +1,13 @@
 %% GLMALPHA_AXISYMMETRIC
-% Is an auxiliary function separated from GLMALPHA. 
+% Is an auxiliary function separated from GLMALPHA.
 % It finds G, V, and N for the given axisymmetric region.
-% Uses the fixed-order polar-cap routines from the Slepian package.
+% Uses fixed-order polar-cap routines and direct bandpass quadrature.
 %
 % Created by
 % 	2024/07/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/13, En-Chi Lee (williameclee@gmail.com)
+%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
         glmalpha_axisymmetric(TH, sord, L, lp, bp, EM, EL, blkm, ...
@@ -161,8 +161,10 @@ function [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
         GM2AL(:, l + 1) = sum(G(b:e, :) .^ 2, 1)';
     end
 
-    % Make sure that the sum over all degrees is 1 - but I forgot why
-    difer(sum(GM2AL, 2) - 1, [], [], mesg)
+    % Uncontinued eigenfunctions have unit global energy.
+    if upco == 0
+        difer(sum(GM2AL, 2) - 1, [], [], mesg)
+    end
 
     % This is not blockdiagonal, unless you make it thus
     if blox == 1
@@ -196,7 +198,7 @@ function [C, V] = bandpasscap(radius, L, order)
     [weights, nodes] = gausslegendrecof(2 * L(2), [], [cosd(radius), 1]);
     harmonics = xlm(firstDegree:L(2), order, acos(nodes(:).'));
     kernel = 2 * pi * (harmonics .* weights(:).') * harmonics.';
-    [vectors, values] = eig((kernel + kernel.') / 2, 'vector');
-    [V, indices] = sort(values, 'descend');
-    C = [zeros(firstDegree - order, numel(V)); vectors(:, indices)];
+    [eigvecs, eigvals] = eig((kernel + kernel.') / 2, 'vector');
+    [V, idxs] = sort(eigvals, 'descend');
+    C = [zeros(firstDegree - order, numel(V)); eigvecs(:, idxs)];
 end

@@ -6,7 +6,7 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/13, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/09, En-Chi Lee (williameclee@arizona.edu)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
     properties
@@ -134,8 +134,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 path = testCase.cache("Sumatra_60-L4-" + unit);
                 testCase.verifyTrue(isfile(path));
                 testCase.verifyEqual(string(ncreadatt(path, '/', 'coefficientUnit')), unit);
-                args = ULMO_SEISMIC_FIXTURE.arguments;
-                testCase.verifyEqual(string(args{2}), unit);
+                testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.unit, unit);
+                args = struct(ULMO_SEISMIC_FIXTURE.arguments{:});
+                testCase.verifyEqual(args.C2030Correction, "TN14");
                 testCase.verifyTrue(all(isfinite(field), 'all'));
             end
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 3);
@@ -149,7 +150,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             Earth = struct('GM_EGM96', 3.986004415e14, 'a_EGM96', 6378136.3);
             save(fullfile(constants, 'Earth.mat'), 'Earth');
             [p, sigma, dates] = testCase.call('Sumatra', 60, testCase.Events(1), ...
-                Unit='GRAV', Deg1Correction=false, C20Correction=false, C30Correction=false, ...
+                Unit='GRAV', Deg1Correction=false, C2030Correction="none", ...
                 ForceNew=true, SaveData=false, TimeFormat='datetime');
             testCase.verifyEqual(dates, testCase.Dates);
             testCase.verifyLessThan(max(abs(p(:, :, 3:4)), [], 'all'), 1e-14);
@@ -293,16 +294,20 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfolder(fullfile(testCase.Scratch, 'SDWCAP')));
         end
         function nondefaultSettingsRequireUncachedMode(testCase)
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'polynomialDegree', 1}, {'periods', []}, {'truncation', 3}, ...
                 {'FitRange', testCase.Dates([10, end]).'}, {'Deg1Correction', false}, ...
-                {'LoveNumSource', 'Wahr'}};
+                {'C2030Correction', "TN11e"}, {'LoveNumSource', 'Wahr'}};
             for iOption = 1:numel(alternatives)
                 args = alternatives{iOption};
                 testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), args{:}), ...
                     'ULMO:grace2seismic:NondefaultCache');
             end
             actual = testCase.call('Sumatra', 60, testCase.Events(1), ...
-                polynomialDegree=1, periods=[], truncation=3, ForceNew=true, SaveData=false);
+                polynomialDegree=1, periods=[], truncation=3, C2030Correction="TN11e", ...
+                ForceNew=true, SaveData=false);
+            args = struct(ULMO_SEISMIC_FIXTURE.arguments{:});
+            testCase.verifyEqual(args.C2030Correction, "TN11e");
             testCase.verifyTrue(all(isfinite(actual), 'all'));
             testCase.verifyFalse(isfolder(fullfile(getenv('GRACEDATA'), 'Seismic')));
         end

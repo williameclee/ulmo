@@ -133,6 +133,10 @@ write its reusable rotation matrix under `IFILES/DLMB`; that directory must
 exist when the matrix is first computed. Geometric caches are not forced
 by an event refresh.
 
+`C2030Correction` selects one SLR series for both C20 and C30, as in
+`grace2plmt_new`. RL06 accepts `"TN14"` (default), `"TN11e"` and `"none"`.
+RL05 uses `"none"`.
+
 Other fit parameters and corrections have no filename identifiers. Changes
 to `truncation`, `polynomialDegree`, `periods`, `FitRange`, Love numbers or
 low-degree corrections therefore require both `ForceNew=true` and

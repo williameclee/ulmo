@@ -2,7 +2,7 @@
 %
 % Syntax
 %   [c, dates, GVN, h, constSlept] = STERIC2SLEPT(product, domain, L)
-%   [__] = STERIC2SLEPT(product, domain, L, timestep, timelim, Component="total")
+%   [__] = STERIC2SLEPT(product, domain, L, timelim, TimeStep="midmonth")
 %   [__] = STERIC2SLEPT(__, OutputFormat="traditional", SaveData=false)
 %
 % Input arguments
@@ -12,13 +12,6 @@
 %       Size: (nVertex, 2) for a polygon.
 %       Unit: degrees east and north for polygon coordinates.
 %   L - Maximum spherical harmonic degree, a nonnegative integer.
-%   timestep (optional) - Temporal interpolation step or averaging convention.
-%       - Positive numeric scalar or duration for fixed steps
-%       - 'midmonth' for calendar-month means, or 'GRACE' for CSR RL06 degree-60
-%         solution windows. Both conventions average native samples and return
-%         window midpoints.
-%       Unit: days for numeric values.
-%       Default step: [] (native timestamps).
 %   timelim (optional) - Inclusive datetime or datenum output limits.
 %       Increasing limits, applied after processing the complete record.
 %       Size: (1, 2) or (2, 1).
@@ -30,6 +23,13 @@
 %   Depth (name-value) - native, full-depth, shallow or deep.
 %       Native resolves to the prepared product coverage. Upper-ocean products
 %       reject full-depth and deep requests. Default depth: native.
+%   TimeStep (name-value) - Temporal interpolation step or averaging convention.
+%       - Positive numeric scalar or duration for fixed steps
+%       - 'midmonth' for calendar-month means, or 'GRACE' for CSR RL06 degree-60
+%         solution windows. Both conventions average native samples and return
+%         window midpoints.
+%       Unit: days for numeric values.
+%       Default step: [] (native timestamps).
 %   Interpolation (name-value) - Temporal method as in STERIC2LONLATT.
 %       'mean' averages fixed-step windows; midmonth and GRACE always average.
 %       Interpolation methods are validated by INTERPTEMPORAL when used.
@@ -128,18 +128,21 @@
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
-        product, domain, L, timestep, timelim, options)
+        product, domain, L, timelim, options)
 
     arguments (Input)
         product (1, 1) StericProduct
         domain
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
-        timestep {mustBeTimeStep} = []
         timelim {mustBeTimeRange} = []
         options.Component (1, 1) string {mustBeStericComponent} = "total"
         options.Depth (1, 1) string {mustBeStericDepth} = "native"
+        options.TimeStep {mustBeTimeStep} = []
         options.Interpolation (1, 1) string = "linear"
         options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "m"
@@ -151,7 +154,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         options.BeQuiet (1, 1) {mustBeNumericOrLogical} = 0.5
     end
 
-    [timestep, options.Interpolation] = normalisetimeconfig(timestep, options.Interpolation);
+    [timestep, options.Interpolation] = normalisetimeconfig(options.TimeStep, options.Interpolation);
 
     if ~isempty(timelim) && isnumeric(timelim)
         timelim = datetime(timelim, 'ConvertFrom', 'datenum');
@@ -287,7 +290,7 @@ function [fields, means, dates, lon, lat] = loadFields( ...
         iDepth = find(schema.depths == depth, 1);
 
         for iComp = 1:numel(schema.components)
-            args = {product, timestep, 'Component', schema.components(iComp), 'Depth', depth, ...
+            args = {product, 'TimeStep', timestep, 'Component', schema.components(iComp), 'Depth', depth, ...
                         'OutputFormat', 'meshgrid', 'Interpolation', options.Interpolation, ...
                         'ForceNew', forceNew, 'SaveData', options.SaveData, ...
                         'BeQuiet', options.BeQuiet, 'CallChain', {mfilename}};

@@ -42,8 +42,11 @@
 %       Default range: [] (all available GRACE observations).
 %   LoveNumSource (name-value) - Load Love-number source for GRACE and GLDAS.
 %       Default source: ISSM.
-%   Deg1Correction, C20Correction, C30Correction (name-value) - Whether to
-%       apply GRACE replacements. Default flags: [] (GRACE loader defaults).
+%   Deg1Correction (name-value) - Whether to apply the degree-1 replacement.
+%       An empty value uses the GRACE loader default for the release.
+%   C2030Correction (name-value) - SLR series for both C20 and C30.
+%       Accepts "TN14", "TN11e" or "none". RL06 defaults to "TN14".
+%       RL05 supports only "none".
 %   RecomputeDegree1 (name-value) - GRACE low-degree recomputation options.
 %       Default option: false. Forwarded to GRACE2PLMT_NEW.
 %   ForceNew (name-value) - Whether to bypass event and processed GRACE caches.
@@ -86,7 +89,7 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/13, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/09, En-Chi Lee (williameclee@arizona.edu)
 
 function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
         grace2seismic(product, earthquakes, radius, eventDates, L, options)
@@ -107,8 +110,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
         options.FitRange {mustBeTimeRange} = []
         options.LoveNumSource (1, 1) string = "ISSM"
         options.Deg1Correction {mustBeScalarOrEmpty, mustBeNumericOrLogical} = []
-        options.C20Correction {mustBeScalarOrEmpty, mustBeNumericOrLogical} = []
-        options.C30Correction {mustBeScalarOrEmpty, mustBeNumericOrLogical} = []
+        options.C2030Correction (1, 1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
         options.RecomputeDegree1 = false
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
@@ -130,19 +132,19 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
     assert(isreal(periodYears) && (isempty(periodYears) || isvector(periodYears)) && ...
         all(isfinite(periodYears) & periodYears > 0, 'all'), ...
         'ULMO:grace2seismic:Periods', 'Periods must be finite positive years or durations.');
-    defaultCorrections = strcmp(product{2}, 'RL06');
-    corrections = {options.Deg1Correction, options.C20Correction, options.C30Correction};
-    for iCorrection = 1:3
-        value = corrections{iCorrection};
-        assert(isempty(value) || ismember(value, [0, 1]), ...
-            'ULMO:grace2seismic:Correction', 'Correction flags must be [], false or true.');
-        if isempty(value), value = defaultCorrections; end
-        corrections{iCorrection} = logical(value);
+    defaultCorrections = gracecorrections(product{2}, struct());
+    if isempty(options.Deg1Correction)
+        options.Deg1Correction = defaultCorrections.Deg1Correction;
+    else
+        assert(ismember(options.Deg1Correction, [0, 1]), ...
+            'ULMO:grace2seismic:Correction', 'Deg1Correction must be [], false or true.');
+        options.Deg1Correction = logical(options.Deg1Correction);
     end
+    corrections = gracecorrections(product{2}, options);
     nondefault = ~isempty(options.truncation) || options.polynomialDegree ~= 2 || ...
         ~isequal(periodYears(:).', [1, 0.5]) || ~isempty(options.FitRange) || ...
         ~strcmpi(options.LoveNumSource, 'ISSM') || ...
-        any([corrections{:}] ~= defaultCorrections) || ...
+        ~isequal(corrections, defaultCorrections) || ...
         ~(isempty(options.RecomputeDegree1) || isequal(options.RecomputeDegree1, false));
     assert(~nondefault || (options.ForceNew && ~options.SaveData), ...
         'ULMO:grace2seismic:NondefaultCache', ...
@@ -174,12 +176,17 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
                 'ULMO:grace2seismic:CacheShape', 'The cache must contain one degree-L event field.');
         else
             if isempty(source)
-                redo = recomputeoptions(options.RecomputeDegree1, options.SaveData);
-                [plmt, ~, loadedDates] = grace2plmt_new(product, ...
-                    'Unit', char(options.Unit), 'LoveNumSource', char(options.LoveNumSource), ...
+                redo = options.RecomputeDegree1;
+                if isempty(redo)
+                    redo = false;
+                elseif isStringScalar(redo)
+                    redo = char(redo);
+                end
+                [plmt, ~, loadedDates] = grace2plmt_new(product, options.Unit, ...
+                    'LoveNumSource', options.LoveNumSource, ...
                     'OutputFormat', 'timefirst', 'TimeFormat', 'datetime', ...
-                    'Deg1Correction', corrections{1}, 'C20Correction', corrections{2}, ...
-                    'C30Correction', corrections{3}, 'RecomputeDegree1', redo, ...
+                    'Deg1Correction', corrections.Deg1Correction, ...
+                    'C2030Correction', corrections.C2030Correction, 'RecomputeDegree1', redo, ...
                     'ForceNew', options.ForceNew, 'SaveData', options.SaveData, 'BeQuiet', options.BeQuiet);
                 [matched, locations] = ismember(dates, loadedDates);
                 assert(all(matched) && numel(loadedDates) == numel(dates), ...
@@ -255,17 +262,6 @@ function dates = convertdates(dates)
     elseif ~isempty(dates.TimeZone)
         dates.TimeZone = 'UTC';
         dates.TimeZone = '';
-    end
-end
-
-function redo = recomputeoptions(redo, saveData)
-    if isequal(redo, true) || ischar(redo) || (isstring(redo) && isscalar(redo))
-        model = 'ice6gd';
-        if ischar(redo) || isstring(redo), model = char(redo); end
-        redo = {60, [], 180, model, GeoDomain('alloceans', 'Buffer', 0.5)};
-    end
-    if iscell(redo) && ~saveData
-        redo = [reshape(redo, 1, []), {'SaveData', false}];
     end
 end
 

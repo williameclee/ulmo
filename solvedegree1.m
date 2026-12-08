@@ -1,12 +1,11 @@
 %% SOLVEDEGREE1 - Jointly estimates low-degree GRACE coefficients.
-% Estimates degree 1 and optional C20, C30, C21 and S21 using an ocean
+% Estimates degree 1 and optional C20/C30 and C21/S21 pairs using an ocean
 % constraint and the specified GIA model, following Sun et al. (2016).
 %
 % Syntax
 %   [coeffs, coeffStds, dates] = solvedegree1()
-%   [coeffs, coeffStds, dates] = solvedegree1(product, "Name", value)
-%   [coeffs, coeffStds, dates] = solvedegree1(Pcenter, Rlevel, Ldata, ...
-%       Ltruncation, Lsle, GiaModel, OceanDomain)
+%   [coeffs, coeffStds, dates] = solvedegree1(product, ...
+%       Ltruncation, Lsle=96, GiaModel="ice6gd", OceanDomain=domain)
 %   [coeffs, coeffStds, dates, gracePlmt, coeffLocs] = solvedegree1(__)
 %   [coeffs, coeffStds, dates] = solvedegree1(__, "IncludeC21S21", true)
 %   [coeffs, coeffStds, dates] = solvedegree1(__, RotationFeedback=false)
@@ -14,27 +13,22 @@
 %       EarthResponseKernel=G, ForcingKernel=F, RotationFeedback=false)
 %
 % Input arguments
-%   Pcenter (optional) - GRACE data centre.
-%       Options: 'CSR', 'GFZ' or 'JPL'. Alternatively, pass the cell array
-%       product = {Pcenter, Rlevel, Ldata} as the first argument.
-%       Default centre: 'CSR'.
-%   Rlevel (optional) - Release name.
-%       Options: 'RL04', 'RL05' or 'RL06'. Available data and corrections
-%       depend on the release.
-%       Default release level: 'RL06'.
-%   Ldata (optional) - Product bandwidth.
-%       Default bandwidth: 60.
+%   product (optional) - GRACE source as {centre, release, source degree}.
+%       Centres: CSR, GFZ or JPL.
+%       Releases: "RL04", "RL05" or "RL06".
+%       Default product: {'CSR', 'RL06', 60}.
 %   Ltruncation (optional) - Input truncation degree.
 %       Default truncation: Ldata (no truncation).
-%   Lsle (optional) - SLE bandwidth.
+%   Lsle (name-value) - SLE bandwidth.
 %       Default bandwidth: 96.
-%   GiaModel (optional) - GIA model name.
+%   GiaModel (name-value) - GIA model name.
 %       Default model: 'ice6gd'.
-%   OceanDomain (optional) - GeoDomain used for the ocean constraint.
+%   OceanDomain (name-value) - GeoDomain used for the ocean constraint.
 %       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
-%   IncludeC20 (name-value) - Also estimate C20.
-%       Default option: false.
-%   IncludeC30 (name-value) - Also estimate C30.
+%   C2030Correction - Input SLR series ("TN14", "TN11e" or "none").
+%       Defaults to "TN14" for RL06 and "none" for RL05.
+%   IncludeC2030 (name-value) - Whether to estimate C20 and C30 together.
+%       When true, both GRACE reads skip the SLR replacement.
 %       Default option: false.
 %   IncludeC21S21 (name-value) - Also estimate C21 and S21 jointly.
 %       Scalar logical.
@@ -44,26 +38,26 @@
 %       Default method: 'fingerprint'.
 %   RotationFeedback (name-value) - Whether to include rotational feedback.
 %       Applies to Method='fingerprint'; ignored for Method='uniform'.
-%       Results without rotation use the filename suffix -NRot.
+%       Fingerprint caches use -SLFrot with rotational feedback and -SLF without it.
 %       Default option: true.
 %   OceanKernel (name-value) - Precomputed ocean-localisation matrix.
 %       Must match OceanDomain and Lsle, in kernelorder(Lsle) order.
 %       Size: ((Lsle+1)^2, (Lsle+1)^2). Unit: dimensionless.
-%       Default kernel: [] (compute or load with KERNELCP_NEW).
+%       When omitted, KERNELCP_NEW computes or loads the kernel.
 %   EarthResponseKernel (name-value) - Precomputed elastic Earth response.
 %       Supply together with ForcingKernel, as returned by PREPARESLEKERNELS
 %       for the same ocean kernel, Lsle and RotationFeedback, using its
 %       default CF frame and ISSM Love numbers. Ignored for Method='uniform'.
 %       Size and ordering: same as OceanKernel. Unit: dimensionless.
-%       Default kernel: [] (construct both SLE kernels).
+%       When omitted, the solver constructs both SLE kernels.
 %   ForcingKernel (name-value) - Precomputed mass-constrained forcing matrix.
 %       Supply together with EarthResponseKernel; see its matching requirements.
 %       Ignored for Method='uniform'.
 %       Size and ordering: same as OceanKernel. Unit: dimensionless.
-%       Default kernel: [] (construct both SLE kernels).
+%       When omitted, the solver constructs both SLE kernels.
 %   TimeRange (name-value) - Inclusive start and end dates for the output.
 %       Size: (1, 2) or (2, 1).
-%       Default range: [] (all dates).
+%       Default range: all dates.
 %   Unit (name-value) - Output coefficient unit.
 %       'SD': surface mass density in kg/m^2, equivalent to mm of fresh
 %       water. 'GRAV' and 'POT' follow the CONVERTGRAVITY conventions.
@@ -85,9 +79,9 @@
 %
 % Output arguments
 %   coeffs - Estimated coefficients.
-%       Column order: C10, C11, S11, optional C20, optional C30, then
+%       Column order: C10, C11, S11, optional pair C20, C30, then
 %       optional C21, S21. N is the number of dates and
-%       K = 3 + IncludeC20 + IncludeC30 + 2 * IncludeC21S21.
+%       K = 3 + 2 * IncludeC2030 + 2 * IncludeC21S21.
 %       Size: (N, K).
 %       Unit: selected Unit; 'SD' uses kg/m^2.
 %   coeffStds - Formal standard deviations.
@@ -106,6 +100,9 @@
 %   coeffLocs - Locations corresponding to columns of coeffs.
 %       Each row is [lmcosi row, cosine/sine selector (1/2)].
 %       Size: (K, 2).
+%
+% Output file content
+%   creationDate - UTC datetime when the cache was written.
 %
 % Notes
 %   Supplied kernels are assumed to match those used for cached coefficients.
@@ -168,22 +165,65 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/29, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = solvedegree1(varargin)
-    %% Initialisation
-    % Parse inputs
-    [prod, Lused, Lsle, giaMdl, ocnDom, ...
-         inclC20, inclC30, inclCS21, mthd, timelim, unit, solveOpts, ...
-         forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin);
+function varargout = solvedegree1(product, Lused, options)
+    arguments (Input)
+        product {mustBeGraceSHProduct(product, "GSM")} = {'CSR', 'RL06', 60}
+        Lused (1,1) double {mustBePositive} = graceSHSourceDegree(product, "GSM")
+        options.Lsle (1,1) double {mustBePositive} = 96
+        options.GiaModel (1,1) string = "ice6gd"
+        options.OceanDomain (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
+        options.IncludeC2030 (1,1) logical = false
+        options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
+        options.Method (1,1) string {mustBeMember(options.Method, ["fingerprint", "uniform"])} = "fingerprint"
+        options.TimeRange {mustBeNonempty, mustBeTimeRange}
+        options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])} = "SD"
+        options.IncludeC21S21 (1,1) logical = false
+        options.RotationFeedback (1,1) logical = true
+        options.OceanKernel double {mustBeNonempty}
+        options.EarthResponseKernel double {mustBeNonempty}
+        options.ForcingKernel double {mustBeNonempty}
+        options.RelativeTolerance (1,1) double {mustBeFinite, mustBePositive, mustBeLessThan(options.RelativeTolerance, 1)} = 1e-12
+        options.Tolerance (1,1) double {mustBeFinite, mustBePositive} = 1e-6
+        options.SleMaxIter (1,1) double {mustBeFinite, mustBeInteger, mustBePositive} = 100
+        options.ForceNew (1,1) logical = false
+        options.SaveData (1,1) logical = true
+        options.BeQuiet (1,1) double = 0.5
+        options.CallChain cell {mustBeNonempty}
+    end
 
-    dataPath = getoutputfile(prod, giaMdl, inclC20, inclC30, inclCS21, ...
-        Lused, Lsle, ocnDom, mthd, solveOpts.RotationFeedback);
+    product = resolveGraceSHProduct(product, "GSM");
+    giaMdl = options.GiaModel;
+    timelim = graceTimeRange(options);
+    beQuiet = options.BeQuiet * 2;
+    callChain = {mfilename};
+    if isfield(options, 'CallChain')
+        callChain = [options.CallChain, callChain];
+    end
+
+    options.C2030Correction = gracecorrections(product{2}, options).C2030Correction;
+    if options.IncludeC2030
+        if options.Lsle < 3
+            error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
+        end
+        options.C2030Correction = "none";
+    end
+
+    if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
+        giaMdl = 'ICE6GD';
+    elseif contains(lower(giaMdl), 'caron')
+        giaMdl = replace(giaMdl, 'caron', 'Caron');
+    elseif contains(lower(giaMdl), 'paulson')
+        giaMdl = replace(giaMdl, 'paulson', 'Paulson');
+    end
+
+    [coeffLocs, coeffIds, degrees] = lowdegreecoefficients(options.IncludeC2030, options.IncludeC2030, options.IncludeC21S21);
+    dataPath = getoutputfile(product, Lused, giaMdl, options);
 
     vars = {'coeffs', 'coeffStds', 'dates'};
 
-    if ~forceNew && exist(dataPath, 'file') && ...
+    if ~options.ForceNew && exist(dataPath, 'file') && ...
             all(ismember(vars, who('-file', dataPath)))
         data = load(dataPath, vars{:});
 
@@ -193,18 +233,19 @@ function varargout = solvedegree1(varargin)
         end
 
         varargout = formatoutput(data.coeffs, data.coeffStds, data.dates, ...
-            timelim, unit, nargout, [inclC20, inclC30, inclCS21], ...
-            prod, beQuiet);
+            timelim, options.Unit, nargout, coeffLocs, degrees, ...
+            product, beQuiet, options.C2030Correction, options.SaveData);
 
         return
 
     end
 
-    [coeffs, coeffStds, dates] = solvedegree1Core(prod, Lused, Lsle, ...
-        giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts);
+    [coeffs, coeffStds, dates] = solvedegree1Core( ...
+        product, Lused, giaMdl, coeffLocs, coeffIds, beQuiet, options);
 
-    if saveData
-        save(dataPath, 'coeffs', 'coeffStds', 'dates')
+    if options.SaveData
+        creationDate = datetime('now', 'TimeZone', 'UTC');
+        save(dataPath, 'coeffs', 'coeffStds', 'dates', 'creationDate');
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -213,37 +254,36 @@ function varargout = solvedegree1(varargin)
 
     end
 
-    varargout = formatoutput(coeffs, coeffStds, dates, timelim, unit, nargout, ...
-        [inclC20, inclC30, inclCS21], prod, beQuiet);
+    varargout = formatoutput(coeffs, coeffStds, dates, timelim, options.Unit, nargout, ...
+        coeffLocs, degrees, product, beQuiet, options.C2030Correction, options.SaveData);
 
 end
 
 % Heart of the programme
 function [coeffs, coeffStds, dates] = solvedegree1Core( ...
-        prod, Lused, Lsle, giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts)
+        product, Lused, giaMdl, coeffLocs, coeffIds, beQuiet, options)
     %% Initialisation
-    [coeffLocs, coeffIds] = lowdegreecoefficients(inclC20, inclC30, inclCS21);
     nCoeffs = numel(coeffIds);
-    kerOrder = kernelorder(Lsle);
+    kerOrder = kernelorder(options.Lsle);
 
     %% Data and kernel preparation
-    validatekernels(solveOpts, Lsle);
+    validatekernels(options, options.Lsle);
     [sdPlmt, sdStdPlmt, giaPlmt, dates] = ...
-        preparedata(prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet);
+        preparedata(product, Lused, options.Lsle, giaMdl, coeffLocs, beQuiet, options.C2030Correction, options.SaveData);
 
-    ocnKer = solveOpts.OceanKernel;
-
-    if isempty(ocnKer)
-        ocnKer = kernelcp_new(Lsle, ocnDom, "BeQuiet", beQuiet);
+    if isfield(options, 'OceanKernel')
+        ocnKer = options.OceanKernel;
+    else
+        ocnKer = kernelcp_new(options.Lsle, options.OceanDomain, "BeQuiet", beQuiet);
     end
 
-    if strcmp(mthd, 'fingerprint')
-        earthRespKer = solveOpts.EarthResponseKernel;
-        forcKer = solveOpts.ForcingKernel;
-
-        if isempty(earthRespKer)
-            [earthRespKer, forcKer] = prepareslekernels(Lsle, ocnKer, ...
-                RotationFeedback = solveOpts.RotationFeedback);
+    if options.Method == "fingerprint"
+        if isfield(options, 'EarthResponseKernel')
+            earthRespKer = options.EarthResponseKernel;
+            forcKer = options.ForcingKernel;
+        else
+            [earthRespKer, forcKer] = prepareslekernels(options.Lsle, ocnKer, ...
+                RotationFeedback = options.RotationFeedback);
         end
     else
         earthRespKer = [];
@@ -253,8 +293,8 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
     %% Ocean constraint
     % T = DU \ DnotU; reuse the map for every epoch
     [kn2unknMap, knIds, ~, unknCstr, knCstr] = preparelowdegreemap( ...
-        ocnKer, earthRespKer, forcKer, coeffIds, Method = mthd, ...
-        RelativeTolerance = solveOpts.RelativeTolerance, MaxIter = solveOpts.SleMaxIter);
+        ocnKer, earthRespKer, forcKer, coeffIds, Method = options.Method, ...
+        RelativeTolerance = options.RelativeTolerance, MaxIter = options.SleMaxIter);
     % Pack loads and standard deviations with epochs in columns
     known = packcoeffs(sdPlmt, kerOrder);
     knownStd = packcoeffs(sdStdPlmt, kerOrder);
@@ -271,11 +311,11 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
     % Check DU * LU - DnotU * LnotU in surface mass density units.
     resid = unknCstr * coeffs - knCstr * known(knIds, :);
 
-    if max(abs(resid), [], 'all') > solveOpts.Tolerance
+    if max(abs(resid), [], 'all') > options.Tolerance
         error('ULMO:solvedegree1:NonConvergence', ...
             ['The low-degree constraint residual (max: %.5g) exceeds tolerance (%.5g); ', ...
          'the relative tolerance (%.5g) in the response map solver is likely too high.'], ...
-            max(abs(resid), [], 'all'), solveOpts.Tolerance, solveOpts.RelativeTolerance);
+            max(abs(resid), [], 'all'), options.Tolerance, options.RelativeTolerance);
     end
 
     coeffs = coeffs'; % traditional -> timefirst
@@ -294,9 +334,11 @@ end
 % Signal and STD use traditional lmcosi layout at Lsle, with unknown
 % coefficients zeroed. GIA retains timefirst layout for restoration.
 function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
-        prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet)
-    [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod{:}, ...
-        "Unit", 'SD', "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+        prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet, c2030Correction, saveData)
+    [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod, "SD", ...
+        "Deg1Correction", false, "C2030Correction", c2030Correction, ...
+        "SaveData", saveData, ...
+        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     % First truncate, then pad
     sdPlmt = ensureplmdegree(sdPlmt, Lused);
@@ -305,7 +347,7 @@ function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
     sdStdPlmt = ensureplmdegree(sdStdPlmt, Lsle);
 
     % Remove GIA signal for l >= 2, l <= 1 is not used anyway
-    giaPlmt = gia2plmt(dates, giaMdl, "L", Lsle, ...
+    giaPlmt = gia2plmt(dates, char(giaMdl), "L", Lsle, ...
         "OutputFormat", 'timefirst', "BeQuiet", beQuiet);
     sdPlmt(:, 4:end, 3:4) = sdPlmt(:, 4:end, 3:4) - giaPlmt(:, 4:end, 3:4);
     % Ignore STD of GIA for now
@@ -319,125 +361,17 @@ end
 
 %% Subfunctions
 % Parse input arguments
-function varargout = parseinputs(inputs)
-    % Set default parameters
-    dfOpt.Pcenter = 'CSR';
-    dfOpt.Rlevel = 'RL06';
-    dfOpt.Ldata = 60;
-    dfOpt.Ltruncation = [];
-    dfOpt.Lsle = 96;
-    dfOpt.GiaModel = 'ice6gd';
-    dfOpt.OceanDomain = GeoDomain('alloceans', "Buffer", 0.5); % Sun et al. (2016)
-    dfOpt.IncludeC20 = false;
-    dfOpt.IncludeC30 = false;
-    dfOpt.Method = 'fingerprint';
-    % Construct input parser
-    ip = inputParser;
-    addOptional(ip, 'Pcenter', dfOpt.Pcenter, ...
-        @(x) ischar(validatestring(x, {'CSR', 'GFZ', 'JPL'})));
-    addOptional(ip, 'Rlevel', dfOpt.Rlevel, ...
-        @(x) ischar(validatestring(x, {'RL04', 'RL05', 'RL06'})));
-    addOptional(ip, 'Ldata', dfOpt.Ldata, ...
-        @(x) isscalar(x) && isnumeric(x) && x > 0);
-    addOptional(ip, 'Ltruncation', dfOpt.Ltruncation, ...
-        @(x) (isscalar(x) && isnumeric(x) && x > 0) || isempty(x));
-    addOptional(ip, 'Lsle', dfOpt.Lsle, ...
-        @(x) isscalar(x) && isnumeric(x) && x > 0);
-    addOptional(ip, 'GiaModel', dfOpt.GiaModel, ...
-        @(x) ischar(x));
-    addOptional(ip, 'OceanDomain', dfOpt.OceanDomain, ...
-        @(x) isa(x, 'GeoDomain'));
-    addOptional(ip, 'IncludeC20', dfOpt.IncludeC20, ...
-        @(x) islogical(x) || isnumeric(x));
-    addOptional(ip, 'IncludeC30', dfOpt.IncludeC30, ...
-        @(x) islogical(x) || isnumeric(x));
-    addParameter(ip, 'IncludeC21S21', false, @(x) islogical(x) && isscalar(x));
-    addOptional(ip, 'Method', dfOpt.Method, ...
-        @(x) ischar(validatestring(x, {'fingerprint', 'uniform'})));
-    addOptional(ip, 'TimeRange', [], ...
-        @(x) isempty(x) || isdatetime(x) || isnumeric(x));
-    addOptional(ip, 'Unit', 'SD', ...
-        @(x) ischar(validatestring(x, {'GRAV', 'POT', 'SD'})));
-    valdLimit = @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x >= 1 && x == fix(x);
-    valdTol = @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x >= 0;
-    addParameter(ip, 'RotationFeedback', true, ...
-        @(x) (islogical(x) || isnumeric(x)) && isscalar(x) && isreal(x) && ismember(x, [0, 1]));
-    addParameter(ip, 'OceanKernel', [], @isnumeric);
-    addParameter(ip, 'EarthResponseKernel', [], @isnumeric);
-    addParameter(ip, 'ForcingKernel', [], @isnumeric);
-    addParameter(ip, 'RelativeTolerance', 1e-12, ...
-        @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x > 0 && x < 1);
-    addParameter(ip, 'Tolerance', 1e-6, valdTol);
-    addParameter(ip, 'SleMaxIter', 100, valdLimit);
-    addParameter(ip, 'ForceNew', false, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', true, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', 0.5, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if ~isempty(inputs) && iscell(inputs{1})
-        inputs = [inputs{1}, inputs(2:end)];
-    end
-
-    parse(ip, inputs{:});
-
-    pcenter = ip.Results.Pcenter;
-    rlevel = ip.Results.Rlevel;
-    Ldata = ip.Results.Ldata;
-    Lused = conddefval(ip.Results.Ltruncation, Ldata);
-    Lsle = ip.Results.Lsle;
-    giaMdl = ip.Results.GiaModel;
-    ocnDom = ip.Results.OceanDomain;
-    inclC20 = logical(ip.Results.IncludeC20);
-    inclC30 = logical(ip.Results.IncludeC30);
-    inclC21S21 = ip.Results.IncludeC21S21;
-    mthd = ip.Results.Method;
-    timelim = ip.Results.TimeRange;
-    unit = ip.Results.Unit;
-    forceNew = logical(ip.Results.ForceNew);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = double(ip.Results.BeQuiet) * 2;
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if ip.Results.Tolerance == 0
-        error('ULMO:solvedegree1:InvalidTolerance', 'Tolerance must be positive.');
-    end
-
-    solveOpts = struct('RelativeTolerance', ip.Results.RelativeTolerance, ...
-        'Tolerance', ip.Results.Tolerance, 'SleMaxIter', ip.Results.SleMaxIter, ...
-        'RotationFeedback', logical(ip.Results.RotationFeedback), ...
-        'OceanKernel', ip.Results.OceanKernel, ...
-        'EarthResponseKernel', ip.Results.EarthResponseKernel, ...
-        'ForcingKernel', ip.Results.ForcingKernel);
-
-    if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
-        giaMdl = 'ICE6GD';
-    elseif contains(lower(giaMdl), 'caron')
-        giaMdl = replace(giaMdl, 'caron', 'Caron');
-    elseif contains(lower(giaMdl), 'paulson')
-        giaMdl = replace(giaMdl, 'paulson', 'Paulson');
-    end
-
-    varargout = ...
-        {{pcenter, rlevel, Ldata}, Lused, Lsle, giaMdl, ocnDom, ...
-          inclC20, inclC30, inclC21S21, mthd, timelim, unit, solveOpts, ...
-          forceNew, saveData, beQuiet, callChain};
-end
-
 % Validate caller-supplied matrices when computing coefficients.
 function validatekernels(options, L)
     names = {'OceanKernel', 'EarthResponseKernel', 'ForcingKernel'};
     nCoeffs = (L + 1) ^ 2;
 
     for k = 1:numel(names)
-        matrix = options.(names{k});
-
-        if isempty(matrix)
+        if ~isfield(options, names{k})
             continue
         end
 
+        matrix = options.(names{k});
         if ~isreal(matrix) || ~isequal(size(matrix), [nCoeffs, nCoeffs])
             error('ULMO:solvedegree1:InvalidKernel', ...
                 '%s must be a real (Lsle+1)^2 by (Lsle+1)^2 matrix.', names{k});
@@ -455,12 +389,12 @@ function validatekernels(options, L)
 
     end
 
-    if ~isempty(options.OceanKernel) && options.OceanKernel(1, 1) <= 0
+    if isfield(options, 'OceanKernel') && options.OceanKernel(1, 1) <= 0
         error('ULMO:solvedegree1:InvalidKernel', ...
         'OceanKernel must have positive ocean area in (1,1).');
     end
 
-    if xor(isempty(options.EarthResponseKernel), isempty(options.ForcingKernel))
+    if xor(isfield(options, 'EarthResponseKernel'), isfield(options, 'ForcingKernel'))
         error('ULMO:solvedegree1:IncompleteSleKernels', ...
         'Supply EarthResponseKernel and ForcingKernel together.');
     end
@@ -468,8 +402,7 @@ function validatekernels(options, L)
 end
 
 % Get the input and output file names
-function outPath = getoutputfile( ...
-        prod, giaMdl, inclC20, inclC30, inclC21S21, Lused, Lsle, ocnDom, mthd, doRotation)
+function outPath = getoutputfile(prod, Lused, giaMdl, options)
     outFolder = fullfile(getenv('GRACEDATA'), 'Degree1', 'new');
 
     if ~exist(outFolder, 'dir')
@@ -478,15 +411,11 @@ function outPath = getoutputfile( ...
 
     moreCoeffFlag = '';
 
-    if inclC20
-        moreCoeffFlag = [moreCoeffFlag, 'C20'];
+    if options.IncludeC2030
+        moreCoeffFlag = 'C2030';
     end
 
-    if inclC30
-        moreCoeffFlag = [moreCoeffFlag, 'C30'];
-    end
-
-    if inclC21S21
+    if options.IncludeC21S21
         moreCoeffFlag = [moreCoeffFlag, 'C21S21'];
     end
 
@@ -494,32 +423,33 @@ function outPath = getoutputfile( ...
         moreCoeffFlag = ['-W', moreCoeffFlag];
     end
 
-    switch mthd
+    switch options.Method
         case 'fingerprint'
-            mthdFlag = '';
-
-            if ~doRotation
-                mthdFlag = '-NRot';
+            mthdFlag = '-SLF';
+            if options.RotationFeedback
+                mthdFlag = '-SLFrot';
             end
 
         case 'uniform'
             mthdFlag = '-uniform';
     end
 
-    prodFlag = sprintf('%s%s%d', prod{:});
+    prodFlag = sprintf('%s%s%d', prod{1}, prod{2}(3:end), prod{3});
+    if options.C2030Correction ~= "none"
+        prodFlag = sprintf('%s_%s', prodFlag, options.C2030Correction);
+    end
     deg1Flag = sprintf('%s%s-Ld%d_Ls%d-%s%s', ...
         giaMdl, moreCoeffFlag, ...
-        Lused, Lsle, ocnDom.Id, mthdFlag);
+        Lused, options.Lsle, options.OceanDomain.Id, mthdFlag);
 
-    outFile = sprintf('%s_%s-SD.mat', prodFlag, deg1Flag);
+    outFile = sprintf('%s-%s-SD.mat', prodFlag, deg1Flag);
 
     outPath = fullfile(outFolder, outFile);
 end
 
 % Format the output
 function out = formatoutput( ...
-        coeffs, coeffStds, dates, timelim, unit, nOut, includeC2030, product, beQuiet)
-    [coeffLocs, ~, degrees] = lowdegreecoefficients(includeC2030(1), includeC2030(2), includeC2030(3));
+        coeffs, coeffStds, dates, timelim, unit, nOut, coeffLocs, degrees, product, beQuiet, c2030Correction, saveData)
 
     for iCoeff = 1:numel(degrees)
         coeffs(:, iCoeff) = convertgravity(coeffs(:, iCoeff), 'SD', unit, ...
@@ -540,8 +470,14 @@ function out = formatoutput( ...
         return
     end
 
-    [gracePlmt, ~, graceDates] = grace2plmt_new(product, ...
-        "Unit", unit, "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+    rangeArgs = {};
+    if ~isempty(timelim)
+        rangeArgs = {'TimeRange', timelim};
+    end
+    [gracePlmt, ~, graceDates] = grace2plmt_new(product, unit, rangeArgs{:}, ...
+        "Deg1Correction", false, "C2030Correction", c2030Correction, ...
+        "SaveData", saveData, ...
+        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
 
     [matched, dateIdx] = ismember(graceDates, dates);
