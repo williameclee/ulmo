@@ -7,7 +7,7 @@
 %   esm2plmt_demo(graceFile, "Loutput", 45)
 %
 % Input arguments
-%   graceFile - GRACE file readable by PARSEGRACESOURCEFILE.
+%   graceFile - GRACE file readable by readGraceStokes.
 %   Loutput (name-value) - Truncated output degree, no greater than the source.
 %       Default degree: 60.
 %   ColorLimits (name-value) - Positive symmetric H, I, O display limits.
@@ -15,7 +15,7 @@
 %       Default limits: [500, 500, 100].
 %
 % See also
-%   ESM2PLMT, PLOT_ESM_EPOCH, PARSEGRACESOURCEFILE
+%   ESM2PLMT, PLOT_ESM_EPOCH, readGraceStokes
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
@@ -28,7 +28,7 @@ function esm2plmt_demo(graceFile, options)
         options.ColorLimits (1, 3) double {mustBePositive, mustBeFinite} = [500, 500, 100]
     end
 
-    [~, ~, graceDate, intervals] = parsegracesourcefile(graceFile);
+    [~, ~, graceDate, intervals] = readGraceStokes(graceFile);
     fields = struct;
     nRows = (options.Loutput + 1) * (options.Loutput + 2) / 2;
 
