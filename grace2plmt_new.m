@@ -63,8 +63,6 @@
 %   BeQuiet (name-value) - Whether to report progress.
 %       false: full reporting; 0.5: reduced reporting; true: silent.
 %       Default reporting level: 0.5.
-%   CallChain (name-value) - Calling functions to include in progress messages.
-%       Default chain: the current function.
 %
 % Output arguments
 %   gracePlmt - GRACE spherical harmonic coefficients.
