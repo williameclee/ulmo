@@ -79,21 +79,21 @@ function varargout = grace2trend(domain, bandwidth, timeRange, fitwhat, product,
         timeRange = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
         fitwhat = [3, 365.25, 182.625, 161]
         product {mustBeProduct} = {'CSR', 'RL06', 60}
-        options.L {mustBeNumeric} = bandwidth
-        options.TimeRange {mustBeDatePair} = timeRange
-        options.FitWhat {mustBeNumeric} = fitwhat
+        options.L double = bandwidth
+        options.TimeRange datetime {mustBeDatePair} = timeRange
+        options.FitWhat double = fitwhat
         options.DataProduct {mustBeProduct} = product
         options.GIACorrection {mustBeModelOrFlag} = 'ICE-6G_D'
-        options.Deg1Correction {mustBeFlag} = true
-        options.C20Correction {mustBeFlag} = true
-        options.C30Correction {mustBeFlag} = true
-        options.Truncation {mustBeNumeric} = []
-        options.BeQuiet {mustBeReportingLevel} = 0.5
-        options.SaveData {mustBeFlag} = true
-        options.ForceNew {mustBeFlag} = false
-        options.Normalisation {mustBeModelOrFlag} = true
-        options.OnlyTrend {mustBeModelOrFlag} = false
-        options.CallChain {mustBeA(options.CallChain, "cell")} = {mfilename}
+        options.Deg1Correction (1,1) logical = true
+        options.C20Correction (1,1) logical = true
+        options.C30Correction (1,1) logical = true
+        options.Truncation double = []
+        options.BeQuiet (1,1) double = 0.5
+        options.SaveData (1,1) logical = true
+        options.ForceNew (1,1) logical = false
+        options.Normalisation (1,1) logical = true
+        options.OnlyTrend (1,1) logical = false
+        options.CallChain cell = {mfilename}
     end
 
     L = options.L;
@@ -107,11 +107,11 @@ function varargout = grace2trend(domain, bandwidth, timeRange, fitwhat, product,
     deg1cor = options.Deg1Correction;
     c20cor = options.C20Correction;
     c30cor = options.C30Correction;
-    beQuiet = uint8(double(options.BeQuiet) * 2);
+    beQuiet = uint8(options.BeQuiet * 2);
     saveData = options.SaveData;
     forceNew = options.ForceNew;
-    normalise = logical(options.Normalisation);
-    onlytrend = logical(options.OnlyTrend);
+    normalise = options.Normalisation;
+    onlytrend = options.OnlyTrend;
     callChain = [options.CallChain, {mfilename}];
 
     % Change the domain to a GeoDomain object if appropriate
@@ -299,7 +299,7 @@ function mustBeDomain(value)
 end
 
 function mustBeDatePair(value)
-    if ~(isdatetime(value) && numel(value) == 2)
+    if numel(value) ~= 2
         error('ULMO:grace2trend:InvalidInput', 'Specify two datetime epoch bounds.');
     end
 end
@@ -307,17 +307,5 @@ end
 function mustBeModelOrFlag(value)
     if ~(ischar(value) || istruefalse(value))
         error('ULMO:grace2trend:InvalidInput', 'Specify a model or a logical flag.');
-    end
-end
-
-function mustBeFlag(value)
-    if ~istruefalse(value)
-        error('ULMO:grace2trend:InvalidInput', 'Specify a logical flag.');
-    end
-end
-
-function mustBeReportingLevel(value)
-    if ~(isequal(value, 0.5) || istruefalse(value, true))
-        error('ULMO:grace2trend:InvalidInput', 'Specify a reporting level.');
     end
 end
