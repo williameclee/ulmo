@@ -113,7 +113,6 @@
 %   creationDate - UTC datetime when the cache was written.
 %
 % Notes
-%   C10, C11 and S11 are always estimated. Both GRACE reads skip TN13.
 %   Supplied kernels are assumed to match those used for cached coefficients.
 %   Existing coefficients are loaded normally unless ForceNew=true. Kernels
 %   are validated and used only when coefficients must be computed. SaveData
