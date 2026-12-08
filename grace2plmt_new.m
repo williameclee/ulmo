@@ -246,7 +246,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         end
 
-        % The final source file supplies the reference constants for the series.
+        % Grab the constants used for conversion from the final file
         inputPath = fullfile(inputFolder, inputFiles{iDate});
         if iDate == nDates
             [gracePlm, graceStdPlm, date, dateRange, gravityParam, equatorRadius] = readGraceStokes(inputPath);
