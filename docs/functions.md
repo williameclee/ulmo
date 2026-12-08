@@ -54,6 +54,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `processGfzNormalEquations` | Converts monthly GFZ SINEX normal equations to a NetCDF series of formal covariance factors. | | [GFZ GRACE](https://isdc-data.gfz.de/grace/Level-2/GFZ/RL06_NEQs_SINEX/), [GFZ GRACE-FO](https://isdc-data.gfz.de/grace-fo/Level-2/GFZ/RL06.3_NEQs_SINEX/) | |
+| `randomgracenoise` | Draws monthly correlated GFZ Stokes coefficient noise through the requested degree. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Processed GFZ normal equations | |
 | `downloadGraceTN13` | Downloads RL06 degree-1 geocentre motion for CSR, GFZ or JPL. | | PO.DAAC | |
 | `downloadGraceTN14` | Downloads GSFC TN14 C20 and C30. | | PO.DAAC | |
 | `downloadGraceTN11e` | Downloads CSR TN11e C20 and C30. | | [UT/CSR](https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt) | Returns the path to `Degree2/TN11E.txt`. |
