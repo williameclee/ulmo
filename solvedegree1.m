@@ -75,8 +75,6 @@
 %   BeQuiet (name-value) - Whether to report progress.
 %       false: messages and waitbar; 0.5: messages only; true: silent.
 %       Default reporting level: 0.5.
-%   CallChain (name-value) - Calling functions to include in progress messages.
-%       Default chain: the current function.
 %
 % Output arguments
 %   coeffs - Estimated coefficients.
