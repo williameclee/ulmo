@@ -187,30 +187,30 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
         inputUnit = 'SD'
         options.Pcenter (1,1) string = centre
         options.Rlevel (1,1) string = release
-        options.Ldata (1,1) {mustBeNumeric, mustBePositive} = sourceDegree
-        options.Ltruncation {mustBeNumeric, mustBeScalarOrEmpty, mustBePositive} = inputLtruncation
-        options.Lsle (1,1) {mustBeNumeric, mustBePositive} = inputLsle
+        options.Ldata (1,1) double {mustBePositive} = sourceDegree
+        options.Ltruncation double {mustBeScalarOrEmpty, mustBePositive} = inputLtruncation
+        options.Lsle (1,1) double {mustBePositive} = inputLsle
         options.GiaModel (1,1) string = inputGiaModel
-        options.OceanDomain {mustBeA(options.OceanDomain, "GeoDomain")} = inputOceanDomain
-        options.IncludeC2030 (1,1) {mustBeA(options.IncludeC2030, "logical")} = false
-        options.C2030Correction = []
+        options.OceanDomain (1,1) GeoDomain = inputOceanDomain
+        options.IncludeC2030 (1,1) logical = false
+        options.C2030Correction string {mustBeScalarOrEmpty} = []
         options.IncludeC20
         options.IncludeC30
-        options.Method {validatestring(options.Method, {'fingerprint', 'uniform'})} = inputMethod
+        options.Method (1,1) string {validatestring(options.Method, {'fingerprint', 'uniform'})} = inputMethod
         options.TimeRange {mustBeDates} = inputTimeRange
-        options.Unit {validatestring(options.Unit, {'GRAV', 'POT', 'SD'})} = inputUnit
-        options.IncludeC21S21 (1,1) {mustBeA(options.IncludeC21S21, "logical")} = false
-        options.RotationFeedback (1,1) {mustBeNumericOrLogical, mustBeMember(options.RotationFeedback, [0 1])} = true
-        options.OceanKernel {mustBeNumeric} = []
-        options.EarthResponseKernel {mustBeNumeric} = []
-        options.ForcingKernel {mustBeNumeric} = []
-        options.RelativeTolerance (1,1) {mustBeNumeric, mustBeFinite, mustBePositive, mustBeLessThan(options.RelativeTolerance, 1)} = 1e-12
-        options.Tolerance (1,1) {mustBeNumeric, mustBeFinite, mustBeNonnegative} = 1e-6
-        options.SleMaxIter (1,1) {mustBeNumeric, mustBeFinite, mustBeInteger, mustBePositive} = 100
-        options.ForceNew (1,1) {mustBeNumericOrLogical} = false
-        options.SaveData (1,1) {mustBeNumericOrLogical} = true
-        options.BeQuiet (1,1) {mustBeNumericOrLogical} = 0.5
-        options.CallChain {mustBeA(options.CallChain, "cell")} = {}
+        options.Unit (1,1) string {validatestring(options.Unit, {'GRAV', 'POT', 'SD'})} = inputUnit
+        options.IncludeC21S21 (1,1) logical = false
+        options.RotationFeedback (1,1) logical = true
+        options.OceanKernel double = []
+        options.EarthResponseKernel double = []
+        options.ForcingKernel double = []
+        options.RelativeTolerance (1,1) double {mustBeFinite, mustBePositive, mustBeLessThan(options.RelativeTolerance, 1)} = 1e-12
+        options.Tolerance (1,1) double {mustBeFinite, mustBeNonnegative} = 1e-6
+        options.SleMaxIter (1,1) double {mustBeFinite, mustBeInteger, mustBePositive} = 100
+        options.ForceNew (1,1) logical = false
+        options.SaveData (1,1) logical = true
+        options.BeQuiet (1,1) double = 0.5
+        options.CallChain cell = {}
     end
 
     % MATLAB accepts unique option prefixes. Reserve the former single-coefficient names.
@@ -234,9 +234,9 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
     mthd = options.Method;
     timelim = options.TimeRange;
     unit = options.Unit;
-    forceNew = logical(options.ForceNew);
-    saveData = logical(options.SaveData);
-    beQuiet = double(options.BeQuiet) * 2;
+    forceNew = options.ForceNew;
+    saveData = options.SaveData;
+    beQuiet = options.BeQuiet * 2;
     callChain = [options.CallChain, {mfilename}];
 
     if options.Tolerance == 0
@@ -245,7 +245,7 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
 
     solveOpts = struct('RelativeTolerance', options.RelativeTolerance, ...
         'Tolerance', options.Tolerance, 'SleMaxIter', options.SleMaxIter, ...
-        'RotationFeedback', logical(options.RotationFeedback), ...
+        'RotationFeedback', options.RotationFeedback, ...
         'OceanKernel', options.OceanKernel, ...
         'EarthResponseKernel', options.EarthResponseKernel, ...
         'ForcingKernel', options.ForcingKernel);

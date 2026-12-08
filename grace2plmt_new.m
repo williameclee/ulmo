@@ -108,27 +108,27 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         timeRange = []
         options.Pcenter (1,1) string = centre
         options.Rlevel {mustBeRelease} = release
-        options.Ldata (1,1) {mustBeNumeric, mustBePositive} = sourceDegree
-        options.Unit = unit
+        options.Ldata (1,1) double {mustBePositive} = sourceDegree
+        options.Unit string {mustBeScalarOrEmpty} = unit
         options.TimeRange {mustBeEpochPair} = timeRange
-        options.Deg1Correction = []
-        options.C2030Correction = []
+        options.Deg1Correction logical {mustBeScalarOrEmpty} = []
+        options.C2030Correction string {mustBeScalarOrEmpty} = []
         options.RecomputeDegree1 {mustBeRecomputation} = false
-        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
-        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datenum'
-        options.Loutput {mustBeNumeric, mustBeScalarOrEmpty, mustBePositive} = []
+        options.OutputFormat (1,1) string {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
+        options.TimeFormat (1,1) string {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datenum'
+        options.Loutput double {mustBeScalarOrEmpty, mustBePositive} = []
         options.LoveNumSource (1,1) string = "ISSM"
-        options.ForceNew (1,1) {mustBeNumericOrLogical} = 0.5
-        options.SaveData (1,1) {mustBeNumericOrLogical} = true
-        options.BeQuiet (1,1) {mustBeNumericOrLogical} = 0.5
-        options.CallChain {mustBeA(options.CallChain, "cell")} = {}
+        options.ForceNew (1,1) double = 0.5
+        options.SaveData (1,1) logical = true
+        options.BeQuiet (1,1) double = 0.5
+        options.CallChain cell = {}
     end
 
     Pcenter = options.Pcenter;
     Rlevel = options.Rlevel;
     Ldata = round(options.Ldata);
     unit = options.Unit;
-    if isempty(unit)
+    if isempty(unit) || unit == ""
         unit = 'SD'; % A projection can explicitly request the reader's default unit.
     end
     unit = validatestring(unit, {'GRAV', 'POT', 'SD'});
@@ -138,9 +138,9 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
     timeFmt = options.TimeFormat;
     Loutput = options.Loutput;
     loveNumSrc = char(options.LoveNumSource);
-    forceNew = uint8(double(options.ForceNew) * 2);
-    saveData = logical(options.SaveData);
-    beQuiet = uint8(double(options.BeQuiet) * 2);
+    forceNew = uint8(options.ForceNew * 2);
+    saveData = options.SaveData;
+    beQuiet = uint8(options.BeQuiet * 2);
     callChain = [options.CallChain, {mfilename}];
 
     if isnumeric(Rlevel)

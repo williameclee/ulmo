@@ -5,8 +5,8 @@
 function corrections = gracecorrections(release, deg1, series)
     arguments (Input)
         release
-        deg1 {mustBeNumericOrLogical, mustBeScalarOrEmpty, mustBeReal}
-        series
+        deg1 logical {mustBeScalarOrEmpty}
+        series string {mustBeScalarOrEmpty}
     end
 
     if isnumeric(release)
@@ -22,10 +22,7 @@ function corrections = gracecorrections(release, deg1, series)
         else
             series = "none";
         end
-    elseif ~((ischar(series) && isrow(series)) || (isstring(series) && isscalar(series)))
-        error('ULMO:gracecorrections:InvalidSeries', 'Select TN14, TN11e or none for C2030Correction.');
     end
-    series = string(series);
     mustBeMember(series, ["TN14", "TN11e", "none"]);
     if ~rl06 && (deg1 || series ~= "none")
         error('ULMO:grace2plmt:UnsupportedCorrection', ...
@@ -43,5 +40,5 @@ function corrections = gracecorrections(release, deg1, series)
     if ~isempty(notes)
         suffix = "-" + strjoin(notes, "_");
     end
-    corrections = struct('Deg1Correction', logical(deg1), 'C2030Correction', series, 'Suffix', suffix);
+    corrections = struct('Deg1Correction', deg1, 'C2030Correction', series, 'Suffix', suffix);
 end

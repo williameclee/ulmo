@@ -515,7 +515,7 @@ end
 function opts = solverOptions(c2030)
     opts = {'Ltruncation', 3, 'Lsle', 3, 'GIAModel', 'ICE6GD', ...
                 'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
-                'IncludeC2030', c2030, 'IncludeC21S21', true, 'BeQuiet', true};
+                'IncludeC2030', double(c2030), 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 
 function varargout = readJoint()

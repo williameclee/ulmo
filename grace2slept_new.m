@@ -122,24 +122,24 @@ function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, input
         inputMoreRegionSpecs = {}
         options.Product {mustBeProduct} = product
         options.Domain {mustBeDomain} = domain
-        options.L {mustBeBandwidth} = bandwidth
-        options.phi {mustBeNumeric, mustBeScalarOrEmpty} = inputPhi
-        options.theta {mustBeNumeric, mustBeScalarOrEmpty} = inputTheta
-        options.omega {mustBeNumeric, mustBeScalarOrEmpty} = inputOmega
+        options.L double {mustBeBandwidth} = bandwidth
+        options.phi double {mustBeScalarOrEmpty} = inputPhi
+        options.theta double {mustBeScalarOrEmpty} = inputTheta
+        options.omega double {mustBeScalarOrEmpty} = inputOmega
         options.Truncation {mustBeTruncation} = inputTruncation
-        options.Unit {mustBeUnit} = unit
+        options.Unit string {mustBeScalarOrEmpty} = unit
         options.TimeRange {mustBeDates} = timeRange
-        options.ForceNew {mustBeNumericOrLogical, mustBeScalarOrEmpty} = inputForceNew
-        options.MoreRegionSpecs {mustBeA(options.MoreRegionSpecs, "cell")} = inputMoreRegionSpecs
-        options.Deg1Correction {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
-        options.C2030Correction = []
+        options.ForceNew logical {mustBeScalarOrEmpty} = inputForceNew
+        options.MoreRegionSpecs cell = inputMoreRegionSpecs
+        options.Deg1Correction logical {mustBeScalarOrEmpty} = []
+        options.C2030Correction string {mustBeScalarOrEmpty} = []
         options.RecomputeDegree1 {mustBeRecomputation} = []
-        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
-        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
+        options.OutputFormat (1,1) string {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
+        options.TimeFormat (1,1) string {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datetime'
         options.LoveNumSource (1,1) string = "ISSM"
-        options.SaveData {mustBeNumericOrLogical, mustBeScalarOrEmpty} = true
-        options.BeQuiet (1,1) {mustBeNumericOrLogical} = false
-        options.CallChain {mustBeA(options.CallChain, "cell")} = {}
+        options.SaveData logical {mustBeScalarOrEmpty} = true
+        options.BeQuiet (1,1) logical = false
+        options.CallChain cell = {}
     end
 
     product = options.Product;
@@ -153,9 +153,9 @@ function varargout = grace2slept_new(product, domain, bandwidth, inputPhi, input
     domainSpecs = options.MoreRegionSpecs;
     truncation = options.Truncation;
     timelim = options.TimeRange;
-    forceNew = ~isempty(options.ForceNew) && logical(options.ForceNew);
-    saveData = isempty(options.SaveData) || logical(options.SaveData);
-    beQuiet = logical(options.BeQuiet);
+    forceNew = ~isempty(options.ForceNew) && options.ForceNew;
+    saveData = isempty(options.SaveData) || options.SaveData;
+    beQuiet = options.BeQuiet;
     redoDeg1 = options.RecomputeDegree1;
     outputFmt = options.OutputFormat;
     timeFmt = options.TimeFormat;
@@ -460,7 +460,7 @@ function mustBeDomain(value)
 end
 
 function mustBeBandwidth(value)
-    if ~(isnumeric(value) && numel(value) <= 2)
+    if numel(value) > 2
         error('ULMO:grace2slept_new:InvalidInput', 'Specify a scalar or a pair of bandwidths.');
     end
 end
@@ -469,12 +469,6 @@ function mustBeTruncation(value)
     if ~(isempty(value) || strcmp(value, 'N') || ...
             (isnumeric(value) && isscalar(value) && value > 0))
         error('ULMO:grace2slept_new:InvalidInput', 'Specify a positive truncation or N.');
-    end
-end
-
-function mustBeUnit(value)
-    if ~(isempty(value) || ischar(value) || isstring(value))
-        error('ULMO:grace2slept_new:InvalidInput', 'Specify an output unit.');
     end
 end
 

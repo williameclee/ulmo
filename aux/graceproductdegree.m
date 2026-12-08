@@ -5,7 +5,7 @@ function Ldata = graceproductdegree(Pcenter, Rlevel, Ldata)
     arguments (Input)
         Pcenter (1,1) string
         Rlevel (1,1) string
-        Ldata (1,1) {mustBeNumeric, mustBePositive}
+        Ldata (1,1) double {mustBePositive}
     end
 
     if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
