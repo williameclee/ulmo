@@ -38,6 +38,12 @@ classdef readTN14TN11eTest < matlab.unittest.TestCase
             testCase.verifyEqual(values, [-4.84169369475e-4, 9.571491941e-7]);
             testCase.verifyEqual(sigma, [3.338e-11, 4.978e-11], 'RelTol', 2 * eps);
             testCase.verifyEqual(dates, datetime(2002, 1, 16, 12, 0, 0));
+
+            bounds = [datetime(2002, 1, 1), datetime(2002, 2, 1)];
+            row = matchSlrEpoch(bounds, mean(bounds), dates, ~isnan(values(:, 2)));
+            testCase.assertEqual(row, 1);
+            testCase.verifyEqual(values(row, 2), 9.571491941e-7);
+            testCase.verifyEqual(sigma(row, 2), 4.978e-11, 'RelTol', 2 * eps);
         end
 
         function missingProductLine(testCase)
