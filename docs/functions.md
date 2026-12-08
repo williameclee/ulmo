@@ -46,6 +46,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ssh2slept` | Fits SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | [Prepared monthly NASA-SSH maps](nasa-ssh-processing.md#prepare-calendar-month-means) | |
 | `slep2xyz` | Projects Slepian functions onto latitude-longitude grids/points. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | WIP |
 | `slept2resid_new` | Fits a time series | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slept2resid` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `GeoDomain` objects. |
+| `slept2seismic` | Estimates static earthquake coefficients and standard errors in a supplied Slepian basis. | none | none | |
 | `sphgaussfilt` | Apply Gaussian filter to spherical harmonics | none | none | |
 
 ### GRACE Data Processing
@@ -53,8 +54,13 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `processGfzNormalEquations` | Converts monthly GFZ SINEX normal equations to a NetCDF series of formal covariance factors. | | [GFZ GRACE](https://isdc-data.gfz.de/grace/Level-2/GFZ/RL06_NEQs_SINEX/), [GFZ GRACE-FO](https://isdc-data.gfz.de/grace-fo/Level-2/GFZ/RL06.3_NEQs_SINEX/) | |
+| `downloadGraceTN13` | Downloads RL06 degree-1 geocentre motion for CSR, GFZ or JPL. | | PO.DAAC | |
+| `downloadGraceTN14` | Downloads GSFC TN14 C20 and C30. | | PO.DAAC | |
+| `downloadGraceTN11e` | Downloads CSR TN11e C20 and C30. | | [UT/CSR](https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt) | Returns the path to `Degree2/TN11E.txt`. |
+| `readTN13` | Reads degree-1 Stokes coefficients, standard deviations and epoch midpoints from a local TN13 text file. | | GRACE TN13 | |
+| `readTN14TN11e` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints from a local SLR text file. | | GSFC TN14 or CSR TN11e | |
 | `gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
-| `gracedeg2` | Reads and converts GRACE TN-14 $\Delta C_{2,0}$/$\Delta C_{3,0}$ data to appropriate field and format. | | GRACE | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
+| `gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
@@ -82,8 +88,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ssh2lonlatt` | Reads and converts altimetric SSH data from different missions to gridded data. | | |
-| `steric2lonlatt` | Returns steric component grids and optional requested-depth halosteric GMSL on the same dates. | | |
+| `steric2lonlatt` | Loads and interpolates gridded steric sea-level fields. | | |
 | `steric2gmsl` | Returns native global-mean steric sea level series for paired components and depths. | | Prepared native steric MAT file |
+| `steric2slept` | Fits steric fields to regional Slepian functions. | | |
 
 #### Data Pre-Processing
 
@@ -107,7 +114,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `fittimeseries` | Fits multiple time series with polynomial and periodic terms; supports fit intervals, polynomial-only reconstruction, and average derivatives with standard errors. | | | |
+| `fittimeseries` | Fits polynomial, periodic and jump terms to time series sharing a time axis. | | | |
 
 ## Appendices
 
@@ -126,4 +133,4 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ---
 
-Last modified: 2026/11/08, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/04, [@williameclee](mailto:williameclee@gmail.com)

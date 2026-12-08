@@ -73,7 +73,7 @@ cell-level screening. The overlapping ten-day windows limit the interpretation
 of these means as calendar-month observations. Neither NASA-SSH product
 supplies an uncertainty estimate.
 
-A request such as `ssh2lonlatt('NASASSH', 'midmonth')` also averages weekly
+A request such as `ssh2lonlatt('NASASSH', TimeStep="midmonth")` also averages weekly
 samples by calendar month. The reader returns only midpoints inside the
 native date span, so it can omit edge months that the monthly converter
 retains. If requested, the reader interpolates the spatial grid before
