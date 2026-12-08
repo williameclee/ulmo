@@ -90,10 +90,11 @@ selection and numerical settings remain fixed.
 
 `solvedegree1` retains its coefficient-result cache. `ForceNew=true` bypasses
 that cache and prepares a fresh map; `SaveData=false` prevents new coefficient
-result writes. Coefficient results use the original filenames, with no solver,
-version or accuracy suffix. Existing cached results are loaded as stored,
-including results from the previous solver. The caller decides when to use
-`ForceNew`, including after solver, numerical-setting, observation or model changes.
+result writes. Fingerprint cache filenames end in `-SLFrot-SD.mat` with
+rotational feedback and `-SLF-SD.mat` without it. Uniform caches use
+`-uniform-SD.mat`. After upgrading, the first fingerprint request creates a
+cache under the new name if saving is enabled. Use `ForceNew` after changing
+solver settings, observations or models when a fresh calculation is required.
 
 ## Uncertainty and numerical settings
 

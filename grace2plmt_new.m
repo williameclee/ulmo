@@ -6,31 +6,24 @@
 %
 % Syntax
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new()
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldata, Unit)
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, "Name", value)
+%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, Unit)
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(__, ...
 %       "RecomputeDegree1", {"IncludeC21S21", true})
 %
 % Input arguments
-%   Pcenter (optional) - GRACE data centre.
-%       Options: 'CSR', 'GFZ', 'JPL' or 'CSR mascon'. Alternatively, pass
-%       the cell array product = {Pcenter, Rlevel, Ldata} first.
-%       Default centre: 'CSR'.
-%   Rlevel (optional) - Release name or number.
-%       RL05 and RL06 are supported; RL04 loading is not implemented.
-%       Default release level: 'RL06'.
-%   Ldata (optional) - Product bandwidth.
-%       RL05 uses CSR=60 and GFZ/JPL=90; JPL months may stop at 60.
-%       CSR mascon uses 720. These product limits override Ldata.
-%       Default bandwidth: 60.
+%   product (optional) - GRACE source as {centre, release, source degree}.
+%       Centres: CSR, GFZ, JPL or CSR mascon.
+%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
+%       RL05 uses degree 60 for CSR and 90 for GFZ/JPL. CSR mascon uses 720.
+%       Default product: {'CSR', 'RL06', 60}.
 %   Unit (optional) - Output coefficient unit.
 %       'SD': surface mass density in kg/m^2, equivalent to mm of fresh
 %       water. 'GRAV' and 'POT' follow the CONVERTGRAVITY conventions.
 %       Default unit: 'SD'.
-%   TimeRange (optional) - Inclusive start and end dates for the output.
+%   TimeRange (name-value) - Inclusive start and end dates for the output.
 %       Accepts datetime or datenum values.
 %       Size: (1, 2) or (2, 1).
-%       Default range: [] (all dates).
+%       Default range: all dates.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement series.
 %       GSU uses CSR TN-13. RL05 rejects explicit true.
 %       Default option: true for RL06; false for RL05.
@@ -42,8 +35,8 @@
 %       Default option: true for RL06; false for RL05.
 %   RecomputeDegree1 (name-value) - Low-degree recomputation options.
 %       false: retain the field after the selected replacement corrections.
-%       true: use the preset solver arguments; a GIA model name selects
-%       that model for the preset. A cell array passes explicit arguments
+%       true: solve at Lsle=180 with the product bandwidth and default ocean domain.
+%       A GIA model name selects that model for the preset. A cell array passes explicit arguments
 %       to SOLVEDEGREE1, including IncludeC20, IncludeC30 and IncludeC21S21.
 %       All returned coefficients and uncertainties are inserted by harmonic
 %       location and matched date; missing dates fail.
@@ -56,8 +49,8 @@
 %       Default format: 'datenum'.
 %   Loutput (name-value) - Output bandwidth.
 %       Truncates or pads coefficients and uncertainties with NaN while
-%       preserving valid degree/order labels. An empty value keeps Ldata.
-%       Default bandwidth: [].
+%       preserving valid degree/order labels.
+%       Default bandwidth: the source bandwidth.
 %   LoveNumSource (name-value) - Source of the load Love numbers.
 %       Options: 'ISSM', 'Wahr' or 'ALMA3 <model>'.
 %       Default source: 'ISSM'.
@@ -99,17 +92,52 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
-function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
-    %% Initialisation
-    % Parse inputs
-    [Pcenter, Rlevel, Ldata, unit, timelim, redoDeg1, ...
-         deg1corr, c20corr, c30corr, outputFmt, timeFmt, Loutput, loveNumSrc, ...
-         forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin{:});
+function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, options)
+    arguments (Input)
+        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
+        unit (1,1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])} = "SD"
+        options.TimeRange {mustBeNonempty, mustBeTimeRange}
+        options.Deg1Correction (1,1) logical
+        options.C20Correction (1,1) logical
+        options.C30Correction (1,1) logical
+        options.RecomputeDegree1 {mustBeGraceRecomputation} = false
+        options.OutputFormat (1,1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
+        options.TimeFormat (1,1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
+        options.Loutput (1,1) double {mustBePositive}
+        options.LoveNumSource (1,1) string = "ISSM"
+        options.ForceNew (1,1) double = 0.5
+        options.SaveData (1,1) logical = true
+        options.BeQuiet (1,1) double = 0.5
+        options.CallChain cell {mustBeNonempty}
+    end
+
+    product = resolveGraceSHProduct(product);
+    [Pcenter, Rlevel, Ldata] = product{:};
+    corrections = gracecorrections(Rlevel, options);
+    timelim = graceTimeRange(options);
+    redoDeg1 = options.RecomputeDegree1;
+    Loutput = [];
+    if isfield(options, 'Loutput')
+        Loutput = options.Loutput;
+    end
+    forceNew = uint8(options.ForceNew * 2);
+    beQuiet = uint8(options.BeQuiet * 2);
+    callChain = {mfilename};
+    if isfield(options, 'CallChain')
+        callChain = [options.CallChain, callChain];
+    end
+
+    if isequal(redoDeg1, true) || ischar(redoDeg1)
+        giaModel = 'ice6gd';
+        if ischar(redoDeg1)
+            giaModel = redoDeg1;
+        end
+        redoDeg1 = {'Lsle', 180, 'GiaModel', giaModel};
+    end
 
     % Find the coefficient files
     [inputFolder, outputPath, logPath] = getIOpaths( ...
-        Pcenter, Rlevel, Ldata, unit, loveNumSrc, deg1corr, c20corr, c30corr);
+        Pcenter, Rlevel, Ldata, unit, options.LoveNumSource, corrections.Deg1Correction, corrections.C20Correction, corrections.C30Correction);
 
     % If this file already exists, load it.  Otherwise, or if we force it, make
     % a new one (e.g. you added extra months to the database).
@@ -129,14 +157,14 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
         % Correct the dimensionless field, then convert it for this cache.
         [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
             grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
-            deg1corr, c20corr, c30corr, beQuiet, logPath);
+            corrections.Deg1Correction, corrections.C20Correction, corrections.C30Correction, beQuiet, logPath);
         % Convert to requested output field/unit
         conversionArgs = {'GRAV', unit, 'EquatorRadius', equatorRadius, ...
-            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', loveNumSrc};
+            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', options.LoveNumSource};
         gracePlmt = convertgravity(gracePlmt, conversionArgs{:});
         graceStdPlmt = convertgravity(graceStdPlmt, conversionArgs{:});
 
-        if saveData
+        if options.SaveData
             save(outputPath, ...
                 vars{:}, 'gravityParam', 'equatorRadius');
 
@@ -153,8 +181,8 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
     % Recalculate degree 1 coefficients
     if iscell(redoDeg1)
         [myDeg1, myDeg1Std, myDeg1Dates, ~, coeffLocs] = ...
-            solvedegree1(Pcenter, Rlevel, Ldata, redoDeg1{:}, "Unit", unit, ...
-            "BeQuiet", beQuiet, "CallChain", callChain);
+            solvedegree1(product, redoDeg1{:}, "Unit", unit, ...
+            "BeQuiet", options.BeQuiet, "CallChain", callChain);
 
         [matched, dateIndex] = ismember(dates, myDeg1Dates);
         assert(all(matched), 'ULMO:MissingLowDegreeDates', ...
@@ -171,7 +199,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
 
     % Format output
     [gracePlmt, graceStdPlmt, dates] = ...
-        formatoutput(gracePlmt, graceStdPlmt, dates, timelim, outputFmt, timeFmt, Loutput);
+        formatoutput(gracePlmt, graceStdPlmt, dates, timelim, options.OutputFormat, options.TimeFormat, Loutput);
 end
 
 %% Subfunctions
@@ -341,160 +369,6 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 end
 
 % Parse input arguments
-function varargout = parseinputs(varargin)
-    % Have to define the default values and use CONDDEFVAL in this
-    % complicated way because other functions (e.g. GRACE2SLEPT_NEW) may
-    % pass in empty values to indicate that they want to use the default
-    % values.
-    dfOpt.Pcenter = 'CSR';
-    dfOpt.Rlevel = 'RL06';
-    dfOpt.Ldata = 60;
-    dfOpt.Unit = 'SD';
-    dfOpt.TimeRange = [];
-    dfOpt.Deg1Correction = true;
-    dfOpt.C20Correction = true;
-    dfOpt.C30Correction = true;
-    dfOpt.RecomputeDegree1 = false;
-    dfOpt.OutputFormat = 'timefirst';
-    dfOpt.TimeFormat = 'datenum';
-    dfOpt.Loutput = [];
-    dfOpt.LoveNumSrc = 'ISSM';
-    dfOpt.ForceNew = 0.5;
-    dfOpt.SaveData = true;
-    dfOpt.BeQuiet = 0.5;
-
-    ip = inputParser;
-    addOptional(ip, 'Pcenter', dfOpt.Pcenter, ...
-        @(x) ischar(validatestring(x, {'CSR', 'CSR mascon', 'GFZ', 'JPL'})));
-    addOptional(ip, 'Rlevel', dfOpt.Rlevel, ...
-        @(x) (isnumeric(x) && isscalar(x)) || ...
-        (ischar(validatestring(x, {'RL04', 'RL05', 'RL06'}))));
-    addOptional(ip, 'Ldata', dfOpt.Ldata, ...
-        @(x) isnumeric(x) && x > 0);
-    addOptional(ip, 'Unit', dfOpt.Unit, ...
-        @(x) isempty(x) || ischar(validatestring(x, {'GRAV', 'POT', 'SD'})));
-    addOptional(ip, 'TimeRange', dfOpt.TimeRange, ...
-        @(x) ((isdatetime(x) || isnumeric(x)) && length(x) == 2) || isempty(x));
-    addParameter(ip, 'Deg1Correction', dfOpt.Deg1Correction, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C20Correction', dfOpt.C20Correction, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C30Correction', dfOpt.C30Correction, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'RecomputeDegree1', dfOpt.RecomputeDegree1, ...
-        @(x) islogical(x) || iscell(x) || ischar(x) || isempty(x));
-    addParameter(ip, 'OutputFormat', dfOpt.OutputFormat, ...
-        @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
-    addParameter(ip, 'TimeFormat', dfOpt.TimeFormat, ...
-        @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
-    addParameter(ip, 'Loutput', dfOpt.Loutput, ...
-        @(x) (isscalar(x) && isnumeric(x) && x > 0) || isempty(x));
-    addParameter(ip, 'LoveNumSource', dfOpt.LoveNumSrc, @(x) ischar(x) || isstring(x));
-    addParameter(ip, 'ForceNew', dfOpt.ForceNew, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', dfOpt.SaveData, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', dfOpt.BeQuiet, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if ~isempty(varargin) && iscell(varargin{1}) && numel(varargin{1}) == 3
-        product = varargin{1};
-        varargin = [cell(1, 3), varargin(2:end)];
-        varargin{1} = product{1};
-        varargin{2} = product{2};
-        varargin{3} = product{3};
-    end
-
-    parse(ip, varargin{:});
-
-    Pcenter = conddefval(ip.Results.Pcenter, dfOpt.Pcenter);
-    Rlevel = conddefval(ip.Results.Rlevel, dfOpt.Rlevel);
-    Ldata = conddefval(round(ip.Results.Ldata), dfOpt.Ldata);
-    unit = conddefval(ip.Results.Unit, dfOpt.Unit);
-    timelim = conddefval(ip.Results.TimeRange, dfOpt.TimeRange);
-    deg1correction = ...
-        conddefval(logical(ip.Results.Deg1Correction), dfOpt.Deg1Correction);
-    c20correction = ...
-        conddefval(logical(ip.Results.C20Correction), dfOpt.C20Correction);
-    c30correction = ...
-        conddefval(logical(ip.Results.C30Correction), dfOpt.C30Correction);
-    redoDeg1 = ...
-        conddefval(ip.Results.RecomputeDegree1, dfOpt.RecomputeDegree1);
-    outputFmt = ...
-        conddefval(ip.Results.OutputFormat, dfOpt.OutputFormat);
-    timeFmt = conddefval(ip.Results.TimeFormat, dfOpt.TimeFormat);
-    Loutput = conddefval(ip.Results.Loutput, dfOpt.Loutput);
-    loveNumSource = ...
-        char(conddefval(ip.Results.LoveNumSource, dfOpt.LoveNumSrc));
-    forceNew = uint8(double(ip.Results.ForceNew) * 2);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if isnumeric(Rlevel)
-        Rlevel = sprintf('RL%02d', floor(Rlevel));
-    end
-
-    Pcenter = validatestring(Pcenter, {'CSR', 'CSR mascon', 'GFZ', 'JPL'});
-    Rlevel = validatestring(Rlevel, {'RL04', 'RL05', 'RL06'});
-
-    % Product bandwidth controls the rectangular output and cache identity.
-    if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'CSR mascon solution only has L=720, overriding input Ldata value of %d.', Ldata);
-        Ldata = 720;
-    elseif strcmp(Pcenter, 'CSR') && strcmp(Rlevel, 'RL05') && Ldata ~= 60
-        warning('ULMO:grace2plmt:InvalidLdata', ...
-            'CSR RL05 input is degree 60; overriding Ldata=%d. Use Loutput to resize output.', Ldata);
-        Ldata = 60;
-    elseif (strcmpi(Pcenter, 'JPL') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'JPL RL05 contains degree 60/90 files; using Ldata=90 instead of %d. Use Loutput to truncate.', Ldata);
-        Ldata = 90;
-    elseif (strcmpi(Pcenter, 'GFZ') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'GFZ RL05 solution only has L=90, overriding input Ldata value of %d.', Ldata);
-        Ldata = 90;
-    end
-
-    if ~strcmp(Rlevel, 'RL06')
-        % RL05 replacement series are not implemented. Omitted/empty flags
-        % default to false; reject explicit true instead of ignoring intent.
-        correctionNames = {'Deg1Correction', 'C20Correction', 'C30Correction'};
-
-        for k = 1:numel(correctionNames)
-            name = correctionNames{k};
-
-            if ~ismember(name, ip.UsingDefaults) && ...
-                    ~isempty(ip.Results.(name)) && logical(ip.Results.(name))
-                error('ULMO:grace2plmt:UnsupportedCorrection', ...
-                    '%s is not supported for %s. Omit it or set it to false.', name, Rlevel);
-            end
-
-        end
-
-        deg1correction = false;
-        c20correction = false;
-        c30correction = false;
-    end
-
-    if ~isempty(timelim) && isnumeric(timelim)
-        timelim = datetime(timelim, "ConvertFrom", 'datenum');
-    end
-
-    if islogical(redoDeg1) && redoDeg1
-        redoDeg1 = {60, [], 180, 'ice6gd', GeoDomain('alloceans', "Buffer", 0.5)};
-    elseif ischar(redoDeg1)
-        redoDeg1 = {60, [], 180, redoDeg1, GeoDomain('alloceans', "Buffer", 0.5)};
-    end
-
-    varargout = ...
-        {Pcenter, Rlevel, Ldata, unit, timelim, redoDeg1, ...
-         deg1correction, c20correction, c30correction, outputFmt, timeFmt, Loutput, loveNumSource, ...
-         forceNew, saveData, beQuiet, callChain};
-end
-
 % Format the output
 function [gracePlmt, graceStdPlmt, dates] = ...
         formatoutput(gracePlmt, graceStdPlmt, dates, timelim, outputFmt, timeFmt, Loutput)

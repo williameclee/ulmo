@@ -50,14 +50,14 @@ classdef jointLowDegreeTest < matlab.unittest.TestCase
             cacheFolder = fullfile(folder, 'Degree1', 'new');
             mkdir(cacheFolder);
             % Seed a known cache fixture to exercise the real unit conversion.
-            cacheName = sprintf('CSRRL0660_ICE6GD-WC21S21-Ld60_Ls96-%s-SD.mat', domain.Id);
+            cacheName = sprintf('CSRRL0660_ICE6GD-WC21S21-Ld60_Ls96-%s-SLFrot-SD.mat', domain.Id);
             coeffs = [1:5; 6:10];
             coeffStds = ones(2, 5);
             dates = datetime(2003, [1; 2], 15);
             save(fullfile(cacheFolder, cacheName), ...
                 'coeffs', 'coeffStds', 'dates');
-            [actual, uncertainty, actualDates] = solvedegree1(product, ...
-                'OceanDomain', domain, 'IncludeC21S21', true, 'Unit', 'GRAV', 'BeQuiet', true);
+            [actual, uncertainty, actualDates] = solvedegree1(product, 'OceanDomain', domain, ...
+                'IncludeC21S21', true, 'Unit', 'GRAV', 'BeQuiet', true);
             expected = [convertgravity(coeffs(:, 1:3), 'SD', 'GRAV', 'InputFormat', 'L', 'L', 1), ...
                             convertgravity(coeffs(:, 4:5), 'SD', 'GRAV', 'InputFormat', 'L', 'L', 2)];
             testCase.verifyEqual(actual, expected, 'RelTol', 1e-14);

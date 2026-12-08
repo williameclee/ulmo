@@ -72,6 +72,140 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function rejectsNoncanonicalTextOptions(testCase)
+            id = 'MATLAB:validators:mustBeMember';
+            testCase.verifyError(@() grace2plmt_new(TimeFormat="DATENUM"), id);
+            testCase.verifyError(@() grace2plmt_new(OutputFormat="trad"), id);
+            testCase.verifyError(@() grace2slept_new(TimeFormat="DATENUM"), id);
+            testCase.verifyError(@() grace2slept_new(OutputFormat="trad"), id);
+            testCase.verifyError(@() solvedegree1(Method="uni"), id);
+            testCase.verifyError(@() solvedegree1(Unit="grav"), id);
+        end
+
+        function rejectsEmptyInputs(testCase)
+            sizeError = 'MATLAB:validation:IncompatibleSize';
+            emptyError = 'MATLAB:validators:mustBeNonempty';
+            testCase.verifyError(@() solvedegree1({'CSR', 'RL06', 60}, []), sizeError);
+            testCase.verifyError(@() solvedegree1(OceanKernel=[]), emptyError);
+            testCase.verifyError(@() grace2plmt_new({'CSR', 'RL06', 60}, []), sizeError);
+            testCase.verifyError(@() grace2plmt_new(TimeRange=[]), emptyError);
+            testCase.verifyError(@() grace2slept_new(SaveData=[]), sizeError);
+            testCase.verifyError(@() grace2slept_new(RecomputeDegree1=[]), 'ULMO:mustBeGraceRecomputation:InvalidInput');
+            testCase.verifyError(@() grace2trend('greenland', 3, datetime(2003, [1 2], 15), []), emptyError);
+        end
+
+        function rejectsOtherProductForms(testCase)
+            % Product validation must precede reads and writes to the GRACE cache.
+            product = {'CSR', 'RL06', 3};
+            domain = GeoDomain('alloceans');
+            dates = datetime(2003, [1 2], 15);
+            badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
+            testCase.verifyError(@() grace2plmt_new(product{:}), 'MATLAB:TooManyInputs');
+            testCase.verifyError(@() solvedegree1(product{:}), 'MATLAB:TooManyInputs');
+            testCase.verifyError(@() grace2slept_new(product{:}), badProduct);
+            testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
+            invalidCases = {
+                {'CSR', 6, 60},       'MATLAB:validators:mustBeTextScalar'
+                {'CSR', 6.3, 60},     'MATLAB:validators:mustBeTextScalar'
+                {'CSR', 'RL06'},      badProduct
+                {'CSR', 'RL07', 60},  'MATLAB:validators:mustBeMember'
+                {'CSR', 'RL06', -1},  'MATLAB:expectedPositive'
+                {'unknown','RL06',60}, 'MATLAB:unrecognizedStringChoice'};
+            for iProduct = 1:size(invalidCases, 1)
+                invalid = invalidCases{iProduct, 1};
+                calls = {@() grace2plmt_new(invalid), @() solvedegree1(invalid), ...
+                    @() grace2slept_new(invalid), @() grace2trend(domain, 3, dates, 1, invalid)};
+                for iCall = 1:numel(calls)
+                    testCase.verifyError(calls{iCall}, invalidCases{iProduct, 2});
+                end
+            end
+            testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.mat')));
+        end
+
+        function rl05ProductAcrossFunctions(testCase)
+            % Use text release labels, the effective source degree and release defaults on cache hits.
+            domain = GeoDomain('alloceans');
+            requested = {"JPL", "RL05", 60};
+            product = {'JPL', 'RL05', 90};
+            dates = datetime(2005, 1, [1 31]);
+            folder = fullfile(testCase.Folder, 'GRACE2TREND');
+            mkdir(folder);
+            G2T = struct('Domain', domain, 'L', 3, 'TimeRange', dates, ...
+                'Product', {product}, 'Corrections', {{false, false, false, false}}, ...
+                'Date', dates, 'Total', [1 2], 'TotalError', 0, 'TotalFit', [], ...
+                'FitParams', [], 'FitParamErrors', []);
+            save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
+            options = {'GIACorrection', false, 'Normalisation', false};
+            [~, total] = grace2trend(domain, 3, dates, 1, requested, options{:});
+            testCase.verifyEqual(total, G2T.Total);
+            [~, total] = grace2trend(domain, 3, dates, 1, requested, options{:}, ...
+                Deg1Correction=false, C20Correction=false, C30Correction=false);
+            testCase.verifyEqual(total, G2T.Total);
+
+            folder = fullfile(testCase.Folder, 'SlepianExpansions');
+            mkdir(folder);
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('GRACE', testCase.Folder));
+            dates = dates(:);
+            slept = [1; 2];
+            stdSlept = slept / 10;
+            name = sprintf('grace2slept-JPL_RL05_90-%s-3-1-GRAV.mat', domain.Id);
+            save(fullfile(folder, name), 'slept', 'stdSlept', 'dates');
+            actual = grace2slept_new(requested, domain, 3, Truncation=1, Unit="GRAV");
+            testCase.verifyEqual(actual, slept);
+
+            dates = dates(1);
+            coeffs = ones(1, 3);
+            coeffStds = coeffs / 10;
+            name = sprintf('JPLRL0590_ICE6GD-Ld90_Ls3-%s-uniform-SD.mat', domain.Id);
+            save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
+            actual = solvedegree1(requested, Lsle=3, OceanDomain=domain, Method="uniform");
+            testCase.verifyEqual(actual, coeffs);
+
+            id = 'ULMO:grace2plmt:UnsupportedCorrection';
+            testCase.verifyError(@() grace2plmt_new(product, Deg1Correction=true), id);
+            testCase.verifyError(@() grace2slept_new(product, domain, 3, Deg1Correction=true), id);
+            testCase.verifyError(@() grace2trend(domain, 3, G2T.TimeRange, 1, product, Deg1Correction=true), id);
+        end
+
+        function trendAcceptsProductCell(testCase)
+            % The cached record identifies the product passed in the fifth position.
+            domain = GeoDomain('alloceans');
+            dates = datetime(2003, [1 2], 15);
+            product = {'GFZ', 'RL06', 60};
+            folder = fullfile(testCase.Folder, 'GRACE2TREND');
+            mkdir(folder);
+            G2T = struct('Domain', domain, 'L', 3, 'TimeRange', dates, ...
+                'Product', {product}, 'Corrections', {{false, true, true, true}}, ...
+                'Date', dates, 'Total', [1 2], 'TotalError', 0, 'TotalFit', [], ...
+                'FitParams', [], 'FitParamErrors', []);
+            save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
+            opts = {'GIACorrection', false, 'Normalisation', false, 'SaveData', false};
+            [~, positional] = grace2trend(domain, 3, dates, 1, product, opts{:});
+            testCase.verifyEqual(positional, G2T.Total);
+            testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product, opts{:}, ...
+                DataProduct=product), 'MATLAB:TooManyInputs');
+        end
+
+        function forwardsRecomputationPreset(testCase)
+            % The preset supplies the selected product once and uses Lsle=180.
+            global JOINT_LOW_DEGREE_FIXTURE
+            testCase.seedGraceCache('SD');
+            domain = GeoDomain('alloceans', 'Buffer', 0.5);
+            dates = JOINT_LOW_DEGREE_FIXTURE.dates;
+            coeffStds = JOINT_LOW_DEGREE_FIXTURE.coeffStds(:, 1:3);
+            presets = {true, 'Caron'};
+            models = ["ICE6GD", "Caron"];
+            for iModel = 1:2
+                coeffs = iModel * JOINT_LOW_DEGREE_FIXTURE.coeffs(:, 1:3);
+                name = sprintf('CSRRL063_%s-Ld3_Ls180-%s-SLFrot-SD.mat', models(iModel), domain.Id);
+                save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
+                field = grace2plmt_new({"CSR", "RL06", 3}, RecomputeDegree1=presets{iModel}, ...
+                    ForceNew=false, SaveData=false, BeQuiet=true);
+                testCase.verifyEqual(field(:, 2, 3), coeffs(:, 1));
+                testCase.verifyEqual(field(:, 3, 3:4), reshape(coeffs(:, 2:3), [], 1, 2));
+            end
+        end
+
         function realSolverPreservesDates(testCase, dateCase)
             % Exercise date matching without replacing either reader or solver.
             global JOINT_LOW_DEGREE_FIXTURE
@@ -313,14 +447,13 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 end
 
 function opts = solverOptions(c20, c30)
-    opts = {'Ltruncation', 3, 'Lsle', 3, 'GIAModel', 'ICE6GD', ...
-                'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
-                'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', true, 'BeQuiet', true};
+    opts = {3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
+                'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 
 function varargout = readJoint()
     opts = solverOptions(true, true);
-    [varargout{1:nargout}] = grace2plmt_new('CSR', 'RL06', 3, 'Unit', 'SD', ...
+    [varargout{1:nargout}] = grace2plmt_new({'CSR', 'RL06', 3}, 'SD', ...
         'RecomputeDegree1', opts, 'TimeFormat', 'datetime', ...
         'ForceNew', false, 'SaveData', false, 'BeQuiet', true);
 end
