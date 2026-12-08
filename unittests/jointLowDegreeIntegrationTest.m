@@ -77,8 +77,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             product = {'CSR', 'RL06', 3};
             domain = GeoDomain('alloceans');
             dates = datetime(2003, [1 2], 15);
-            testCase.verifyError(@() grace2plmt_new(product), 'MATLAB:validators:mustBeTextScalar');
-            testCase.verifyError(@() solvedegree1(product), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() grace2plmt_new(product), 'MATLAB:validation:IncompatibleSize');
+            testCase.verifyError(@() solvedegree1(product), 'MATLAB:validation:IncompatibleSize');
             testCase.verifyError(@() grace2slept_new(product{:}), 'ULMO:grace2slept_new:InvalidInput');
             testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.mat')));
@@ -117,7 +117,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 coeffs = iModel * JOINT_LOW_DEGREE_FIXTURE.coeffs(:, 1:3);
                 name = sprintf('CSRRL063_%s-Ld3_Ls180-%s-SD.mat', models(iModel), domain.Id);
                 save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
-                field = grace2plmt_new('CSR', 'RL06', 3, RecomputeDegree1=presets{iModel}, ...
+                field = grace2plmt_new("CSR", "RL06", 3, RecomputeDegree1=presets{iModel}, ...
                     ForceNew=false, SaveData=false, BeQuiet=true);
                 testCase.verifyEqual(field(:, 2, 3), coeffs(:, 1));
                 testCase.verifyEqual(field(:, 3, 3:4), reshape(coeffs(:, 2:3), [], 1, 2));

@@ -99,12 +99,12 @@
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sourceDegree, unit, timeRange, options)
     arguments (Input)
-        centre {mustBeTextScalar} = 'CSR'
+        centre (1,1) string = "CSR"
         release = 'RL06'
         sourceDegree = 60
         unit = 'SD'
         timeRange = []
-        options.Pcenter {mustBeTextScalar} = centre
+        options.Pcenter (1,1) string = centre
         options.Rlevel {mustBeRelease} = release
         options.Ldata (1,1) {mustBeNumeric, mustBePositive} = sourceDegree
         options.Unit = unit
@@ -116,7 +116,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
         options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datenum'
         options.Loutput {mustBeNumeric, mustBeScalarOrEmpty, mustBePositive} = []
-        options.LoveNumSource {mustBeTextScalar} = 'ISSM'
+        options.LoveNumSource (1,1) string = "ISSM"
         options.ForceNew (1,1) {mustBeNumericOrLogical} = 0.5
         options.SaveData (1,1) {mustBeNumericOrLogical} = true
         options.BeQuiet (1,1) {mustBeNumericOrLogical} = 0.5

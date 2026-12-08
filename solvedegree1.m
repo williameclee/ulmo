@@ -172,7 +172,7 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
         inputOceanDomain, inputIncludeC20, inputIncludeC30, inputMethod, ...
         inputTimeRange, inputUnit, options)
     arguments (Input)
-        centre {mustBeTextScalar} = 'CSR'
+        centre (1,1) string = "CSR"
         release = 'RL06'
         sourceDegree = 60
         inputLtruncation = []
@@ -184,12 +184,12 @@ function varargout = solvedegree1(centre, release, sourceDegree, inputLtruncatio
         inputMethod = 'fingerprint'
         inputTimeRange = []
         inputUnit = 'SD'
-        options.Pcenter {mustBeTextScalar} = centre
-        options.Rlevel {mustBeTextScalar} = release
+        options.Pcenter (1,1) string = centre
+        options.Rlevel (1,1) string = release
         options.Ldata (1,1) {mustBeNumeric, mustBePositive} = sourceDegree
         options.Ltruncation {mustBeNumeric, mustBeScalarOrEmpty, mustBePositive} = inputLtruncation
         options.Lsle (1,1) {mustBeNumeric, mustBePositive} = inputLsle
-        options.GiaModel {mustBeTextScalar} = inputGiaModel
+        options.GiaModel (1,1) string = inputGiaModel
         options.OceanDomain {mustBeA(options.OceanDomain, "GeoDomain")} = inputOceanDomain
         options.IncludeC20 {mustBeNumericOrLogical} = inputIncludeC20
         options.IncludeC30 {mustBeNumericOrLogical} = inputIncludeC30
@@ -375,7 +375,7 @@ function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
     sdStdPlmt = ensureplmdegree(sdStdPlmt, Lsle);
 
     % Remove GIA signal for l >= 2, l <= 1 is not used anyway
-    giaPlmt = gia2plmt(dates, giaMdl, "L", Lsle, ...
+    giaPlmt = gia2plmt(dates, char(giaMdl), "L", Lsle, ...
         "OutputFormat", 'timefirst', "BeQuiet", beQuiet);
     sdPlmt(:, 4:end, 3:4) = sdPlmt(:, 4:end, 3:4) - giaPlmt(:, 4:end, 3:4);
     % Ignore STD of GIA for now
