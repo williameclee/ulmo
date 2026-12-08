@@ -46,12 +46,9 @@
 %       - 'ALMA3 <model>': Love numbers from the ALMA3 models (currently
 %           has to be added manually)
 %       The default source is 'ISSM'.
-%   Deg1Correction, C20Correction, C30Correction - Logical flag to apply
-%       the degree 1, C20, or C30 corrections using the techinical notes
-%       See GRACE2PLMT (GRACE2PLMT_NEW) for more details.
-%       The default options are whatever the default is for GRACE2PLMT (as
-%       of right now, true).
-%       Data type: logical | []
+%   Deg1Correction - Whether to apply TN13. Defaults to true for RL06.
+%   C2030Correction - SLR series ("TN14", "TN11e" or "none").
+%       Defaults to "TN14" for RL06 and "none" for RL05.
 %   RecomputeDegree1 - Logical flag to recompute the degree 1 coefficients
 %       See GRACE2PLMT (GRACE2PLMT_NEW) for more details.
 %       The default option is whatever the default is for GRACE2PLMT (as
@@ -99,11 +96,14 @@
 %   V - The eigenvalues in this ordering
 %   N - The Shannon number
 %
+% Output file content
+%   creationDate - UTC datetime when the cache was written.
+%
 % See also
 %   GRACE2PLMT (GRACE2PLMT_NEW), PLM2SLEP
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
 
@@ -112,7 +112,7 @@ function varargout = grace2slept_new(varargin)
     % Parse inputs
     [product, domain, L, phi, theta, omega, unit, loveNumSrc, timelim, ...
          truncation, ...
-         deg1corr, c20corr, c30corr, redoDeg1, ...
+         corrections, redoDeg1, ...
          outputFmt, timeFmt, forceNew, saveData, beQuiet, callChain] = ...
         parseinputs(varargin{:});
 
@@ -136,7 +136,7 @@ function varargout = grace2slept_new(varargin)
     % Output file
     outputPath = getoutputfile(domain, L, ...
         product, truncation, unit, bp, ...
-        deg1corr, c20corr, c30corr, loveNumSrc);
+        corrections, loveNumSrc);
 
     %% Loading existing data
     % If this expansion already exists, load it.  Otherwise, or if we force
@@ -171,7 +171,8 @@ function varargout = grace2slept_new(varargin)
     [plmt, stdPlmt, dates] = ...
         grace2plmt_new(product, "Unit", unit, "LoveNumSource", loveNumSrc, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
-        "Deg1Correction", deg1corr, "C20Correction", c20corr, "C30Correction", c30corr, "RecomputeDegree1", redoDeg1, ...
+        "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
+        "RecomputeDegree1", redoDeg1, "SaveData", saveData, ...
         "BeQuiet", beQuiet, "CallChain", callChain);
 
     % Limit everything to the window bandwidth
@@ -198,7 +199,8 @@ function varargout = grace2slept_new(varargin)
     stdSlept = sqrt(((G .^ 2)' * (stdPlmst .^ 2)')');
 
     if saveData
-        save(outputPath, vars{:}, '-v7.3');
+        creationDate = datetime('now', 'TimeZone', 'UTC');
+        save(outputPath, 'creationDate', vars{:}, '-v7.3');
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -223,7 +225,7 @@ function varargout = parseinputs(varargin)
     dfOpt.L = 60;
     dfOpt.CapSpecs = 0;
     dfOpt.Truncation = [];
-    dfOpt.Unit = [];
+    dfOpt.Unit = 'SD';
     dfOpt.LoveNumSrc = 'ISSM';
     dfOpt.OutputFormat = 'timefirst';
     dfOpt.TimeFormat = 'datetime';
@@ -262,10 +264,7 @@ function varargout = parseinputs(varargin)
         @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
     addParameter(ip, 'Deg1Correction', [], ...
         @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C20Correction', [], ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C30Correction', [], ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
+    addParameter(ip, 'C2030Correction', []);
     addParameter(ip, 'RecomputeDegree1', [], ...
         @(x) islogical(x) || iscell(x) || ischar(x) || isempty(x));
     addParameter(ip, 'OutputFormat', dfOpt.OutputFormat, ...
@@ -274,11 +273,12 @@ function varargout = parseinputs(varargin)
         @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
     addParameter(ip, 'CallChain', {}, @iscell);
 
-    if (length(nargin) >= 3) && ...
-            (isa(varargin{1}, {'char', 'string'}) && any(strcmpi(varargin{1}, {'JPL', 'CSR', 'GFZ'}))) && ...
-            ((isa(varargin{2}, {'char', 'string'}) && startsWith(varargin{2}, 'RL')) || isnumeric(varargin{2})) && ...
-            (isnumeric(varargin{3}) && varargin > 0)
-        varargin = [{{varargin{1}, varargin{2}, varargin{3}}}, varargin(4:end)];
+    if numel(varargin) >= 3 && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
+            any(strcmpi(varargin{1}, {'CSR', 'CSR mascon', 'GFZ', 'JPL'})) && ...
+            ((isnumeric(varargin{2}) && isscalar(varargin{2})) || ...
+            startsWith(string(varargin{2}), 'RL', 'IgnoreCase', true)) && ...
+            isnumeric(varargin{3}) && isscalar(varargin{3}) && varargin{3} > 0
+        varargin = [{varargin(1:3)}, varargin(4:end)];
     end
 
     parse(ip, varargin{:});
@@ -298,9 +298,7 @@ function varargout = parseinputs(varargin)
     forceNew = conddefval(logical(ip.Results.ForceNew), dfOpt.ForceNew);
     saveData = conddefval(logical(ip.Results.SaveData), dfOpt.SaveData);
     beQuiet = logical(ip.Results.BeQuiet);
-    deg1corr = logical(ip.Results.Deg1Correction);
-    c20corr = logical(ip.Results.C20Correction);
-    c30corr = logical(ip.Results.C30Correction);
+    corrections = gracecorrections(product{2}, ip.Results.Deg1Correction, ip.Results.C2030Correction);
     redoDeg1 = ip.Results.RecomputeDegree1;
     outputFmt = ip.Results.OutputFormat;
     timeFmt = ip.Results.TimeFormat;
@@ -321,26 +319,22 @@ function varargout = parseinputs(varargin)
         domain = GeoDomain(domain{:}, domainSpecs{:});
     end
 
-    disp(redoDeg1)
-
-    if (~isempty(redoDeg1) && ~(islogical(redoDeg1) && ~redoDeg1)) && ...
-            (~isempty(ip.Results.SaveData) && ip.Results.SaveData)
-        warning(sprintf('%s:CannotSaveData', upper(mfilename)), ...
-        'Saving data with recompute degree 1 is not supported')
+    if ~isempty(redoDeg1) && ~isequal(redoDeg1, false)
+        forceNew = true;
         saveData = false;
     end
 
     varargout = ...
         {product, domain, L, ...
          phi, theta, omega, unit, loveNumSource, timeRange, J, ...
-         deg1corr, c20corr, c30corr, redoDeg1, ...
+         corrections, redoDeg1, ...
          outputFmt, timeFmt, ...
          forceNew, saveData, beQuiet, callChain};
 end
 
 function outputPath = getoutputfile(domain, L, ...
         product, truncation, unit, bp, ...
-        deg1corr, c20corr, c30corr, loveNumSrc)
+        corrections, loveNumSrc)
 
     % Folder
     if ~isempty(getenv('GRACE'))
@@ -362,7 +356,8 @@ function outputPath = getoutputfile(domain, L, ...
         Lstr = sprintf('%i', L);
     end
 
-    productStr = [product{1}, '_', product{2}, '_', num2str(product{3})];
+    productStr = sprintf('%s%s%d%s', erase(product{1}, " "), ...
+        extractAfter(upper(string(product{2})), 'RL'), product{3}, corrections.Suffix);
 
     if strcmpi(unit, 'SD')
          % Sanitize love number source for use in filenames (remove whitespace)
@@ -392,18 +387,6 @@ function outputPath = getoutputfile(domain, L, ...
                 'grace2slept-%s-%s-%s-%i-%s.mat', ...
                 productStr, domainId, Lstr, truncation, unit);
 
-    end
-
-    if ~deg1corr
-        outputFile = strrep(outputFile, '.mat', '-nDeg1.mat');
-    end
-
-    if ~c20corr
-        outputFile = strrep(outputFile, '.mat', '-nC20.mat');
-    end
-
-    if ~c30corr
-        outputFile = strrep(outputFile, '.mat', '-nC30.mat');
     end
 
     outputPath = fullfile(outputFolder, outputFile);

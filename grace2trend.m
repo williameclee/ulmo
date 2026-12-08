@@ -44,8 +44,9 @@
 %       When set to FALSE, no corrections are applied.
 %       The default option is the ICE6G_D (VM5a) solution as used in the
 %       CSR mascon solution.
-%   Deg1Correction, C20Correction, C30Correction - Wether you want to apply
-%       the degree 1, C20, or C30 corrections
+%   Deg1Correction - Whether to apply TN13. Defaults to true for RL06.
+%   C2030Correction - SLR series ("TN14", "TN11e" or "none").
+%       Defaults to "TN14" for RL06 and "none" for RL05.
 %   ForceNew - Wether or not you want to force recomputation
 %       The default option is false.
 %   SaveData - Wether or not you want to save the output data
@@ -69,17 +70,20 @@
 %       coefficient evaluated at those months in the same format
 %   sleptRes - Residual time series for each Slepian coefficient
 %
+% Output file content
+%   creationDate - UTC datetime when the cache was written.
+%
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = grace2trend(domain, varargin)
     %% Initialisation
-    [domain, L, timeRange, fitwhat, product, gia, deg1cor, c20cor, ...
-         c30cor, ~, beQuiet, saveData, forceNew, normalise, onlytrend, callChain] = ...
+    [domain, L, timeRange, fitwhat, product, gia, selection, ...
+         ~, beQuiet, saveData, forceNew, normalise, onlytrend, callChain] = ...
         parseinputs(domain, varargin{:});
 
     [outputPath, ~, outputExists] = outputfile(domain);
-    corrections = {gia, deg1cor, c20cor, c30cor};
+    corrections = {gia, selection.Deg1Correction, selection.C2030Correction};
 
     %% Loading precomuted data
     if nargout <= 6 && ~forceNew
@@ -128,8 +132,8 @@ function varargout = grace2trend(domain, varargin)
     [slept, ~, date, ~, G, ~, V, N] = ...
         grace2slept_new(product, domain, L, ...
         "TimeRange", timeRange, "Unit", 'SD', ...
-        "Deg1Correction", deg1cor, "C20Correction", c20cor, ...
-        "C30Correction", c30cor, "BeQuiet", beQuiet);
+        "Deg1Correction", selection.Deg1Correction, "C2030Correction", selection.C2030Correction, ...
+        "SaveData", saveData, "BeQuiet", beQuiet);
 
     % Correct for GIA
     if gia
@@ -171,7 +175,8 @@ function varargout = grace2trend(domain, varargin)
         G2T(h).FitParams = fitparams;
         G2T(h).FitParamErrors = fitparamerrors;
 
-        save(outputPath, 'G2T');
+        creationDate = datetime('now', 'TimeZone', 'UTC');
+        save(outputPath, 'G2T', 'creationDate');
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -218,9 +223,8 @@ function varargout = parseinputs(varargin)
         @(x) iscell(x) && length(x) == 3);
     addParameter(ip, 'GIACorrection', 'ICE-6G_D', ...
         @(x) ischar(x) || istruefalse(x));
-    addParameter(ip, 'Deg1Correction', true, @istruefalse);
-    addParameter(ip, 'C20Correction', true, @istruefalse);
-    addParameter(ip, 'C30Correction', true, @istruefalse);
+    addParameter(ip, 'Deg1Correction', []);
+    addParameter(ip, 'C2030Correction', []);
     addParameter(ip, 'Truncation', [], @isnumeric);
     addParameter(ip, 'BeQuiet', 0.5, @(x) istruefalse(x, true));
     addParameter(ip, 'SaveData', true, @istruefalse);
@@ -236,9 +240,7 @@ function varargout = parseinputs(varargin)
     fitwhat = conddefval(ip.Results.FitWhat, fitwhatD);
     DataProduct = ip.Results.DataProduct;
     giaModel = ip.Results.GIACorrection;
-    deg1cor = ip.Results.Deg1Correction;
-    c20cor = ip.Results.C20Correction;
-    c30cor = ip.Results.C30Correction;
+    selection = gracecorrections(DataProduct{2}, ip.Results.Deg1Correction, ip.Results.C2030Correction);
     truncation = ip.Results.Truncation;
     beQuiet = uint8((double(ip.Results.BeQuiet) * 2));
     saveData = ip.Results.SaveData;
@@ -267,7 +269,7 @@ function varargout = parseinputs(varargin)
 
     varargout = ...
         {domain, L, timeRange, fitwhat, DataProduct, giaModel, ...
-         deg1cor, c20cor, c30cor, truncation, beQuiet, saveData, forceNew, normalise, onlytrend, callChain};
+         selection, truncation, beQuiet, saveData, forceNew, normalise, onlytrend, callChain};
 end
 
 function [outputPath, outputFolder, outputExists] = outputfile(domain)

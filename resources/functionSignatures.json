@@ -257,6 +257,18 @@
         "purpose": "time range"
       },
       {
+        "name": "Deg1Correction",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "whether to apply degree 1 correction"
+      },
+      {
+        "name": "C2030Correction",
+        "kind": "namevalue",
+        "type": ["char", "choices={'TN14','TN11e','none'}"],
+        "purpose": "SLR series for C20 and C30"
+      },
+      {
         "name": "OutputFormat",
         "type": ["char", "choices={'timefirst','traditional'}"],
         "kind": "namevalue",
@@ -311,6 +323,18 @@
         ],
         "kind": "ordered",
         "purpose": "time range"
+      },
+      {
+        "name": "Deg1Correction",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "whether to apply degree 1 correction"
+      },
+      {
+        "name": "C2030Correction",
+        "kind": "namevalue",
+        "type": ["char", "choices={'TN14','TN11e','none'}"],
+        "purpose": "SLR series for C20 and C30"
       },
       {
         "name": "OutputFormat",
@@ -398,16 +422,10 @@
         "purpose": "whether to apply degree 1 correction"
       },
       {
-        "name": "C20Correction",
+        "name": "C2030Correction",
         "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C20 correction"
-      },
-      {
-        "name": "C30Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C30 correction"
+        "type": ["char", "choices={'TN14','TN11e','none'}"],
+        "purpose": "SLR series for C20 and C30"
       },
       {
         "name": "RecomputeDegree1",
@@ -504,16 +522,10 @@
         "purpose": "whether to apply degree 1 correction"
       },
       {
-        "name": "C20Correction",
+        "name": "C2030Correction",
         "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C20 correction"
-      },
-      {
-        "name": "C30Correction",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "whether to apply C30 correction"
+        "type": ["char", "choices={'TN14','TN11e','none'}"],
+        "purpose": "SLR series for C20 and C30"
       },
       {
         "name": "ForceNew",

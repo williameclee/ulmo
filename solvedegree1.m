@@ -32,6 +32,9 @@
 %       Default model: 'ice6gd'.
 %   OceanDomain (optional) - GeoDomain used for the ocean constraint.
 %       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
+%   Deg1Correction - Whether to apply TN13 to the input field. Defaults to true for RL06.
+%   C2030Correction - Input SLR series ("TN14", "TN11e" or "none").
+%       Defaults to "TN14" for RL06 and "none" for RL05.
 %   IncludeC20 (name-value) - Also estimate C20.
 %       Default option: false.
 %   IncludeC30 (name-value) - Also estimate C30.
@@ -107,6 +110,9 @@
 %       Each row is [lmcosi row, cosine/sine selector (1/2)].
 %       Size: (K, 2).
 %
+% Output file content
+%   creationDate - UTC datetime when the cache was written.
+%
 % Notes
 %   Supplied kernels are assumed to match those used for cached coefficients.
 %   Existing coefficients are loaded normally unless ForceNew=true. Kernels
@@ -168,7 +174,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/29, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solvedegree1(varargin)
     %% Initialisation
@@ -179,7 +185,7 @@ function varargout = solvedegree1(varargin)
         parseinputs(varargin);
 
     dataPath = getoutputfile(prod, giaMdl, inclC20, inclC30, inclCS21, ...
-        Lused, Lsle, ocnDom, mthd, solveOpts.RotationFeedback);
+        Lused, Lsle, ocnDom, mthd, solveOpts.RotationFeedback, solveOpts.Corrections);
 
     vars = {'coeffs', 'coeffStds', 'dates'};
 
@@ -194,17 +200,18 @@ function varargout = solvedegree1(varargin)
 
         varargout = formatoutput(data.coeffs, data.coeffStds, data.dates, ...
             timelim, unit, nargout, [inclC20, inclC30, inclCS21], ...
-            prod, beQuiet);
+            prod, beQuiet, solveOpts.Corrections, saveData);
 
         return
 
     end
 
     [coeffs, coeffStds, dates] = solvedegree1Core(prod, Lused, Lsle, ...
-        giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts);
+        giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts, saveData);
 
     if saveData
-        save(dataPath, 'coeffs', 'coeffStds', 'dates')
+        creationDate = datetime('now', 'TimeZone', 'UTC');
+        save(dataPath, 'coeffs', 'coeffStds', 'dates', 'creationDate');
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -214,13 +221,13 @@ function varargout = solvedegree1(varargin)
     end
 
     varargout = formatoutput(coeffs, coeffStds, dates, timelim, unit, nargout, ...
-        [inclC20, inclC30, inclCS21], prod, beQuiet);
+        [inclC20, inclC30, inclCS21], prod, beQuiet, solveOpts.Corrections, saveData);
 
 end
 
 % Heart of the programme
 function [coeffs, coeffStds, dates] = solvedegree1Core( ...
-        prod, Lused, Lsle, giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts)
+        prod, Lused, Lsle, giaMdl, inclC20, inclC30, inclCS21, ocnDom, mthd, beQuiet, solveOpts, saveData)
     %% Initialisation
     [coeffLocs, coeffIds] = lowdegreecoefficients(inclC20, inclC30, inclCS21);
     nCoeffs = numel(coeffIds);
@@ -229,7 +236,7 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
     %% Data and kernel preparation
     validatekernels(solveOpts, Lsle);
     [sdPlmt, sdStdPlmt, giaPlmt, dates] = ...
-        preparedata(prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet);
+        preparedata(prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet, solveOpts.Corrections, saveData);
 
     ocnKer = solveOpts.OceanKernel;
 
@@ -294,8 +301,10 @@ end
 % Signal and STD use traditional lmcosi layout at Lsle, with unknown
 % coefficients zeroed. GIA retains timefirst layout for restoration.
 function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
-        prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet)
+        prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet, corrections, saveData)
     [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod{:}, ...
+        "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
+        "SaveData", saveData, ...
         "Unit", 'SD', "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     % First truncate, then pad
@@ -351,6 +360,8 @@ function varargout = parseinputs(inputs)
         @(x) islogical(x) || isnumeric(x));
     addOptional(ip, 'IncludeC30', dfOpt.IncludeC30, ...
         @(x) islogical(x) || isnumeric(x));
+    addParameter(ip, 'Deg1Correction', []);
+    addParameter(ip, 'C2030Correction', []);
     addParameter(ip, 'IncludeC21S21', false, @(x) islogical(x) && isscalar(x));
     addOptional(ip, 'Method', dfOpt.Method, ...
         @(x) ischar(validatestring(x, {'fingerprint', 'uniform'})));
@@ -412,6 +423,8 @@ function varargout = parseinputs(inputs)
         'EarthResponseKernel', ip.Results.EarthResponseKernel, ...
         'ForcingKernel', ip.Results.ForcingKernel);
 
+    solveOpts.Corrections = gracecorrections(rlevel, ip.Results.Deg1Correction, ip.Results.C2030Correction);
+
     if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
         giaMdl = 'ICE6GD';
     elseif contains(lower(giaMdl), 'caron')
@@ -469,7 +482,7 @@ end
 
 % Get the input and output file names
 function outPath = getoutputfile( ...
-        prod, giaMdl, inclC20, inclC30, inclC21S21, Lused, Lsle, ocnDom, mthd, doRotation)
+        prod, giaMdl, inclC20, inclC30, inclC21S21, Lused, Lsle, ocnDom, mthd, doRotation, corrections)
     outFolder = fullfile(getenv('GRACEDATA'), 'Degree1', 'new');
 
     if ~exist(outFolder, 'dir')
@@ -507,6 +520,15 @@ function outPath = getoutputfile( ...
     end
 
     prodFlag = sprintf('%s%s%d', prod{:});
+    % Existing solver caches used the release defaults for both GRACE reads.
+    defaults = gracecorrections(prod{2}, [], []);
+    if ~isequal(corrections, defaults)
+        suffix = corrections.Suffix;
+        if suffix == ""
+            suffix = "-none";
+        end
+        prodFlag = [prodFlag, char(suffix)];
+    end
     deg1Flag = sprintf('%s%s-Ld%d_Ls%d-%s%s', ...
         giaMdl, moreCoeffFlag, ...
         Lused, Lsle, ocnDom.Id, mthdFlag);
@@ -518,7 +540,7 @@ end
 
 % Format the output
 function out = formatoutput( ...
-        coeffs, coeffStds, dates, timelim, unit, nOut, includeC2030, product, beQuiet)
+        coeffs, coeffStds, dates, timelim, unit, nOut, includeC2030, product, beQuiet, corrections, saveData)
     [coeffLocs, ~, degrees] = lowdegreecoefficients(includeC2030(1), includeC2030(2), includeC2030(3));
 
     for iCoeff = 1:numel(degrees)
@@ -541,6 +563,8 @@ function out = formatoutput( ...
     end
 
     [gracePlmt, ~, graceDates] = grace2plmt_new(product, ...
+        "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
+        "SaveData", saveData, ...
         "Unit", unit, "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
 
