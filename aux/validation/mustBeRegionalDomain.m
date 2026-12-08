@@ -1,5 +1,5 @@
-%% MUSTBEGRACEDOMAIN - Validates a regional GRACE domain.
-function mustBeGraceDomain(domain, operation)
+%% MUSTBEREGIONALDOMAIN - Validates a domain for regional projection or trend analysis.
+function mustBeRegionalDomain(domain, operation)
     if operation == "projection" && isnumeric(domain)
         if isscalar(domain)
             return
@@ -11,6 +11,6 @@ function mustBeGraceDomain(domain, operation)
     elseif isa(domain, 'GeoDomain') || ischar(domain) || isStringScalar(domain)
         mustBeGeographicDomain(domain);
     else
-        error('ULMO:mustBeGraceDomain:InvalidDomain', 'Specify a supported regional GRACE domain.');
+        error('ULMO:mustBeRegionalDomain:InvalidDomain', 'Specify a supported regional domain.');
     end
 end

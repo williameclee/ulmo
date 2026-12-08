@@ -98,7 +98,13 @@ note and GIA model, for example `CSR0660_TN11e-ICE6GD`. Using the original
 GRACE coefficients gives `CSR0660-ICE6GD`. Estimating both zonal coefficients
 gives `CSR0660-ICE6GD-WC2030` for every SLR selection. The additional-coefficient
 flag is `-WC21S21` for C21/S21 alone or `-WC2030C21S21` for both pairs.
-A complete filename is `CSR0660_TN11e-ICE6GD-Ld60_Ls96-Alloceans0-0.5-SD.mat`.
+A complete filename is `CSR0660_TN11e-ICE6GD-Ld60_Ls96-Alloceans0-0.5-SLFrot-SD.mat`.
+
+Fingerprint cache filenames end in `-SLFrot-SD.mat` with
+rotational feedback and `-SLF-SD.mat` without it. Uniform caches use
+`-uniform-SD.mat`. After upgrading, the first fingerprint request creates a
+cache under the new name if saving is enabled. Use `ForceNew` after changing
+solver settings, observations or models when a fresh calculation is required.
 
 ## Uncertainty and numerical settings
 

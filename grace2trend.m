@@ -38,8 +38,6 @@
 %       Default option: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default reporting level: 0.5.
-%   CallChain (name-value) - Calling functions to include in progress messages.
-%       Default chain: the current function.
 %
 % Output arguments
 %   date - Time stamps of the time series in DATETIME format
@@ -65,11 +63,11 @@
 
 function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options)
     arguments (Input)
-        domain {mustBeNonempty, mustBeGraceDomain(domain, "trend")}
+        domain {mustBeNonempty, mustBeRegionalDomain(domain, "trend")}
         L double {mustBeNonempty} = 30
         timeRange datetime {mustBeNonempty, mustBeTimeRange} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
         fitwhat double {mustBeNonempty} = [3, 365.25, 182.625, 161]
-        product {mustBeGraceProduct} = {'CSR', 'RL06', 60}
+        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
         options.GIACorrection {mustBeNonempty, mustBeModelOrFlag} = 'ICE-6G_D'
         options.Deg1Correction (1,1) logical
         options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
@@ -82,7 +80,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceProduct(product);
+    product = resolveGraceSHProduct(product);
     gia = options.GIACorrection;
     selection = gracecorrections(product{2}, options);
     callChain = {mfilename};
@@ -90,7 +88,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         callChain = [options.CallChain, callChain];
     end
 
-    domain = resolveGraceDomain(domain);
+    domain = resolveRegionalDomain(domain);
 
     if islogical(gia) && gia
         gia = 'Paulson07';

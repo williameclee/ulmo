@@ -98,7 +98,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             product = {'CSR', 'RL06', 3};
             domain = GeoDomain('alloceans');
             dates = datetime(2003, [1 2], 15);
-            badProduct = 'ULMO:mustBeGraceProduct:InvalidProduct';
+            badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
             testCase.verifyError(@() grace2plmt_new(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() solvedegree1(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() grace2slept_new(product{:}), badProduct);
@@ -196,7 +196,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             models = ["ICE6GD", "Caron"];
             for iModel = 1:2
                 coeffs = iModel * JOINT_LOW_DEGREE_FIXTURE.coeffs(:, 1:3);
-                name = sprintf('CSR063_TN14-%s-Ld3_Ls180-%s-SD.mat', models(iModel), domain.Id);
+                name = sprintf('CSR063_TN14-%s-Ld3_Ls180-%s-SLFrot-SD.mat', models(iModel), domain.Id);
                 save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
                 field = grace2plmt_new({"CSR", "RL06", 3}, RecomputeDegree1=presets{iModel}, ...
                     ForceNew=false, SaveData=false, BeQuiet=true);

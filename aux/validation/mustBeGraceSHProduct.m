@@ -1,11 +1,11 @@
-%% MUSTBEGRACEPRODUCT - Validates a GRACE centre, release and source bandwidth.
-function mustBeGraceProduct(product, family)
+%% MUSTBEGRACESHPRODUCT - Validates a GRACE spherical harmonic product.
+function mustBeGraceSHProduct(product, family)
     if nargin < 2
         family = "all";
     end
     if ~iscell(product) || ~isvector(product) || numel(product) ~= 3
-        error('ULMO:mustBeGraceProduct:InvalidProduct', ...
-            'Specify the GRACE product as {centre, release, source degree}.');
+        error('ULMO:mustBeGraceSHProduct:InvalidProduct', ...
+            'Specify the GRACE spherical harmonic product as {centre, release, source degree}.');
     end
     graceProductCentre(product{1}, family);
     mustBeTextScalar(product{2});
