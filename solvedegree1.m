@@ -5,7 +5,7 @@
 % Syntax
 %   [coeffs, coeffStds, dates] = solvedegree1()
 %   [coeffs, coeffStds, dates] = solvedegree1(Pcenter, Rlevel, Ldata, ...
-%       Ltruncation, Lsle, GiaModel, OceanDomain)
+%       Ltruncation, Lsle=96, GiaModel="ice6gd", OceanDomain=domain)
 %   [coeffs, coeffStds, dates, gracePlmt, coeffLocs] = solvedegree1(__)
 %   [coeffs, coeffStds, dates] = solvedegree1(__, "IncludeC21S21", true)
 %   [coeffs, coeffStds, dates] = solvedegree1(__, RotationFeedback=false)
@@ -24,11 +24,11 @@
 %       Default bandwidth: 60.
 %   Ltruncation (optional) - Input truncation degree.
 %       Default truncation: Ldata (no truncation).
-%   Lsle (optional) - SLE bandwidth.
+%   Lsle (name-value) - SLE bandwidth.
 %       Default bandwidth: 96.
-%   GiaModel (optional) - GIA model name.
+%   GiaModel (name-value) - GIA model name.
 %       Default model: 'ice6gd'.
-%   OceanDomain (optional) - GeoDomain used for the ocean constraint.
+%   OceanDomain (name-value) - GeoDomain used for the ocean constraint.
 %       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
 %   IncludeC20 (name-value) - Also estimate C20.
 %       Default option: false.
@@ -47,21 +47,21 @@
 %   OceanKernel (name-value) - Precomputed ocean-localisation matrix.
 %       Must match OceanDomain and Lsle, in kernelorder(Lsle) order.
 %       Size: ((Lsle+1)^2, (Lsle+1)^2). Unit: dimensionless.
-%       Default kernel: [] (compute or load with KERNELCP_NEW).
+%       When omitted, KERNELCP_NEW computes or loads the kernel.
 %   EarthResponseKernel (name-value) - Precomputed elastic Earth response.
 %       Supply together with ForcingKernel, as returned by PREPARESLEKERNELS
 %       for the same ocean kernel, Lsle and RotationFeedback, using its
 %       default CF frame and ISSM Love numbers. Ignored for Method='uniform'.
 %       Size and ordering: same as OceanKernel. Unit: dimensionless.
-%       Default kernel: [] (construct both SLE kernels).
+%       When omitted, the solver constructs both SLE kernels.
 %   ForcingKernel (name-value) - Precomputed mass-constrained forcing matrix.
 %       Supply together with EarthResponseKernel; see its matching requirements.
 %       Ignored for Method='uniform'.
 %       Size and ordering: same as OceanKernel. Unit: dimensionless.
-%       Default kernel: [] (construct both SLE kernels).
+%       When omitted, the solver constructs both SLE kernels.
 %   TimeRange (name-value) - Inclusive start and end dates for the output.
 %       Size: (1, 2) or (2, 1).
-%       Default range: [] (all dates).
+%       Default range: all dates.
 %   Unit (name-value) - Output coefficient unit.
 %       'SD': surface mass density in kg/m^2, equivalent to mm of fresh
 %       water. 'GRAV' and 'POT' follow the CONVERTGRAVITY conventions.
@@ -168,60 +168,61 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
-function varargout = solvedegree1(pcenter, rlevel, Ldata, Lused, Lsle, giaMdl, ocnDom, options)
+function varargout = solvedegree1(pcenter, rlevel, Ldata, Lused, options)
     arguments (Input)
         pcenter (1,1) string = "CSR"
         rlevel (1,1) string = 'RL06'
         Ldata (1,1) double {mustBePositive} = 60
-        Lused double {mustBeScalarOrEmpty, mustBePositive} = []
-        Lsle (1,1) double {mustBePositive} = 96
-        giaMdl (1,1) string = 'ice6gd'
-        ocnDom (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
+        Lused (1,1) double {mustBePositive} = Ldata
+        options.Lsle (1,1) double {mustBePositive} = 96
+        options.GiaModel (1,1) string = 'ice6gd'
+        options.OceanDomain (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
         options.IncludeC20 (1,1) logical = false
         options.IncludeC30 (1,1) logical = false
         options.Method (1,1) string {mustBeMember(options.Method, ["fingerprint", "uniform"])} = "fingerprint"
-        options.TimeRange {mustBeDates} = []
+        options.TimeRange {mustBeDates}
         options.Unit (1,1) string {mustBeMember(options.Unit, ["GRAV", "POT", "SD"])} = "SD"
         options.IncludeC21S21 (1,1) logical = false
         options.RotationFeedback (1,1) logical = true
-        options.OceanKernel double = []
-        options.EarthResponseKernel double = []
-        options.ForcingKernel double = []
+        options.OceanKernel double {mustBeNonempty}
+        options.EarthResponseKernel double {mustBeNonempty}
+        options.ForcingKernel double {mustBeNonempty}
         options.RelativeTolerance (1,1) double {mustBeFinite, mustBePositive, mustBeLessThan(options.RelativeTolerance, 1)} = 1e-12
         options.Tolerance (1,1) double {mustBeFinite, mustBeNonnegative} = 1e-6
         options.SleMaxIter (1,1) double {mustBeFinite, mustBeInteger, mustBePositive} = 100
         options.ForceNew (1,1) logical = false
         options.SaveData (1,1) logical = true
         options.BeQuiet (1,1) double = 0.5
-        options.CallChain cell = {}
+        options.CallChain cell {mustBeNonempty}
     end
 
     pcenter = validatestring(pcenter, {'CSR', 'GFZ', 'JPL'});
     rlevel = validatestring(rlevel, {'RL04', 'RL05', 'RL06'});
-    if isempty(Lused)
-        Lused = Ldata;
-    end
+    Lsle = options.Lsle;
+    giaMdl = options.GiaModel;
+    ocnDom = options.OceanDomain;
     inclC20 = options.IncludeC20;
     inclC30 = options.IncludeC30;
     inclCS21 = options.IncludeC21S21;
     mthd = options.Method;
-    timelim = options.TimeRange;
+    timelim = [];
+    if isfield(options, 'TimeRange')
+        timelim = options.TimeRange;
+    end
     unit = options.Unit;
     forceNew = options.ForceNew;
     saveData = options.SaveData;
     beQuiet = options.BeQuiet * 2;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = {mfilename};
+    if isfield(options, 'CallChain')
+        callChain = [options.CallChain, callChain];
+    end
 
     if options.Tolerance == 0
         error('ULMO:solvedegree1:InvalidTolerance', 'Tolerance must be positive.');
     end
 
-    solveOpts = struct('RelativeTolerance', options.RelativeTolerance, ...
-        'Tolerance', options.Tolerance, 'SleMaxIter', options.SleMaxIter, ...
-        'RotationFeedback', options.RotationFeedback, ...
-        'OceanKernel', options.OceanKernel, ...
-        'EarthResponseKernel', options.EarthResponseKernel, ...
-        'ForcingKernel', options.ForcingKernel);
+    solveOpts = options;
 
     if ~isempty(regexp(lower(giaMdl), '^ice[-]?6g[_-]?d$', 'once'))
         giaMdl = 'ICE6GD';
@@ -285,17 +286,17 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
     [sdPlmt, sdStdPlmt, giaPlmt, dates] = ...
         preparedata(prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet);
 
-    ocnKer = solveOpts.OceanKernel;
-
-    if isempty(ocnKer)
+    if isfield(solveOpts, 'OceanKernel')
+        ocnKer = solveOpts.OceanKernel;
+    else
         ocnKer = kernelcp_new(Lsle, ocnDom, "BeQuiet", beQuiet);
     end
 
     if strcmp(mthd, 'fingerprint')
-        earthRespKer = solveOpts.EarthResponseKernel;
-        forcKer = solveOpts.ForcingKernel;
-
-        if isempty(earthRespKer)
+        if isfield(solveOpts, 'EarthResponseKernel')
+            earthRespKer = solveOpts.EarthResponseKernel;
+            forcKer = solveOpts.ForcingKernel;
+        else
             [earthRespKer, forcKer] = prepareslekernels(Lsle, ocnKer, ...
                 RotationFeedback = solveOpts.RotationFeedback);
         end
@@ -379,12 +380,11 @@ function validatekernels(options, L)
     nCoeffs = (L + 1) ^ 2;
 
     for k = 1:numel(names)
-        matrix = options.(names{k});
-
-        if isempty(matrix)
+        if ~isfield(options, names{k})
             continue
         end
 
+        matrix = options.(names{k});
         if ~isreal(matrix) || ~isequal(size(matrix), [nCoeffs, nCoeffs])
             error('ULMO:solvedegree1:InvalidKernel', ...
                 '%s must be a real (Lsle+1)^2 by (Lsle+1)^2 matrix.', names{k});
@@ -402,12 +402,12 @@ function validatekernels(options, L)
 
     end
 
-    if ~isempty(options.OceanKernel) && options.OceanKernel(1, 1) <= 0
+    if isfield(options, 'OceanKernel') && options.OceanKernel(1, 1) <= 0
         error('ULMO:solvedegree1:InvalidKernel', ...
         'OceanKernel must have positive ocean area in (1,1).');
     end
 
-    if xor(isempty(options.EarthResponseKernel), isempty(options.ForcingKernel))
+    if xor(isfield(options, 'EarthResponseKernel'), isfield(options, 'ForcingKernel'))
         error('ULMO:solvedegree1:IncompleteSleKernels', ...
         'Supply EarthResponseKernel and ForcingKernel together.');
     end
@@ -487,8 +487,12 @@ function out = formatoutput( ...
         return
     end
 
-    [gracePlmt, ~, graceDates] = grace2plmt_new(product{:}, unit, ...
-        "TimeRange", timelim, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+    rangeArgs = {};
+    if ~isempty(timelim)
+        rangeArgs = {'TimeRange', timelim};
+    end
+    [gracePlmt, ~, graceDates] = grace2plmt_new(product{:}, unit, rangeArgs{:}, ...
+        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
 
     [matched, dateIdx] = ismember(graceDates, dates);
@@ -525,7 +529,7 @@ function plm = putcoeffs(plm, coeffs, coeffLocs)
 end
 
 function mustBeDates(value)
-    if ~(isempty(value) || isdatetime(value) || isnumeric(value))
+    if ~((isdatetime(value) || isnumeric(value)) && numel(value) == 2)
         error('ULMO:solvedegree1:InvalidInput', 'Specify datetime or numeric epoch bounds.');
     end
 end

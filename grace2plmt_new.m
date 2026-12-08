@@ -28,7 +28,7 @@
 %   TimeRange (name-value) - Inclusive start and end dates for the output.
 %       Accepts datetime or datenum values.
 %       Size: (1, 2) or (2, 1).
-%       Default range: [] (all dates).
+%       Default range: all dates.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement series.
 %       GSU uses CSR TN-13. RL05 rejects explicit true.
 %       Default option: true for RL06; false for RL05.
@@ -54,8 +54,8 @@
 %       Default format: 'datenum'.
 %   Loutput (name-value) - Output bandwidth.
 %       Truncates or pads coefficients and uncertainties with NaN while
-%       preserving valid degree/order labels. An empty value keeps Ldata.
-%       Default bandwidth: [].
+%       preserving valid degree/order labels.
+%       Default bandwidth: the source bandwidth.
 %   LoveNumSource (name-value) - Source of the load Love numbers.
 %       Options: 'ISSM', 'Wahr' or 'ALMA3 <model>'.
 %       Default source: 'ISSM'.
@@ -102,37 +102,43 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
         Pcenter (1,1) string = "CSR"
         Rlevel {mustBeRelease} = 'RL06'
         Ldata (1,1) double {mustBePositive} = 60
-        unit string {mustBeScalarOrEmpty} = 'SD'
-        options.TimeRange {mustBeEpochPair} = []
-        options.Deg1Correction logical {mustBeScalarOrEmpty} = []
-        options.C20Correction logical {mustBeScalarOrEmpty} = []
-        options.C30Correction logical {mustBeScalarOrEmpty} = []
+        unit (1,1) string = "SD"
+        options.TimeRange {mustBeEpochPair}
+        options.Deg1Correction (1,1) logical
+        options.C20Correction (1,1) logical
+        options.C30Correction (1,1) logical
         options.RecomputeDegree1 {mustBeRecomputation} = false
         options.OutputFormat (1,1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.TimeFormat (1,1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
-        options.Loutput double {mustBeScalarOrEmpty, mustBePositive} = []
+        options.Loutput (1,1) double {mustBePositive}
         options.LoveNumSource (1,1) string = "ISSM"
         options.ForceNew (1,1) double = 0.5
         options.SaveData (1,1) logical = true
         options.BeQuiet (1,1) double = 0.5
-        options.CallChain cell = {}
+        options.CallChain cell {mustBeNonempty}
     end
 
     Ldata = round(Ldata);
-    if isempty(unit) || unit == ""
-        unit = 'SD'; % A projection can explicitly request the reader's default unit.
-    end
     unit = validatestring(unit, {'GRAV', 'POT', 'SD'});
-    timelim = options.TimeRange;
+    timelim = [];
+    if isfield(options, 'TimeRange')
+        timelim = options.TimeRange;
+    end
     redoDeg1 = options.RecomputeDegree1;
     outputFmt = options.OutputFormat;
     timeFmt = options.TimeFormat;
-    Loutput = options.Loutput;
+    Loutput = [];
+    if isfield(options, 'Loutput')
+        Loutput = options.Loutput;
+    end
     loveNumSrc = char(options.LoveNumSource);
     forceNew = uint8(options.ForceNew * 2);
     saveData = options.SaveData;
     beQuiet = uint8(options.BeQuiet * 2);
-    callChain = [options.CallChain, {mfilename}];
+    callChain = {mfilename};
+    if isfield(options, 'CallChain')
+        callChain = [options.CallChain, callChain];
+    end
 
     if isnumeric(Rlevel)
         Rlevel = sprintf('RL%02d', floor(Rlevel));
@@ -161,18 +167,18 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
     end
 
     if strcmp(Rlevel, 'RL06')
-        deg1corr = isempty(options.Deg1Correction) || options.Deg1Correction;
-        c20corr = isempty(options.C20Correction) || options.C20Correction;
-        c30corr = isempty(options.C30Correction) || options.C30Correction;
+        deg1corr = ~isfield(options, 'Deg1Correction') || options.Deg1Correction;
+        c20corr = ~isfield(options, 'C20Correction') || options.C20Correction;
+        c30corr = ~isfield(options, 'C30Correction') || options.C30Correction;
     else
-        % RL05 replacement series are not implemented. Omitted/empty flags
+        % RL05 replacement series are not implemented. Omitted flags
         % default to false; reject explicit true instead of ignoring intent.
         correctionNames = {'Deg1Correction', 'C20Correction', 'C30Correction'};
 
         for k = 1:numel(correctionNames)
             name = correctionNames{k};
 
-            if ~isempty(options.(name)) && options.(name)
+            if isfield(options, name) && options.(name)
                 error('ULMO:grace2plmt:UnsupportedCorrection', ...
                     '%s is not supported for %s. Omit it or set it to false.', name, Rlevel);
             end
@@ -188,12 +194,12 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
         timelim = datetime(timelim, "ConvertFrom", 'datenum');
     end
 
-    if isequal(redoDeg1, true) || (ischar(redoDeg1) && ~isempty(redoDeg1))
+    if isequal(redoDeg1, true) || ischar(redoDeg1)
         giaModel = 'ice6gd';
         if ischar(redoDeg1)
             giaModel = redoDeg1;
         end
-        redoDeg1 = {[], 180, giaModel};
+        redoDeg1 = {'Lsle', 180, 'GiaModel', giaModel};
     end
 
     % Find the coefficient files
@@ -240,7 +246,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldat
 
     %% Post-processing and formatting
     % Recalculate degree 1 coefficients
-    if iscell(redoDeg1) && ~isempty(redoDeg1)
+    if iscell(redoDeg1)
         [myDeg1, myDeg1Std, myDeg1Dates, ~, coeffLocs] = ...
             solvedegree1(Pcenter, Rlevel, Ldata, redoDeg1{:}, "Unit", unit, ...
             "BeQuiet", beQuiet, "CallChain", callChain);
@@ -651,13 +657,13 @@ function mustBeRelease(value)
 end
 
 function mustBeEpochPair(value)
-    if ~(isempty(value) || ((isdatetime(value) || isnumeric(value)) && numel(value) == 2))
+    if ~((isdatetime(value) || isnumeric(value)) && numel(value) == 2)
         error('ULMO:grace2plmt_new:InvalidInput', 'Specify two epoch bounds.');
     end
 end
 
 function mustBeRecomputation(value)
-    if ~(isempty(value) || islogical(value) || iscell(value) || ischar(value))
+    if isempty(value) || ~((islogical(value) && isscalar(value)) || iscell(value) || ischar(value))
         error('ULMO:grace2plmt_new:InvalidInput', 'Specify a logical flag, a GIA model or solver arguments.');
     end
 end

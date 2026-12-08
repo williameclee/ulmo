@@ -82,6 +82,18 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyError(@() solvedegree1(Unit="grav"), id);
         end
 
+        function rejectsEmptyInputs(testCase)
+            sizeError = 'MATLAB:validation:IncompatibleSize';
+            emptyError = 'MATLAB:validators:mustBeNonempty';
+            testCase.verifyError(@() solvedegree1('CSR', 'RL06', 60, []), sizeError);
+            testCase.verifyError(@() solvedegree1(OceanKernel=[]), emptyError);
+            testCase.verifyError(@() grace2plmt_new('CSR', 'RL06', 60, []), sizeError);
+            testCase.verifyError(@() grace2plmt_new(TimeRange=[]), 'ULMO:grace2plmt_new:InvalidInput');
+            testCase.verifyError(@() grace2slept_new(SaveData=[]), sizeError);
+            testCase.verifyError(@() grace2slept_new(RecomputeDegree1=[]), 'ULMO:grace2slept_new:InvalidInput');
+            testCase.verifyError(@() grace2trend('greenland', 3, datetime(2003, [1 2], 15), []), emptyError);
+        end
+
         function rejectsOtherProductForms(testCase)
             % Product validation must precede reads and writes to the GRACE cache.
             product = {'CSR', 'RL06', 3};
@@ -374,7 +386,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 end
 
 function opts = solverOptions(c20, c30)
-    opts = {3, 3, 'ICE6GD', GeoDomain('alloceans'), 'Method', 'uniform', ...
+    opts = {3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
                 'IncludeC20', c20, 'IncludeC30', c30, 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 

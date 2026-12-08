@@ -64,12 +64,11 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
                 'RecomputeC21S21', true, 'SaveData', false);
             args = DEGREE1_CONVERGENCE_FIXTURE.degree1Args;
             testCase.assertClass(args, 'cell');
-            opts = struct(args{5:end});
+            opts = struct(args{:});
             testCase.verifyTrue(opts.IncludeC21S21);
-            testCase.verifyEmpty(args{1});
-            testCase.verifyEqual(args{2}, 2);
-            testCase.verifyEqual(args{3}, 'synthetic');
-            testCase.verifyEqual(args{4}.Id, GeoDomain('alloceans').Id);
+            testCase.verifyEqual(opts.Lsle, 2);
+            testCase.verifyEqual(opts.GiaModel, 'synthetic');
+            testCase.verifyEqual(opts.OceanDomain.Id, GeoDomain('alloceans').Id);
         end
 
         function separatesAndReusesFingerprintCaches(testCase)
@@ -89,7 +88,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
                 if k == 1
                     testCase.verifyFalse(args);
                 else
-                    opts = struct(args{5:end});
+                    opts = struct(args{:});
                     testCase.verifyEqual(opts.IncludeC21S21, k == 3);
                 end
             end

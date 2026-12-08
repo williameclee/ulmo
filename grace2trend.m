@@ -76,27 +76,24 @@
 
 function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options)
     arguments (Input)
-        domain {mustBeDomain}
-        L double = 30
+        domain {mustBeNonempty, mustBeDomain}
+        L double {mustBeNonempty} = 30
         timeRange datetime {mustBeDatePair} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
-        fitwhat double = [3, 365.25, 182.625, 161]
+        fitwhat double {mustBeNonempty} = [3, 365.25, 182.625, 161]
         product {mustBeProduct} = {'CSR', 'RL06', 60}
-        options.GIACorrection {mustBeModelOrFlag} = 'ICE-6G_D'
+        options.GIACorrection {mustBeNonempty, mustBeModelOrFlag} = 'ICE-6G_D'
         options.Deg1Correction (1,1) logical = true
         options.C20Correction (1,1) logical = true
         options.C30Correction (1,1) logical = true
-        options.Truncation double = []
+        options.Truncation double {mustBeNonempty}
         options.BeQuiet (1,1) double = 0.5
         options.SaveData (1,1) logical = true
         options.ForceNew (1,1) logical = false
         options.Normalisation (1,1) logical = true
         options.OnlyTrend (1,1) logical = false
-        options.CallChain cell = {mfilename}
+        options.CallChain cell {mustBeNonempty} = {mfilename}
     end
 
-    if isempty(fitwhat)
-        fitwhat = [3, 365.25, 182.625, 161];
-    end
     gia = options.GIACorrection;
     deg1cor = options.Deg1Correction;
     c20cor = options.C20Correction;

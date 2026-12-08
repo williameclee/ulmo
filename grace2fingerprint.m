@@ -151,7 +151,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
     Ldata = prod{3};
 
     if redoDeg1
-        deg1Args = {[], Lsle, giaMdl, ocnDom, "IncludeC21S21", redoCS21};
+        deg1Args = {"Lsle", Lsle, "GiaModel", giaMdl, "OceanDomain", ocnDom, "IncludeC21S21", redoCS21};
     end
 
     [sdPlmt, sdStdPlmt, dates] = ...
