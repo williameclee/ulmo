@@ -46,8 +46,6 @@
 %       Default option: true. An explicit request to save a recomputed field is disabled.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default option: false.
-%   CallChain (name-value) - Calling functions to include in progress messages.
-%       Default chain: the current function.
 %
 % Output arguments
 %   slept - Slepian coefficients of the gravity field
