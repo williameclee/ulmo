@@ -236,65 +236,21 @@
     "purpose": "Load GRACE spherical harmonic coefficients",
     "inputs": [
       {
-        "name": "product",
-        "type": ["cell:GRACE_product", "size=1,3"],
-        "kind": "required",
-        "purpose": "product code"
-      },
-      {
-        "name": "unit",
-        "type": ["char", "choices={'SD','POT','GRAV'}"],
-        "kind": "ordered",
-        "purpose": "output field"
-      },
-      {
-        "name": "TimeRange",
-        "type": [
-          ["numeric", "numel=2"],
-          ["datetime", "numel=2"]
-        ],
-        "kind": "ordered",
-        "purpose": "time range"
-      },
-      {
-        "name": "OutputFormat",
-        "type": ["char", "choices={'timefirst','traditional'}"],
-        "kind": "namevalue",
-        "purpose": "dimension order of output"
-      },
-      {
-        "name": "TimeFormat",
-        "type": ["char", "choices={'datetime','datenum'}"],
-        "kind": "namevalue",
-        "purpose": "Type of the time vector"
-      },
-      {
-        "name": "LoveNumSource",
-        "type": ["char"],
-        "kind": "namevalue",
-        "purpose": "source of load Love numbers"
-      }
-    ]
-  },
-  "grace2plmt_new": {
-    "purpose": "Load GRACE spherical harmonic coefficients",
-    "inputs": [
-      {
         "name": "Pcenter",
-        "type": ["char", "choices={'CSR', 'JPL', 'GFZ'}"],
-        "kind": "required",
+        "type": ["char", "choices={'CSR', 'CSR mascon', 'JPL', 'GFZ'}"],
+        "kind": "ordered",
         "purpose": "data centre"
       },
       {
         "name": "Rlevel",
-        "type": ["char", "choices={'RL06'}"],
-        "kind": "required",
+        "type": [["char", "choices={'RL04', 'RL05', 'RL06'}"], ["numeric", "scalar"]],
+        "kind": "ordered",
         "purpose": "release level"
       },
       {
-        "name": "L",
-        "type": ["numeric", "choices={60,96}"],
-        "kind": "required",
+        "name": "Ldata",
+        "type": ["numeric", "scalar", ">0"],
+        "kind": "ordered",
         "purpose": "SH d/o"
       },
       {
