@@ -207,12 +207,12 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             january = testCase.fixture('CSR', 'RL06', 4, 1, 'yaml', 6378100);
             february = testCase.fixture('CSR', 'RL06', 5, 2, 'yaml', radius);
             testCase.corrections(2);
-            args = {'CSR', 'RL06', 60, 'LoveNumSource', source, ...
+            args = {'LoveNumSource', source, ...
                 'BeQuiet', true, 'TimeFormat', 'datetime'};
             % Seed the base cache in one unit, then remove all raw input.
-            grace2plmt_new(args{:}, Unit='GRAV', ForceNew=true, SaveData=true);
+            grace2plmt_new('CSR', 'RL06', 60, 'GRAV', args{:}, ForceNew=true, SaveData=true);
             delete(january, february);
-            [values, sigma, dates] = grace2plmt_new(args{:}, Unit=unit, ForceNew=false);
+            [values, sigma, dates] = grace2plmt_new('CSR', 'RL06', 60, unit, args{:}, ForceNew=false);
 
             % Columns are C20 (relative to WGS84), C30, C21 and S21.
             stokes = [-4.841694573200e-4 + 2e-10 + 0.108262982131e-2 / sqrt(5), ...
@@ -248,7 +248,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             constants = load(fullfile(cache.folder, cache.name), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, radius);
-            [loaded, loadedStd, loadedDates] = grace2plmt_new(args{:}, Unit=unit, ForceNew=false, ...
+            [loaded, loadedStd, loadedDates] = grace2plmt_new('CSR', 'RL06', 60, unit, args{:}, ForceNew=false, ...
                 Loutput=3, TimeRange=dates([2 2]), OutputFormat="traditional");
             testCase.verifyEqual(loaded, squeeze(values(2, 1:10, :)));
             testCase.verifyEqual(loadedStd, squeeze(sigma(2, 1:10, :)));

@@ -40,7 +40,9 @@
 %       - the release level ('RL04', 'RL05', or 'RL06'),
 %       - the dataproduct bandwidth.
 %       The default product is {'CSR', 'RL06', 60}.
-%   gia - Whether to apply the GIA correction or which model to use
+%
+% Name-value arguments
+%   GIACorrection - Whether to apply the GIA correction or which model to use
 %       When set to FALSE, no corrections are applied.
 %       The default option is the ICE6G_D (VM5a) solution as used in the
 %       CSR mascon solution.
@@ -76,17 +78,13 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = grace2trend(domain, bandwidth, timeRange, fitwhat, product, options)
+function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options)
     arguments (Input)
         domain {mustBeDomain}
-        bandwidth = 30
-        timeRange = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
-        fitwhat = [3, 365.25, 182.625, 161]
+        L double = 30
+        timeRange datetime {mustBeDatePair} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
+        fitwhat double = [3, 365.25, 182.625, 161]
         product {mustBeProduct} = {'CSR', 'RL06', 60}
-        options.L double = bandwidth
-        options.TimeRange datetime {mustBeDatePair} = timeRange
-        options.FitWhat double = fitwhat
-        options.DataProduct {mustBeProduct} = product
         options.GIACorrection {mustBeModelOrFlag} = 'ICE-6G_D'
         options.Deg1Correction logical {mustBeScalarOrEmpty} = []
         options.C2030Correction string {mustBeScalarOrEmpty} = []
@@ -99,13 +97,9 @@ function varargout = grace2trend(domain, bandwidth, timeRange, fitwhat, product,
         options.CallChain cell = {mfilename}
     end
 
-    L = options.L;
-    timeRange = options.TimeRange;
-    fitwhat = options.FitWhat;
     if isempty(fitwhat)
         fitwhat = [3, 365.25, 182.625, 161];
     end
-    product = options.DataProduct;
     gia = options.GIACorrection;
     selection = gracecorrections(product{2}, options.Deg1Correction, options.C2030Correction);
     beQuiet = uint8(options.BeQuiet * 2);
