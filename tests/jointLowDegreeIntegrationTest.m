@@ -558,7 +558,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             import matlab.unittest.fixtures.PathFixture
             folder = fullfile(testCase.Folder, group);
             mkdir(folder);
-            source = fullfile(testCase.Repo, 'unittests', 'fixtures', group);
+            source = fullfile(fileparts(mfilename('fullpath')), 'fixtures', group);
             files = dir(fullfile(source, '*.txt'));
             if nargin == 3
                 files = files(ismember({files.name}, strcat(names, '.m.txt')));

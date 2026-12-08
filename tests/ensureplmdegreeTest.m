@@ -4,7 +4,7 @@
 % resizing, default format, format recovery and malformed input shapes.
 %
 % Syntax
-%   results = runtests('unittests/ensureplmdegreeTest.m')
+%   results = runtests('tests/ensureplmdegreeTest.m')
 %
 % Created by
 %   2026/10/24, En-Chi Lee (williameclee@gmail.com)

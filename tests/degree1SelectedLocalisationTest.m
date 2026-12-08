@@ -43,13 +43,14 @@ classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
         function configure(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
-            repo = fileparts(fileparts(mfilename('fullpath')));
+            testFolder = fileparts(mfilename('fullpath'));
+            repo = fileparts(testFolder);
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'domains')));
             folder = testCase.applyFixture(TemporaryFolderFixture);
-            fixtures = fullfile(repo, 'unittests', 'fixtures', 'jointlowdegreesolver');
+            fixtures = fullfile(testFolder, 'fixtures', 'jointlowdegreesolver');
             files = dir(fullfile(fixtures, '*.txt'));
 
             for k = 1:numel(files)

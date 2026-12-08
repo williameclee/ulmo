@@ -1,7 +1,7 @@
 %% STERIC2GMSLTEST - Tests native steric means, field availability and cache reuse.
 %
 % Syntax
-%   results = runtests('unittests/steric2gmslTest.m')
+%   results = runtests('tests/steric2gmslTest.m')
 %
 % Notes
 %   Exercises component/layer means on uniform and nonuniform latitude grids,

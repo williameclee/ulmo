@@ -4,7 +4,7 @@
 % and design reuse across fields. Basis and mask caches use temporary folders.
 %
 % Syntax
-%   results = runtests('unittests/griddedSlepianHelpersTest.m')
+%   results = runtests('tests/griddedSlepianHelpersTest.m')
 %
 % Created by
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)

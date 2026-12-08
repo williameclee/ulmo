@@ -3,7 +3,7 @@
 % window centre, fixed-step interpolation and averaging, and cache tokens.
 %
 % Syntax
-%   results = runtests('unittests/fieldTimeHelpersTest.m')
+%   results = runtests('tests/fieldTimeHelpersTest.m')
 %
 % Created by
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)

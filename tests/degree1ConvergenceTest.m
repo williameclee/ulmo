@@ -17,12 +17,13 @@ classdef degree1ConvergenceTest < matlab.unittest.TestCase
         function configure(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
-            repo = fileparts(fileparts(mfilename('fullpath')));
+            testFolder = fileparts(mfilename('fullpath'));
+            repo = fileparts(testFolder);
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
             temp = testCase.applyFixture(TemporaryFolderFixture); testCase.Folder = temp.Folder;
-            fixtures = fullfile(repo, 'unittests', 'fixtures', 'degree1convergence');
+            fixtures = fullfile(testFolder, 'fixtures', 'degree1convergence');
             files = dir(fullfile(fixtures, '*.txt'));
 
             for k = 1:numel(files)
