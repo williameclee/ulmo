@@ -3,8 +3,8 @@
 
 function Ldata = graceproductdegree(Pcenter, Rlevel, Ldata)
     arguments (Input)
-        Pcenter {mustBeTextScalar}
-        Rlevel {mustBeTextScalar}
+        Pcenter (1,1) string
+        Rlevel (1,1) string
         Ldata (1,1) {mustBeNumeric, mustBePositive}
     end
 
