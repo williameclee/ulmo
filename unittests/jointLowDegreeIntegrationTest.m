@@ -189,18 +189,36 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             for series = ["TN14", "TN11e", "none"]
                 JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
                 [value, sigma, ~, field] = solvedegree1(product, opts{:}, ...
-                    Deg1Correction=false, C2030Correction=series);
+                    C2030Correction=series);
                 selection = {false, series};
                 testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {selection, selection});
                 JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
                 [cached, cachedStd, ~, cachedField] = solvedegree1(product, opts{:}, ...
-                    Deg1Correction=false, C2030Correction=series);
+                    C2030Correction=series);
                 testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {selection});
                 testCase.verifyEqual(cached, value);
                 testCase.verifyEqual(cachedStd, sigma);
                 testCase.verifyEqual(cachedField, field);
             end
             testCase.verifyNumElements(dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat')), 3);
+        end
+
+        function solverIgnoresInputDegreeOne(testCase)
+            global JOINT_LOW_DEGREE_FIXTURE
+            testCase.installFixtures('jointlowdegreesolver');
+            opts = solverOptions(false, false);
+            args = [{'CSR', 'RL06', 3}, opts, {'ForceNew', true, 'SaveData', false}];
+            [value, sigma, dates, field] = solvedegree1(args{:});
+            % Missing C10, C11, S11 and their uncertainties cannot affect a fresh solve.
+            JOINT_LOW_DEGREE_FIXTURE.p(:, 2:3, 3) = NaN;
+            JOINT_LOW_DEGREE_FIXTURE.p(:, 3, 4) = NaN;
+            JOINT_LOW_DEGREE_FIXTURE.s(:, 2:3, 3) = NaN;
+            JOINT_LOW_DEGREE_FIXTURE.s(:, 3, 4) = NaN;
+            [actual, actualStd, actualDates, actualField] = solvedegree1(args{:});
+            testCase.verifyEqual(actual, value);
+            testCase.verifyEqual(actualStd, sigma);
+            testCase.verifyEqual(actualDates, dates);
+            testCase.verifyEqual(actualField, field);
         end
 
         function projectionKeepsSelectionsSeparate(testCase)
@@ -374,8 +392,10 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
             gravityParam = 3.986004415e14;
             equatorRadius = 6378136.3;
-            save(fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat'), ...
-                'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
+            for name = ["CSR063-TN13_TN14.mat", "CSR063-TN14.mat"]
+                save(fullfile(testCase.Folder, name), ...
+                    'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
+            end
         end
 
     end
