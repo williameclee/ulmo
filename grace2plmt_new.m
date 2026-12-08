@@ -7,14 +7,12 @@
 % Syntax
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new()
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(Pcenter, Rlevel, Ldata, Unit)
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, "Name", value)
 %   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(__, ...
 %       "RecomputeDegree1", {"IncludeC21S21", true})
 %
 % Input arguments
 %   Pcenter (optional) - GRACE data centre.
-%       Options: 'CSR', 'GFZ', 'JPL' or 'CSR mascon'. Alternatively, pass
-%       the cell array product = {Pcenter, Rlevel, Ldata} first.
+%       Options: 'CSR', 'GFZ', 'JPL' or 'CSR mascon'.
 %       Default centre: 'CSR'.
 %   Rlevel (optional) - Release name or number.
 %       RL05 and RL06 are supported; RL04 loading is not implemented.
@@ -42,8 +40,8 @@
 %       Default option: true for RL06; false for RL05.
 %   RecomputeDegree1 (name-value) - Low-degree recomputation options.
 %       false: retain the field after the selected replacement corrections.
-%       true: use the preset solver arguments; a GIA model name selects
-%       that model for the preset. A cell array passes explicit arguments
+%       true: solve at Lsle=180 with the product bandwidth and default ocean domain.
+%       A GIA model name selects that model for the preset. A cell array passes explicit arguments
 %       to SOLVEDEGREE1, including IncludeC20, IncludeC30 and IncludeC21S21.
 %       All returned coefficients and uncertainties are inserted by harmonic
 %       location and matched date; missing dates fail.
@@ -99,13 +97,107 @@
 % Last modified
 %   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
 
-function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
-    %% Initialisation
-    % Parse inputs
-    [Pcenter, Rlevel, Ldata, unit, timelim, redoDeg1, ...
-         deg1corr, c20corr, c30corr, outputFmt, timeFmt, Loutput, loveNumSrc, ...
-         forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin{:});
+function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sourceDegree, unit, timeRange, options)
+    arguments (Input)
+        centre {mustBeTextScalar} = 'CSR'
+        release = 'RL06'
+        sourceDegree = 60
+        unit = 'SD'
+        timeRange = []
+        options.Pcenter {mustBeTextScalar} = centre
+        options.Rlevel {mustBeRelease} = release
+        options.Ldata (1,1) {mustBeNumeric, mustBePositive} = sourceDegree
+        options.Unit = unit
+        options.TimeRange {mustBeEpochPair} = timeRange
+        options.Deg1Correction {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
+        options.C20Correction {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
+        options.C30Correction {mustBeNumericOrLogical, mustBeScalarOrEmpty} = []
+        options.RecomputeDegree1 {mustBeRecomputation} = false
+        options.OutputFormat {validatestring(options.OutputFormat, {'timefirst', 'traditional'})} = 'timefirst'
+        options.TimeFormat {validatestring(options.TimeFormat, {'datetime', 'datenum'})} = 'datenum'
+        options.Loutput {mustBeNumeric, mustBeScalarOrEmpty, mustBePositive} = []
+        options.LoveNumSource {mustBeTextScalar} = 'ISSM'
+        options.ForceNew (1,1) {mustBeNumericOrLogical} = 0.5
+        options.SaveData (1,1) {mustBeNumericOrLogical} = true
+        options.BeQuiet (1,1) {mustBeNumericOrLogical} = 0.5
+        options.CallChain {mustBeA(options.CallChain, "cell")} = {}
+    end
+
+    Pcenter = options.Pcenter;
+    Rlevel = options.Rlevel;
+    Ldata = round(options.Ldata);
+    unit = validatestring(conddefval(options.Unit, 'SD'), {'GRAV', 'POT', 'SD'});
+    timelim = options.TimeRange;
+    deg1corr = conddefval(logical(options.Deg1Correction), true);
+    c20corr = conddefval(logical(options.C20Correction), true);
+    c30corr = conddefval(logical(options.C30Correction), true);
+    redoDeg1 = conddefval(options.RecomputeDegree1, false);
+    outputFmt = options.OutputFormat;
+    timeFmt = options.TimeFormat;
+    Loutput = options.Loutput;
+    loveNumSrc = char(options.LoveNumSource);
+    forceNew = uint8(double(options.ForceNew) * 2);
+    saveData = logical(options.SaveData);
+    beQuiet = uint8(double(options.BeQuiet) * 2);
+    callChain = [options.CallChain, {mfilename}];
+
+    if isnumeric(Rlevel)
+        Rlevel = sprintf('RL%02d', floor(Rlevel));
+    end
+
+    Pcenter = validatestring(Pcenter, {'CSR', 'CSR mascon', 'GFZ', 'JPL'});
+    Rlevel = validatestring(Rlevel, {'RL04', 'RL05', 'RL06'});
+
+    % Product bandwidth controls the rectangular output and cache identity.
+    if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
+        warning("ULMO:grace2plmt:InvalidLdata", ...
+            'CSR mascon solution only has L=720, overriding input Ldata value of %d.', Ldata);
+        Ldata = 720;
+    elseif strcmp(Pcenter, 'CSR') && strcmp(Rlevel, 'RL05') && Ldata ~= 60
+        warning('ULMO:grace2plmt:InvalidLdata', ...
+            'CSR RL05 input is degree 60; overriding Ldata=%d. Use Loutput to resize output.', Ldata);
+        Ldata = 60;
+    elseif (strcmpi(Pcenter, 'JPL') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
+        warning("ULMO:grace2plmt:InvalidLdata", ...
+            'JPL RL05 contains degree 60/90 files; using Ldata=90 instead of %d. Use Loutput to truncate.', Ldata);
+        Ldata = 90;
+    elseif (strcmpi(Pcenter, 'GFZ') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
+        warning("ULMO:grace2plmt:InvalidLdata", ...
+            'GFZ RL05 solution only has L=90, overriding input Ldata value of %d.', Ldata);
+        Ldata = 90;
+    end
+
+    if ~strcmp(Rlevel, 'RL06')
+        % RL05 replacement series are not implemented. Omitted/empty flags
+        % default to false; reject explicit true instead of ignoring intent.
+        correctionNames = {'Deg1Correction', 'C20Correction', 'C30Correction'};
+
+        for k = 1:numel(correctionNames)
+            name = correctionNames{k};
+
+            if ~isempty(options.(name)) && logical(options.(name))
+                error('ULMO:grace2plmt:UnsupportedCorrection', ...
+                    '%s is not supported for %s. Omit it or set it to false.', name, Rlevel);
+            end
+
+        end
+
+        deg1corr = false;
+        c20corr = false;
+        c30corr = false;
+    end
+
+    if ~isempty(timelim) && isnumeric(timelim)
+        timelim = datetime(timelim, "ConvertFrom", 'datenum');
+    end
+
+    if isequal(redoDeg1, true) || ischar(redoDeg1)
+        giaModel = 'ice6gd';
+        if ischar(redoDeg1)
+            giaModel = redoDeg1;
+        end
+        redoDeg1 = {'Lsle', 180, 'GiaModel', giaModel};
+    end
 
     % Find the coefficient files
     [inputFolder, outputPath, logPath] = getIOpaths( ...
@@ -341,160 +433,6 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 end
 
 % Parse input arguments
-function varargout = parseinputs(varargin)
-    % Have to define the default values and use CONDDEFVAL in this
-    % complicated way because other functions (e.g. GRACE2SLEPT_NEW) may
-    % pass in empty values to indicate that they want to use the default
-    % values.
-    dfOpt.Pcenter = 'CSR';
-    dfOpt.Rlevel = 'RL06';
-    dfOpt.Ldata = 60;
-    dfOpt.Unit = 'SD';
-    dfOpt.TimeRange = [];
-    dfOpt.Deg1Correction = true;
-    dfOpt.C20Correction = true;
-    dfOpt.C30Correction = true;
-    dfOpt.RecomputeDegree1 = false;
-    dfOpt.OutputFormat = 'timefirst';
-    dfOpt.TimeFormat = 'datenum';
-    dfOpt.Loutput = [];
-    dfOpt.LoveNumSrc = 'ISSM';
-    dfOpt.ForceNew = 0.5;
-    dfOpt.SaveData = true;
-    dfOpt.BeQuiet = 0.5;
-
-    ip = inputParser;
-    addOptional(ip, 'Pcenter', dfOpt.Pcenter, ...
-        @(x) ischar(validatestring(x, {'CSR', 'CSR mascon', 'GFZ', 'JPL'})));
-    addOptional(ip, 'Rlevel', dfOpt.Rlevel, ...
-        @(x) (isnumeric(x) && isscalar(x)) || ...
-        (ischar(validatestring(x, {'RL04', 'RL05', 'RL06'}))));
-    addOptional(ip, 'Ldata', dfOpt.Ldata, ...
-        @(x) isnumeric(x) && x > 0);
-    addOptional(ip, 'Unit', dfOpt.Unit, ...
-        @(x) isempty(x) || ischar(validatestring(x, {'GRAV', 'POT', 'SD'})));
-    addOptional(ip, 'TimeRange', dfOpt.TimeRange, ...
-        @(x) ((isdatetime(x) || isnumeric(x)) && length(x) == 2) || isempty(x));
-    addParameter(ip, 'Deg1Correction', dfOpt.Deg1Correction, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C20Correction', dfOpt.C20Correction, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'C30Correction', dfOpt.C30Correction, ...
-        @(x) ((isnumeric(x) || islogical(x)) && isscalar(x)) || isempty(x));
-    addParameter(ip, 'RecomputeDegree1', dfOpt.RecomputeDegree1, ...
-        @(x) islogical(x) || iscell(x) || ischar(x) || isempty(x));
-    addParameter(ip, 'OutputFormat', dfOpt.OutputFormat, ...
-        @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
-    addParameter(ip, 'TimeFormat', dfOpt.TimeFormat, ...
-        @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
-    addParameter(ip, 'Loutput', dfOpt.Loutput, ...
-        @(x) (isscalar(x) && isnumeric(x) && x > 0) || isempty(x));
-    addParameter(ip, 'LoveNumSource', dfOpt.LoveNumSrc, @(x) ischar(x) || isstring(x));
-    addParameter(ip, 'ForceNew', dfOpt.ForceNew, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'SaveData', dfOpt.SaveData, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'BeQuiet', dfOpt.BeQuiet, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-
-    if ~isempty(varargin) && iscell(varargin{1}) && numel(varargin{1}) == 3
-        product = varargin{1};
-        varargin = [cell(1, 3), varargin(2:end)];
-        varargin{1} = product{1};
-        varargin{2} = product{2};
-        varargin{3} = product{3};
-    end
-
-    parse(ip, varargin{:});
-
-    Pcenter = conddefval(ip.Results.Pcenter, dfOpt.Pcenter);
-    Rlevel = conddefval(ip.Results.Rlevel, dfOpt.Rlevel);
-    Ldata = conddefval(round(ip.Results.Ldata), dfOpt.Ldata);
-    unit = conddefval(ip.Results.Unit, dfOpt.Unit);
-    timelim = conddefval(ip.Results.TimeRange, dfOpt.TimeRange);
-    deg1correction = ...
-        conddefval(logical(ip.Results.Deg1Correction), dfOpt.Deg1Correction);
-    c20correction = ...
-        conddefval(logical(ip.Results.C20Correction), dfOpt.C20Correction);
-    c30correction = ...
-        conddefval(logical(ip.Results.C30Correction), dfOpt.C30Correction);
-    redoDeg1 = ...
-        conddefval(ip.Results.RecomputeDegree1, dfOpt.RecomputeDegree1);
-    outputFmt = ...
-        conddefval(ip.Results.OutputFormat, dfOpt.OutputFormat);
-    timeFmt = conddefval(ip.Results.TimeFormat, dfOpt.TimeFormat);
-    Loutput = conddefval(ip.Results.Loutput, dfOpt.Loutput);
-    loveNumSource = ...
-        char(conddefval(ip.Results.LoveNumSource, dfOpt.LoveNumSrc));
-    forceNew = uint8(double(ip.Results.ForceNew) * 2);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {mfilename}];
-
-    if isnumeric(Rlevel)
-        Rlevel = sprintf('RL%02d', floor(Rlevel));
-    end
-
-    Pcenter = validatestring(Pcenter, {'CSR', 'CSR mascon', 'GFZ', 'JPL'});
-    Rlevel = validatestring(Rlevel, {'RL04', 'RL05', 'RL06'});
-
-    % Product bandwidth controls the rectangular output and cache identity.
-    if strcmpi(Pcenter, 'CSR mascon') && (Ldata ~= 720)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'CSR mascon solution only has L=720, overriding input Ldata value of %d.', Ldata);
-        Ldata = 720;
-    elseif strcmp(Pcenter, 'CSR') && strcmp(Rlevel, 'RL05') && Ldata ~= 60
-        warning('ULMO:grace2plmt:InvalidLdata', ...
-            'CSR RL05 input is degree 60; overriding Ldata=%d. Use Loutput to resize output.', Ldata);
-        Ldata = 60;
-    elseif (strcmpi(Pcenter, 'JPL') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'JPL RL05 contains degree 60/90 files; using Ldata=90 instead of %d. Use Loutput to truncate.', Ldata);
-        Ldata = 90;
-    elseif (strcmpi(Pcenter, 'GFZ') && strcmpi(Rlevel, 'RL05')) && (Ldata ~= 90)
-        warning("ULMO:grace2plmt:InvalidLdata", ...
-            'GFZ RL05 solution only has L=90, overriding input Ldata value of %d.', Ldata);
-        Ldata = 90;
-    end
-
-    if ~strcmp(Rlevel, 'RL06')
-        % RL05 replacement series are not implemented. Omitted/empty flags
-        % default to false; reject explicit true instead of ignoring intent.
-        correctionNames = {'Deg1Correction', 'C20Correction', 'C30Correction'};
-
-        for k = 1:numel(correctionNames)
-            name = correctionNames{k};
-
-            if ~ismember(name, ip.UsingDefaults) && ...
-                    ~isempty(ip.Results.(name)) && logical(ip.Results.(name))
-                error('ULMO:grace2plmt:UnsupportedCorrection', ...
-                    '%s is not supported for %s. Omit it or set it to false.', name, Rlevel);
-            end
-
-        end
-
-        deg1correction = false;
-        c20correction = false;
-        c30correction = false;
-    end
-
-    if ~isempty(timelim) && isnumeric(timelim)
-        timelim = datetime(timelim, "ConvertFrom", 'datenum');
-    end
-
-    if islogical(redoDeg1) && redoDeg1
-        redoDeg1 = {60, [], 180, 'ice6gd', GeoDomain('alloceans', "Buffer", 0.5)};
-    elseif ischar(redoDeg1)
-        redoDeg1 = {60, [], 180, redoDeg1, GeoDomain('alloceans', "Buffer", 0.5)};
-    end
-
-    varargout = ...
-        {Pcenter, Rlevel, Ldata, unit, timelim, redoDeg1, ...
-         deg1correction, c20correction, c30correction, outputFmt, timeFmt, Loutput, loveNumSource, ...
-         forceNew, saveData, beQuiet, callChain};
-end
-
 % Format the output
 function [gracePlmt, graceStdPlmt, dates] = ...
         formatoutput(gracePlmt, graceStdPlmt, dates, timelim, outputFmt, timeFmt, Loutput)
@@ -707,4 +645,22 @@ function [gracePlm, graceStdPlm, successFlag] = replaceC2030(...
         degree, date, gracePlm(graceRow, 3), values(row));
     gracePlm(graceRow, 3) = values(row);
     graceStdPlm(graceRow, 3) = sigma(row);
+end
+
+function mustBeRelease(value)
+    if ~((ischar(value) && isrow(value)) || isStringScalar(value) || (isnumeric(value) && isscalar(value)))
+        error('ULMO:grace2plmt_new:InvalidInput', 'Specify a release name or number.');
+    end
+end
+
+function mustBeEpochPair(value)
+    if ~(isempty(value) || ((isdatetime(value) || isnumeric(value)) && numel(value) == 2))
+        error('ULMO:grace2plmt_new:InvalidInput', 'Specify two epoch bounds.');
+    end
+end
+
+function mustBeRecomputation(value)
+    if ~(isempty(value) || islogical(value) || iscell(value) || ischar(value))
+        error('ULMO:grace2plmt_new:InvalidInput', 'Specify a logical flag, a GIA model or solver arguments.');
+    end
 end
