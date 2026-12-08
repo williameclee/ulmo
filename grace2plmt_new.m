@@ -88,9 +88,6 @@
 %   creationDate - UTC datetime when the cache was written.
 %
 % Notes
-%   The cache name identifies the source product and requested corrections,
-%   e.g. CSR0660-TN13_TN11e.mat. Regenerate old caches or manually rename
-%   compatible dimensionless Stokes caches with both source constants.
 %   Each enabled SLR coefficient uses the closest available midpoint strictly
 %   inside the GRACE epoch.
 %   An unmatched coefficient retains its input value and standard deviation.
