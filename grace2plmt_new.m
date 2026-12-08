@@ -130,8 +130,10 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(varargin)
         [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
             grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
             deg1corr, c20corr, c30corr, beQuiet, logPath);
-        [gracePlmt, graceStdPlmt] = convertStokesOutput( ...
-            gracePlmt, graceStdPlmt, unit, equatorRadius, loveNumSrc);
+        conversionArgs = {'GRAV', unit, 'EquatorRadius', equatorRadius, ...
+            'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', loveNumSrc};
+        gracePlmt = convertgravity(gracePlmt, conversionArgs{:});
+        graceStdPlmt = convertgravity(graceStdPlmt, conversionArgs{:});
 
         if saveData
             save(outputPath, ...
@@ -335,15 +337,6 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
         gracePlmt(:, 11, 3) = gracePlmt(:, 11, 3) - wgs84C40;
     end
 
-end
-
-% Apply the same unit conversion to coefficients and formal standard deviations.
-function [gracePlmt, graceStdPlmt] = convertStokesOutput( ...
-        gracePlmt, graceStdPlmt, unit, equatorRadius, loveNumSrc)
-    args = {'GRAV', unit, 'EquatorRadius', equatorRadius, ...
-        'InputFormat', 'lmcosi', 'TimeDim', 'timefirst', 'LoveNumSource', loveNumSrc};
-    gracePlmt = convertgravity(gracePlmt, args{:});
-    graceStdPlmt = convertgravity(graceStdPlmt, args{:});
 end
 
 % Parse input arguments
