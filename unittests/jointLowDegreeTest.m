@@ -50,7 +50,7 @@ classdef jointLowDegreeTest < matlab.unittest.TestCase
             cacheFolder = fullfile(folder, 'Degree1', 'new');
             mkdir(cacheFolder);
             % Seed a known cache fixture to exercise the real unit conversion.
-            cacheName = sprintf('CSRRL0660_ICE6GD-WC21S21-Ld60_Ls96-%s-SD.mat', domain.Id);
+            cacheName = sprintf('CSRRL0660_ICE6GD-WC21S21-Ld60_Ls96-%s-SLFrot-SD.mat', domain.Id);
             coeffs = [1:5; 6:10];
             coeffStds = ones(2, 5);
             dates = datetime(2003, [1; 2], 15);

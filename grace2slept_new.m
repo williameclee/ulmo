@@ -79,8 +79,8 @@
 
 function varargout = grace2slept_new(product, domain, L, phi, theta, omega, options)
     arguments (Input)
-        product {mustBeGraceProduct} = {'CSR', 'RL06', 60}
-        domain {mustBeNonempty, mustBeGraceDomain(domain, "projection")} = 'greenland'
+        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
+        domain {mustBeNonempty, mustBeRegionalDomain(domain, "projection")} = 'greenland'
         L double {mustBeBandwidth} = 60
         phi (1,1) double = 0
         theta (1,1) double = 0
@@ -118,10 +118,10 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
         callChain = [options.CallChain, callChain];
     end
 
-    product = resolveGraceProduct(product);
+    product = resolveGraceSHProduct(product);
     corrections = gracecorrections(product{2}, options);
 
-    domain = resolveGraceDomain(domain, domainSpecs{:});
+    domain = resolveRegionalDomain(domain, domainSpecs{:});
 
     if ~isfield(options, 'SaveData')
         options.SaveData = true;

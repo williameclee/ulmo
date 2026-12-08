@@ -1,5 +1,5 @@
-%% RESOLVEGRACEDOMAIN - Constructs a named domain for a GRACE projection or trend.
-function domain = resolveGraceDomain(domain, varargin)
+%% RESOLVEREGIONALDOMAIN - Constructs a named domain for regional projection or trend analysis.
+function domain = resolveRegionalDomain(domain, varargin)
     if iscell(domain)
         if numel(domain) == 2
             domain = GeoDomain(domain{1}, "Buffer", domain{2}, varargin{:});

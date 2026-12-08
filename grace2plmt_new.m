@@ -94,7 +94,7 @@
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, options)
     arguments (Input)
-        product {mustBeGraceProduct} = {'CSR', 'RL06', 60}
+        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
         unit (1,1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])} = "SD"
         options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.Deg1Correction (1,1) logical
@@ -111,7 +111,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, option
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceProduct(product);
+    product = resolveGraceSHProduct(product);
     [Pcenter, Rlevel, Ldata] = product{:};
     corrections = gracecorrections(Rlevel, options);
     timelim = graceTimeRange(options);

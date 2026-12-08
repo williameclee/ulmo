@@ -268,7 +268,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
             dom = GeoDomain('alloceans');
             stem = sprintf('CSRRL063_ICE6GD-Ld3_Ls3-%s', dom.Id);
-            testCase.verifyEqual(sort({files.name}), sort({[stem, '-SD.mat'], [stem, '-NRot-SD.mat']}));
+            testCase.verifyEqual(sort({files.name}), sort({[stem, '-SLFrot-SD.mat'], [stem, '-SLF-SD.mat']}));
             % Remove valid source data to verify each filename is read independently.
             JOINT_LOW_DEGREE_FIXTURE.p = [];
             [actual, actualStd] = solvedegree1(args{:}, 'RotationFeedback', true);

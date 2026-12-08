@@ -37,7 +37,7 @@
 %       Default method: 'fingerprint'.
 %   RotationFeedback (name-value) - Whether to include rotational feedback.
 %       Applies to Method='fingerprint'; ignored for Method='uniform'.
-%       Results without rotation use the filename suffix -NRot.
+%       Fingerprint caches use -SLFrot with rotational feedback and -SLF without it.
 %       Default option: true.
 %   OceanKernel (name-value) - Precomputed ocean-localisation matrix.
 %       Must match OceanDomain and Lsle, in kernelorder(Lsle) order.
@@ -165,8 +165,8 @@
 
 function varargout = solvedegree1(product, Lused, options)
     arguments (Input)
-        product {mustBeGraceProduct(product, "GSM")} = {'CSR', 'RL06', 60}
-        Lused (1,1) double {mustBePositive} = product{3}
+        product {mustBeGraceSHProduct(product, "GSM")} = {'CSR', 'RL06', 60}
+        Lused (1,1) double {mustBePositive} = graceSHSourceDegree(product, "GSM")
         options.Lsle (1,1) double {mustBePositive} = 96
         options.GiaModel (1,1) string = "ice6gd"
         options.OceanDomain (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
@@ -189,10 +189,7 @@ function varargout = solvedegree1(product, Lused, options)
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceProduct(product, "GSM");
-    if nargin < 2
-        Lused = product{3};
-    end
+    product = resolveGraceSHProduct(product, "GSM");
     giaMdl = options.GiaModel;
     timelim = graceTimeRange(options);
     beQuiet = options.BeQuiet * 2;
@@ -268,7 +265,7 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
         ocnKer = kernelcp_new(options.Lsle, options.OceanDomain, "BeQuiet", beQuiet);
     end
 
-    if strcmp(options.Method, 'fingerprint')
+    if options.Method == "fingerprint"
         if isfield(options, 'EarthResponseKernel')
             earthRespKer = options.EarthResponseKernel;
             forcKer = options.ForcingKernel;
@@ -418,10 +415,9 @@ function outPath = getoutputfile(prod, Lused, giaMdl, options)
 
     switch options.Method
         case 'fingerprint'
-            mthdFlag = '';
-
-            if ~options.RotationFeedback
-                mthdFlag = '-NRot';
+            mthdFlag = '-SLF';
+            if options.RotationFeedback
+                mthdFlag = '-SLFrot';
             end
 
         case 'uniform'
