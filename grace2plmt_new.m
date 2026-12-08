@@ -126,12 +126,13 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
     Pcenter = options.Pcenter;
     Rlevel = options.Rlevel;
     Ldata = round(options.Ldata);
-    unit = validatestring(conddefval(options.Unit, 'SD'), {'GRAV', 'POT', 'SD'});
+    unit = options.Unit;
+    if isempty(unit)
+        unit = 'SD'; % A projection can explicitly request the reader's default unit.
+    end
+    unit = validatestring(unit, {'GRAV', 'POT', 'SD'});
     timelim = options.TimeRange;
-    deg1corr = conddefval(logical(options.Deg1Correction), true);
-    c20corr = conddefval(logical(options.C20Correction), true);
-    c30corr = conddefval(logical(options.C30Correction), true);
-    redoDeg1 = conddefval(options.RecomputeDegree1, false);
+    redoDeg1 = options.RecomputeDegree1;
     outputFmt = options.OutputFormat;
     timeFmt = options.TimeFormat;
     Loutput = options.Loutput;
@@ -167,7 +168,11 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         Ldata = 90;
     end
 
-    if ~strcmp(Rlevel, 'RL06')
+    if strcmp(Rlevel, 'RL06')
+        deg1corr = isempty(options.Deg1Correction) || logical(options.Deg1Correction);
+        c20corr = isempty(options.C20Correction) || logical(options.C20Correction);
+        c30corr = isempty(options.C30Correction) || logical(options.C30Correction);
+    else
         % RL05 replacement series are not implemented. Omitted/empty flags
         % default to false; reject explicit true instead of ignoring intent.
         correctionNames = {'Deg1Correction', 'C20Correction', 'C30Correction'};
@@ -191,7 +196,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
         timelim = datetime(timelim, "ConvertFrom", 'datenum');
     end
 
-    if isequal(redoDeg1, true) || ischar(redoDeg1)
+    if isequal(redoDeg1, true) || (ischar(redoDeg1) && ~isempty(redoDeg1))
         giaModel = 'ice6gd';
         if ischar(redoDeg1)
             giaModel = redoDeg1;
@@ -243,7 +248,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(centre, release, sour
 
     %% Post-processing and formatting
     % Recalculate degree 1 coefficients
-    if iscell(redoDeg1)
+    if iscell(redoDeg1) && ~isempty(redoDeg1)
         [myDeg1, myDeg1Std, myDeg1Dates, ~, coeffLocs] = ...
             solvedegree1(Pcenter, Rlevel, Ldata, redoDeg1{:}, "Unit", unit, ...
             "BeQuiet", beQuiet, "CallChain", callChain);

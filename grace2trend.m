@@ -98,7 +98,10 @@ function varargout = grace2trend(domain, bandwidth, timeRange, fitwhat, product,
 
     L = options.L;
     timeRange = options.TimeRange;
-    fitwhat = conddefval(options.FitWhat, [3, 365.25, 182.625, 161]);
+    fitwhat = options.FitWhat;
+    if isempty(fitwhat)
+        fitwhat = [3, 365.25, 182.625, 161];
+    end
     product = options.DataProduct;
     gia = options.GIACorrection;
     deg1cor = options.Deg1Correction;

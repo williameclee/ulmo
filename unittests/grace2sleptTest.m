@@ -37,12 +37,18 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             dates = datetime(2020, [1; 2], 15);
             source = fullfile(folder, 'CSR_RL06_alldata_60_GRAV.mat');
             save(source, 'gracePlmt', 'graceStdPlmt', 'dates');
-            args = {{'CSR', 6, 60}, domain, 2, 0, 0, 0, 'Truncation', 2, 'Unit', 'GRAV', ...
+            args = {{'CSR', 6, 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
                 'BeQuiet', true};
             [values, sigma, midpoints] = grace2slept_new(args{:});
             testCase.verifyEqual(values, [11, -2; 25, 0] / 5, 'AbsTol', 1e-14);
             testCase.verifyEqual(sigma, sqrt([52, 73; 288, 337]) / 5, 'AbsTol', 1e-14);
             testCase.verifyEqual(midpoints, dates);
+
+            % Explicit empty rotation angles and omitted angles give the same projection.
+            [withPlaceholders, placeholderStd] = grace2slept_new(args{1:3}, [], [], [], args{4:end}, ...
+                ForceNew=true, SaveData=false);
+            testCase.verifyEqual(withPlaceholders, values);
+            testCase.verifyEqual(placeholderStd, sigma);
 
             delete(source);
             [cached, cachedStd] = grace2slept_new(args{:});

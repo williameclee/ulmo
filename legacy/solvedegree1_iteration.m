@@ -504,7 +504,10 @@ function varargout = parseinputs(inputs)
     pcenter = ip.Results.Pcenter;
     rlevel = ip.Results.Rlevel;
     Ldata = ip.Results.Ldata;
-    Lused = conddefval(ip.Results.Ltruncation, Ldata);
+    Lused = ip.Results.Ltruncation;
+    if isempty(Lused)
+        Lused = Ldata;
+    end
     Lsle = ip.Results.Lsle;
     giaMdl = ip.Results.GiaModel;
     ocnDom = ip.Results.OceanDomain;
