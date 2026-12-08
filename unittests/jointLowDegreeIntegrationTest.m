@@ -72,6 +72,16 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function rejectsNoncanonicalTextOptions(testCase)
+            id = 'MATLAB:validators:mustBeMember';
+            testCase.verifyError(@() grace2plmt_new(TimeFormat="DATENUM"), id);
+            testCase.verifyError(@() grace2plmt_new(OutputFormat="trad"), id);
+            testCase.verifyError(@() grace2slept_new(TimeFormat="DATENUM"), id);
+            testCase.verifyError(@() grace2slept_new(OutputFormat="trad"), id);
+            testCase.verifyError(@() solvedegree1(Method="uni"), id);
+            testCase.verifyError(@() solvedegree1(Unit="grav"), id);
+        end
+
         function rejectsOtherProductForms(testCase)
             % Product validation must precede reads and writes to the GRACE cache.
             product = {'CSR', 'RL06', 3};
