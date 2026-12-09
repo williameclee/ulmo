@@ -160,6 +160,15 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(correctedStd(1, 11, :), s(1, 11, :));
         end
 
+        function gsmWgs84C40(testCase)
+            % Subtract the degree-4 reference from the coefficient and preserve its formal error.
+            file = testCase.fixture('CSR', 'RL05', 4, 1, 'legacy', 6378136.3);
+            [raw, rawStd] = readGraceStokes(file);
+            [values, sigma] = testCase.process('CSR', 'RL05', 60, 'GRAV');
+            testCase.verifyEqual(values(1, 11, 3), raw(11, 3) - 7.9030373351e-7, 'AbsTol', 1e-21);
+            testCase.verifyEqual(sigma(1, 11, 3), rawStd(11, 3));
+        end
+
         function rl06GsmKeepsFullFieldConvention(testCase)
             % Verify that RL06 GSM spherical harmonic fields maintain the full-field gravity convention
             % when applying SLR C20/C30 replacements by including the background static field component.
