@@ -18,8 +18,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee
-%   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
 
