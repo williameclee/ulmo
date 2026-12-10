@@ -41,7 +41,7 @@
 %   PLM2SLEP, SLEP2PLM, PLM2XYZ, XYZ2PLM
 %
 % Last modified by
-%   2024/08/13, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function varargout = slep2xyz(slep, domain, varargin)
     %% Initialisation
@@ -103,7 +103,7 @@ function varargout = parseinputs(varargin)
     end
 
     % Convert the domain to a GeoDomain object if applicable
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

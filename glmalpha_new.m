@@ -109,7 +109,7 @@
 %   back...
 %
 % Last modified
-%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, F J Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
@@ -325,7 +325,7 @@ function varargout = parseinputs(Inputs)
     callChain = [ip.Results.CallChain, {mfilename}];
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain, "Upscale", sord);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

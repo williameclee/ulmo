@@ -29,7 +29,7 @@
 %   timeNum - The dates in datenum format
 %
 % Last modified by
-%   2024/08/30, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 %   2024/08/20, williameclee@arizona.edu (@williameclee)
 
 function varargout = mascon2slept(varargin)
@@ -135,7 +135,7 @@ function varargout = parseinputs(varargin)
     beQuiet = p.Results.BeQuiet;
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

@@ -263,7 +263,7 @@ function varargout = parseinputs(varargin)
     beQuiet = p.Results.BeQuiet;
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain, moreDomainSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = ...

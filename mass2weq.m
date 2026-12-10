@@ -31,7 +31,7 @@
 %   convFac - Conversion factor from mass to water equivalent
 %
 % Last modified by
-%   2025/11/03, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function varargout = mass2weq(varargin)
     %% Initialisation
@@ -121,7 +121,7 @@ function varargout = parseinputs(varargin)
     inputUnit = p.Results.InputUnit;
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

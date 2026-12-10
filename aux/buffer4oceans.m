@@ -2,7 +2,7 @@
 % Buffers the coastlines
 %
 % Last modified by
-%   2025/06/03, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function [coastXY, coastPoly] = buffer4oceans(coast, varargin)
     % Suppress warnings
@@ -31,10 +31,11 @@ function [coastXY, coastPoly] = buffer4oceans(coast, varargin)
 
     for i = 1:length(moreBufs) / 2
 
+        boundaryFunction = regionFunctionName(moreBufs{i * 2 - 1});
         try
-            moreCoastXY = feval(moreBufs{i * 2 - 1}, [], moreBufs{i * 2}, "RotateBack", true);
+            moreCoastXY = feval(boundaryFunction, [], moreBufs{i * 2}, "RotateBack", true);
         catch
-            moreCoastXY = feval(moreBufs{i * 2 - 1}, [], moreBufs{i * 2});
+            moreCoastXY = feval(boundaryFunction, [], moreBufs{i * 2});
         end
 
         [moreCoastY, moreCoastX] = flatearthpoly( ...

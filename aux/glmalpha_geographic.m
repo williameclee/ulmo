@@ -28,7 +28,7 @@
 %   GLMALPHA, KERNELC, KERNELCP, LOCALIZATION
 %
 % Last modified
-%   2026/11/05, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N] = glmalpha_geographic( ...
         L, domain, upscale, isAntiDomain, rotateBack, ldim, isBp, ...
@@ -125,7 +125,7 @@ function [G, V, N] = glmalpha_geographic( ...
     end
 
     try
-        rotateBack = feval(domain.Domain, 'rotated');
+        rotateBack = feval(regionFunctionName(domain.Domain), 'rotated');
     catch
         rotateBack = false;
     end
@@ -137,7 +137,7 @@ function [G, V, N] = glmalpha_geographic( ...
         % are the same regardless of if we did a buffer, as they pertain
         % to the original region
         try
-            [~, lonc, latc] = feval(domain.Domain);
+            [~, lonc, latc] = feval(regionFunctionName(domain.Domain));
             G = rotateGp(G, lonc, latc);
         catch
         end

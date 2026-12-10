@@ -62,7 +62,7 @@
 %   PTOSLEP, GLMALPHA, GLMALPHAPTO, SLEP2PLM
 %
 % Last modified by
-%   2025/05/23, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 %   2023/09/26, fjsimons@alum.mit.edu (@fjsimons)
 %   2013/04/24, charig@princeton.edu (@harig00)
 
@@ -267,7 +267,7 @@ function varargout = parseinputs(varargin)
         theta = domain(3);
         omega = domain(4);
         domain = domain(1);
-    elseif ischar(domain) || isstring(domain) && exist(domain, "file")
+    elseif ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain, "Upscale", upscale, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = GeoDomain(domain{1}, ...

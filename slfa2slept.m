@@ -36,7 +36,7 @@
 %   sleptLandload, sleptRsl, sleptGeoid, sleptBedrock - The Slepian expansions of different components of the SLF
 %
 % Last modified by
-%   2024/08/22, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function varargout = slfa2slept(varargin)
     %% Initialisation
@@ -151,7 +151,7 @@ function varargout = parseinputs(varargin)
     saveData = p.Results.SaveData;
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

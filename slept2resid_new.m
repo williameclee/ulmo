@@ -101,7 +101,7 @@
 %       integrals.
 %
 % Last modified by
-%   2025/11/03, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 %   2012/06/26, charig@princeton.edu (@harig00)
 
 function varargout = slept2resid_new(varargin)
@@ -436,7 +436,7 @@ function varargout = parseinputs(varargin)
     end
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain, moreDomainSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = ...

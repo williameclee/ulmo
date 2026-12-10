@@ -29,7 +29,7 @@
 %   The function is not properly tested yet.
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %   2016/11/01, Chris Harig (charig@email.arizona.edu)
 
 function varargout = integratebasis_new(varargin)
@@ -114,7 +114,7 @@ function varargout = integratebasis_new(varargin)
 
             % Rotate if needed
             try
-                rotb = feval(domain.Domain, 'rotated');
+                rotb = feval(regionFunctionName(domain.Domain), 'rotated');
             catch
             end
 
@@ -123,7 +123,7 @@ function varargout = integratebasis_new(varargin)
                 try
                     [XY, lonc, latc] = domain.Lonlat;
                 catch
-                    [XY, lonc, latc] = feval(domain, pars, buf);
+                    [XY, lonc, latc] = feval(regionFunctionName(domain), pars, buf);
                 end
 
                 [thetap, phip, ~] = ...
@@ -138,7 +138,7 @@ function varargout = integratebasis_new(varargin)
                 try
                     XY = domain.Lonlat;
                 catch
-                    XY = feval(domain.Domain, ...
+                    XY = feval(regionFunctionName(domain.Domain), ...
                         domain.Upscale, domain.Buffer);
                 end
 
@@ -221,7 +221,7 @@ function varargout = parseinputs(varargin)
     beQuiet = logical(ip.Results.BeQuiet);
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = GeoDomain( ...

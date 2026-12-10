@@ -77,7 +77,7 @@
 %   PLOTSLEP, PLM2AVG, KERNELC, LEGENDREPRODINT, DLMLMP
 %
 % Last modified by
-%   2026/11/05, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, fjsimons@alum.mit.edu (@fjsimons)
 %   2017/05/26, plattner@alumni.ethz.ch (@AlainPlattner)
 %   2016/09/23, charig@princeton.edu (@harig00)
@@ -205,7 +205,7 @@ function varargout = kernelcp_new(varargin)
             try
                 XY = domain.Lonlat;
             catch
-                XY = feval(domain.Domain, domain.Upscale, domain.Buffer);
+                XY = feval(regionFunctionName(domain.Domain), domain.Upscale, domain.Buffer);
             end
 
         end
@@ -286,7 +286,7 @@ function varargout = kernelcp_new(varargin)
             disp('so its eigenfunctions will show up in the right place')
             disp(' ')
             % Get the rotation parameters for this particular region
-            [XY, lonc, latc] = feval(domain, pars);
+            [XY, lonc, latc] = feval(regionFunctionName(domain), pars);
 
             if nargout < 4
                 % Rotate the kernel, properly
@@ -464,9 +464,9 @@ function varargout = kernelcp_new(varargin)
             isa(domain, 'GeoDomain') && ismember(domain.Domain, {'antarctica', 'contshelves'}))
         % Get the rotation parameters for this particular region
         if ischar(domain) || isstring(domain)
-            [XY, lonc, latc] = feval(domain, pars);
+            [XY, lonc, latc] = feval(regionFunctionName(domain), pars);
         elseif isa(domain, 'GeoDomain')
-            [XY, lonc, latc] = feval(domain.Domain, "Upscale", domain.Upscale, "Buffer", domain.Buffer);
+            [XY, lonc, latc] = feval(regionFunctionName(domain.Domain), "Upscale", domain.Upscale, "Buffer", domain.Buffer);
         else
             error('ULMO:kernelcp_new:CannotRotate', ...
                 'Domain type %s not recognised for rotation', upper(class(domain)))
@@ -546,7 +546,7 @@ function varargout = parseinputs(Inputs)
     callChain = [ip.Results.CallChain, {mfilename}];
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
         domain = GeoDomain(domain, "Upscale", pars);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
