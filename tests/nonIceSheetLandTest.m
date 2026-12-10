@@ -63,7 +63,7 @@ function testLongitudeWindow(tc)
     tc.verifyTrue(all(abs(xy(isfinite(xy(:,1)),1))<=180));
 end
 
-function testGeoDomainIdentity(tc)
+function testGeoRegionIdentity(tc)
     d=ulmo.GeoRegion('nonicesheetland','Buffer',.5);
     tc.verifyTrue(contains(d.Id,'Nonicesheetland'));
     tc.verifyEqual(d.DisplayName('long'),'Land outside Greenland and Antarctica');

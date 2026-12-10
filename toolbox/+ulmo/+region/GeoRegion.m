@@ -62,7 +62,7 @@
 %   SPHAREA
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 classdef GeoRegion < matlab.mixin.CustomElementSerialization
 
@@ -173,8 +173,8 @@ classdef GeoRegion < matlab.mixin.CustomElementSerialization
             if options.RotateBack && ...
                     ~ismember(obj.Name, {'antarctica', 'arctic'})
                 options.RotateBack = false;
-                warning('ULMO:GeoDomain:unsupportedRotateBack', ...
-                'RotateBack is only supported for Antarctica');
+                warning('ULMO:GeoRegion:unsupportedRotateBack', ...
+                'RotateBack is only supported for Antarctica and the Arctic');
             end
 
             boundaryFunction = ulmo.region.regionFuncName(obj.Name);
@@ -438,8 +438,8 @@ function obj = ...
     obj.Name = domain;
 
     if ~ulmo.region.isRegion(obj.Name)
-        warning('GeoDomain:domainNotFound', ...
-            'Domain %s might not exist', upper(obj.Name));
+        warning('ULMO:GeoRegion:regionNotFound', ...
+            'Region %s might not exist', upper(obj.Name));
     end
 
     if isnan(upscale)
@@ -449,7 +449,7 @@ function obj = ...
     obj.Upscale = conddefval(upscale, defaultUpscale);
 
     if obj.Upscale < 0
-        warning('GeoDomain:invalidUpscaleValue', ...
+        warning('ULMO:GeoRegion:invalidUpscaleValue', ...
             ['Upscale must be non-negative', newline, ...
              sprintf('Changed from %d to 0', obj.Upscale)]);
         obj.Upscale = 0;
@@ -514,7 +514,7 @@ function obj = ...
 
     if ~strcmp(obj.Name, 'greenland') && obj.NearBy
         obj.NearBy = false;
-        warning('GeoDomain:unsupportedNearBy', ...
+        warning('ULMO:GeoRegion:unsupportedNearBy', ...
             ['Option NEARBY is only supported for Greenland', ...
              newline, 'Changed from true to false']);
     end

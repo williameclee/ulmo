@@ -42,8 +42,8 @@ classdef GeoRegionTest < matlab.unittest.TestCase
             domain = testCase.verifyWarning(@() ulmo.GeoRegion('invaliddomain', ...
                 'Upscale', -1, 'Buffer', 1, 'Latlim', [-30, 30], ...
                 'MoreBuffers', {'earthquakes', 10}, 'NearBy', true), ...
-                ["GeoDomain:domainNotFound", "GeoDomain:invalidUpscaleValue", ...
-                 "GeoDomain:unsupportedNearBy"]);
+                ["ULMO:GeoRegion:regionNotFound", "ULMO:GeoRegion:invalidUpscaleValue", ...
+                 "ULMO:GeoRegion:unsupportedNearBy"]);
 
             testCase.verifyEqual(domain.Name, "invaliddomain");
             testCase.verifyEqual(domain.Upscale, 0);
@@ -51,6 +51,15 @@ classdef GeoRegionTest < matlab.unittest.TestCase
             testCase.verifyEqual(domain.Latlim, [-30, 30]);
             testCase.verifyEqual(domain.MoreBuffers, {'earthquakes', 10});
             testCase.verifyFalse(domain.NearBy);
+        end
+
+        function unsupportedRotateBackWarns(testCase)
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
+            region = ulmo.GeoRegion("xyzs2slepregionfixture");
+            outline = testCase.verifyWarning(@() region.Lonlat(RotateBack = true), ...
+                'ULMO:GeoRegion:unsupportedRotateBack');
+            testCase.verifyEqual(outline, region.Lonlat());
         end
 
         function multipleNamesApplyDefaultsToEachDomain(testCase)
