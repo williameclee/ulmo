@@ -1,4 +1,4 @@
-%% DOMAINMASKPOLARTEST - Checks geographic polar masks and cache reuse.
+%% REGIONMASKPOLARTEST - Checks geographic polar masks and cache reuse.
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
@@ -6,7 +6,7 @@
 % Last modified
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
-classdef domainmaskPolarTest < matlab.unittest.TestCase
+classdef regionmaskPolarTest < matlab.unittest.TestCase
 
     properties
         Root
@@ -41,18 +41,18 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
             % A ulmo.GeoRegion and its geographic polygon must select the same cells.
             lon = 0.25:0.5:359.75;
             lat = -34.75:0.5:74.75;
-            expected = domainmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
+            expected = ulmo.region.regionmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
-            actual = domainmask(ulmo.GeoRegion('arctic'), lon, lat, ...
+            actual = ulmo.region.regionmask(ulmo.GeoRegion('arctic'), lon, lat, ...
                 exteriorBuffer = buf, BeQuiet = true);
             t.verifyEqual(actual, expected);
-            [cached, x, y] = domainmask(ulmo.GeoRegion('arctic'), lon, lat, ...
+            [cached, x, y] = ulmo.region.regionmask(ulmo.GeoRegion('arctic'), lon, lat, ...
                 exteriorBuffer = buf, Format = 'ndgrid', BeQuiet = true);
             [expectedX, expectedY] = ndgrid(lon, lat);
             t.verifyEqual(cached, expected.');
             t.verifyEqual(x, expectedX);
             t.verifyEqual(y, expectedY);
-            t.verifyEqual(domainmask('arctic', lon, lat, exteriorBuffer = buf, ...
+            t.verifyEqual(ulmo.region.regionmask('arctic', lon, lat, exteriorBuffer = buf, ...
                 BeQuiet = true), expected);
         end
 
@@ -68,7 +68,7 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
             % Sample grid centres away from the edges of the rectangle.
             lon = 0.5:89.5;
             lat = 55.5:69.5;
-            expected = domainmask(polygon, lon, lat, SaveData = false, BeQuiet = true);
+            expected = ulmo.region.regionmask(polygon, lon, lat, SaveData = false, BeQuiet = true);
 
             % A rotated mask with the old cell filename must be ignored.
             folder = fullfile(t.Root, 'DOMAINMASK');
@@ -77,13 +77,25 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
             gridSuffix = "-H1-Box0.5_89.5_55.5_69.5.mat";
             mask = ~expected;
             save(fullfile(folder, "DOMAINMASK-" + name + gridSuffix), 'mask');
-            actual = domainmask(arcticCell, lon, lat, BeQuiet = true);
+            actual = ulmo.region.regionmask(arcticCell, lon, lat, BeQuiet = true);
             t.verifyEqual(actual, expected);
 
             file = fullfile(folder, "DOMAINMASK-" + name + "-rotb" + gridSuffix);
             t.assertTrue(isfile(file));
+            % A pre-rename geographic cache holds a distinguishable mask.
             saved = load(file, 'mask');
             t.verifyEqual(saved.mask, expected);
+            save(file, 'mask', 'lon', 'lat');
+            [cached, x, y] = ulmo.region.regionmask(arcticCell, lon, lat, BeQuiet = true);
+            [expectedX, expectedY] = meshgrid(lon, lat);
+            t.verifyEqual(cached, mask);
+            t.verifyEqual(x, expectedX);
+            t.verifyEqual(y, expectedY);
+            refreshed = ulmo.region.regionmask(arcticCell, lon, lat, ...
+                Forcenew = true, SaveData = false, BeQuiet = true);
+            t.verifyEqual(refreshed, expected);
+            saved = load(file, 'mask');
+            t.verifyEqual(saved.mask, mask);
         end
 
         function ignoresRotatedMaskCache(t, buf)
@@ -103,9 +115,9 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
 
             path = fullfile(folder, sprintf('DOMAINMASK-%s-H2-Box0_358_-40_80.mat', name));
             save(path, 'mask', 'lon', 'lat', 'extBuf');
-            expected = domainmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
+            expected = ulmo.region.regionmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
-            actual = domainmask(ulmo.GeoRegion('arctic'), lon, lat, ...
+            actual = ulmo.region.regionmask(ulmo.GeoRegion('arctic'), lon, lat, ...
                 exteriorBuffer = buf, BeQuiet = true);
             t.verifyEqual(actual, expected);
         end

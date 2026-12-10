@@ -153,7 +153,7 @@ classdef GeoRegion < matlab.mixin.CustomElementSerialization
                 displayName (1, :) char
             end
 
-            displayName = domainname(obj.Name, fmt);
+            displayName = ulmo.region.regionname(obj.Name, fmt);
 
         end
 

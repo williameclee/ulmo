@@ -1,12 +1,12 @@
-%% DOMAINMASK - Computes a geographic domain mask on a longitude-latitude grid.
+%% ulmo.region.regionmask - Computes a geographical region mask on a longitude-latitude grid.
 %
 % Syntax
-%   [mask, lonn, latt] = DOMAINMASK(domain, lon, lat)
-%   [mask, lonn, latt] = DOMAINMASK(domain, [], [], lonlim, latlim, meshsize)
-%   [mask, lonn, latt] = DOMAINMASK(__, "Name", value)
+%   [mask, lonn, latt] = ulmo.region.regionmask(regionSpec, lon, lat)
+%   [mask, lonn, latt] = ulmo.region.regionmask(regionSpec, [], [], lonlim, latlim, meshsize)
+%   [mask, lonn, latt] = ulmo.region.regionmask(__, "Name", value)
 %
 % Input arguments
-%   domain - Geographic domain to compute the mask for.
+%   regionSpec - Geographical region specification to compute the mask for.
 %       Accepts a ulmo.GeoRegion object, a boundary-function name, a polyshape
 %       object, or an N-by-2 numeric outline with columns [longitude, latitude].
 %       A cell {name, arg1, arg2} calls the named boundary function with
@@ -52,7 +52,7 @@
 %       Default value: {}.
 %
 % Output arguments
-%   mask - Logical array identifying points in the buffered domain.
+%   mask - Logical array identifying points in the buffered region.
 %       Size: (nLat, nLon) for 'meshgrid', or (nLon, nLat) for 'ndgrid'.
 %   lonn - Longitude coordinates corresponding to the mask.
 %       Size: same as mask.
@@ -70,10 +70,10 @@
 % Last modified
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
-function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshsize, options)
+function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, meshsize, options)
 
     arguments (Input)
-        domain {ulmo.region.mustBeRegionSpec(domain, ...
+        regionSpec {ulmo.region.mustBeRegionSpec(regionSpec, ...
             AcceptLonLat=1, AcceptPolyshape=1, AcceptBoundaryCell=1)}
         lon (:, :) double {mustBeFinite}
         lat (:, :) double {mustBeFinite}
@@ -101,17 +101,17 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     saveData = options.SaveData;
     callChain = [options.CallChain, {mfilename}];
 
-    if (ischar(domain) || isstring(domain)) && ...
-            ismember(lower(string(domain)), ["arctic", "antarctica"])
-        domain = ulmo.GeoRegion(domain);
+    if (ischar(regionSpec) || isstring(regionSpec)) && ...
+            ismember(lower(string(regionSpec)), ["arctic", "antarctica"])
+        regionSpec = ulmo.GeoRegion(regionSpec);
     end
 
-    if iscell(domain)
-        boundary = ulmo.region.regionFuncName(domain{1});
+    if iscell(regionSpec)
+        boundary = ulmo.region.regionFuncName(regionSpec{1});
         rotateBack = ismember(lower(boundary), ["ulmo.region.arctic", "antarctica"]);
     else
-        rotateBack = isa(domain, 'ulmo.region.GeoRegion') && ...
-            ismember(domain.Name, ["arctic", "antarctica"]);
+        rotateBack = isa(regionSpec, 'ulmo.region.GeoRegion') && ...
+            ismember(regionSpec.Name, ["arctic", "antarctica"]);
     end
 
     if ~isnan(meshsize)
@@ -151,7 +151,7 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     end
 
     %% Check for existing data
-    dataPath = datapath(domain, meshsize, lonlim, latlim, options.exteriorBuffer, rotateBack);
+    dataPath = datapath(regionSpec, meshsize, lonlim, latlim, options.exteriorBuffer, rotateBack);
     extBuf = options.exteriorBuffer;
     cacheVars = {'mask'};
 
@@ -173,7 +173,7 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'domain mask'));
+                callchaintext(callChain), filehref(dataPath, 'region mask'));
         end
 
         mask = data.mask;
@@ -187,55 +187,55 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
             end
 
         else
-            plotdomainmask(mask, lonn, latt)
+            plotregionmask(mask, lonn, latt)
         end
 
         return
     end
 
     %% Main
-    if isa(domain, 'ulmo.region.GeoRegion')
-        % Native grids require geographic coordinates for rotated polar domains.
-        domainPoly = ...
-            domain.Lonlat(180, ...
+    if isa(regionSpec, 'ulmo.region.GeoRegion')
+        % Native grids require geographic coordinates for rotated polar regions.
+        regionPoly = ...
+            regionSpec.Lonlat(180, ...
             "RotateBack", rotateBack, "OutputFormat", 'polyshape');
-    elseif ismatrix(domain) && isnumeric(domain) && size(domain, 2) == 2
-        domainPoly = polyshape(domain);
-    elseif ischar(domain) || isstring(domain)
-        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain)));
-    elseif iscell(domain)
+    elseif ismatrix(regionSpec) && isnumeric(regionSpec) && size(regionSpec, 2) == 2
+        regionPoly = polyshape(regionSpec);
+    elseif ischar(regionSpec) || isstring(regionSpec)
+        regionPoly = polyshape(feval(ulmo.region.regionFuncName(regionSpec)));
+    elseif iscell(regionSpec)
         if rotateBack
-            outline = feval(boundary, domain{2:end}, "RotateBack", true);
+            outline = feval(boundary, regionSpec{2:end}, "RotateBack", true);
             % Split the geographic outline at the same meridian as GeoRegion.Lonlat.
             [latitudes, longitudes] = flatearthpoly(outline(:, 2), outline(:, 1), 180);
-            domainPoly = polyshape(longitudes, latitudes);
+            regionPoly = polyshape(longitudes, latitudes);
         else
-            domainPoly = polyshape(feval(boundary, domain{2:end}));
+            regionPoly = polyshape(feval(boundary, regionSpec{2:end}));
         end
-    elseif isa(domain, 'polyshape')
-        domainPoly = domain;
+    elseif isa(regionSpec, 'polyshape')
+        regionPoly = regionSpec;
     else
-        error('Unsupported domain type: %s', class(domain));
+        error('Unsupported region specification type: %s', class(regionSpec));
     end
 
-    domainPoly = wrapPolygon(domainPoly);
+    regionPoly = wrapPolygon(regionPoly);
     queryLonn = mod(lonn, 360);
 
     if numel(lonn) < 1e4
         % Run all at once for small grids
-        mask = isinterior(domainPoly, queryLonn(:), latt(:));
+        mask = isinterior(regionPoly, queryLonn(:), latt(:));
         mask = reshape(mask, size(lonn));
     else
         % For large grids, use arrayfyn (can be parallelised)
         if ~beQuiet
             t = tic;
             msg = 'this may take a while ... ';
-            fprintf('[ULMO>%s] Computing domain mask in parts, %s\n', ...
+            fprintf('[ULMO>%s] Computing region mask in parts, %s\n', ...
                 callchaintext(callChain), msg);
         end
 
         mask = false(size(lonn));
-        mask = arrayfun(@(i) isinterior(domainPoly, queryLonn(:, i), latt(:, i)), 1:size(mask, 2), ...
+        mask = arrayfun(@(i) isinterior(regionPoly, queryLonn(:, i), latt(:, i)), 1:size(mask, 2), ...
             "UniformOutput", false);
         mask = reshape(cell2mat(mask), size(lonn));
 
@@ -250,11 +250,11 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     seam = queryLonn == 0;
 
     if any(seam, 'all')
-        mask(seam) = mask(seam) | isinterior(domainPoly, 360 * ones(nnz(seam), 1), latt(seam));
+        mask(seam) = mask(seam) | isinterior(regionPoly, 360 * ones(nnz(seam), 1), latt(seam));
     end
 
     if extBuf > 0
-        mask = buffergridmask(domainPoly, queryLonn, latt, mask, extBuf);
+        mask = buffergridmask(regionPoly, queryLonn, latt, mask, extBuf);
     end
 
     if ischar(dataPath) && saveData
@@ -272,7 +272,7 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'domain mask'));
+                callchaintext(callChain), filehref(dataPath, 'region mask'));
         end
 
     end
@@ -286,7 +286,7 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
         end
 
     else
-        plotdomainmask(mask, lonn, latt)
+        plotregionmask(mask, lonn, latt)
     end
 
 end
@@ -321,7 +321,7 @@ function wrapped = wrapPolygon(polygon)
 
 end
 
-function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf, rotateBack)
+function dataPath = datapath(regionSpec, meshSize, lonLim, latLim, extBuf, rotateBack)
 
     if isnan(meshSize)
         % Data cannot be saved if irregular
@@ -331,36 +331,36 @@ function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf, rotateBack)
 
     dataFolder = fullfile(getenv('IFILES'), 'DOMAINMASK');
 
-    if isa(dom, 'ulmo.region.GeoRegion')
-        domName = dom.Id;
-    elseif iscell(dom) && all(cellfun(@isscalar, dom(2:end)))
-        domName = strjoin(string(dom(:)), '_');
-    elseif ischar(dom) || isstring(dom)
-        domName = char(dom);
-    elseif isnumeric(dom) && extBuf > 0
-        domName = hash(dom, 'sha1');
+    if isa(regionSpec, 'ulmo.region.GeoRegion')
+        regionId = regionSpec.Id;
+    elseif iscell(regionSpec) && all(cellfun(@isscalar, regionSpec(2:end)))
+        regionId = strjoin(string(regionSpec(:)), '_');
+    elseif ischar(regionSpec) || isstring(regionSpec)
+        regionId = char(regionSpec);
+    elseif isnumeric(regionSpec) && extBuf > 0
+        regionId = hash(regionSpec, 'sha1');
     else
         dataPath = nan;
         return
     end
 
     if rotateBack
-        domName = sprintf('%s-rotb', domName);
+        regionId = sprintf('%s-rotb', regionId);
     end
     if extBuf > 0
-        domName = sprintf('%s-E%s', domName, num2str(extBuf));
+        regionId = sprintf('%s-E%s', regionId, num2str(extBuf));
     end
 
     dataFile = sprintf('DOMAINMASK-%s-H%s-Box%s_%s_%s_%s.mat', ...
-        domName, num2str(meshSize), ...
+        regionId, num2str(meshSize), ...
         num2str(lonLim(1)), num2str(lonLim(2)), num2str(latLim(1)), num2str(latLim(2)));
     dataPath = fullfile(dataFolder, dataFile);
 end
 
-function plotdomainmask(mask, lonn, latt)
+function plotregionmask(mask, lonn, latt)
     figure()
 
-    set(gcf, "Name", 'Domain mask', 'NumberTitle', 'off');
+    set(gcf, "Name", 'Region mask', 'NumberTitle', 'off');
 
     imagesc(lonn(1, :), latt(:, 1), double(mask));
 

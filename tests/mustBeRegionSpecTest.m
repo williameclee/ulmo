@@ -23,15 +23,15 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             invalid = 'ULMO:mustBeRegionSpec:InvalidRegionSpec';
             unknown = 'ULMO:mustBeRegionSpec:UnknownRegion';
             name = "missingregionfixture";
-            t.verifyError(@() domainmask(name, 0, 0), unknown);
+            t.verifyError(@() ulmo.region.regionmask(name, 0, 0), unknown);
             t.verifyError(@() grace2slept_new(product, name), unknown);
             t.verifyError(@() grace2trend(name), unknown);
-            t.verifyError(@() domainmask({name, 1}, 0, 0), unknown);
+            t.verifyError(@() ulmo.region.regionmask({name, 1}, 0, 0), unknown);
             for spec = {{}, {30}, {'greenland', 1, 2, 3}, ...
                     {'greenland', 'Buffer', 1}, {'greenland', 1, 'bad'}}
-                t.verifyError(@() domainmask(spec{1}, 0, 0), invalid);
+                t.verifyError(@() ulmo.region.regionmask(spec{1}, 0, 0), invalid);
             end
-            t.verifyError(@() domainmask(30, 0, 0), invalid);
+            t.verifyError(@() ulmo.region.regionmask(30, 0, 0), invalid);
             t.verifyError(@() grace2slept_new(product, polyshape()), invalid);
             for spec = {polyshape(), 30, [0 0; 1 0; 0 1]}
                 t.verifyError(@() grace2trend(spec{1}), invalid);
@@ -51,8 +51,8 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             grid = 0:8;
             for iCall = 1:numel(argumentsList)
                 args = argumentsList{iCall};
-                expected = domainmask(maskboundaryfixture(args{:}), grid, grid, SaveData=false, BeQuiet=true);
-                actual = domainmask([{'maskboundaryfixture'}, args], grid, grid, BeQuiet=true);
+                expected = ulmo.region.regionmask(maskboundaryfixture(args{:}), grid, grid, SaveData=false, BeQuiet=true);
+                actual = ulmo.region.regionmask([{'maskboundaryfixture'}, args], grid, grid, BeQuiet=true);
                 t.verifyEqual(actual, expected);
                 file = fullfile(root, 'DOMAINMASK', "DOMAINMASK-" + identifiers(iCall) + "-H1-Box0_8_0_8.mat");
                 t.assertTrue(isfile(file));
@@ -62,8 +62,8 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
 
             % A numeric vector is one boundary argument and has no scalar cache name.
             outline = maskboundaryfixture([1 3]);
-            expected = domainmask(outline, grid, grid, SaveData=false, BeQuiet=true);
-            actual = domainmask({'maskboundaryfixture', [1 3]}, grid, grid, BeQuiet=true);
+            expected = ulmo.region.regionmask(outline, grid, grid, SaveData=false, BeQuiet=true);
+            actual = ulmo.region.regionmask({'maskboundaryfixture', [1 3]}, grid, grid, BeQuiet=true);
             t.verifyEqual(actual, expected);
             t.verifyNumElements(dir(fullfile(root, 'DOMAINMASK', '*.mat')), 3);
         end
@@ -71,7 +71,7 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
         function maskOutlineAndPolyshape(t)
             outline = [10 0; 20 0; 20 10; 10 10];
             for spec = {outline, polyshape(outline)}
-                mask = domainmask(spec{1}, [15 25], [5 15], SaveData=false, BeQuiet=true);
+                mask = ulmo.region.regionmask(spec{1}, [15 25], [5 15], SaveData=false, BeQuiet=true);
                 t.verifyEqual(mask, logical([1 0; 0 0]));
             end
         end

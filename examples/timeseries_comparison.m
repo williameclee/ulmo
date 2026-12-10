@@ -26,7 +26,7 @@ for iDomain = 1:length(domainList)
         "DisplayName", "GRACE (This study)");
     hold off
 
-    title(domainname(domain2plot, 'long'))
+    title(ulmo.region.regionname(domain2plot, 'long'))
     ylabel('Ocean mass change [mm]')
     legend("Box", 'off', "Location", 'southeast')
 

@@ -1,10 +1,10 @@
-%% DOMAINMASKLONGITUDETEST - Verifies masks for equivalent geographic coordinates.
+%% REGIONMASKLONGITUDETEST - Verifies masks for equivalent geographic coordinates.
 % Tests use temporary mask caches and do not require steric observations.
 %
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 
-classdef domainmaskLongitudeTest < matlab.unittest.TestCase
+classdef regionmaskLongitudeTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         buf = {0, 1.5}
@@ -29,10 +29,10 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
                 DefaultParams = true, Latlim = [-60, 60]);
             lon = 20.5:379.5;
             lat = (-64.5:79.5).';
-            shiftedMask = domainmask(dom, lon, lat, ...
+            shiftedMask = ulmo.region.regionmask(dom, lon, lat, ...
                 exteriorBuffer = buf, Forcenew = true, SaveData = false, BeQuiet = true);
             [wrappedLon, order] = sort(mod(lon + 180, 360) - 180);
-            wrapped = domainmask(dom, wrappedLon, lat, ...
+            wrapped = ulmo.region.regionmask(dom, wrappedLon, lat, ...
                 exteriorBuffer = buf, Forcenew = true, SaveData = false, BeQuiet = true);
 
             t.verifyEqual(nnz(xor(shiftedMask(:, order), wrapped)), 0, ...
@@ -45,10 +45,10 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             dom = ulmo.GeoRegion(basin, Buffer = 0.5, DefaultParams = true);
             lon = 20.5:4:376.5;
             lat = -59.5:4:76.5;
-            actlMask = domainmask(dom, lon, lat, exteriorBuffer = buf, ...
+            actlMask = ulmo.region.regionmask(dom, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
             [wrapped, order] = sort(mod(lon + 180, 360) - 180);
-            expdMask = domainmask(dom, wrapped, lat, exteriorBuffer = buf, ...
+            expdMask = ulmo.region.regionmask(dom, wrapped, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
             t.verifyEqual(actlMask(:, order), expdMask);
         end
@@ -58,8 +58,8 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             dom = ulmo.GeoRegion('satlantic', Buffer = 0.5, DefaultParams = true);
             lon = 350:0.25:380;
             lat = -50:0.25:-30;
-            [actlMask, x, y] = domainmask(dom, lon, lat, SaveData = false, BeQuiet = true);
-            expdMask = domainmask(dom, lon - 360, lat, SaveData = false, BeQuiet = true);
+            [actlMask, x, y] = ulmo.region.regionmask(dom, lon, lat, SaveData = false, BeQuiet = true);
+            expdMask = ulmo.region.regionmask(dom, lon - 360, lat, SaveData = false, BeQuiet = true);
             t.verifyEqual(actlMask, expdMask);
             t.verifyTrue(actlMask(lat == -40, lon == 370));
             [expdX, expdY] = meshgrid(lon, lat);
@@ -72,7 +72,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             p = [350 -2; 360 -2; 360 2; 350 2];
             lon = [-10, -5, 0, 5, 180, 350, 355, 360] + shift;
             lat = [-3, -2, 0, 2, 3];
-            actlMask = domainmask(p, lon, lat, SaveData = false, BeQuiet = true);
+            actlMask = ulmo.region.regionmask(p, lon, lat, SaveData = false, BeQuiet = true);
             wrapped = mod(lon, 360);
             expdMask = abs(lat(:)) <= 2 & (wrapped >= 350 | wrapped == 0);
             t.verifyEqual(actlMask, expdMask);
@@ -86,9 +86,9 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             p = union(subtract(outer, hole), island);
             lon = [-5, -3, 0, 3, 5, 22, 26, 180];
             lat = [-3, 0, 3];
-            actlMask = domainmask(p, lon, lat, exteriorBuffer = buf, ...
+            actlMask = ulmo.region.regionmask(p, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
-            shiftedMask = domainmask(translate(p, [360, 0]), lon + 720, lat, ...
+            shiftedMask = ulmo.region.regionmask(translate(p, [360, 0]), lon + 720, lat, ...
                 exteriorBuffer = buf, SaveData = false, BeQuiet = true);
             t.verifyEqual(actlMask, shiftedMask);
 
@@ -110,7 +110,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             p = [-180 -2; 180 -2; 180 2; -180 2];
             lon = -720:90:720;
             lat = -3:3;
-            actual = domainmask(p, lon, lat, SaveData = false, BeQuiet = true);
+            actual = ulmo.region.regionmask(p, lon, lat, SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, repmat(abs(lat(:)) <= 2, 1, numel(lon)));
         end
 
@@ -120,12 +120,12 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             lon = [3, 0, 1, -1, 2];
             lat = [2, 1, 0, -1, -2];
             expected = lon >= 0 & lon <= 2 & abs(lat(:)) <= 1;
-            [actual, x, y] = domainmask(p, lon, lat, BeQuiet = true);
+            [actual, x, y] = ulmo.region.regionmask(p, lon, lat, BeQuiet = true);
             [expectedX, expectedY] = meshgrid(lon, lat);
             t.verifyEqual(actual, expected);
             t.verifyEqual(x, expectedX);
             t.verifyEqual(y, expectedY);
-            [actual, x, y] = domainmask(p, lon, lat, Format = 'ndgrid', BeQuiet = true);
+            [actual, x, y] = ulmo.region.regionmask(p, lon, lat, Format = 'ndgrid', BeQuiet = true);
             t.verifyEqual(actual, expected.');
             t.verifyEqual(x, expectedX.');
             t.verifyEqual(y, expectedY.');
@@ -136,7 +136,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             p = [-2 -1; 2 -1; 2 1; -2 1];
             x = [359, 1, 3; 0, 720, -1];
             y = [0, 0, 0; 2, 0, -2];
-            [actual, returnedX, returnedY] = domainmask(p, x, y, ...
+            [actual, returnedX, returnedY] = ulmo.region.regionmask(p, x, y, ...
                 SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, logical([1, 1, 0; 0, 1, 0]));
             t.verifyEqual(returnedX, x);
@@ -149,7 +149,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             lon = -3:3;
             lat = (-3:3).';
             beforeSave = datetime('now', 'TimeZone', 'UTC');
-            expected = domainmask(p, lon, lat, exteriorBuffer = 0.5, BeQuiet = true);
+            expected = ulmo.region.regionmask(p, lon, lat, exteriorBuffer = 0.5, BeQuiet = true);
             afterSave = datetime('now', 'TimeZone', 'UTC');
             files = dir(fullfile(getenv('IFILES'), 'DOMAINMASK', '*.mat'));
             t.assertNumElements(files, 1);
@@ -163,20 +163,20 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             data.creationDate = savedDate;
             data.mask = ~expected;
             save(path, '-struct', 'data');
-            t.verifyEqual(domainmask(p, lon, lat, exteriorBuffer = 0.5, ...
+            t.verifyEqual(ulmo.region.regionmask(p, lon, lat, exteriorBuffer = 0.5, ...
                 BeQuiet = true), ~expected);
             cached = load(path);
             t.verifyEqual(cached.creationDate, savedDate);
             % Reordered vectors bypass the bounds-based cache entirely.
-            t.verifyEqual(domainmask(p, fliplr(lon), lat, exteriorBuffer = 0.5, ...
+            t.verifyEqual(ulmo.region.regionmask(p, fliplr(lon), lat, exteriorBuffer = 0.5, ...
                 SaveData = false, BeQuiet = true), fliplr(expected));
-            t.verifyEqual(domainmask(p, lon, lat, exteriorBuffer = 0.5, ...
+            t.verifyEqual(ulmo.region.regionmask(p, lon, lat, exteriorBuffer = 0.5, ...
                 Forcenew = true, SaveData = false, BeQuiet = true), expected);
             cached = load(path);
             t.verifyEqual(cached.creationDate, savedDate);
             t.verifyEqual(cached.mask, ~expected);
             beforeSave = datetime('now', 'TimeZone', 'UTC');
-            domainmask(p, lon, lat, exteriorBuffer = 0.5, ...
+            ulmo.region.regionmask(p, lon, lat, exteriorBuffer = 0.5, ...
                 Forcenew = true, BeQuiet = true);
             afterSave = datetime('now', 'TimeZone', 'UTC');
             saved = load(path);
@@ -187,7 +187,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
             saved = rmfield(saved, 'creationDate');
             saved.mask = ~expected;
             save(path, '-struct', 'saved');
-            t.verifyEqual(domainmask(p, lon, lat, exteriorBuffer = 0.5, ...
+            t.verifyEqual(ulmo.region.regionmask(p, lon, lat, exteriorBuffer = 0.5, ...
                 SaveData = false, BeQuiet = true), ~expected);
             t.verifyFalse(ismember('creationDate', who('-file', path)));
         end

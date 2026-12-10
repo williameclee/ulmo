@@ -24,7 +24,7 @@ clear GraceRaw
 
 %% Plotting
 domainDisplaynames = ...
-    cellfun(@domainname, domainList, 'UniformOutput', false);
+    cellfun(@ulmo.region.regionname, domainList, 'UniformOutput', false);
 
 figure(1)
 clf

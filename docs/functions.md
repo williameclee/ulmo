@@ -16,7 +16,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 Direct calls to the named region boundary functions below now use `ulmo.region.<name>`.
 For example, change `gulf(...)` to `ulmo.region.gulf(...)` and `@gulf` to
 `@ulmo.region.gulf`. Keep the short name in region specifications such as
-`ulmo.GeoRegion("gulf")`, `domainmask("gulf", ...)` and `MoreBuffers = {'earthquakes', 10}`.
+`ulmo.GeoRegion("gulf")`, `ulmo.region.regionmask("gulf", ...)` and `MoreBuffers = {'earthquakes', 10}`.
 For a name supplied at run time, use `feval(ulmo.region.regionFuncName(name), ...)`
 to support ULMO, upstream and user-supplied boundaries.
 
@@ -28,6 +28,10 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ulmo.region.GeoRegion` (class) | Stores geographical region parameters and provides boundary coordinates, area and cache identifiers. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), MATLAB Mapping Toolbox | none |
+| `ulmo.region.regionmask` | Computes a logical mask on a longitude–latitude grid. | Depends on the specified boundary | Boundary data for named regions |
+| `ulmo.region.regionname` | Returns the abbreviated, short or long display name of a region. | none | none |
+| `ulmo.region.region2geopoly` | Converts a boundary to a polygon geoshape and returns its longitude and latitude. | MATLAB Mapping Toolbox | Boundary data for named regions |
+| `ulmo.region.regionspecs` | Normalises positional region and buffer arguments into a region specification. | none | none |
 | `gshhscoastline` | Returns the global coastline data. | | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/) |
 | `mass2weq` | Converts total mass change to equivalent sea level change. | | |
 | `ulmo.region.oceans` | Returns the boundary of the global analysis region for GMOM computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |

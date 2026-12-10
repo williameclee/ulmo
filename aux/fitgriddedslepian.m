@@ -39,7 +39,7 @@
 %   Entirely empty fields and underdetermined fits raise errors.
 %
 % See also
-%   preparegridcoordinates, prepareslepianbasis, xyzs2slep, domainmask
+%   preparegridcoordinates, prepareslepianbasis, xyzs2slep, ulmo.region.regionmask
 %
 % Created by
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)
@@ -80,11 +80,11 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
         hasAnyObs = hasAnyObs | any(~isnan(vals), 3);
     end
 
-    mask = domainmask(domain, lon, lat, Format = 'ndgrid', SaveData = options.SaveData, BeQuiet = true);
+    mask = ulmo.region.regionmask(domain, lon, lat, Format = 'ndgrid', SaveData = options.SaveData, BeQuiet = true);
 
     if L > 0
         buf = 90 / L;
-        obsMask = domainmask(domain, lon, lat, Format = 'ndgrid', ...
+        obsMask = ulmo.region.regionmask(domain, lon, lat, Format = 'ndgrid', ...
             exteriorBuffer = buf, SaveData = options.SaveData, ForceNew = options.ForceNew, BeQuiet = true);
     else
         buf = 0;
