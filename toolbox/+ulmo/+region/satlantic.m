@@ -1,11 +1,10 @@
-%% SPACIFIC
-% Finds the longitude and latitude coordinates of the South Pacific Ocean.
+%% ulmo.region.satlantic - Finds the longitude and latitude coordinates of the South Atlantic Ocean.
 %
 % Syntax
-%   XY = spacific(upscale, buf)
-%   XY = spacific(upscale, buf, latlim, morebuffers)
-%   XY = spacific(__, 'Name', value)
-%   [XY, p] = spacific(__)
+%   XY = ulmo.region.satlantic(upscale, buf)
+%   XY = ulmo.region.satlantic(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.satlantic(__, 'Name', value)
+%   [XY, p] = ulmo.region.satlantic(__)
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -31,7 +30,7 @@
 %   LonOrigin - The longitude origin of the data
 %       The domain will be contained within the range
 %       [LonOrigin - 180, LonOrigin + 180].
-%       The default value is 180 (i.e. the range of longitude is [0, 360]).
+%       The default value is 0 (i.e. the range of longitude is [180, 540]).
 %   ForceNew - Force the function to reload the data
 %       The default value is false.
 %   BeQuiet - Suppress the output messages
@@ -48,12 +47,12 @@
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = spacific('Buffer', 1, 'Latlim', 60);
+%   XY = ulmo.region.satlantic('Buffer', 1, 'MoreBuffers', {'earthquakes', 10});
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = spacific(upscale, buf)
+%   XY = ulmo.region.satlantic(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -68,11 +67,12 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
+%   2026/12/10, En-Chi Lee
 %   2026/02/12, williameclee@arizona.edu (@williameclee)
 %     - Added variable check before loading
 %   2024/08/15, williameclee@arizona.edu (@williameclee)
 
-function varargout = spacific(varargin)
+function varargout = satlantic(varargin)
     %% Initialisation
     % Suppress warnings
     warning('off', 'MATLAB:polyshape:repairedBySimplify');
@@ -84,13 +84,11 @@ function varargout = spacific(varargin)
     end
 
     % Parse the inputs
-    lonOriginD = 180;
+    lonOriginD = 0;
     [upscale, latlim, buf, moreBufs, lonOrigin, ~, ...
          forceNew, saveData, beQuiet] = ...
-        parseoceaninputs(varargin, "DefaultLonOrigin", lonOriginD);
-    oceanParts = ...
-        {'South Pacific Ocean, eastern part', ...
-     'South Pacific Ocean, western part'};
+        parseoceaninputs(varargin, 'DefaultLonOrigin', lonOriginD);
+    oceanParts = 'South Atlantic Ocean';
 
     %% Check if the data file exists
     [dataFile, ~, dataExists] = oceanfilename(mfilename, ...
@@ -129,6 +127,8 @@ function varargout = spacific(varargin)
     coastPoly = manualadjustments(coastPoly, buf, lonOrigin);
     % Subtract the land regions from the ocean boundary
     p = subtract(oceanPoly, coastPoly);
+    p = subtract(p, intersect(p, coastPoly));
+    p = subtract(p, intersect(p, coastPoly));
 
     % Turn the polygon into a well-defined curve
     XY = poly2xy(p, upscale);
@@ -151,27 +151,23 @@ end
 %% Subfunctions
 % Manually remove small holes in the coastline
 function coastPoly = manualadjustments(coastPoly, buf, lonOrigin)
-    coastPoly = addlandregion(coastPoly, ...
-        'Latlim', [-53, -50; -54, -53], ...
-        'Lonlim', [289, 292; 291, 292], ...
-        'LongitudeOrigin', lonOrigin);
+
+    if buf >= 0
+        coastPoly = addlandregion(coastPoly, ...
+            'Latlim', [-3, 0; -2, -1], ...
+            'Lonlim', [-52, -48.5; -49, -48], ...
+            'LongitudeOrigin', lonOrigin);
+    end
 
     if buf >= 0.5
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [-1, 0; -11, -9; -41, -40; -41, -39; -77, -76], ...
-            'Lonlim', [130, 132; 141, 142.5; 172.5, 175; 173.5, 174; 164, 166], ...
+            'Latlim', [-42, -41], 'Lonlim', [-65, -64], ...
             'LongitudeOrigin', lonOrigin);
     end
 
-    if buf >= 1
+    if buf >= 4.5
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [-40, -39; -3, 0], 'Lonlim', [143.5, 145.5; 134, 138], ...
-            'LongitudeOrigin', lonOrigin);
-    end
-
-    if buf >= 3.5
-        coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [-3, 0], 'Lonlim', [144, 152], ...
+            'Latlim', [-61, -58], 'Lonlim', [-68, -61], ...
             'LongitudeOrigin', lonOrigin);
     end
 

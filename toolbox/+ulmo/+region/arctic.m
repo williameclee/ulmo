@@ -1,11 +1,12 @@
-%% INDIAN
-% Finds the longitude and latitude coordinates of the Indian Ocean.
+%% ulmo.region.arctic - Finds the longitude and latitude coordinates of the Arctic Ocean.
 %
 % Syntax
-%   XY = indian(upscale, buf)
-%   XY = indian(upscale, buf, latlim, morebuffers)
-%   XY = indian(__, 'Name', value)
-%   [XY, p] = indian(__)
+%   XY = ulmo.region.arctic(upscale, buf)
+%   XY = ulmo.region.arctic(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.arctic(__, 'Name', value)
+%   [XY, p] = ulmo.region.arctic(__)
+%   [XY, lonc, latc] = ulmo.region.arctic(__)
+%	flag = ulmo.region.arctic('rotated')
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -32,6 +33,9 @@
 %       The domain will be contained within the range
 %       [LonOrigin - 180, LonOrigin + 180].
 %       The default value is 180 (i.e. the range of longitude is [0, 360]).
+%   RotateBack - A flag to indicate whether the coordinates should be
+%       rotated back to their original position
+%       The default value is true (coordinates rotated to equator).
 %   ForceNew - Force the function to reload the data
 %       The default value is false.
 %   BeQuiet - Suppress the output messages
@@ -39,22 +43,26 @@
 %
 % Output arguments
 %   XY - Closed-curved coordinates of the domain
+%		By default, the coordinates are rotated 90 degrees about the y-axis to centre at the equator.
 %   p - Polygon of the domain boundary
 %       Note that this is an ordinary polyshape object, and not a geoshape
 %       or geopolyshape.
+%   lonc, latc - Longitude and latitude by which the coordinates are rotated
+%       The values are 0 and 90, respectively (i.e. rotated to the equator).
 %   map - Map of the domain boundary
 %       When there is no output argument, a quick and dirty map will be
 %       displayed.
+%	flag - A flag to indicate that the coordinates are rotated
+%       The only possible value is 1.
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = indian('Buffer', 1, 'Latlim', 60, ...
-%       'MoreBuffers', {'earthquakes', 10});
+%   XY = ulmo.region.arctic('Buffer', 1);
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = indian(upscale, buf)
+%   XY = ulmo.region.arctic(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -69,32 +77,35 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
+%   2026/12/10, En-Chi Lee
 %   2026/02/12, williameclee@arizona.edu (@williameclee)
 %     - Added variable check before loading
 %   2024/08/15, williameclee@arizona.edu (@williameclee)
 
-function varargout = indian(varargin)
+function varargout = arctic(varargin)
     %% Initialisation
     % Suppress warnings
     warning('off', 'MATLAB:polyshape:repairedBySimplify');
 
     % First check: rotation
     if nargin == 1 && strcmpi(varargin{1}, 'rotated')
-        varargout = {false};
+        varargout = {true};
         return
     end
 
     % Parse the inputs
     lonOriginD = 180;
-    [upscale, latlim, buf, moreBufs, lonOrigin, ~, ...
+    [upscale, latlim, buf, moreBufs, lonOrigin, rotateBack, ...
          forceNew, saveData, beQuiet] = ...
-        parseoceaninputs(varargin, 'DefaultLonOrigin', lonOriginD);
-    oceanParts = 'Indian Ocean';
+        parseoceaninputs(varargin, "DefaultLonOrigin", lonOriginD);
+    oceanParts = ...
+        {'Arctic Ocean, eastern part', ...
+     'Arctic Ocean, western part'};
 
     %% Check if the data file exists
     [dataFile, ~, dataExists] = oceanfilename(mfilename, ...
-        'Upscale', upscale, 'LatLim', latlim, ...
-        'Buffer', buf, 'MoreBuffers', moreBufs);
+        'Upscale', upscale, 'Latlim', latlim, ...
+        'Buffer', buf, 'MoreBuffers', moreBufs, 'RotateBack', rotateBack);
 
     if dataExists && ~forceNew && all(ismember({'XY', 'p'}, who('-file', dataFile)))
         load(dataFile, 'XY', 'p')
@@ -110,6 +121,11 @@ function varargout = indian(varargin)
         end
 
         varargout = returncoastoutputs(nargout, XY, p);
+
+        if nargout == 3
+            varargout = {XY, 0, 90};
+        end
+
         return
     end
 
@@ -132,8 +148,17 @@ function varargout = indian(varargin)
     % Turn the polygon into a well-defined curve
     XY = poly2xy(p, upscale);
 
+    % Rotate the coordinates if not asked to rotate back
+    if ~rotateBack
+        XY = rotateXY(XY);
+    end
+
     %% Save and return data
     varargout = returncoastoutputs(nargout, XY, p);
+
+    if nargout == 3
+        varargout = {XY, 0, 90};
+    end
 
     if ~saveData
         return
@@ -151,33 +176,33 @@ end
 % Manually remove small holes in the coastline
 function coastPoly = manualadjustments(coastPoly, buf, lonOrigin)
     coastPoly = addlandregion(coastPoly, ...
-        'Latlim', [-16, -15], 'Lonlim', [127, 129], ...
+        'Latlim', [65, 66; 62, 63], ...
+        'Lonlim', [23, 26; 316, 318], ...
         'LongitudeOrigin', lonOrigin);
-
-    if buf >= 0.5
-        coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [13, 28; 24, 30; 10, 13; 1, 3.5], ...
-            'Lonlim', [34, 45; 45, 56; 43, 45.5; 100, 103], ...
-            'LongitudeOrigin', lonOrigin);
-    end
 
     if buf >= 1
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [10, 14; -9.5, 8; 4, 8], ...
-            'Lonlim', [45, 48; 115, 116; 98, 100], ...
+            'Latlim', [65, 67; 63, 64; 59, 62; 66, 68; 74, 75; 77, 78], ...
+            'Lonlim', [278, 282; 284 286; 292, 294; 185, 195; 255, 256; 255, 256], ...
             'LongitudeOrigin', lonOrigin);
     end
 
-    if buf >= 1.5
+    if buf >= 3
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [6, 8], 'Lonlim', [97, 99], ...
+            'Latlim', [59, 63; 58, 61], ...
+            'Lonlim', [300, 310; 270, 280], ...
             'LongitudeOrigin', lonOrigin);
     end
 
-    if buf >= 3.5
-        coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [-24, -20], 'Lonlim', [34, 40], ...
-            'LongitudeOrigin', lonOrigin);
-    end
+end
 
+function lonlatR = rotateXY(lonlat)
+    col = deg2rad(90 - lonlat(:, 2));
+    lon = deg2rad(lonlat(:, 1));
+
+    [colR, lonR] = rottp(col, lon, deg2rad(0), deg2rad(-90), deg2rad(0));
+
+    lonlatR = [rad2deg(lonR), 90 - rad2deg(colR)];
+    lonlatP = simplify(polyshape(lonlatR));
+    lonlatR = poly2xy(lonlatP);
 end

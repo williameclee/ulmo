@@ -1,17 +1,16 @@
-%% NONICESHEETLAND
-% Returns land outside the Greenland and Antarctic ice-sheet domains.
+%% ulmo.region.nonicesheetland - Returns land outside the Greenland and Antarctic ice-sheet domains.
 %
 % Syntax
-%   XY = NONICESHEETLAND(Upscale, Buffer)
-%   [XY, polygon] = NONICESHEETLAND(__, 'Name', Value)
-%   flag = NONICESHEETLAND('rotated')
+%   XY = ulmo.region.nonicesheetland(Upscale, Buffer)
+%   [XY, polygon] = ulmo.region.nonicesheetland(__, 'Name', Value)
+%   flag = ulmo.region.nonicesheetland('rotated')
 %
 % Input arguments
 %   Upscale, Buffer, Latlim, MoreBuffers, LonOrigin - Common domain options.
 %       Defaults: 0, 0, [-90,90], {}, and 180 degrees respectively.
 %       Positive Buffer expands the land mask and the Greenland exclusion.
 %       Latlim clips the resulting land; it does not turn polar oceans into land.
-%   ForceNew, SaveData, BeQuiet - Forwarded to ALLOCEANS for its coastline cache.
+%   ForceNew, SaveData, BeQuiet - Forwarded to ulmo.region.alloceans for its coastline cache.
 %       Defaults: false, true, false. This function has no separate cache.
 %
 % Output arguments
@@ -28,12 +27,13 @@
 %   Independent buffered domains need not form an exact additive partition.
 %
 % See also
-%   GEODOMAIN, ALLOCEANS, GREENLAND, ICESHEETPOLY, GRACE2FINGERPRINT
+%   GEODOMAIN, ulmo.region.alloceans, GREENLAND, ICESHEETPOLY, GRACE2FINGERPRINT
 %
 % Created by
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
+%   2026/12/10, En-Chi Lee
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
 
 function varargout = nonicesheetland(varargin)
@@ -44,7 +44,7 @@ function varargout = nonicesheetland(varargin)
     [upscale, latlim, buf, moreBuffers, lonOrigin, ~, forceNew, saveData, quiet] = ...
         parseoceaninputs(varargin, 'DefaultLonOrigin', 180, 'DefaultLatlim', [-90,90], 'DefaultMoreBuffers', {});
     world = polyshape(lonOrigin + [-180,180,180,-180], [-90,-90,90,90]);
-    [~, ocean] = alloceans('Upscale', upscale, 'Buffer', buf, ...
+    [~, ocean] = ulmo.region.alloceans('Upscale', upscale, 'Buffer', buf, ...
         'Latlim', [-90,90], 'MoreBuffers', moreBuffers, 'LonOrigin', lonOrigin, ...
         'ForceNew', forceNew, 'SaveData', saveData, 'BeQuiet', quiet > 0);
     polygon = subtract(world, ocean);

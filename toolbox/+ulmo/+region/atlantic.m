@@ -1,11 +1,10 @@
-%% ATLANTIC
-% Finds the longitude and latitude coordinates of the Atlantic Ocean.
+%% ulmo.region.atlantic - Finds the longitude and latitude coordinates of the Atlantic Ocean.
 %
 % Syntax
-%   XY = atlantic(upscale, buf)
-%   XY = atlantic(upscale, buf, latlim, morebuffers)
-%   XY = atlantic(__, 'Name', value)
-%   [XY, p] = atlantic(__)
+%   XY = ulmo.region.atlantic(upscale, buf)
+%   XY = ulmo.region.atlantic(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.atlantic(__, 'Name', value)
+%   [XY, p] = ulmo.region.atlantic(__)
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -49,12 +48,12 @@
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = atlantic('Buffer', 1, 'Latlim', [-60, 90]);
+%   XY = ulmo.region.atlantic('Buffer', 1, 'Latlim', [-60, 90]);
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = atlantic(upscale, buf)
+%   XY = ulmo.region.atlantic(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -69,6 +68,7 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
+%   2026/12/10, En-Chi Lee
 %   2026/02/12, williameclee@arizona.edu (@williameclee)
 %     - Added variable check before loading
 %   2024/08/15, williameclee@arizona.edu (@williameclee)

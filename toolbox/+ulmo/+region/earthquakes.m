@@ -1,10 +1,9 @@
-%% EARTHQUAKES
-% Finds the longitude and latitude coordinates of the mask around megathrust earthquakes that may leave signals in GRACE data.
+%% ulmo.region.earthquakes - Finds the longitude and latitude coordinates of the mask around megathrust earthquakes that may leave signals in GRACE data.
 %
 % Syntax
-%   XY = earthquakes(upscale, buf)
-%   XY = earthquakes(upscale, buf, epicenter)
-%   earthquakes(__)
+%   XY = ulmo.region.earthquakes(upscale, buf)
+%   XY = ulmo.region.earthquakes(upscale, buf, epicenter)
+%   ulmo.region.earthquakes(__)
 %
 % Input arguments
 %   upscale - How many times to upscale the boundary of the mask
@@ -29,11 +28,12 @@
 %       displayed.
 %
 % Examples
-%   >>  XY = earthquakes(3, 10);
+%   >>  XY = ulmo.region.earthquakes(3, 10);
 %   >>  epicentres = [95.854, 3.316; 142.269, 38.322];
-%   >>  XY = earthquakes(3, 10, epicentres);
+%   >>  XY = ulmo.region.earthquakes(3, 10, epicentres);
 %
 % Last modified by
+%   2026/12/10, En-Chi Lee
 %   2024/08/09, williameclee@arizona.edu (@williameclee)
 
 function XY = earthquakes(varargin)
