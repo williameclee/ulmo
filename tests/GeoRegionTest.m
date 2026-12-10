@@ -1,5 +1,5 @@
-%% GEODOMAINTEST - Checks scalar and array construction of geographic domains.
-classdef GeoDomainTest < matlab.unittest.TestCase
+%% GEOREGIONTEST - Checks scalar and array construction of geographical regions.
+classdef GeoRegionTest < matlab.unittest.TestCase
 
     methods (Test)
 

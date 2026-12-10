@@ -1,9 +1,9 @@
-%% GEODOMAINIDENTITYTEST - Checks NearBy identifiers and derived cache selection.
+%% GEOREGIONIDENTITYTEST - Checks NearBy identifiers and derived cache selection.
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 
-classdef GeoDomainIdentityTest < matlab.unittest.TestCase
+classdef GeoRegionIdentityTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         nearby = {false, true}
