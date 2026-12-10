@@ -11,9 +11,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ## Functions by Category
 
-### Domain Processing
+### Region Processing
 
-Direct calls to the named boundary functions below now use `ulmo.region.<name>`.
+Direct calls to the named region boundary functions below now use `ulmo.region.<name>`.
 For example, change `gulf(...)` to `ulmo.region.gulf(...)` and `@gulf` to
 `@ulmo.region.gulf`. Keep the short name in region specifications such as
 `GeoDomain("gulf")`, `domainmask("gulf", ...)` and `MoreBuffers = {'earthquakes', 10}`.
@@ -135,4 +135,4 @@ to support ULMO, upstream and user-supplied boundaries.
 
 ---
 
-Last modified: 2026/12/04, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/10, [@williameclee](mailto:williameclee@gmail.com)
