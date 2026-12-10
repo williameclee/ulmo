@@ -44,13 +44,15 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
 
         function lookupHelpersDoNotShadowBoundaryFunctions(t)
             % A user-defined boundary may share a short name with a package member.
-            for name = ["regionFuncName", "isRegion", "GeoRegion"]
+            helperNames = ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec"];
+            for name = helperNames
                 writelines(["function xy = " + name + "()"
                             "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
                             "end"], fullfile(t.Root, name + ".m"));
             end
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
-            for name = ["regionFuncName", "isRegion", "GeoRegion"]
+            for name = helperNames
+                t.verifyFalse(ulmo.region.isRegion("ulmo.region." + name));
                 mask = domainmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
                 t.verifyEqual(mask, logical([1 0; 0 0]));
             end

@@ -1,0 +1,128 @@
+%% MUSTBEREGIONSPECTEST - Checks region inputs for masks, GRACE projections and trends.
+classdef mustBeRegionSpecTest < matlab.unittest.TestCase
+
+    properties (TestParameter)
+        namedForm = {'name', 'object', 'bufferCell', 'constructorCell'}
+    end
+
+    methods (Test)
+        function sharedDefaults(t)
+            ulmo.region.mustBeRegionSpec('greenland');
+            ulmo.region.mustBeRegionSpec("ulmo.region.gulf");
+            ulmo.region.mustBeRegionSpec(ulmo.GeoRegion('greenland'));
+            for spec = {30, [0 0; 1 0; 0 1], polyshape(), {'greenland', 1}}
+                t.verifyError(@() ulmo.region.mustBeRegionSpec(spec{1}), ...
+                    'ULMO:mustBeRegionSpec:InvalidRegionSpec');
+            end
+            t.verifyError(@() ulmo.region.mustBeRegionSpec("missingregionfixture"), ...
+                'ULMO:mustBeRegionSpec:UnknownRegion');
+        end
+
+        function rejectedInputs(t)
+            product = {'JPL', 'RL05', 90};
+            invalid = 'ULMO:mustBeRegionSpec:InvalidRegionSpec';
+            unknown = 'ULMO:mustBeRegionSpec:UnknownRegion';
+            name = "missingregionfixture";
+            t.verifyError(@() domainmask(name, 0, 0), unknown);
+            t.verifyError(@() grace2slept_new(product, name), unknown);
+            t.verifyError(@() grace2trend(name), unknown);
+            t.verifyError(@() domainmask({'greenland', 1}, 0, 0), invalid);
+            t.verifyError(@() domainmask(30, 0, 0), invalid);
+            t.verifyError(@() grace2slept_new(product, polyshape()), invalid);
+            for spec = {polyshape(), 30, [0 0; 1 0; 0 1]}
+                t.verifyError(@() grace2trend(spec{1}), invalid);
+            end
+            t.verifyError(@() grace2slept_new(product, {name, 1}), unknown);
+            t.verifyError(@() grace2trend({30, 1}), invalid);
+        end
+
+        function maskOutlineAndPolyshape(t)
+            outline = [10 0; 20 0; 20 10; 10 10];
+            for spec = {outline, polyshape(outline)}
+                mask = domainmask(spec{1}, [15 25], [5 15], SaveData=false, BeQuiet=true);
+                t.verifyEqual(mask, logical([1 0; 0 0]));
+            end
+        end
+
+        function namedGraceInputs(t, namedForm)
+            % Both readers must find the records seeded for the explicit region.
+            switch namedForm
+                case 'name'
+                    region = ulmo.GeoRegion('greenland');
+                    spec = "greenland";
+                case 'object'
+                    region = ulmo.GeoRegion('greenland', Buffer=1);
+                    spec = region;
+                case 'bufferCell'
+                    region = ulmo.GeoRegion('greenland', Buffer=1);
+                    spec = {'greenland', 1};
+                case 'constructorCell'
+                    region = ulmo.GeoRegion('greenland', Upscale=1, Buffer=2);
+                    spec = {'greenland', 'Upscale', 1, 'Buffer', 2};
+            end
+
+            root = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            for name = ["GRACE", "IFILES"]
+                t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture(name, root));
+            end
+            projectionFolder = fullfile(root, 'SlepianExpansions');
+            mkdir(projectionFolder);
+            dates = datetime(2005, [1; 2], 15);
+            slept = [5; 7];
+            stdSlept = [1; 2];
+            filename = sprintf('grace2slept-JPL0590-%s-3-1-GRAV.mat', region.Id);
+            save(fullfile(projectionFolder, filename), 'slept', 'stdSlept', 'dates');
+            product = {'JPL', 'RL05', 90};
+            [values, ~, ~, resolved] = grace2slept_new(product, spec, 3, ...
+                Truncation=1, Unit="GRAV", SaveData=false, BeQuiet=true);
+            t.verifyEqual(values, slept);
+            t.verifyEqual(resolved, region);
+            t.verifyEqual(resolved.Id, region.Id);
+
+            if strcmp(namedForm, 'bufferCell')
+                [~, ~, ~, fromOptions] = grace2slept_new(product, 'greenland', 3, ...
+                    MoreRegionSpecs={'Buffer', 1}, Truncation=1, Unit="GRAV", SaveData=false, BeQuiet=true);
+                t.verifyEqual(fromOptions, region);
+            end
+
+            trendFolder = fullfile(root, 'GRACE2TREND');
+            mkdir(trendFolder);
+            G2T = struct('Domain', region, 'L', 3, 'TimeRange', dates, ...
+                'Product', {product}, 'Corrections', {{false, false, "none"}}, ...
+                'Date', dates, 'Total', [31; 41], 'TotalError', 0, 'TotalFit', [], ...
+                'FitParams', [], 'FitParamErrors', []);
+            save(fullfile(trendFolder, 'grace2trend-greenland.mat'), 'G2T');
+            [~, total] = grace2trend(spec, 3, dates, 1, product, ...
+                GIACorrection=false, Normalisation=false, SaveData=false);
+            t.verifyEqual(total, G2T.Total);
+        end
+
+        function numericProjectionInputs(t)
+            % The projection cache uses the radius or the hash of the original outline.
+            root = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('GRACE', root));
+            folder = fullfile(root, 'SlepianExpansions');
+            mkdir(folder);
+            outline = [10 0; 20 0; 20 10; 10 10];
+            inputs = {30, outline};
+            ids = ["CAP-30", string(hash(outline, 'sha1'))];
+            dates = datetime(2005, [1; 2], 15);
+            stdSlept = [1; 2];
+            for iSpec = 1:numel(inputs)
+                slept = [3; 9] * iSpec;
+                filename = "grace2slept-JPL0590-" + ids(iSpec) + "-3-1-GRAV.mat";
+                save(fullfile(folder, filename), 'slept', 'stdSlept', 'dates');
+                [values, ~, ~, region] = grace2slept_new({'JPL', 'RL05', 90}, inputs{iSpec}, 3, ...
+                    Truncation=1, Unit="GRAV", SaveData=false, BeQuiet=true);
+                t.verifyEqual(values, slept);
+                t.verifyEqual(region, inputs{iSpec});
+            end
+        end
+
+        function extraConstructorOptions(t)
+            region = ulmo.GeoRegion('greenland', Buffer=1, NearBy=true);
+            t.verifyEqual(ulmo.region.resolveRegionSpec({'greenland', 1}, 'NearBy', true), region);
+            t.verifyEqual(ulmo.region.resolveRegionSpec("greenland", 'Buffer', 1, 'NearBy', true), region);
+        end
+    end
+end
