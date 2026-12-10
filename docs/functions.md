@@ -65,6 +65,13 @@ to support ULMO, upstream and user-supplied boundaries.
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 
+### ESM Data Processing
+
+| Function name | Description | Package dependencies | Data dependencies | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `prepareesm` | Imports GFC files from a source folder into a compact harmonic NetCDF file. | | ESAESM2 six-hour GFC files | Batches external-drive inputs; invalidates derived caches on replacement. |
+| `esm2plmt` | Loads cached raw or calendar-month ESAESM2 harmonics with inclusive time selection and output truncation. | Gravity conversion dependencies for SD/POT | Prepared ESAESM2 NetCDF files | [Download, processing and plotting guide](earth-system-model-data.md). |
+
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
