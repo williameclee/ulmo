@@ -31,7 +31,10 @@ function [coastXY, coastPoly] = buffer4oceans(coast, varargin)
 
     for i = 1:length(moreBufs) / 2
 
-        boundaryFunction = ulmo.region.regionFuncName(moreBufs{i * 2 - 1});
+        boundaryFunction = moreBufs{i * 2 - 1};
+        if ~isa(boundaryFunction, 'function_handle')
+            boundaryFunction = ulmo.region.regionFuncName(boundaryFunction);
+        end
         try
             moreCoastXY = feval(boundaryFunction, [], moreBufs{i * 2}, "RotateBack", true);
         catch

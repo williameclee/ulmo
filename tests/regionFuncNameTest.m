@@ -53,6 +53,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
         end
 
         function checksRegionFile(t)
+            t.verifyEqual(ulmo.region.regionFuncName('xyzs2slepregionfixture'), "xyzs2slepregionfixture");
             t.verifyTrue(ulmo.region.isRegion("xyzs2slepregionfixture"));
             t.verifyFalse(ulmo.region.isRegion("missingregionfixture"));
         end

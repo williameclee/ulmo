@@ -8,7 +8,10 @@ function [p, lon, lat] = domain2geopoly(varargin)
             lonlat = domain.Lonlat;
         case 'cell'
             domain = varargin{1};
-            lonlat = feval(ulmo.region.regionFuncName(domain{1}), domain{2:end});
+            if ~isa(domain{1}, 'function_handle')
+                domain{1} = ulmo.region.regionFuncName(domain{1});
+            end
+            lonlat = feval(domain{:});
         case {'char', 'string'}
 
             if ismember(varargin{1}, {'coast', 'coasts', 'coastline', 'coastlines'})
