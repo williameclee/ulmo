@@ -3,6 +3,7 @@
 % Created by
 %   2026/09/25, williameclee@arizona.edu (@williameclee)
 % Last modified by
+%   2026/12/10, En-Chi Lee
 %   2026/09/26, williameclee@arizona.edu (@williameclee)
 
 classdef oceanTopologyTest < matlab.unittest.TestCase
@@ -64,7 +65,7 @@ classdef oceanTopologyTest < matlab.unittest.TestCase
 
             args = {'Buffer', buf, 'Latlim', limit, ...
                         'MoreBuffers', {'earthquakes', 10}, 'BeQuiet', true};
-            [xy, p] = oceans(args{:}, 'SaveData', false);
+            [xy, p] = ulmo.region.oceans(args{:}, 'SaveData', false);
             [op, ~, lo] = oceanpoly(parts, [-limit limit], 200, 'BeQuiet', true);
             [~, land] = gshhscoastline('l', 'Buffer', buf, ...
                 'LatLim', [-90 90], 'LonLim', lo, 'LonOrigin', 200, ...

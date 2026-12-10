@@ -30,7 +30,7 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
-            testCase.applyFixture(PathFixture(fullfile(repo, 'domains')));
+            testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             testCase.assertEqual(which('solvesle'), fullfile(repo, 'solvesle.m'));
             testCase.assertEqual(which('prepareoceanvariancekernel'), ...
                 fullfile(repo, 'legacy', 'prepareoceanvariancekernel.m'));

@@ -52,6 +52,15 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             end
         end
 
+        function namedBoundaries(t)
+            names = ["alloceans", "oceans", "arctic", "atlantic", "natlantic", ...
+                "satlantic", "pacific", "npacific", "spacific", "indian", ...
+                "earthquakes", "nonicesheetland"];
+            for name = names
+                t.verifyEqual(ulmo.region.regionFuncName(name), "ulmo.region." + name);
+            end
+        end
+
         function checksRegionFile(t)
             t.verifyEqual(ulmo.region.regionFuncName('xyzs2slepregionfixture'), "xyzs2slepregionfixture");
             t.verifyTrue(ulmo.region.isRegion("xyzs2slepregionfixture"));

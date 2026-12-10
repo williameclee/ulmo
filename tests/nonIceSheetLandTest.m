@@ -5,6 +5,7 @@
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
+%   2026/12/10, En-Chi Lee
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
 
 function tests=nonIceSheetLandTest
@@ -15,10 +16,13 @@ function setupOnce(tc)
     root=fileparts(fileparts(mfilename('fullpath')));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(root));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'domains')));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'toolbox')));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'aux')));
     temp=tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
     % Only source polygons are mocked; GeoDomain and boolean geometry are real.
-    write(temp.Folder,'alloceans',[
+    package = fullfile(temp.Folder, '+ulmo', '+region');
+    mkdir(package);
+    write(package,'alloceans',[
         "function [xy,p]=alloceans(varargin)"
         "ip=inputParser;ip.KeepUnmatched=true;addParameter(ip,'LonOrigin',180);addParameter(ip,'Buffer',0);parse(ip,varargin{:});o=ip.Results.LonOrigin;b=ip.Results.Buffer;"
         "w=polyshape(o+[-180,180,180,-180],[-90,-90,90,90]);"
@@ -33,7 +37,7 @@ function setupOnce(tc)
 end
 
 function testExcludesIceAndOcean(tc)
-    [xy,p]=nonicesheetland('LonOrigin',180,'SaveData',false);
+    [xy,p]=ulmo.region.nonicesheetland('LonOrigin',180,'SaveData',false);
     tc.verifyTrue(isinterior(p,110,0));
     tc.verifyFalse(isinterior(p,310,70));
     tc.verifyFalse(isinterior(p,220,-80));
@@ -41,11 +45,11 @@ function testExcludesIceAndOcean(tc)
     tc.verifyFalse(isinterior(p,220,0));
     tc.verifyEqual(area(p),3600,AbsTol=1e-8);
     tc.verifyEqual(area(polyshape(xy)),area(p),AbsTol=1e-8);
-    tc.verifyFalse(nonicesheetland('rotated'));
+    tc.verifyFalse(ulmo.region.nonicesheetland('rotated'));
 end
 
 function testBufferAndLatitudeClip(tc)
-    [~,p]=nonicesheetland('Buffer',2,'Latlim',[-10,10],'LonOrigin',180,'SaveData',false);
+    [~,p]=ulmo.region.nonicesheetland('Buffer',2,'Latlim',[-10,10],'LonOrigin',180,'SaveData',false);
     tc.verifyEqual(area(p),64*20,AbsTol=1e-8);
     tc.verifyTrue(isinterior(p,79,0));
     tc.verifyFalse(isinterior(p,110,20));
@@ -53,7 +57,7 @@ function testBufferAndLatitudeClip(tc)
 end
 
 function testLongitudeWindow(tc)
-    [xy,p]=nonicesheetland('LonOrigin',0,'SaveData',false);
+    [xy,p]=ulmo.region.nonicesheetland('LonOrigin',0,'SaveData',false);
     tc.verifyEqual(area(p),3600,AbsTol=1e-8);
     tc.verifyFalse(isinterior(p,-50,70));
     tc.verifyFalse(isinterior(p,-140,-80));
