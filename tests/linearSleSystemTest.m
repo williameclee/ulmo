@@ -7,8 +7,7 @@
 %   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee
-%   2026/10/29, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 classdef linearSleSystemTest < matlab.unittest.TestCase
 
