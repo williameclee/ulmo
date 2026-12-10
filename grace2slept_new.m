@@ -62,9 +62,7 @@
 %       Datatype: DATATIME | DOUBLE
 %           (depending on the TimeFormat input)
 %       Dimension: [ndates x 1]
-%   domain - The domain
-%       If there was buffering, this will be a XY array of coordinates,
-%       which you can use with SPHAREA to get the Shannon number.
+%   domain - Resolved ulmo.GeoRegion object, polar-cap radius or numeric outline.
 %   G - The unitary matrix of localisation coefficients
 %   eigfun - A cell array with cosine/sine coefficients eigenfunctions
 %   V - The eigenvalues in this ordering
@@ -77,14 +75,15 @@
 %   GRACE2PLMT (GRACE2PLMT_NEW), PLM2SLEP
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
 
 function varargout = grace2slept_new(product, domain, L, phi, theta, omega, options)
     arguments (Input)
         product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
-        domain {mustBeNonempty, mustBeRegionalDomain(domain, "projection")} = 'greenland'
+        domain {mustBeNonempty, ulmo.region.mustBeRegionSpec(domain, ...
+            AcceptLonLat=1, AcceptCapRadius=1, AcceptConstructorCell=1)} = 'greenland'
         L double {mustBeBandwidth} = 60
         phi (1,1) double = 0
         theta (1,1) double = 0
@@ -118,7 +117,7 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     product = resolveGraceSHProduct(product);
     corrections = gracecorrections(product{2}, options);
 
-    domain = resolveRegionalDomain(domain, domainSpecs{:});
+    domain = ulmo.region.resolveRegionSpec(domain, domainSpecs{:});
 
     if ~isequal(options.RecomputeDegree1, false)
         options.ForceNew = true;

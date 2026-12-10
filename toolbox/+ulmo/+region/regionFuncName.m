@@ -20,6 +20,9 @@
 %
 % Created by
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function resolved = regionFuncName(name)
     arguments (Input)
@@ -30,7 +33,8 @@ function resolved = regionFuncName(name)
     end
 
     resolved = name;
-    if isvarname(name) && ~any(strcmpi(name, ["regionFuncName", "isRegion", "GeoRegion"]))
+    if isvarname(name) && ~any(strcmpi(name, ...
+            ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec"]))
         % Skip the lookup helpers and the region class.
         qualified = "ulmo.region." + name;
         if ~isempty(which(qualified))

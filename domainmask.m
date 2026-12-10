@@ -7,11 +7,12 @@
 %
 % Input arguments
 %   domain - Geographic domain to compute the mask for.
-%       Accepts a ulmo.GeoRegion object, an (n, 2) numeric array of longitude and
-%       latitude vertices, a character vector naming a boundary function,
-%       or a polyshape object. Arctic and Antarctic ulmo.GeoRegion objects and
-%       function names use geographic coordinates; their mask cache names
-%       include -rotb to distinguish them from rotated masks.
+%       Accepts a ulmo.GeoRegion object, a boundary-function name, a polyshape
+%       object, or an N-by-2 numeric outline with columns [longitude, latitude].
+%       A cell {name, arg1, arg2} calls the named boundary function with
+%       zero to two numeric positional arguments in the supplied order.
+%       Arctic and Antarctic region objects, names and boundary cells use
+%       geographic coordinates. Their mask cache names include -rotb.
 %   lon - Longitude coordinates, or [] when specifying limits and spacing.
 %       Unit: degrees east.
 %   lat - Latitude coordinates, or [] when specifying limits and spacing.
@@ -41,7 +42,9 @@
 %   Forcenew (name-value) - Whether to recompute an existing mask.
 %       Default value: false.
 %   SaveData (name-value) - Whether to save a cache for a regular grid.
-%       Polyshape inputs are not cached.
+%       Cell inputs use the boundary name and scalar arguments joined by
+%       underscores. Polyshape inputs and cells with nonscalar arguments
+%       are evaluated without a cache.
 %       Default value: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default value: false.
@@ -65,12 +68,13 @@
 %   2025/07/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshsize, options)
 
     arguments (Input)
-        domain {mustBeGeographicDomain}
+        domain {ulmo.region.mustBeRegionSpec(domain, ...
+            AcceptLonLat=1, AcceptPolyshape=1, AcceptBoundaryCell=1)}
         lon (:, :) double {mustBeFinite}
         lat (:, :) double {mustBeFinite}
         lonlim (1, 2) double {mustBeNumeric} = nan
@@ -102,8 +106,13 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
         domain = ulmo.GeoRegion(domain);
     end
 
-    rotateBack = isa(domain, 'ulmo.region.GeoRegion') && ...
-        ismember(domain.Name, ["arctic", "antarctica"]);
+    if iscell(domain)
+        boundary = ulmo.region.regionFuncName(domain{1});
+        rotateBack = ismember(lower(boundary), ["ulmo.region.arctic", "antarctica"]);
+    else
+        rotateBack = isa(domain, 'ulmo.region.GeoRegion') && ...
+            ismember(domain.Name, ["arctic", "antarctica"]);
+    end
 
     if ~isnan(meshsize)
 
@@ -142,7 +151,7 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     end
 
     %% Check for existing data
-    dataPath = datapath(domain, meshsize, lonlim, latlim, options.exteriorBuffer);
+    dataPath = datapath(domain, meshsize, lonlim, latlim, options.exteriorBuffer, rotateBack);
     extBuf = options.exteriorBuffer;
     cacheVars = {'mask'};
 
@@ -195,7 +204,14 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     elseif ischar(domain) || isstring(domain)
         domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain)));
     elseif iscell(domain)
-        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain{1}), domain{2:end}));
+        if rotateBack
+            outline = feval(boundary, domain{2:end}, "RotateBack", true);
+            % Split the geographic outline at the same meridian as GeoRegion.Lonlat.
+            [latitudes, longitudes] = flatearthpoly(outline(:, 2), outline(:, 1), 180);
+            domainPoly = polyshape(longitudes, latitudes);
+        else
+            domainPoly = polyshape(feval(boundary, domain{2:end}));
+        end
     elseif isa(domain, 'polyshape')
         domainPoly = domain;
     else
@@ -305,7 +321,7 @@ function wrapped = wrapPolygon(polygon)
 
 end
 
-function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf)
+function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf, rotateBack)
 
     if isnan(meshSize)
         % Data cannot be saved if irregular
@@ -317,13 +333,8 @@ function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf)
 
     if isa(dom, 'ulmo.region.GeoRegion')
         domName = dom.Id;
-
-        if ismember(dom.Name, ["arctic", "antarctica"])
-            domName = [domName, '-rotb'];
-        end
-
-    elseif iscell(dom)
-        domName = strjoin(string(dom), '_');
+    elseif iscell(dom) && all(cellfun(@isscalar, dom(2:end)))
+        domName = strjoin(string(dom(:)), '_');
     elseif ischar(dom) || isstring(dom)
         domName = char(dom);
     elseif isnumeric(dom) && extBuf > 0
@@ -333,6 +344,9 @@ function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf)
         return
     end
 
+    if rotateBack
+        domName = sprintf('%s-rotb', domName);
+    end
     if extBuf > 0
         domName = sprintf('%s-E%s', domName, num2str(extBuf));
     end
