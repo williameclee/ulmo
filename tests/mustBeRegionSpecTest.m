@@ -26,7 +26,11 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             t.verifyError(@() domainmask(name, 0, 0), unknown);
             t.verifyError(@() grace2slept_new(product, name), unknown);
             t.verifyError(@() grace2trend(name), unknown);
-            t.verifyError(@() domainmask({'greenland', 1}, 0, 0), invalid);
+            t.verifyError(@() domainmask({name, 1}, 0, 0), unknown);
+            for spec = {{}, {30}, {'greenland', 1, 2, 3}, ...
+                    {'greenland', 'Buffer', 1}, {'greenland', 1, 'bad'}}
+                t.verifyError(@() domainmask(spec{1}, 0, 0), invalid);
+            end
             t.verifyError(@() domainmask(30, 0, 0), invalid);
             t.verifyError(@() grace2slept_new(product, polyshape()), invalid);
             for spec = {polyshape(), 30, [0 0; 1 0; 0 1]}
@@ -34,6 +38,34 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             end
             t.verifyError(@() grace2slept_new(product, {name, 1}), unknown);
             t.verifyError(@() grace2trend({30, 1}), invalid);
+        end
+
+        function maskBoundaryCells(t)
+            % Each cell must reproduce the direct call and its existing cache name.
+            root = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', root));
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            t.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
+            argumentsList = {{}, {3}, {3, 4}};
+            identifiers = ["maskboundaryfixture", "maskboundaryfixture_3", "maskboundaryfixture_3_4"];
+            grid = 0:8;
+            for iCall = 1:numel(argumentsList)
+                args = argumentsList{iCall};
+                expected = domainmask(maskboundaryfixture(args{:}), grid, grid, SaveData=false, BeQuiet=true);
+                actual = domainmask([{'maskboundaryfixture'}, args], grid, grid, BeQuiet=true);
+                t.verifyEqual(actual, expected);
+                file = fullfile(root, 'DOMAINMASK', "DOMAINMASK-" + identifiers(iCall) + "-H1-Box0_8_0_8.mat");
+                t.assertTrue(isfile(file));
+                saved = load(file, 'mask');
+                t.verifyEqual(saved.mask, expected);
+            end
+
+            % A numeric vector is one boundary argument and has no scalar cache name.
+            outline = maskboundaryfixture([1 3]);
+            expected = domainmask(outline, grid, grid, SaveData=false, BeQuiet=true);
+            actual = domainmask({'maskboundaryfixture', [1 3]}, grid, grid, BeQuiet=true);
+            t.verifyEqual(actual, expected);
+            t.verifyNumElements(dir(fullfile(root, 'DOMAINMASK', '*.mat')), 3);
         end
 
         function maskOutlineAndPolyshape(t)
