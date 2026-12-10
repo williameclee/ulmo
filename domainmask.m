@@ -65,7 +65,7 @@
 %   2025/07/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshsize, options)
 
@@ -193,9 +193,9 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     elseif ismatrix(domain) && isnumeric(domain) && size(domain, 2) == 2
         domainPoly = polyshape(domain);
     elseif ischar(domain) || isstring(domain)
-        domainPoly = polyshape(feval(domain));
+        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain)));
     elseif iscell(domain)
-        domainPoly = polyshape(feval(domain{:}));
+        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain{1}), domain{2:end}));
     elseif isa(domain, 'polyshape')
         domainPoly = domain;
     else

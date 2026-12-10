@@ -70,7 +70,7 @@
 %   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
 %
 % Last modified by
-%   2025/11/02, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function varargout = gia2slept(varargin)
     %% Initialisation
@@ -229,7 +229,7 @@ function varargout = parseinputs(varargin)
     end
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, 'file')
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

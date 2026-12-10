@@ -29,7 +29,7 @@
 %   KERNELC, SPHAREA, FIBONACCI_GRID
 %
 % Last modified by
-% 	2026/01/29, williameclee@arizona.edu
+% 	2026/12/10, williameclee@arizona.edu
 % 	2011/01/25, charig@princeton.edu
 
 function varargout = plm2avgp(varargin)
@@ -194,7 +194,7 @@ function varargout = parseinputs(Inputs)
     callChain = [ip.Results.CallChain, {mfilename}];
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain, "Upscale", pars);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

@@ -70,7 +70,7 @@
 %       Structure (1.0) [Dataset]. Zenodo. doi: 10.5281/zenodo.5560862.
 %
 % Last modified by
-%   2025/06/03, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function varargout = giaz2slept(varargin)
     %% Initialisation
@@ -185,7 +185,7 @@ function varargout = parseinputs(varargin)
     % Change the domain to a GeoDomain object if appropriate
     if isnumeric(domain) && isscalar(domain)
         domain = [domain, phi, theta, omega];
-    elseif ischar(domain) || isstring(domain) && exist(domain, "file")
+    elseif (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

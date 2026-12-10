@@ -50,7 +50,7 @@
 %   PTOSLEP, GLMALPHA, GLMALPHAPTO, PLM2SLEP, SLEP2XYZ, XYZ2SLEP
 %
 % Last modified by
-%   2024/08/16, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 %   2023/10/21, fjsimons@alum.mit.edu (@fjsimons)
 
 function varargout = slep2plm_new(varargin)
@@ -165,7 +165,7 @@ function varargout = parseinputs(varargin)
     truncation = round(p.Results.Truncation);
 
     % Convert the domain to a GeoDomain object if applicable
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
