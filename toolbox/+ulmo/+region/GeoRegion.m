@@ -23,8 +23,10 @@
 %       Unit: degrees north.
 %       Default limits: [-90, 90].
 %   MoreBuffers (optional) - Additional buffers to apply to the coastlines.
-%       The additional buffers are specified as a cell array of region names
-%       and buffer values.
+%       Use a shared list of alternating region names and scalar widths
+%       in degrees, such as {'earthquakes', 5}. Use 'default' to select
+%       each region's default buffers. For separate specifications, supply
+%       one cell per region, such as {'default'; {'earthquakes', 5}}.
 %       Default value: {}.
 %   NearBy (optional) - Whether to subtract nearby islands from Greenland.
 %       Default value: false.
@@ -380,24 +382,23 @@ function [nObjects, domain, upscale, buf, latlim, moreBuf, nearby] = ...
 
     end
 
-    % Keep one buffer list per region, including an empty or shared list.
-    if isempty(moreBuf)
-        moreBuf = {{}};
-    elseif ~iscell(moreBuf) || ~iscell(moreBuf{1})
+    % A single specification expands across regions. Otherwise each entry
+    % must itself be a complete specification.
+    if isBufferSpecification(moreBuf)
         moreBuf = {moreBuf};
+    elseif ~iscell(moreBuf) || ~all(cellfun(@isBufferSpecification, moreBuf), 'all')
+        error('ULMO:GeoRegion:InvalidMoreBuffers', ...
+            'Supply an empty list, ''default'', or region name and width pairs for each region.');
     end
     nMoreBuffers = numel(moreBuf);
 
     nNearby = length(nearby);
 
-    nObjects = unique([nDomains, nUpscales, nBuffers, nLatlims, ...
-                           nMoreBuffers, nNearby]);
-    nObjects = nObjects(nObjects >= 1);
-
-    if length(nObjects) > 2
-        error('The number of elements in the input arguments must be the same');
-    else
-        nObjects = nObjects(end);
+    counts = [nDomains, nUpscales, nBuffers, nLatlims, nMoreBuffers, nNearby];
+    nObjects = max(counts);
+    if any(counts > 1 & counts ~= nObjects)
+        error('ULMO:GeoRegion:IncompatibleArraySizes', ...
+            'Supply one value or one value per region for each constructor option.');
     end
 
     if nDomains < nObjects
@@ -424,6 +425,22 @@ function [nObjects, domain, upscale, buf, latlim, moreBuf, nearby] = ...
         nearby = repmat(nearby, nObjects, 1);
     end
 
+end
+
+% Check one empty list, default, or list of boundary names and widths.
+function tf = isBufferSpecification(value)
+    if iscell(value) && isscalar(value) && ~iscell(value{1})
+        value = value{1}; % Accept a default or empty value in a single cell.
+    end
+    if isempty(value) || ~iscell(value)
+        tf = isempty(value) || ((ischar(value) || isStringScalar(value)) && strcmpi(value, 'default'));
+        return
+    end
+    names = value(1:2:end);
+    widths = value(2:2:end);
+    tf = isvector(value) && numel(names) == numel(widths) && ...
+        all(cellfun(@(name) (ischar(name) && isrow(name)) || isStringScalar(name), names)) && ...
+        all(cellfun(@(width) isnumeric(width) && isscalar(width), widths));
 end
 
 % Assign the domain values (in case of multiple domains)
@@ -485,22 +502,25 @@ function obj = ...
         obj.Latlim = latlim;
     end
 
-    if any(strcmpi(moreBuf, 'default')) || ...
-            (useDefaultParams && (isempty(moreBuf) || ...
-            all(cellfun(@isempty, moreBuf))))
+    if ~iscell(moreBuf)
+        moreBuf = {moreBuf};
+    end
+    if (isscalar(moreBuf) && strcmpi(moreBuf{1}, 'default')) || ...
+            (useDefaultParams && all(cellfun(@isempty, moreBuf)))
 
         switch obj.Name
             case {'oceans', 'npacific', 'indian'}
                 moreBuf = {'earthquakes', 10};
             otherwise
-                moreBuf = {''};
+                moreBuf = {};
         end
 
     end
 
     % Sort the more buffers
     if ~all(cellfun(@isempty, moreBuf))
-        moreBufDomain = lower(moreBuf(1:2:end));
+        moreBufDomain = cellfun(@(name) lower(char(name)), moreBuf(1:2:end), ...
+            'UniformOutput', false);
         moreBufWidth = moreBuf(2:2:end);
         [moreBuf(1:2:end), moreBufSortId] = sort(moreBufDomain);
         moreBuf(2:2:end) = moreBufWidth(moreBufSortId);
