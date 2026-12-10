@@ -1,7 +1,7 @@
 %% ISREGION - Checks whether the resolved region file has MATLAB file type 2.
 function tf = isRegion(name)
     arguments (Input)
-        name {mustBeTextScalar}
+        name (1, 1) string
     end
     arguments (Output)
         tf (1, 1) logical
