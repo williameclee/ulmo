@@ -18,7 +18,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
 
@@ -48,7 +48,7 @@ classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
-            testCase.applyFixture(PathFixture(fullfile(repo, 'domains')));
+            testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             folder = testCase.applyFixture(TemporaryFolderFixture);
             fixtures = fullfile(testFolder, 'fixtures', 'jointlowdegreesolver');
             files = dir(fullfile(fixtures, '*.txt'));

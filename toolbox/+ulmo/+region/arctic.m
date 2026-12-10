@@ -1,13 +1,12 @@
-%% ARCTIC
-% Finds the longitude and latitude coordinates of the Arctic Ocean.
+%% ulmo.region.arctic - Finds the longitude and latitude coordinates of the Arctic Ocean.
 %
 % Syntax
-%   XY = arctic(upscale, buf)
-%   XY = arctic(upscale, buf, latlim, morebuffers)
-%   XY = arctic(__, 'Name', value)
-%   [XY, p] = arctic(__)
-%   [XY, lonc, latc] = arctic(__)
-%	flag = arctic('rotated')
+%   XY = ulmo.region.arctic(upscale, buf)
+%   XY = ulmo.region.arctic(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.arctic(__, 'Name', value)
+%   [XY, p] = ulmo.region.arctic(__)
+%   [XY, lonc, latc] = ulmo.region.arctic(__)
+%	flag = ulmo.region.arctic('rotated')
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -58,12 +57,12 @@
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = arctic('Buffer', 1);
+%   XY = ulmo.region.arctic('Buffer', 1);
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = arctic(upscale, buf)
+%   XY = ulmo.region.arctic(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -78,9 +77,7 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
-%   2026/02/12, williameclee@arizona.edu (@williameclee)
-%     - Added variable check before loading
-%   2024/08/15, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = arctic(varargin)
     %% Initialisation

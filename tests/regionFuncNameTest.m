@@ -1,4 +1,8 @@
 %% REGIONFUNCNAMETEST - Checks named boundary lookup through public region operations.
+%
+% Created by
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+
 classdef regionFuncNameTest < matlab.unittest.TestCase
 
     properties
@@ -52,6 +56,15 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             end
         end
 
+        function namedBoundaries(t)
+            names = ["alloceans", "oceans", "arctic", "atlantic", "natlantic", ...
+                "satlantic", "pacific", "npacific", "spacific", "indian", ...
+                "earthquakes", "nonicesheetland"];
+            for name = names
+                t.verifyEqual(ulmo.region.regionFuncName(name), "ulmo.region." + name);
+            end
+        end
+
         function checksRegionFile(t)
             t.verifyEqual(ulmo.region.regionFuncName('xyzs2slepregionfixture'), "xyzs2slepregionfixture");
             t.verifyTrue(ulmo.region.isRegion("xyzs2slepregionfixture"));
@@ -63,7 +76,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             reference = load(fullfile(t.Fixtures, 'regionLookupReference.mat'));
             t.verifyClass(reference.savedRegion, 'GeoDomain');
             t.verifyEqual(reference.savedRegion.Id, 'Gulf');
-            t.verifyEqual(which(ulmo.region.regionFuncName(reference.savedRegion.Domain)), which('gulf'));
+            t.verifyEqual(ulmo.region.regionFuncName("gulf"), "ulmo.region.gulf");
 
             region = GeoDomain("xyzs2slepregionfixture");
             t.verifyEqual(region.Lonlat, xyzs2slepregionfixture());

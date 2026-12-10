@@ -1,12 +1,10 @@
-%% OCEANS
-% Finds the longitude and latitude coordinates of the world's oceans.
-% Note that the Arctic ocean is by default not included in this domain.
+%% ulmo.region.alloceans - Returns the whole-ocean boundary.
 %
 % Syntax
-%   XY = oceans(upscale, buf)
-%   XY = oceans(upscale, buf, latlim, morebuffers)
-%   XY = oceans(__, 'Name', value)
-%   [XY, p] = oceans(__)
+%   XY = ulmo.region.alloceans(upscale, buf)
+%   XY = ulmo.region.alloceans(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.alloceans(__, 'Name', value)
+%   [XY, p] = ulmo.region.alloceans(__)
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -50,12 +48,12 @@
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = oceans('Buffer', 1, 'MoreBuffers', {'earthquakes', 10});
+%   XY = ulmo.region.alloceans('Buffer', 1, 'MoreBuffers', {'earthquakes', 10});
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = oceans(upscale, buf)
+%   XY = ulmo.region.alloceans(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -69,10 +67,13 @@
 % See also
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
+% Created by
+%   2024/11/20, En-Chi Lee (williameclee@gmail.com)
+%
 % Last modified
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = oceans(varargin)
+function varargout = alloceans(varargin)
     %% Initialisation
     % Suppress warnings
     warning('off', 'MATLAB:polyshape:repairedBySimplify');
@@ -88,17 +89,14 @@ function varargout = oceans(varargin)
     [upscale, latlim, buf, moreBufs, lonOrigin, ~, ...
          forceNew, saveData, beQuiet] = ...
         parseoceaninputs(varargin, 'DefaultLonOrigin', lonOriginD);
-    oceanParts = ...
-        {'Atlantic Ocean', 'Indian Ocean', ...
-         'Pacific Ocean, eastern part', ...
-     'Pacific Ocean, western part'};
 
     %% Check if the data file exists
-    [dataFile, ~, dataExists] = oceanfilename(mfilename, ...
+    [dataFile, ~, ~] = oceanfilename(mfilename, ...
         'Upscale', upscale, 'Latlim', latlim, ...
         'Buffer', buf, 'MoreBuffers', moreBufs);
 
-    if dataExists && ~forceNew && all(ismember({'XY', 'p'}, who('-file', dataFile)))
+    if ~forceNew && exist(dataFile, 'file') && ...
+            all(ismember({'XY', 'p'}, who('-file', dataFile)))
         load(dataFile, 'XY', 'p')
 
         if beQuiet < 2
@@ -106,27 +104,28 @@ function varargout = oceans(varargin)
         end
 
         if lonOrigin ~= lonOriginD
-            [Y, X] = flatearthpoly(XY(:, 2), XY(:, 1), lonOrigin);
-            p = polyshape(X, Y);
+            p1 = polyshape(XY);
+            p2 = polyshape(XY(:, 1) - 360, XY(:, 2));
+            p = union([p1, p2]);
+            bbox = polyshape([-180, 180, 180, -180] + lonOrigin, [-90, -90, 90, 90]);
+            p = intersect(p, bbox);
             XY = poly2xy(p);
         end
 
         varargout = returncoastoutputs(nargout, XY, p);
+
         return
+
     end
 
     %% Compute the ocean boundary
     % Find the ocean boundary (not accounting for the coastlines)
-    [oceanPoly, oceanLatlim, oceanLonlim] = oceanpoly( ...
-        oceanParts, latlim, lonOrigin, 'BeQuiet', beQuiet);
-    % Extend land beyond the ocean's latitude limits. Clipping both operands
-    % to the same edge can leave microscopic gaps after polyshape roundoff,
-    % turning Antarctic peninsulas into holes with spurious closing edges.
-    coastLatlim = [max(-90, oceanLatlim(1) - 1), ...
-                       min(90, oceanLatlim(2) + 1)];
+    oceanPoly = polyshape([[-180; 180; 180; -180] + lonOrigin, [-90; -90; 90; 90]]);
+    oceanLatlim = [-90, 90];
+    oceanLonlim = [-180, 180] + lonOrigin;
     % Find the coastline
     [~, coastPoly] = gshhscoastline('l', 'Buffer', buf, ...
-        'LatLim', coastLatlim, 'LonLim', oceanLonlim, ...
+        'LatLim', oceanLatlim, 'LonLim', oceanLonlim, ...
         'LonOrigin', lonOrigin, 'BeQuiet', beQuiet);
     % Crop out more buffers
     [~, coastPoly] = buffer4oceans(coastPoly, ...

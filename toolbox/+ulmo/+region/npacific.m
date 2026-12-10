@@ -1,11 +1,10 @@
-%% INDIAN
-% Finds the longitude and latitude coordinates of the Indian Ocean.
+%% ulmo.region.npacific - Finds the longitude and latitude coordinates of the North Pacific Ocean.
 %
 % Syntax
-%   XY = indian(upscale, buf)
-%   XY = indian(upscale, buf, latlim, morebuffers)
-%   XY = indian(__, 'Name', value)
-%   [XY, p] = indian(__)
+%   XY = ulmo.region.npacific(upscale, buf)
+%   XY = ulmo.region.npacific(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.npacific(__, 'Name', value)
+%   [XY, p] = ulmo.region.npacific(__)
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -48,13 +47,12 @@
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = indian('Buffer', 1, 'Latlim', 60, ...
-%       'MoreBuffers', {'earthquakes', 10});
+%   XY = ulmo.region.npacific('Buffer', 1, 'MoreBuffers', {'earthquakes', 10});
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = indian(upscale, buf)
+%   XY = ulmo.region.npacific(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -69,11 +67,9 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
-%   2026/02/12, williameclee@arizona.edu (@williameclee)
-%     - Added variable check before loading
-%   2024/08/15, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = indian(varargin)
+function varargout = npacific(varargin)
     %% Initialisation
     % Suppress warnings
     warning('off', 'MATLAB:polyshape:repairedBySimplify');
@@ -88,12 +84,14 @@ function varargout = indian(varargin)
     lonOriginD = 180;
     [upscale, latlim, buf, moreBufs, lonOrigin, ~, ...
          forceNew, saveData, beQuiet] = ...
-        parseoceaninputs(varargin, 'DefaultLonOrigin', lonOriginD);
-    oceanParts = 'Indian Ocean';
+        parseoceaninputs(varargin, "DefaultLonOrigin", lonOriginD);
+    oceanParts = ...
+        {'North Pacific Ocean, eastern part', ...
+     'North Pacific Ocean, western part'};
 
     %% Check if the data file exists
     [dataFile, ~, dataExists] = oceanfilename(mfilename, ...
-        'Upscale', upscale, 'LatLim', latlim, ...
+        'Upscale', upscale, 'Latlim', latlim, ...
         'Buffer', buf, 'MoreBuffers', moreBufs);
 
     if dataExists && ~forceNew && all(ismember({'XY', 'p'}, who('-file', dataFile)))
@@ -125,7 +123,7 @@ function varargout = indian(varargin)
     [~, coastPoly] = buffer4oceans(coastPoly, ...
         'MoreBuffers', moreBufs, 'LonOrigin', lonOrigin);
     % Manually remove small holes
-    coastPoly = manualadjustments(coastPoly, buf, lonOrigin);
+    coastPoly = manualadjustments(coastPoly, buf, moreBufs, lonOrigin);
     % Subtract the land regions from the ocean boundary
     p = subtract(oceanPoly, coastPoly);
 
@@ -149,34 +147,55 @@ end
 
 %% Subfunctions
 % Manually remove small holes in the coastline
-function coastPoly = manualadjustments(coastPoly, buf, lonOrigin)
-    coastPoly = addlandregion(coastPoly, ...
-        'Latlim', [-16, -15], 'Lonlim', [127, 129], ...
-        'LongitudeOrigin', lonOrigin);
+function coastPoly = manualadjustments(coastPoly, buf, moreBufs, lonOrigin)
 
     if buf >= 0.5
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [13, 28; 24, 30; 10, 13; 1, 3.5], ...
-            'Lonlim', [34, 45; 45, 56; 43, 45.5; 100, 103], ...
+            'Latlim', [29, 32; 27, 29; 66, 67; 48.8, 51; ...
+               37.5, 40; 8, 14; 22, 25], ...
+            'Lonlim', [245.5, 247.5; 247, 250; 190, 193; 140, 142; ...
+               119, 121; 121, 125.5; 117, 121], ...
             'LongitudeOrigin', lonOrigin);
     end
 
     if buf >= 1
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [10, 14; -9.5, 8; 4, 8], ...
-            'Lonlim', [45, 48; 115, 116; 98, 100], ...
+            'Latlim', [58, 61; 38, 39; 22, 24; 9, 11; 3, 4.5], ...
+            'Lonlim', [156, 160; 122, 124; 118, 120; 124, 125; 124, 126.9], ...
             'LongitudeOrigin', lonOrigin);
+
+        if any(strcmp(moreBufs, 'earthquakes'))
+            coastPoly = addlandregion(coastPoly, ...
+                'Latlim', [38, 40; 35, 36], ...
+                'Lonlim', [129, 130; 130, 131], ...
+                'LongitudeOrigin', lonOrigin);
+        end
+
     end
 
     if buf >= 1.5
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [6, 8], 'Lonlim', [97, 99], ...
+            'Latlim', [43.5, 46], 'Lonlim', [137, 140], ...
+            'LongitudeOrigin', lonOrigin);
+
+    end
+
+    if buf >= 2
+        coastPoly = addlandregion(coastPoly, ...
+            'Latlim', [37, 43; 3, 4.5; 33, 36], ...
+            'Lonlim', [130, 138; 125, 127; 122, 125], ...
             'LongitudeOrigin', lonOrigin);
     end
 
     if buf >= 3.5
         coastPoly = addlandregion(coastPoly, ...
-            'Latlim', [-24, -20], 'Lonlim', [34, 40], ...
+            'Latlim', [56, 52], 'Lonlim', [148, 152], ...
+            'LongitudeOrigin', lonOrigin);
+    end
+
+    if buf >= 4
+        coastPoly = addlandregion(coastPoly, ...
+            'Latlim', [49.5, 52.5], 'Lonlim', [149, 152], ...
             'LongitudeOrigin', lonOrigin);
     end
 
