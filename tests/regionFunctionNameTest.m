@@ -38,12 +38,26 @@ classdef regionFunctionNameTest < matlab.unittest.TestCase
             t.verifyEqual(actual, logical([1 0; 0 0]));
         end
 
+        function lookupHelpersDoNotShadowBoundaryFunctions(t)
+            % A user-defined boundary may share a short name with a lookup helper.
+            for name = ["regionFunctionName", "regionFunctionFileType"]
+                writelines(["function xy = " + name + "()"
+                            "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
+                            "end"], fullfile(t.Root, name + ".m"));
+            end
+            t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
+            for name = ["regionFunctionName", "regionFunctionFileType"]
+                mask = domainmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
+                t.verifyEqual(mask, logical([1 0; 0 0]));
+            end
+        end
+
         function pathBoundaryAndSavedRegion(t)
             % The object originated in a pre-migration Gulf kernel cache.
             reference = load(fullfile(t.Fixtures, 'regionLookupReference.mat'));
             t.verifyClass(reference.savedRegion, 'GeoDomain');
             t.verifyEqual(reference.savedRegion.Id, 'Gulf');
-            t.verifyEqual(which(regionFunctionName(reference.savedRegion.Domain)), which('gulf'));
+            t.verifyEqual(which(ulmo.region.regionFunctionName(reference.savedRegion.Domain)), which('gulf'));
 
             region = GeoDomain("xyzs2slepregionfixture");
             t.verifyEqual(region.Lonlat, xyzs2slepregionfixture());

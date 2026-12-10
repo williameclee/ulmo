@@ -168,7 +168,7 @@ classdef GeoDomain
                 'RotateBack is only supported for Antarctica');
             end
 
-            boundaryFunction = regionFunctionName(obj.Domain);
+            boundaryFunction = ulmo.region.regionFunctionName(obj.Domain);
             try
                 [lonlat, lonc, latc] = feval(boundaryFunction, "Upscale", obj.Upscale, ...
                     "Buffer", obj.Buffer, "Latlim", obj.Latlim, ...
@@ -440,7 +440,7 @@ function obj = ...
     obj = GeoDomain('');
     obj.Domain = domain;
 
-    if regionFunctionFileType(obj.Domain) ~= 2
+    if ulmo.region.regionFunctionFileType(obj.Domain) ~= 2
         warning('GeoDomain:domainNotFound', ...
             'Domain %s might not exist', upper(obj.Domain));
     end
@@ -536,7 +536,7 @@ function plotlonlat(lonlat, obj, rotateBack)
         return
     end
 
-    lonlatnb = feval(regionFunctionName(obj.Domain), "Upscale", obj.Upscale, "Buffer", 0, ...
+    lonlatnb = feval(ulmo.region.regionFunctionName(obj.Domain), "Upscale", obj.Upscale, "Buffer", 0, ...
         "Latlim", obj.Latlim, "MoreBuffers", obj.MoreBuffers, ...
         "RotateBack", rotateBack);
     hold on

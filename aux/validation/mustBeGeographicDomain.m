@@ -10,7 +10,7 @@ function mustBeGeographicDomain(domain)
 
     if ischar(domain) || isstring(domain)
 
-        if regionFunctionFileType(domain) ~= 2
+        if ulmo.region.regionFunctionFileType(domain) ~= 2
             error ('ULMO:notValidGeographicDomain', ...
             'String input for a geographic domain should be a valid function name.');
         end
@@ -27,7 +27,7 @@ function mustBeGeographicDomain(domain)
 
         if ischar(domain{1}) || isstring(domain{1})
 
-            if regionFunctionFileType(domain{1}) ~= 2
+            if ulmo.region.regionFunctionFileType(domain{1}) ~= 2
                 error ('ULMO:notValidGeographicDomain', ...
                 'First element of cell array input for a geographic domain should be a valid function name.');
             end

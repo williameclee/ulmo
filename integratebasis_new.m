@@ -114,7 +114,7 @@ function varargout = integratebasis_new(varargin)
 
             % Rotate if needed
             try
-                rotb = feval(regionFunctionName(domain.Domain), 'rotated');
+                rotb = feval(ulmo.region.regionFunctionName(domain.Domain), 'rotated');
             catch
             end
 
@@ -123,7 +123,7 @@ function varargout = integratebasis_new(varargin)
                 try
                     [XY, lonc, latc] = domain.Lonlat;
                 catch
-                    [XY, lonc, latc] = feval(regionFunctionName(domain), pars, buf);
+                    [XY, lonc, latc] = feval(ulmo.region.regionFunctionName(domain), pars, buf);
                 end
 
                 [thetap, phip, ~] = ...
@@ -138,7 +138,7 @@ function varargout = integratebasis_new(varargin)
                 try
                     XY = domain.Lonlat;
                 catch
-                    XY = feval(regionFunctionName(domain.Domain), ...
+                    XY = feval(ulmo.region.regionFunctionName(domain.Domain), ...
                         domain.Upscale, domain.Buffer);
                 end
 
@@ -221,7 +221,7 @@ function varargout = parseinputs(varargin)
     beQuiet = logical(ip.Results.BeQuiet);
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    if ischar(domain) || isstring(domain) && regionFunctionFileType(domain)
+    if ischar(domain) || isstring(domain) && ulmo.region.regionFunctionFileType(domain)
         domain = GeoDomain(domain, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = GeoDomain( ...
