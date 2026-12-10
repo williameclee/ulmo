@@ -6,9 +6,6 @@
 %		- true: Check the content of the directory (excluding . and ..).
 %		- false: Check the date of the directory only.
 %
-% See also
-%	ulmo.grace.gracedeg1, SSH2XYZ
-%
 % Notes
 %	This is a helper function with limited documentation.
 %
