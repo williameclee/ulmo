@@ -11,7 +11,7 @@
 %       It can be either 'mascon', 'masconC20', 'masconC30', 'slrC20', 'slrC30', or 'deg123'.
 %       The default value is 'mascon' (i.e. all corrections applied).
 %   domain - The geographic domain
-%       It can be either a GeoDomain object, a string of the domain name, a cell array of the form {'domain name', buf},
+%       It can be either a ulmo.GeoRegion object, a string of the domain name, a cell array of the form {'domain name', buf},
 %       or a N-by-2 matrix of longitude-latitude vertices.
 %       The default value is 'oceans'.
 %   L - The maximum degree of the Slepian expansion
@@ -120,7 +120,7 @@ function varargout = parseinputs(varargin)
     addOptional(p, 'DataType', 'mascon', @ischar);
     addOptional(p, 'Domain', 'oceans', ...
         @(x) ischar(x) || isstring(x) || iscell(x) || ...
-        isa(x, 'GeoDomain') || isnumeric(x));
+        isa(x, 'ulmo.region.GeoRegion') || isnumeric(x));
     addOptional(p, 'L', 60, @isnumeric);
     addOptional(p, 'TimeRange', [], ...
         @(x) ((isdatetime(x) || isnumeric(x)) && length(x) == 2) || ...
@@ -134,14 +134,14 @@ function varargout = parseinputs(varargin)
     timeRange = p.Results.TimeRange;
     beQuiet = p.Results.BeQuiet;
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     if isnumeric(timeRange)

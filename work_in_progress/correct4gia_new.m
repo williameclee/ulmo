@@ -132,7 +132,7 @@ function varargout = correct4gia_new(varargin)
     % If we have a Slepian basis, do that, if not just do plms
     if exist('domain', 'var')
         % Project the model
-        if isa(domain, 'GeoDomain') || ismatrix(domain)
+        if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
             [slep, ~, N, ~, G] = plm2slep_new(lmcosiM, domain, L, ...
                 "BeQuiet", beQuiet);
         else
@@ -170,7 +170,7 @@ function varargout = correct4gia_new(varargin)
         % surface mass density change per year.
         J = round(N);
 
-        if isa(domain, 'GeoDomain') || ismatrix(domain)
+        if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
             eigfunINT = integratebasis_new(G, domain, J, ...
                 "BeQuiet", beQuiet);
         else
@@ -239,7 +239,7 @@ function varargout = parseinputs(varargin)
         @(x) ischar(x) || isempty(x));
     addOptional(p, 'Domain', domainD, ...
         @(x) isnumeric(x) || iscell(x) || ischar(x) || ...
-        isa(x, 'GeoDomain') || isempty(x));
+        isa(x, 'ulmo.region.GeoRegion') || isempty(x));
     addOptional(p, 'L', LD, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'phi', phiD, ...
@@ -262,14 +262,14 @@ function varargout = parseinputs(varargin)
     moreDomainSpecs = p.Results.MoreDomainSpecs;
     beQuiet = p.Results.BeQuiet;
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain, moreDomainSpecs{:});
+        domain = ulmo.GeoRegion(domain, moreDomainSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, moreDomainSpecs{:});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, moreDomainSpecs{:});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:}, moreDomainSpecs{:});
+        domain = ulmo.GeoRegion(domain{:}, moreDomainSpecs{:});
     end
 
     if isdatetime(time)

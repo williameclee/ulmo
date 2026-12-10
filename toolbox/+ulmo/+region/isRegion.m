@@ -8,10 +8,10 @@
 %       Accepts a short name or a namespace-qualified name.
 %
 % Output arguments
-%   tf - Whether the resolved file has MATLAB file type 2.
+%   tf - Whether the name resolves to a function file.
 %
 % See also
-%   ulmo.region.regionFuncName, GeoDomain
+%   ulmo.region.regionFuncName, ulmo.GeoRegion
 %
 % Created by
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
@@ -24,6 +24,6 @@ function tf = isRegion(name)
         tf (1, 1) logical
     end
 
-    file = which(ulmo.region.regionFuncName(name));
-    tf = exist(file, 'file') == 2;
+    resolved = ulmo.region.regionFuncName(name);
+    tf = exist(which(resolved), 'file') == 2 && exist(resolved, 'class') ~= 8;
 end

@@ -37,9 +37,9 @@
 %       - A cell array of the domain of interest (string) and the buffer
 %           value (scalar): {domain, buf}.
 %       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A GeoDomain object.
+%       - A ulmo.GeoRegion object.
 %       The default domain is the global ocean with a buffer of 1 degree.
-%       Format: string, cell array, numeric matrix, or GeoDomain object.
+%       Format: string, cell array, numeric matrix, or ulmo.GeoRegion object.
 %   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
 %       rotation of the centre of the tapers in degrees
 %       The default values are 0.
@@ -125,7 +125,7 @@ end
 function varargout = parseinputs(varargin)
     % Fallback values
     modelD = 'Steffen_ice6g_vm5a';
-    domainD = GeoDomain('oceans', "Buffer", 1, "DefaultParams", true);
+    domainD = ulmo.GeoRegion('oceans', "Buffer", 1, "DefaultParams", true);
     LD = 18;
     phiD = 0;
     thetaD = 0;
@@ -147,7 +147,7 @@ function varargout = parseinputs(varargin)
         @(x) ischar(x) || (iscell(x) && length(x) == 3) || isempty(x));
     addOptional(p, 'Domain', domainD, ...
         @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'GeoDomain') || isnumeric(x) || isempty(x));
+        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || isempty(x));
     addOptional(p, 'L', LD, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'phi', phiD, @(x) isnumeric(x) || isempty(x));
@@ -182,16 +182,16 @@ function varargout = parseinputs(varargin)
 
     dYear = dYear(:)';
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if isnumeric(domain) && isscalar(domain)
         domain = [domain, phi, theta, omega];
     elseif (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     varargout = {model, L, dYear, domain, beQuiet, makePlot};

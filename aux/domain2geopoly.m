@@ -3,7 +3,7 @@ function [p, lon, lat] = domain2geopoly(varargin)
     parseStart = 2;
 
     switch class(varargin{1})
-        case 'GeoDomain'
+        case 'ulmo.region.GeoRegion'
             domain = varargin{1};
             lonlat = domain.Lonlat;
         case 'cell'

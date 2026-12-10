@@ -23,7 +23,7 @@
 %       - A cell array of the domain of interest (string) and the buffer
 %           value (scalar): {domain, buf}.
 %       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A GeoDomain object.
+%       - A ulmo.GeoRegion object.
 %       The default value is 'patch'.
 %   pars - Specification of the domain
 %       - For patch, it should be [th0, ph0, thR], where...
@@ -205,7 +205,7 @@ function varargout = kernelcp_new(varargin)
             try
                 XY = domain.Lonlat;
             catch
-                XY = feval(ulmo.region.regionFuncName(domain.Domain), domain.Upscale, domain.Buffer);
+                XY = feval(ulmo.region.regionFuncName(domain.Name), domain.Upscale, domain.Buffer);
             end
 
         end
@@ -286,7 +286,7 @@ function varargout = kernelcp_new(varargin)
             disp('so its eigenfunctions will show up in the right place')
             disp(' ')
             % Get the rotation parameters for this particular region
-            if isa(domain, 'GeoDomain')
+            if isa(domain, 'ulmo.region.GeoRegion')
                 [XY, lonc, latc] = domain.Lonlat;
             else
                 [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain), pars);
@@ -465,12 +465,12 @@ function varargout = kernelcp_new(varargin)
     % part of LOCALIZATION
     if rotb && ...
             (((ischar(domain) || isstring(domain)) && ismember(domain, {'antarctica', 'contshelves'})) || ...
-            isa(domain, 'GeoDomain') && ismember(domain.Domain, {'antarctica', 'contshelves'}))
+            isa(domain, 'ulmo.region.GeoRegion') && ismember(domain.Name, {'antarctica', 'contshelves'}))
         % Get the rotation parameters for this particular region
         if ischar(domain) || isstring(domain)
             [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain), pars);
-        elseif isa(domain, 'GeoDomain')
-            [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Domain), "Upscale", domain.Upscale, "Buffer", domain.Buffer);
+        elseif isa(domain, 'ulmo.region.GeoRegion')
+            [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Name), "Upscale", domain.Upscale, "Buffer", domain.Buffer);
         else
             error('ULMO:kernelcp_new:CannotRotate', ...
                 'Domain type %s not recognised for rotation', upper(class(domain)))
@@ -522,7 +522,7 @@ function varargout = parseinputs(Inputs)
     addOptional(ip, 'Lmax', dfOpt.Lmax, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'Domain', dfOpt.domain, ...
-        @(x) ischar(x) || iscell(x) || isa(x, "GeoDomain") || ...
+        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
         isnumeric(x) || isempty(x));
     addOptional(ip, 'pars', dfOpt.pars, ...
         @(x) isnumeric(x) || ischar(x) || iscell(x) || isempty(x));
@@ -549,14 +549,14 @@ function varargout = parseinputs(Inputs)
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain, "Upscale", pars);
+        domain = ulmo.GeoRegion(domain, "Upscale", pars);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, "Upscale", pars);
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, "Upscale", pars);
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{1}, "Upscale", pars, domain{2:end});
+        domain = ulmo.GeoRegion(domain{1}, "Upscale", pars, domain{2:end});
     end
 
     varargout = ...
@@ -578,7 +578,7 @@ function varargout = getoutputfile(Lmax, domain, pars, rotb)
                 error('Unknown domain type')
         end
 
-    elseif iscell(domain) || isa(domain, "GeoDomain")
+    elseif iscell(domain) || isa(domain, "ulmo.region.GeoRegion")
         domainType = 'geographic';
     else
         domainType = 'lonlat';
@@ -597,7 +597,7 @@ function varargout = getoutputfile(Lmax, domain, pars, rotb)
                 pars(1), pars(2), pars(3));
         case 'geographic'
 
-            if ismember(domain.Domain, {'antarctica', 'contshelves'}) && rotb
+            if ismember(domain.Name, {'antarctica', 'contshelves'}) && rotb
                 outputName = sprintf('WREG-%s-%i-1.mat', domain.Id, Lmax);
             else
                 outputName = sprintf('WREG-%s-%i.mat', domain.Id, Lmax);

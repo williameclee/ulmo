@@ -7,7 +7,7 @@
 %
 % Input arguments
 %   product - Prepared StericProduct identifier.
-%   domain - GeoDomain, region name, GeoDomain argument cell or polygon.
+%   domain - ulmo.GeoRegion, region name, ulmo.GeoRegion argument cell or polygon.
 %       Numeric polygons contain longitude/latitude vertices.
 %       Size: (nVertex, 2) for a polygon.
 %       Unit: degrees east and north for polygon coordinates.
@@ -161,14 +161,14 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     end
 
     if iscell(domain)
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     elseif ischar(domain) || isstring(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     end
 
-    assert((isa(domain, 'GeoDomain') && isscalar(domain)) || ...
+    assert((isa(domain, 'ulmo.region.GeoRegion') && isscalar(domain)) || ...
         (isnumeric(domain) && ismatrix(domain) && size(domain, 2) == 2 && all(isfinite(domain), 'all')), ...
-        'ULMO:steric2slept:Domain', 'Supply a GeoDomain, region name or finite polygon.');
+        'ULMO:steric2slept:Domain', 'Supply a ulmo.GeoRegion, region name or finite polygon.');
     nativeDepth = product.nativeDepth();
 
     if string(options.Depth) == "native"
@@ -345,10 +345,10 @@ function [path, domainId, config] = getoutputfile(product, domain, L, timestep, 
     root = getenv('IFILES');
     assert(isfolder(root), 'ULMO:steric2slept:MissingRoot', 'Set IFILES to the data directory.');
 
-    if isa(domain, 'GeoDomain')
+    if isa(domain, 'ulmo.region.GeoRegion')
         domainId = domain.Id;
 
-        if ismember(domain.Domain, ["arctic", "antarctica"])
+        if ismember(domain.Name, ["arctic", "antarctica"])
             domainId = [domainId, '-rotb'];
         end
 

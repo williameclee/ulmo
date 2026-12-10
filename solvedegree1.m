@@ -23,8 +23,8 @@
 %       Default bandwidth: 96.
 %   GiaModel (name-value) - GIA model name.
 %       Default model: 'ice6gd'.
-%   OceanDomain (name-value) - GeoDomain used for the ocean constraint.
-%       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
+%   OceanDomain (name-value) - ulmo.GeoRegion used for the ocean constraint.
+%       Default domain: ulmo.GeoRegion('alloceans', "Buffer", 0.5).
 %   C2030Correction - Input SLR series ("TN14", "TN11e" or "none").
 %       Defaults to "TN14" for RL06 and "none" for RL05.
 %   IncludeC2030 (name-value) - Whether to estimate C20 and C30 together.
@@ -173,7 +173,7 @@ function varargout = solvedegree1(product, Lused, options)
         Lused (1,1) double {mustBePositive} = graceSHSourceDegree(product, "GSM")
         options.Lsle (1,1) double {mustBePositive} = 96
         options.GiaModel (1,1) string = "ice6gd"
-        options.OceanDomain (1,1) GeoDomain = GeoDomain('alloceans', 'Buffer', 0.5)
+        options.OceanDomain (1,1) ulmo.GeoRegion = ulmo.GeoRegion('alloceans', 'Buffer', 0.5)
         options.IncludeC2030 (1,1) logical = false
         options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
         options.Method (1,1) string {mustBeMember(options.Method, ["fingerprint", "uniform"])} = "fingerprint"

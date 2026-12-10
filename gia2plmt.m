@@ -178,7 +178,7 @@ function varargout = gia2plmt(varargin)
             vlmLmcosi(:, 3:4) = vlmLmcosi(:, 3:4) * 1e-3; % mm/yr -> m/yr
             rslLmcosi = data.lmcosiM;
             rslLmcosi(:, 3:4) = data.lmcosiM(:, 3:4) - vlmLmcosi(1:size(data.lmcosiM, 1), 3:4);
-            oceanDomain = GeoDomain('alloceans', "Buffer", 0.5);
+            oceanDomain = ulmo.GeoRegion('alloceans', "Buffer", 0.5);
             rslLmcosi = localise(rslLmcosi, oceanDomain, 60, "BeQuiet", true);
             data.lmcosiM(1, 3) = data.lmcosiM(1, 3) - rslLmcosi(1, 3) / oceanDomain.SphArea;
         catch ME

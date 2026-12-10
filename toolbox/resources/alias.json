@@ -1,0 +1,10 @@
+{
+  "Aliases": {
+    "NewName": "ulmo.region.GeoRegion",
+    "OldNames": [
+      "ulmo.GeoRegion",
+      "GeoDomain"
+    ],
+    "WarnOnOldName": false
+  }
+}

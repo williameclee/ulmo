@@ -28,8 +28,8 @@
 %       Default bandwidth: 96.
 %   GiaModel (optional) - GIA model name.
 %       Default model: 'ice6gd'.
-%   OceanDomain (optional) - GeoDomain used for the ocean constraint.
-%       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
+%   OceanDomain (optional) - ulmo.GeoRegion used for the ocean constraint.
+%       Default domain: ulmo.GeoRegion('alloceans', "Buffer", 0.5).
 %   IncludeC20 (name-value) - Also estimate C20.
 %       Default option: false.
 %   IncludeC30 (name-value) - Also estimate C30.
@@ -450,7 +450,7 @@ function varargout = parseinputs(inputs)
     dfOpt.Ltruncation = [];
     dfOpt.Lsle = 96;
     dfOpt.GiaModel = 'ice6gd';
-    dfOpt.OceanDomain = GeoDomain('alloceans', "Buffer", 0.5); % Sun et al. (2016)
+    dfOpt.OceanDomain = ulmo.GeoRegion('alloceans', "Buffer", 0.5); % Sun et al. (2016)
     dfOpt.IncludeC20 = false;
     dfOpt.IncludeC30 = false;
     dfOpt.Method = 'fingerprint';
@@ -469,7 +469,7 @@ function varargout = parseinputs(inputs)
     addOptional(ip, 'GiaModel', dfOpt.GiaModel, ...
         @(x) ischar(x));
     addOptional(ip, 'OceanDomain', dfOpt.OceanDomain, ...
-        @(x) isa(x, 'GeoDomain'));
+        @(x) isa(x, 'ulmo.region.GeoRegion'));
     addOptional(ip, 'IncludeC20', dfOpt.IncludeC20, ...
         @(x) islogical(x) || isnumeric(x));
     addOptional(ip, 'IncludeC30', dfOpt.IncludeC30, ...

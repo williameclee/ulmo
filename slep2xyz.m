@@ -12,7 +12,7 @@
 % Input arguments
 %   falpha - Slepian expansion coefficients
 %   domain - Geographic domain or a latitude-longitude pair
-%       - A geographic domain (GeoDomain object).
+%       - A geographic domain (ulmo.GeoRegion object).
 %       - A string of the domain name.
 %       - A cell array of the form {'domain name', buf}.
 %       - A N-by-2 matrix of longitude-latitude vertices.
@@ -80,7 +80,7 @@ function varargout = parseinputs(varargin)
     p = inputParser;
     addRequired(p, 'SlepianCoefficient', @isnumeric);
     addRequired(p, 'Domain', ...
-        @(x) ischar(x) || iscell(x) || isa(x, "GeoDomain") || ...
+        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
         isnumeric(x));
     addOptional(p, 'L', [], @isnumeric);
     addOptional(p, 'MeshSize', 1, @isnumeric);
@@ -102,14 +102,14 @@ function varargout = parseinputs(varargin)
         lp = L;
     end
 
-    % Convert the domain to a GeoDomain object if applicable
+    % Convert the domain to a ulmo.GeoRegion object if applicable
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     % Check if L is valid

@@ -6,7 +6,7 @@
 
 function eigwmesh_demo(varargin)
     %% Generating data
-    domain = GeoDomain('oceans');
+    domain = ulmo.GeoRegion('oceans');
     L = 30;
 
     [G, V] = glmalpha_new(domain, L, "BeQuiet", true);

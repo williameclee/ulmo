@@ -273,7 +273,7 @@ function varargout = slept2resid_new(varargin)
         error('Something fishy about your L');
     end
 
-    if isa(domain, 'GeoDomain')
+    if isa(domain, 'ulmo.region.GeoRegion')
         XY = domain.Lonlat;
     else
         % Coordinates or a string, either works
@@ -298,7 +298,7 @@ function varargout = slept2resid_new(varargin)
     % first (and once for each function), then multiply by slepcoffs to
     % get the monthly values.  This is much faster.
 
-    if isa(domain, 'GeoDomain') || ismatrix(domain)
+    if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
         G = glmalpha_new(domain, L, "BeQuiet", beQuiet, "CallChain", callChain);
 
         try
@@ -395,7 +395,7 @@ function varargout = parseinputs(varargin)
     addOptional(ip, 'specialterms', specialtermsD);
     addOptional(ip, 'Domain', domainD, ...
         @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'GeoDomain') || isnumeric(x) || isempty(x));
+        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || isempty(x));
     addOptional(ip, 'N', ND);
     addOptional(ip, 'MoreDomainSpecs', {});
     addParameter(ip, 'Unit', 'original', @(x) ischar(x) ...
@@ -435,14 +435,14 @@ function varargout = parseinputs(varargin)
         fitwhat = days(fitwhat);
     end
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain, moreDomainSpecs{:});
+        domain = ulmo.GeoRegion(domain, moreDomainSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, moreDomainSpecs{:});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, moreDomainSpecs{:});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{1}, moreDomainSpecs{:}, domain{2:end});
+        domain = ulmo.GeoRegion(domain{1}, moreDomainSpecs{:}, domain{2:end});
     end
 
     if strcmp(slept, sleptD)

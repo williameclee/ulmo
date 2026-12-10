@@ -12,7 +12,7 @@
 %       Centres: CSR, GFZ, JPL or CSR mascon.
 %       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
 %       Default product: {'CSR', 'RL06', 60}.
-%   domain (optional) - Named GeoDomain, domain name or constructor arguments,
+%   domain (optional) - Named ulmo.GeoRegion, domain name or constructor arguments,
 %       polar-cap radius in degrees, or an N-by-2 longitude/latitude polygon.
 %       Use {name, buffer} for a buffered domain.
 %       Default domain: 'greenland'.
@@ -23,7 +23,7 @@
 %       Default angles: [0, 0, 0].
 %   TimeRange (name-value) - Inclusive pair of datetimes or serial date numbers.
 %       Default range: all available dates.
-%   MoreRegionSpecs (name-value) - Additional GeoDomain constructor arguments.
+%   MoreRegionSpecs (name-value) - Additional ulmo.GeoRegion constructor arguments.
 %   Truncation (name-value) - Number of retained Slepian modes, or 'N' for
 %       the Shannon number. The default retains all modes.
 %   Deg1Correction (name-value) - Whether to apply TN13.
@@ -270,10 +270,10 @@ function outputPath = getoutputfile(domain, L, ...
                 'grace2slept-%s-CAP-%i-%s-%i-%s.mat', ...
                 productStr, r, Lstr, truncation, unit);
 
-        case {'geodomain', 'lonlat'}
+        case {'region', 'lonlat'}
 
             switch domainType(domain)
-                case 'geodomain'
+                case 'region'
                     domainId = domain.Id;
                 case 'lonlat'
                     domainId = hash(domain, 'sha1');
@@ -355,8 +355,8 @@ end
 % Figute out which type of domain is used
 function domainType = domainType(domain)
 
-    if isa(domain, 'GeoDomain')
-        domainType = 'geodomain';
+    if isa(domain, 'ulmo.region.GeoRegion')
+        domainType = 'region';
     elseif isnumeric(domain) && isscalar(domain)
         domainType = 'polar';
     elseif isnumeric(domain) && size(domain, 2) == 2

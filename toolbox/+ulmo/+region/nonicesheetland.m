@@ -27,7 +27,7 @@
 %   Independent buffered domains need not form an exact additive partition.
 %
 % See also
-%   GEODOMAIN, ulmo.region.alloceans, GREENLAND, ICESHEETPOLY, GRACE2FINGERPRINT
+%   ulmo.GeoRegion, ulmo.region.alloceans, GREENLAND, ICESHEETPOLY, GRACE2FINGERPRINT
 %
 % Created by
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
@@ -47,7 +47,7 @@ function varargout = nonicesheetland(varargin)
         'Latlim', [-90,90], 'MoreBuffers', moreBuffers, 'LonOrigin', lonOrigin, ...
         'ForceNew', forceNew, 'SaveData', saveData, 'BeQuiet', quiet > 0);
     polygon = subtract(world, ocean);
-    greenlandDomain = GeoDomain('greenland', 'Buffer', buf, 'Upscale', upscale);
+    greenlandDomain = ulmo.GeoRegion('greenland', 'Buffer', buf, 'Upscale', upscale);
     xy = greenlandDomain.Lonlat([]);
     polygon = subtract(polygon, geographicpolygon(xy, world));
     antarctic = translate(icesheetPoly('AIS'), [lonOrigin-180,0]);

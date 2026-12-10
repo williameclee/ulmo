@@ -11,13 +11,13 @@
 % Input arguments
 %   L - The maximum degree and order of the spherical harmonic expansion
 %   domain - The domain of the spherical harmonic expansion
-%       - A GeoDomain object.
+%       - A ulmo.GeoRegion object.
 %       - A lonlat matrix.
 %   upscale - How many times to upscale the data
 %       This corresponds to the argument SORD in GLMALPHA.
 %   anti - Whether to use the anti-domain
 %   rotb - Whether to rotate back the domain
-%       This is only available for an GeoDomain object, where the domain
+%       This is only available for an ulmo.GeoRegion object, where the domain
 %       function supports the argument 'rotated'.
 %   ldim - The dimension of the kernel
 %   bp - is a band-pass L
@@ -113,7 +113,7 @@ function [G, V, N] = glmalpha_geographic( ...
     end
 
     %% Rotation checking
-    % This is only available for an GeoDomain object and not a lonlat
+    % This is only available for an ulmo.GeoRegion object and not a lonlat
     % matrix.
     if isnumeric(domain)
 
@@ -125,7 +125,7 @@ function [G, V, N] = glmalpha_geographic( ...
     end
 
     try
-        rotateBack = feval(ulmo.region.regionFuncName(domain.Domain), 'rotated');
+        rotateBack = feval(ulmo.region.regionFuncName(domain.Name), 'rotated');
     catch
         rotateBack = false;
     end
@@ -137,7 +137,7 @@ function [G, V, N] = glmalpha_geographic( ...
         % are the same regardless of if we did a buffer, as they pertain
         % to the original region
         try
-            [~, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Domain));
+            [~, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Name));
             G = rotateGp(G, lonc, latc);
         catch
         end

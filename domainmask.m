@@ -7,9 +7,9 @@
 %
 % Input arguments
 %   domain - Geographic domain to compute the mask for.
-%       Accepts a GeoDomain object, an (n, 2) numeric array of longitude and
+%       Accepts a ulmo.GeoRegion object, an (n, 2) numeric array of longitude and
 %       latitude vertices, a character vector naming a boundary function,
-%       or a polyshape object. Arctic and Antarctic GeoDomain objects and
+%       or a polyshape object. Arctic and Antarctic ulmo.GeoRegion objects and
 %       function names use geographic coordinates; their mask cache names
 %       include -rotb to distinguish them from rotated masks.
 %   lon - Longitude coordinates, or [] when specifying limits and spacing.
@@ -59,7 +59,7 @@
 %       Unit: degrees north.
 %
 % See also
-%   GEODOMAIN, BUFFERGRIDMASK, SSH2LONLATT, STERIC2LONLATT
+%   ulmo.GeoRegion, BUFFERGRIDMASK, SSH2LONLATT, STERIC2LONLATT
 %
 % Created by
 %   2025/07/25, En-Chi Lee (williameclee@arizona.edu)
@@ -99,11 +99,11 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
 
     if (ischar(domain) || isstring(domain)) && ...
             ismember(lower(string(domain)), ["arctic", "antarctica"])
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     end
 
-    rotateBack = isa(domain, 'GeoDomain') && ...
-        ismember(domain.Domain, ["arctic", "antarctica"]);
+    rotateBack = isa(domain, 'ulmo.region.GeoRegion') && ...
+        ismember(domain.Name, ["arctic", "antarctica"]);
 
     if ~isnan(meshsize)
 
@@ -185,7 +185,7 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     end
 
     %% Main
-    if isa(domain, 'GeoDomain')
+    if isa(domain, 'ulmo.region.GeoRegion')
         % Native grids require geographic coordinates for rotated polar domains.
         domainPoly = ...
             domain.Lonlat(180, ...
@@ -315,10 +315,10 @@ function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf)
 
     dataFolder = fullfile(getenv('IFILES'), 'DOMAINMASK');
 
-    if isa(dom, 'GeoDomain')
+    if isa(dom, 'ulmo.region.GeoRegion')
         domName = dom.Id;
 
-        if ismember(dom.Domain, ["arctic", "antarctica"])
+        if ismember(dom.Name, ["arctic", "antarctica"])
             domName = [domName, '-rotb'];
         end
 

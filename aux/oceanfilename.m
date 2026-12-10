@@ -8,7 +8,7 @@
 %
 % Input arguments
 %   domain - The domain for which to find the ocean data file
-%       The domain can be specified as a GeoDomain object, a string, or a
+%       The domain can be specified as a ulmo.GeoRegion object, a string, or a
 %       cell array of strings.
 %       - If a string, the domain is assumed to be the name of the domain.
 %       - If a cell array, the first element is the name of the domain, and 
@@ -50,7 +50,7 @@ function [dataPath, dataFolder, fileExists] = ...
         oceanfilename(domain, varargin)
     p = inputParser;
     addRequired(p, 'Domain', ...
-        @(x) isa(x, 'GeoDomain') || ischar(x) || iscell(x));
+        @(x) isa(x, 'ulmo.region.GeoRegion') || ischar(x) || iscell(x));
     addOptional(p, 'Upscale', 0, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'Buffer', 0);
@@ -75,10 +75,10 @@ function [dataPath, dataFolder, fileExists] = ...
     end
 
     if ischar(domain)
-        domain = GeoDomain(domain, 'Upscale', upscale, 'Buffer', buf, ...
+        domain = ulmo.GeoRegion(domain, 'Upscale', upscale, 'Buffer', buf, ...
             'Latlim', latlim, 'MoreBuffers', moreBuf);
     elseif iscell(domain)
-        domain = GeoDomain(domain{1}, 'Upscale', upscale, ...
+        domain = ulmo.GeoRegion(domain{1}, 'Upscale', upscale, ...
             'Buffer', buf, 'Latlim', latlim, 'MoreBuffers', moreBuf, ...
             domain{2:end});
     end

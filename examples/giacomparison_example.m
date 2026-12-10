@@ -20,7 +20,7 @@ function [trend, giaTrend] = giacomparison_example
         giaTrend = zeros([nDomains, nModels]);
 
         for iDomain = 1:nDomains
-            domain = GeoDomain(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
+            domain = ulmo.GeoRegion(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
 
             [date, slept] = grace2slept_new({'CSR', 'RL06', 60}, domain, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
 
@@ -201,7 +201,7 @@ function plotgiacomparison(~, domainList, trend, modelList)
 
     xlim(xlimRange)
     xticks(1:length(domainList))
-    xticklabels(cellfun(@(x) GeoDomain(x).DisplayName, domainList, 'UniformOutput', false))
+    xticklabels(cellfun(@(x) ulmo.GeoRegion(x).DisplayName, domainList, 'UniformOutput', false))
 
     xlabel('Ocean basins')
     ylabel('Trend [mm/year]')

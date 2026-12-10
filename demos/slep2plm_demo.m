@@ -20,7 +20,7 @@ function slep2plm_demo(varargin)
     funName = p.Results.FunctionName;
 
     % Load the sample data
-    domain = GeoDomain('npacific', 'Buffer', 1, 'DefaultParams', true);
+    domain = ulmo.GeoRegion('npacific', 'Buffer', 1, 'DefaultParams', true);
     L = 60;
     meshSize = 1;
 

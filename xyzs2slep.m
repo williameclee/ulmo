@@ -20,7 +20,7 @@
 %       Size: (nPts, 1) or (1, nPts).
 %       Unit: degrees north.
 %   domain (optional) - Region used to construct the Slepian basis.
-%       Accepts a scalar GeoDomain, region name/cell, closed [lon, lat]
+%       Accepts a scalar ulmo.GeoRegion, region name/cell, closed [lon, lat]
 %       polygon, or scalar north-polar cap radius in (0, 180]. Required
 %       with lon; omit when supplying design.
 %       Unit: degrees for polygon coordinates and cap radius.
@@ -517,7 +517,7 @@ function GVN = prepareGVN(domain, L, options)
             % Use the slepian_alpha routine for polar cap
             validateattributes(domain, {'numeric'}, {'real', 'finite', '>', 0, '<=', 180});
             [G, V, ~, ~, N] = glmalpha(domain, L);
-        elseif (isa(domain, 'GeoDomain') && isscalar(domain)) || ischar(domain) || ...
+        elseif (isa(domain, 'ulmo.region.GeoRegion') && isscalar(domain)) || ischar(domain) || ...
                 (isstring(domain) && isscalar(domain)) || iscell(domain) || ...
                 (isnumeric(domain) && ismatrix(domain) && size(domain, 2) == 2)
             [G, V, ~, ~, N] = glmalpha_new(domain, L, 'BeQuiet', true);
