@@ -1,6 +1,4 @@
-%% ISREGION - Checks whether a region name resolves to a callable function.
-% Accepts a short or qualified function name. The operation that calls the
-% function checks its boundary arguments and coordinates.
+%% ISREGION - Checks whether the resolved region file has MATLAB file type 2.
 function tf = isRegion(name)
     arguments (Input)
         name {mustBeTextScalar}
@@ -9,5 +7,6 @@ function tf = isRegion(name)
         tf (1, 1) logical
     end
 
-    [~, tf] = ulmo.region.regionFuncName(name);
+    file = which(ulmo.region.regionFuncName(name));
+    tf = exist(file, 'file') == 2;
 end

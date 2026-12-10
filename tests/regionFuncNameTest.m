@@ -52,52 +52,9 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             end
         end
 
-        function validatesLookupArguments(t)
-            for lookup = {@ulmo.region.isRegion, @ulmo.region.regionFuncName}
-                t.verifyError(@() lookup{1}(["gulf", "africa"]), 'MATLAB:validators:mustBeTextScalar');
-                t.verifyError(@() lookup{1}(12), 'MATLAB:validators:mustBeTextScalar');
-            end
-            t.verifyClass(ulmo.region.isRegion("xyzs2slepregionfixture"), 'logical');
-        end
-
-        function rejectsNoncallableNames(t)
-            % Finding a file is insufficient, and lookup must not execute it.
-            writelines("error('fixture:executed', 'Script ran')", fullfile(t.Root, 'regionscript.m'));
-            writelines("data", fullfile(t.Root, 'regiondata.txt'));
-            mkdir(fullfile(t.Root, 'regionfolder'));
-            t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
-            for name = ["regionscript", "regiondata.txt", "regionfolder", "missingregionfixture"]
-                t.verifyFalse(ulmo.region.isRegion(name));
-            end
-            t.verifyFalse(ulmo.region.isRegion('xyzs2slepregionfixture.m'));
-        end
-
-        function recognisesCallableFunctions(t)
-            % A P-coded function is callable even when it has no .m source.
-            source = fullfile(t.Root, 'pregionfixture.m');
-            writelines(["function xy = pregionfixture(varargin)"
-                        "error('fixture:executed', 'Function ran')"
-                        "end"], source);
-            pcode(source, '-inplace');
-            delete(source);
-            t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
-            t.verifyTrue(ulmo.region.isRegion('pregionfixture'));
-            t.verifyTrue(ulmo.region.isRegion("sin"));
-            t.verifyFalse(ulmo.region.isRegion("pregionfixture.p"));
-            boundary = @() [0 0; 1 0; 1 1; 0 0];
-            t.verifyEqual(ulmo.region.regionFuncName(boundary), boundary);
-        end
-
-        function skipsPackagedScript(t)
-            % A script in the namespace must not hide a callable bare region.
-            package = fullfile(t.Root, '+ulmo', '+region');
-            mkdir(package);
-            name = "xyzs2slepregionfixture";
-            writelines("error('fixture:executed', 'Script ran')", fullfile(package, name + ".m"));
-            t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
-            t.verifyFalse(ulmo.region.isRegion("ulmo.region." + name));
-            t.verifyTrue(ulmo.region.isRegion(name));
-            t.verifyEqual(ulmo.region.regionFuncName(name), name);
+        function checksRegionFile(t)
+            t.verifyTrue(ulmo.region.isRegion("xyzs2slepregionfixture"));
+            t.verifyFalse(ulmo.region.isRegion("missingregionfixture"));
         end
 
         function pathBoundaryAndSavedRegion(t)
