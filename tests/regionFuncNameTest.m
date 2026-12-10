@@ -63,7 +63,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             reference = load(fullfile(t.Fixtures, 'regionLookupReference.mat'));
             t.verifyClass(reference.savedRegion, 'GeoDomain');
             t.verifyEqual(reference.savedRegion.Id, 'Gulf');
-            t.verifyEqual(which(ulmo.region.regionFuncName(reference.savedRegion.Domain)), which('gulf'));
+            t.verifyEqual(ulmo.region.regionFuncName("gulf"), "ulmo.region.gulf");
 
             region = GeoDomain("xyzs2slepregionfixture");
             t.verifyEqual(region.Lonlat, xyzs2slepregionfixture());

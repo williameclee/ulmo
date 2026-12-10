@@ -1,11 +1,10 @@
-%% GULF
-% Finds the longitude and latitude coordinates of the Gulf of Mexico.
+%% ulmo.region.gulf - Finds the longitude and latitude coordinates of the Gulf of Mexico.
 %
 % Syntax
-%   XY = gulf(upscale, buf)
-%   XY = gulf(upscale, buf, latlim, morebuffers)
-%   XY = gulf(__, 'Name', value)
-%   [XY, p] = gulf(__)
+%   XY = ulmo.region.gulf(upscale, buf)
+%   XY = ulmo.region.gulf(upscale, buf, latlim, morebuffers)
+%   XY = ulmo.region.gulf(__, 'Name', value)
+%   [XY, p] = ulmo.region.gulf(__)
 %
 % Input arguments
 %   upscale - How many times to upscale the data
@@ -48,12 +47,12 @@
 %
 % Examples
 %   The 'default' domain used for most applications is given by
-%   XY = gulf('Buffer', 1, 'MoreBuffers', {'earthquakes', 10});
+%   XY = ulmo.region.gulf('Buffer', 1, 'MoreBuffers', {'earthquakes', 10});
 %
 % Notes
 %   The function is written intentionally so that it is compatible with
 %   other region functions from slepian_alpha, i.e.
-%   XY = gulf(upscale, buf)
+%   XY = ulmo.region.gulf(upscale, buf)
 %   works as intended.
 %
 % Data source
@@ -69,6 +68,9 @@
 %
 % Created by
 %   2026/01/22, williameclee@arizona.edu (@williameclee)
+%
+% Last modified
+%   2026/12/10, En-Chi Lee
 
 function varargout = gulf(varargin)
     %% Initialisation
