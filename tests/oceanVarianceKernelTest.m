@@ -84,7 +84,7 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
             DEGREE1_CONVERGENCE_FIXTURE = struct('x', reshape(sin(1:27), 9, 3), ...
                 'sigma', ones(9, 3) * .1, 'builds', 0);
             [coeffs, sigma] = solvedegree1_iteration('CSR', 'RL06', 2, 2, 2, 'ICE6GD', ...
-                GeoDomain('alloceans'), 'Method', mthd, 'Tolerance', 0, 'MaxIter', 3, ...
+                ulmo.GeoRegion('alloceans'), 'Method', mthd, 'Tolerance', 0, 'MaxIter', 3, ...
                 'SleTolerance', 0, 'SleMaxIter', 3, 'ForceNew', true, ...
                 'SaveData', false, 'BeQuiet', true);
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.builds, double(strcmp(mthd, 'fingerprint')));
@@ -123,8 +123,8 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
 
             actl = cell(1, 4);
             ref = cell(1, 4);
-            [ref{:}] = solvesle_iteration(forc, unc, 2, GeoDomain('alloceans'), opts{:});
-            [actl{:}] = solvesle_iteration(forc, unc, 2, GeoDomain('alloceans'), ...
+            [ref{:}] = solvesle_iteration(forc, unc, 2, ulmo.GeoRegion('alloceans'), opts{:});
+            [actl{:}] = solvesle_iteration(forc, unc, 2, ulmo.GeoRegion('alloceans'), ...
                 opts{:}, 'OceanVarianceKernel', Q);
 
             for k = 1:4
@@ -150,18 +150,18 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
             K = syntheticKernel();
             forcing = unflatten((1:9)', 2);
             opts = {'OceanKernel', K, 'Tolerance', 0, 'MaxIter', 3, 'BeQuiet', true};
-            [~, sigma] = solvesle_iteration(forcing, [], 2, GeoDomain('alloceans'), opts{:});
+            [~, sigma] = solvesle_iteration(forcing, [], 2, ulmo.GeoRegion('alloceans'), opts{:});
             testCase.verifyEmpty(sigma);
-            [~, sigma] = solvesle_iteration(forcing, forcing / 10, 2, GeoDomain('alloceans'), ...
+            [~, sigma] = solvesle_iteration(forcing, forcing / 10, 2, ulmo.GeoRegion('alloceans'), ...
                 opts{:}, 'OceanVarianceKernel', denseVarianceKernel(K));
             testCase.verifyTrue(all(isfinite(sigma), 'all'));
             testCase.verifyError(@() solvesle_iteration(forcing, forcing / 10, 2, ...
-                GeoDomain('alloceans'), opts{:}), 'ULMO:UnexpectedVarianceConstruction');
+                ulmo.GeoRegion('alloceans'), opts{:}), 'ULMO:UnexpectedVarianceConstruction');
         end
 
         function suppliedRequiresMatchingDimensions(testCase)
             p = zeros(6, 2);
-            common = {p, p, 2, GeoDomain('alloceans'), 'BeQuiet', true};
+            common = {p, p, 2, ulmo.GeoRegion('alloceans'), 'BeQuiet', true};
             testCase.verifyError(@() solvesle_iteration(common{:}, 'OceanVarianceKernel', eye(9)), ...
             'ULMO:solvesle:MissingOceanKernel');
             testCase.verifyError(@() solvesle_iteration(common{:}, 'OceanKernel', eye(9), ...

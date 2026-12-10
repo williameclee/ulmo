@@ -22,10 +22,10 @@
 %   L (optional) - SLE bandwidth.
 %       Default bandwidth: inferred from forcing.
 %   ocean (optional) - Ocean domain.
-%       Accepts a GeoDomain or a longitude/latitude polygon.
+%       Accepts a ulmo.GeoRegion or a longitude/latitude polygon.
 %       Size: (n, 2) for a polygon.
 %       Unit: degrees for polygon coordinates.
-%       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
+%       Default domain: ulmo.GeoRegion('alloceans', "Buffer", 0.5).
 %   Frame (name-value) - Reference frame.
 %       'CF': centre of figure; 'CM': centre of mass.
 %       Default frame: 'CF'.
@@ -283,8 +283,8 @@ function varargout = parseinputs(varargin)
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'L', [], ...
         @(x) (isnumeric(x) && isscalar(x) && x > 0) || isempty(x));
-    addOptional(ip, 'Ocean', GeoDomain('alloceans', "Buffer", 0.5), ...
-        @(x) isa(x, 'GeoDomain') || (isnumeric(x) && ismatrix(x) && size(x, 2) == 2));
+    addOptional(ip, 'Ocean', ulmo.GeoRegion('alloceans', "Buffer", 0.5), ...
+        @(x) isa(x, 'ulmo.region.GeoRegion') || (isnumeric(x) && ismatrix(x) && size(x, 2) == 2));
     addOptional(ip, 'frame', 'CF', ...
         @(x) ischar(validatestring(upper(x), {'CM', 'CF'})));
     addOptional(ip, 'RotationFeedback', true, ...

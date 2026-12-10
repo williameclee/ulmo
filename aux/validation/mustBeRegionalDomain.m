@@ -8,7 +8,7 @@ function mustBeRegionalDomain(domain, operation)
     elseif iscell(domain)
         mustBeTextScalar(domain{1});
         mustBeGeographicDomain(domain{1});
-    elseif isa(domain, 'GeoDomain') || ischar(domain) || isStringScalar(domain)
+    elseif isa(domain, 'ulmo.region.GeoRegion') || ischar(domain) || isStringScalar(domain)
         mustBeGeographicDomain(domain);
     else
         error('ULMO:mustBeRegionalDomain:InvalidDomain', 'Specify a supported regional domain.');

@@ -114,7 +114,7 @@ function varargout = integratebasis_new(varargin)
 
             % Rotate if needed
             try
-                rotb = feval(ulmo.region.regionFuncName(domain.Domain), 'rotated');
+                rotb = feval(ulmo.region.regionFuncName(domain.Name), 'rotated');
             catch
             end
 
@@ -123,7 +123,7 @@ function varargout = integratebasis_new(varargin)
                 try
                     [XY, lonc, latc] = domain.Lonlat;
                 catch
-                    [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Domain), pars, buf);
+                    [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Name), pars, buf);
                 end
 
                 [thetap, phip, ~] = ...
@@ -138,7 +138,7 @@ function varargout = integratebasis_new(varargin)
                 try
                     XY = domain.Lonlat;
                 catch
-                    XY = feval(ulmo.region.regionFuncName(domain.Domain), ...
+                    XY = feval(ulmo.region.regionFuncName(domain.Name), ...
                         domain.Upscale, domain.Buffer);
                 end
 
@@ -199,7 +199,7 @@ function varargout = parseinputs(varargin)
     addOptional(ip, 'eigfun', dfOpt.eigfun);
     addOptional(ip, 'Domain', dfOpt.domain, ...
         @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'GeoDomain') || isnumeric(x) || isempty(x));
+        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || isempty(x));
     addOptional(ip, 'J', dfOpt.truncation);
     addOptional(ip, 'phi', dfOpt.phi);
     addOptional(ip, 'theta', dfOpt.theta);
@@ -222,12 +222,12 @@ function varargout = parseinputs(varargin)
     callChain = [ip.Results.CallChain, {mfilename}];
 
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain, moreRegionSpecs{:});
+        domain = ulmo.GeoRegion(domain, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) == 2
-        domain = GeoDomain( ...
+        domain = ulmo.GeoRegion( ...
             domain{1}, "Buffer", domain{2}, moreRegionSpecs{:});
     elseif iscell(domain)
-        domain = GeoDomain(domain{:}, moreRegionSpecs{:});
+        domain = ulmo.GeoRegion(domain{:}, moreRegionSpecs{:});
     end
 
     if isnumeric(domain) && length(domain) == 3
@@ -252,7 +252,7 @@ function domainType = domaintype(domain)
             domainType = 'lonlat';
         end
 
-    elseif isa(domain, 'GeoDomain')
+    elseif isa(domain, 'ulmo.region.GeoRegion')
         % We have a geographic region
         domainType = 'geographic';
     else

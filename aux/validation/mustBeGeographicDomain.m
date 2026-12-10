@@ -1,6 +1,6 @@
 function mustBeGeographicDomain(domain)
 
-    if isa(domain, "GeoDomain") || isa(domain, 'polyshape')
+    if isa(domain, "ulmo.region.GeoRegion") || isa(domain, 'polyshape')
         return
     end
 

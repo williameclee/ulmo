@@ -20,56 +20,6 @@
       ]
     }
   },
-  "GeoDomain": {
-    "purpose": "Class representing a geographical domain",
-    "inputs": [
-      {
-        "name": "domain",
-        "kind": "required",
-        "type": [["char"], ["cell"]],
-        "purpose": "name"
-      },
-      {
-        "name": "Upscale",
-        "kind": "ordered",
-        "type": [["numeric", "scalar", ">0"], ["numel=0"]],
-        "purpose": "factor to increase resolution of domain"
-      },
-      {
-        "name": "Buffer",
-        "kind": "ordered",
-        "type": [["numeric", "scalar", "real", ">=0"], ["numel=0"]],
-        "purpose": "buffer around domain"
-      },
-      {
-        "name": "Latlim",
-        "kind": "ordered",
-        "type": [
-          ["numeric", "numel=2"],
-          ["char", "choices={'default'}"]
-        ],
-        "purpose": "latitude limits"
-      },
-      {
-        "name": "MoreBuffers",
-        "kind": "ordered",
-        "type": [["cell"], ["char", "choices={'default'}"]],
-        "purpose": "additional buffers"
-      },
-      {
-        "name": "NearBy",
-        "kind": "ordered",
-        "type": ["logical", "scalar"],
-        "purpose": "for Greenland, whether to include nearby regions"
-      },
-      {
-        "name": "DefaultParams",
-        "kind": "namevalue",
-        "type": ["logical", "scalar"],
-        "purpose": "use default parameters"
-      }
-    ]
-  },
   "kernelcp_new": {
     "purpose": "Compute the Slepian localisation kernel matrix (parallel)",
     "inputs": [
@@ -82,7 +32,7 @@
       {
         "name": "Domain",
         "kind": "required",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "type of region"
       },
       {
@@ -110,7 +60,7 @@
       {
         "name": "domain",
         "kind": "required",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]]
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]]
       },
       {
         "name": "L",
@@ -152,7 +102,7 @@
       {
         "name": "Domain",
         "kind": "required",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "region of interest"
       },
       {
@@ -191,7 +141,7 @@
       {
         "name": "domain",
         "kind": "required",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "region of interest"
       },
       {
@@ -249,7 +199,7 @@
       {
         "name": "oceanDomain",
         "kind": "ordered",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "ocean domain for SLE"
       },
       {
@@ -279,7 +229,7 @@
       {
         "name": "LandDomain",
         "kind": "namevalue",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "land domain for forcing"
       },
       {
@@ -547,7 +497,7 @@
       {
         "name": "OceanDomain",
         "kind": "namevalue",
-        "type": [["char"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "ocean domain for mean removal"
       },
       {
@@ -632,7 +582,7 @@
       {
         "name": "OceanDomain",
         "kind": "namevalue",
-        "type": [["char"], ["string"], ["cell"], ["GeoDomain"], ["numeric", "ncols=2", "real"]],
+        "type": [["char"], ["string"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
         "purpose": "ocean domain for mean removal"
       },
       {

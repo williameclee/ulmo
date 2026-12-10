@@ -124,7 +124,7 @@ function Grace = ourgrace(domainList, timeRange)
     end
 
     for i = 1:length(domainList)
-        domain = GeoDomain(domainList{i}, "Buffer", 1, "DefaultParams", true);
+        domain = ulmo.GeoRegion(domainList{i}, "Buffer", 1, "DefaultParams", true);
         [date, total] = grace2trend(domain, 60, timeRange, [3, 365.0, 181.0], {'CSR', 'RL06', 60}, "GIACorrection", 'mascon');
 
         Grace.Time = date;

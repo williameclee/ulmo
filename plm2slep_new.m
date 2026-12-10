@@ -25,7 +25,7 @@
 %       The default value is 30 degrees.
 %       Format: scalar or 1 x 4 vector.
 %   domain - Geographic domain or a latitude-longitude pair
-%       - A geographic domain (GeoDomain object).
+%       - A geographic domain (ulmo.GeoRegion object).
 %       - A string of the domain name.
 %       - A cell array of the form {'domain name', buf}.
 %       - A N-by-2 matrix of longitude-latitude vertices.
@@ -214,7 +214,7 @@ function varargout = parseinputs(varargin)
     addRequired(ip, 'lmcosi', ...
         @(x) isnumeric(x) || ischar(x));
     addOptional(ip, 'Domain', dfOpt.Domain, ...
-        @(x) ischar(x) || iscell(x) || isa(x, "GeoDomain") || ...
+        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
         isnumeric(x) || isempty(x));
     addOptional(ip, 'L', dfOpt.L, ...
         @(x) isnumeric(x) || isempty(x));
@@ -268,12 +268,12 @@ function varargout = parseinputs(varargin)
         omega = domain(4);
         domain = domain(1);
     elseif (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain, "Upscale", upscale, moreRegionSpecs{:});
+        domain = ulmo.GeoRegion(domain, "Upscale", upscale, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) == 2
-        domain = GeoDomain(domain{1}, ...
+        domain = ulmo.GeoRegion(domain{1}, ...
             "Buffer", domain{2}, "Upscale", upscale, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{1}, "Upscale", upscale, domain{2:end});
+        domain = ulmo.GeoRegion(domain{1}, "Upscale", upscale, domain{2:end});
     end
 
     varargout = {lmcosi, domain, L, phi, theta, omega, nosort, J, beQuiet, GVN, fmt, isError, callChain};

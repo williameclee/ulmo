@@ -134,7 +134,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             sigma = reshape(abs(cos(1:48)), 16, 3) / 10;
             sigma(:, 1) = 0;
             [s, ss, meanLevel, meanStd] = solvesle(unpack(f), unpack(sigma), ...
-                3, GeoDomain('alloceans'), 'OceanKernel', ocnKer, ...
+                3, ulmo.GeoRegion('alloceans'), 'OceanKernel', ocnKer, ...
                 'RotationFeedback', rotation, 'BeQuiet', true);
             testCase.verifyEqual(pack(s), fullSleResp * f, 'AbsTol', 2e-11);
             testCase.verifyEqual(pack(ss) .^ 2, (fullSleResp .^ 2) * (sigma .^ 2), 'AbsTol', 2e-13);
@@ -201,7 +201,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             opts = {'IncludeC21S21', cs21, ...
                         'Method', char(method), 'ForceNew', true, 'SaveData', false, 'BeQuiet', true};
             [actlCoeffs, actlCoeffStds, dates, ~, actlLocs] = solvedegree1( ...
-                {'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), opts{:}, 'IncludeC2030', c2030, ...
+                {'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), opts{:}, 'IncludeC2030', c2030, ...
                 'RotationFeedback', rotation);
             testCase.verifyEqual(actlCoeffs, expLoad.', 'AbsTol', 2e-11);
             testCase.verifyEqual(actlCoeffStds, expLoadStd.', 'AbsTol', 2e-11);
@@ -210,7 +210,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             % Independently check the central coefficients against converged iteration.
             if rotation || method == "uniform"
                 legacy = solvedegree1_iteration('CSR', 'RL06', 3, 3, 3, 'ICE6GD', ...
-                    GeoDomain('alloceans'), opts{:}, 'IncludeC20', c2030, 'IncludeC30', c2030, ...
+                    ulmo.GeoRegion('alloceans'), opts{:}, 'IncludeC20', c2030, 'IncludeC30', c2030, ...
                     'Tolerance', 1e-12, 'SleTolerance', 1e-14);
                 testCase.verifyEqual(actlCoeffs, legacy, 'AbsTol', 2e-9);
             end
@@ -266,7 +266,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
                 'RotationFeedback', false, 'SaveData', true);
             testCase.verifyGreaterThan(norm(withRotation - withoutRotation), 1e-8);
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
-            dom = GeoDomain('alloceans');
+            dom = ulmo.GeoRegion('alloceans');
             stem = sprintf('CSR063_TN14-ICE6GD-Ld3_Ls3-%s', dom.Id);
             testCase.verifyEqual(sort({files.name}), sort({[stem, '-SLFrot-SD.mat'], [stem, '-SLF-SD.mat']}));
             % Remove valid source data to verify each filename is read independently.
@@ -329,7 +329,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             x(5:end, :) = x(5:end, :) - gia(5:end, :);
             expd = kn2unknMap * x(knIds, :);
             expd(4:end, :) = expd(4:end, :) + gia(ids(4:end), :);
-            args = {{'CSR', 'RL06', 3}, 2, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
+            args = {{'CSR', 'RL06', 3}, 2, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), ...
                         'IncludeC2030', true, 'IncludeC21S21', true, 'Method', char(method), ...
                         'SaveData', false, 'BeQuiet', true};
             [actl, actlStd] = solvedegree1(args{:});
@@ -376,7 +376,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             testCase.verifyError(@() preparelowdegreemap(badOcnKer, [], [], 2:4, Method = "uniform"), ...
             'ULMO:preparelowdegreemap:SingularSystem');
             f = unpack((1:16)');
-            args = {f, [], 3, GeoDomain('alloceans'), 'OceanKernel', ocnKer, ...
+            args = {f, [], 3, ulmo.GeoRegion('alloceans'), 'OceanKernel', ocnKer, ...
                         'Tolerance', 0, 'MaxIter', 3, 'BeQuiet', true};
             testCase.verifyError(@() solvesle(args{:}), ...
             'ULMO:solvesle:InvalidTolerance');
@@ -392,12 +392,12 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         end
 
         function separatesLegacyResultsAndReusesNewCache(testCase)
-            args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), ...
+            args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), ...
                         'Method', 'uniform', 'SaveData', true, 'BeQuiet', true};
             [~, legacyStd] = solvedegree1_iteration(args{:});
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
             testCase.verifyNumElements(files, 1);
-            dom = GeoDomain('alloceans');
+            dom = ulmo.GeoRegion('alloceans');
             testCase.verifyEqual(files.name, ...
                 sprintf('CSRRL063_ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', dom.Id));
             [fresh, freshStd] = solvedegree1(args{:});
@@ -442,5 +442,5 @@ end
 
 % Default fingerprint call with synthetic degree-3 input and output in SD.
 function args = solverArgs()
-    args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'BeQuiet', true};
+    args = {{'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), 'BeQuiet', true};
 end

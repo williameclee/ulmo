@@ -25,7 +25,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
 
         function shiftedSouthAtlanticGrid(t, buf)
             % The same native grid must select the same ocean cells
-            dom = GeoDomain('satlantic', Buffer = 0.5, ...
+            dom = ulmo.GeoRegion('satlantic', Buffer = 0.5, ...
                 DefaultParams = true, Latlim = [-60, 60]);
             lon = 20.5:379.5;
             lat = (-64.5:79.5).';
@@ -42,7 +42,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
 
         function basinGrids(t, basin, buf)
             % All six domains select the same physical points in both windows.
-            dom = GeoDomain(basin, Buffer = 0.5, DefaultParams = true);
+            dom = ulmo.GeoRegion(basin, Buffer = 0.5, DefaultParams = true);
             lon = 20.5:4:376.5;
             lat = -59.5:4:76.5;
             actlMask = domainmask(dom, lon, lat, exteriorBuffer = buf, ...
@@ -55,7 +55,7 @@ classdef domainmaskLongitudeTest < matlab.unittest.TestCase
 
         function quarterDegreeGrid(t)
             % The shifted 0.25-degree grid must include the eastern Atlantic.
-            dom = GeoDomain('satlantic', Buffer = 0.5, DefaultParams = true);
+            dom = ulmo.GeoRegion('satlantic', Buffer = 0.5, DefaultParams = true);
             lon = 350:0.25:380;
             lat = -50:0.25:-30;
             [actlMask, x, y] = domainmask(dom, lon, lat, SaveData = false, BeQuiet = true);

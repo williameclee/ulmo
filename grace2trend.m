@@ -9,7 +9,7 @@
 %   [__, slept, sleptSig, sleptRes] = grace2trend(__)
 %
 % Input arguments
-%   domain - GeoDomain, geographic function name or domain constructor arguments.
+%   domain - ulmo.GeoRegion, geographic function name or domain constructor arguments.
 %       Use {name, buffer} for a buffered domain.
 %   L (optional) - Maximum degree or pair [Lmin, Lmax] for the regional basis.
 %       Default bandwidth: 30.
@@ -227,7 +227,7 @@ function [outputPath, outputFolder, outputExists] = outputfile(domain)
         mkdir(outputFolder);
     end
 
-    outputFile = sprintf('%s-%s.mat', mfilename, domain.Domain);
+    outputFile = sprintf('%s-%s.mat', mfilename, domain.Name);
     outputPath = fullfile(outputFolder, outputFile);
 
     outputExists = exist(outputPath, "file");

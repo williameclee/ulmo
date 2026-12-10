@@ -16,7 +16,7 @@
 %   find upstream and user-supplied functions on the search path.
 %
 % See also
-%   ulmo.region.isRegion, GeoDomain
+%   ulmo.region.isRegion, ulmo.GeoRegion
 %
 % Created by
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
@@ -30,8 +30,8 @@ function resolved = regionFuncName(name)
     end
 
     resolved = name;
-    if isvarname(name) && ~any(strcmpi(name, ["regionFuncName", "isRegion"]))
-        % The two lookup helpers are not boundary functions.
+    if isvarname(name) && ~any(strcmpi(name, ["regionFuncName", "isRegion", "GeoRegion"]))
+        % Skip the lookup helpers and the region class.
         qualified = "ulmo.region." + name;
         if ~isempty(which(qualified))
             resolved = qualified;

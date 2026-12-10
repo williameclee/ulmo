@@ -205,7 +205,7 @@ classdef degree1ConvergenceTest < matlab.unittest.TestCase
 end
 
 function varargout = runSolver(varargin)
-    [varargout{1:nargout}] = solvedegree1_iteration('CSR', 'RL06', 2, 2, 2, 'ICE6GD', GeoDomain('alloceans'), ...
+    [varargout{1:nargout}] = solvedegree1_iteration('CSR', 'RL06', 2, 2, 2, 'ICE6GD', ulmo.GeoRegion('alloceans'), ...
         "Method", 'uniform', "BeQuiet", true, "SaveData", false, varargin{:});
 end
 

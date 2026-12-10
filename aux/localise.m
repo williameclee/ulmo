@@ -14,7 +14,7 @@
 %       (degree and order) can be omitted.
 %       Can be three-dimensional, where the third dimension is the data.
 %   domain - Geographic domain
-%       A geographic domain (GeoDomain object).
+%       A geographic domain (ulmo.GeoRegion object).
 %   L - Bandwidth of the window
 %       The default value is the degree of the data.
 %   "Inverse" - Invert the kernel
@@ -43,7 +43,7 @@ function [plm, K] = localise(plm, varargin)
     ip = inputParser;
     addRequired(ip, 'Plm', ...
         @(x) isnumeric(x) && (size(x, 2) == 4 || size(x, 2) == 2));
-    addOptional(ip, 'domain', @(x) isa(x, 'GeoDomain'));
+    addOptional(ip, 'domain', @(x) isa(x, 'ulmo.region.GeoRegion'));
     addOptional(ip, 'L', [], @(x) isnumeric(x) && isscalar(x) && x > 0);
     addParameter(ip, 'Inverse', false, @(x) islogical(x) || isnumeric(x));
     addParameter(ip, 'K', [], @ismatrix);

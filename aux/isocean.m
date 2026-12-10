@@ -6,7 +6,7 @@
 %
 % Input arguments
 %   domain - The domain to check
-%       The domain can be a string, a cell array of strings, or a GeoDomain
+%       The domain can be a string, a cell array of strings, or a ulmo.GeoRegion
 %       object.
 %
 % Output arguments
@@ -24,8 +24,8 @@ function isOcean = isocean(domain)
 
     if iscell(domain)
         domain = domain{1};
-    elseif isa(domain, 'GeoDomain')
-        domain = domain.Domain;
+    elseif isa(domain, 'ulmo.region.GeoRegion')
+        domain = domain.Name;
     end
 
     oceanStrings = ...

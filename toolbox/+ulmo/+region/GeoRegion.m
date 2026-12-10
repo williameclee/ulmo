@@ -1,70 +1,73 @@
-%% GEODOMAIN - Stores the parameters of a geographic domain.
+%% ulmo.GeoRegion - Stores the parameters of a geographical region.
 %
 % Syntax
-%   domain = GEODOMAIN(name)
-%   domain = GEODOMAIN(name, upscale, buf, latlim, moreBuffers, nearBy)
-%   domain = GEODOMAIN(name, "Name", value)
+%   region = ulmo.GeoRegion(name)
+%   region = ulmo.GeoRegion(name, upscale, buf, latlim, moreBuffers, nearBy)
+%   region = ulmo.GeoRegion(name, Buffer=value, Latlim=limits)
 %
 % Input arguments
-%   name - Name of the domain.
-%       The domain name should be the name of a function that returns the
-%       coordinates of the domain boundary.
-%   Upscale (optional) - Resolution of the domain boundary.
-%       The upscale value is the number of times the domain boundary is
+%   name - Name of the region.
+%       The region name should be the name of a function that returns the
+%       coordinates of the region boundary.
+%   Upscale (optional) - Resolution of the region boundary.
+%       The upscale value is the number of times the region boundary is
 %       upscaled.
 %       Default value: 0.
-%   buf (optional) - Buffer from the domain boundary.
-%       The buffer is the distance from the domain boundary to the coastlines.
+%   buf (optional) - Buffer from the region boundary.
+%       The buffer is the distance from the region boundary to the coastlines.
 %       Unit: degrees of spherical arc.
 %       Default value: 0.
-%   Latlim (optional) - Latitude limits of the domain.
+%   Latlim (optional) - Latitude limits of the region.
 %       The latitudes are specified as a 1-by-2 vector.
 %       Size: (1, 2).
 %       Unit: degrees north.
 %       Default limits: [-90, 90].
 %   MoreBuffers (optional) - Additional buffers to apply to the coastlines.
-%       The additional buffers are specified as a cell array of domain names
+%       The additional buffers are specified as a cell array of region names
 %       and buffer values.
 %       Default value: {}.
 %   NearBy (optional) - Whether to subtract nearby islands from Greenland.
 %       Default value: false.
 %       The option is only supported for Greenland.
-%   DefaultParams (name-value) - Whether to apply domain-specific defaults.
+%   DefaultParams (name-value) - Whether to apply region-specific defaults.
 %       - For 'spacific', 'satlantic' and 'indian', the default latitude
 %         limits are [-60, 60].
 %       - For 'oceans', 'npacific' and 'indian', the default additional
 %         buffers are {'earthquakes', 10}.
 %       Default value: false.
 %
+% Properties
+%   Name - Name of the boundary function used for the region.
+%
 % Methods
-%   Id - The identifier for the domain
-%       It is useful for finding domain-specific files.
+%   Id - The identifier for the region
+%       It is useful for finding region-specific files.
 %       NearBy=true appends -nearby to the identifier.
-%   DisplayName - The display name of the domain
-%       The display name is the name of the domain in a human-readable form.
-%   Lonlat - The longitude and latitude coordinates of the domain
+%   DisplayName - The display name of the region
+%       The display name is the name of the region in a human-readable form.
+%   Lonlat - The longitude and latitude coordinates of the region
 %       The coordinates are in the form of a closed-curved polygon.
-%   Lon, Lat - The longitude or latitude coordinates of the domain
+%   Lon, Lat - The longitude or latitude coordinates of the region
 %       The coordinates are in the form of a closed-curved polygon.
-%   SphArea - The fractional area of the domain relative to the sphere
-%   Area - The total area of the domain in square metres
+%   SphArea - The fractional area of the region relative to the sphere
+%   Area - The total area of the region in square metres
 %
 % Examples
-%   >>  domain = GeoDomain('indian', 'Upscale', 1, 'Buffer', 1);
-%   >>  domain.DisplayName
-%   >>  lonlat = domain.Lonlat;
-%   >>  area = domain.Area;
+%   >>  region = ulmo.GeoRegion('indian', 'Upscale', 1, 'Buffer', 1);
+%   >>  region.DisplayName
+%   >>  lonlat = region.Lonlat;
+%   >>  area = region.Area;
 %
 % See also
 %   SPHAREA
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
-classdef GeoDomain
+classdef GeoRegion < matlab.mixin.CustomElementSerialization
 
     properties
-        Domain string
+        Name string
         Upscale(1, 1) double {mustBeNumeric}
         Buffer(1, 1) double {mustBeNumeric}
         Latlim(1, 2) double {mustBeNumeric}
@@ -72,39 +75,45 @@ classdef GeoDomain
         NearBy(1, 1) logical
     end
 
+    methods (Static, Access = protected)
+        function modifyIncomingSerializationContent(content)
+            % Older MAT files stored the boundary name in Domain.
+            if content.hasNameValue("Domain")
+                content.addNameValue("Name", content.Domain);
+                content.remove("Domain");
+            end
+        end
+    end
+
     methods
 
         % Constructor
-        function obj = GeoDomain(varargin)
-            % Parse inputs
-            Inputs = parseinputs(varargin{:});
-
-            % Empty domain (for preallocation)
-            if isempty(Inputs.Domain)
+        function obj = GeoRegion(varargin)
+            if nargin == 0
                 return
             end
 
-            % Find out how many elements are should be in the object
-            % Also turn the inputs into the right size
+            % Parse inputs
+            Inputs = parseinputs(varargin{:});
+
+            % Empty region for preallocation
+            if isempty(Inputs.Name)
+                return
+            end
+
+            % Expand the constructor inputs to the region array size.
             [nObjects, domain, upscale, buf, latlim, moreBuf, nearby] = ...
-                noutputs(lower(Inputs.Domain), Inputs.Upscale, ...
+                noutputs(lower(Inputs.Name), Inputs.Upscale, ...
                 Inputs.Buffer, Inputs.Latlim, ...
                 Inputs.MoreBuffers, Inputs.NearBy);
 
             % Whether to use default parameters
             useDefaultParams = Inputs.DefaultParams;
 
-            % Preallocation
-            for i = 1:nObjects
-                obj(i, 1) = GeoDomain(''); %#ok<AGROW>
-            end
-
-            obj(nObjects) = GeoDomain('');
-
-            % Assign the domain values for each object
-            for i = 1:nObjects
-                obj(i) = assigndomainvalues(domain(i), upscale(i), ...
-                    buf(i), latlim(i, :), nearby(i), moreBuf{i}, ...
+            obj(nObjects, 1) = ulmo.region.GeoRegion();
+            for iRegion = 1:nObjects
+                obj(iRegion) = assigndomainvalues(domain(iRegion), upscale(iRegion), ...
+                    buf(iRegion), latlim(iRegion, :), nearby(iRegion), moreBuf{iRegion}, ...
                     useDefaultParams);
             end
 
@@ -114,7 +123,7 @@ classdef GeoDomain
         function id = Id(obj)
 
             arguments (Input)
-                obj (1, 1) GeoDomain
+                obj (1, 1) ulmo.region.GeoRegion
             end
 
             arguments (Output)
@@ -122,7 +131,7 @@ classdef GeoDomain
             end
 
             id = ...
-                [capitalise(char(obj.Domain)), dataattrchar( ...
+                [capitalise(char(obj.Name)), dataattrchar( ...
                  "Upscale", obj.Upscale, "Buffer", obj.Buffer, ...
                  "Latlim", obj.Latlim, "MoreBuffers", obj.MoreBuffers)];
 
@@ -136,7 +145,7 @@ classdef GeoDomain
         function displayName = DisplayName(obj, fmt)
 
             arguments (Input)
-                obj (1, 1) GeoDomain
+                obj (1, 1) ulmo.region.GeoRegion
                 fmt (1, 1) string {mustBeMember(fmt, {'abbreviation', 'abbr', 'short', 'long'})} = 'short'
             end
 
@@ -144,7 +153,7 @@ classdef GeoDomain
                 displayName (1, :) char
             end
 
-            displayName = domainname(obj.Domain, fmt);
+            displayName = domainname(obj.Name, fmt);
 
         end
 
@@ -152,7 +161,7 @@ classdef GeoDomain
         function varargout = Lonlat(obj, lonOrigin, options)
 
             arguments (Input)
-                obj (1, 1) GeoDomain
+                obj (1, 1) ulmo.region.GeoRegion
                 lonOrigin {mustBeScalarOrEmpty, mustBeFinite} = []
                 options.RotateBack (1, 1) {mustBeNumericOrLogical} = false
                 options.Anchors (1, 1) {mustBeNumericOrLogical} = false
@@ -162,13 +171,13 @@ classdef GeoDomain
             end
 
             if options.RotateBack && ...
-                    ~ismember(obj.Domain, {'antarctica', 'arctic'})
+                    ~ismember(obj.Name, {'antarctica', 'arctic'})
                 options.RotateBack = false;
-                warning('ULMO:GeoDomain:unsupportedRotateBack', ...
-                'RotateBack is only supported for Antarctica');
+                warning('ULMO:GeoRegion:unsupportedRotateBack', ...
+                'RotateBack is only supported for Antarctica and the Arctic');
             end
 
-            boundaryFunction = ulmo.region.regionFuncName(obj.Domain);
+            boundaryFunction = ulmo.region.regionFuncName(obj.Name);
             try
                 [lonlat, lonc, latc] = feval(boundaryFunction, "Upscale", obj.Upscale, ...
                     "Buffer", obj.Buffer, "Latlim", obj.Latlim, ...
@@ -258,7 +267,7 @@ classdef GeoDomain
         function area = SphArea(obj)
 
             arguments (Input)
-                obj (1, 1) GeoDomain
+                obj (1, 1) ulmo.region.GeoRegion
             end
 
             arguments (Output)
@@ -272,7 +281,7 @@ classdef GeoDomain
         function area = Area(obj)
 
             arguments (Input)
-                obj (1, 1) GeoDomain
+                obj (1, 1) ulmo.region.GeoRegion
             end
 
             arguments (Output)
@@ -292,7 +301,7 @@ end
 function Inputs = parseinputs(varargin)
     p = inputParser;
     p.KeepUnmatched = true;
-    addRequired(p, 'Domain', ...
+    addRequired(p, 'Name', ...
         @(x) ischar(x) || isstring(x) || iscell(x));
     addOptional(p, 'Upscale', [], @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'Buffer', [], @(x) isnumeric(x) || isempty(x));
@@ -371,20 +380,13 @@ function [nObjects, domain, upscale, buf, latlim, moreBuf, nearby] = ...
 
     end
 
+    % Keep one buffer list per region, including an empty or shared list.
     if isempty(moreBuf)
-        nMoreBuffers = 1;
-        moreBuf = {''};
-    elseif strcmpi(moreBuf, 'default')
-        moreBuf = "default";
-    else
-
-        if iscell(moreBuf{1})
-            nMoreBuffers = length(moreBuf);
-        else
-            nMoreBuffers = 1;
-        end
-
+        moreBuf = {{}};
+    elseif ~iscell(moreBuf) || ~all(cellfun(@(entry) iscell(entry) || strcmpi(entry, 'default'), moreBuf), 'all')
+        moreBuf = {moreBuf};
     end
+    nMoreBuffers = numel(moreBuf);
 
     nNearby = length(nearby);
 
@@ -396,11 +398,6 @@ function [nObjects, domain, upscale, buf, latlim, moreBuf, nearby] = ...
         error('The number of elements in the input arguments must be the same');
     else
         nObjects = nObjects(end);
-    end
-
-    if nObjects == 1
-        moreBuf = {moreBuf};
-        return
     end
 
     if nDomains < nObjects
@@ -437,12 +434,12 @@ function obj = ...
     dafaultBuffer = 0;
     defaultLatlim = [-90, 90];
     defaultNearby = false;
-    obj = GeoDomain('');
-    obj.Domain = domain;
+    obj = ulmo.region.GeoRegion();
+    obj.Name = domain;
 
-    if ~ulmo.region.isRegion(obj.Domain)
-        warning('GeoDomain:domainNotFound', ...
-            'Domain %s might not exist', upper(obj.Domain));
+    if ~ulmo.region.isRegion(obj.Name)
+        warning('ULMO:GeoRegion:regionNotFound', ...
+            'Region %s might not exist', upper(obj.Name));
     end
 
     if isnan(upscale)
@@ -452,7 +449,7 @@ function obj = ...
     obj.Upscale = conddefval(upscale, defaultUpscale);
 
     if obj.Upscale < 0
-        warning('GeoDomain:invalidUpscaleValue', ...
+        warning('ULMO:GeoRegion:invalidUpscaleValue', ...
             ['Upscale must be non-negative', newline, ...
              sprintf('Changed from %d to 0', obj.Upscale)]);
         obj.Upscale = 0;
@@ -469,7 +466,7 @@ function obj = ...
     if strcmpi(latlim, 'default') || any(isnan(latlim)) || ...
             (useDefaultParams && isempty(latlim))
 
-        switch obj.Domain
+        switch obj.Name
             case {'spacific', 'satlantic', 'indian'}
                 latlim = [-60, 60];
             otherwise
@@ -492,7 +489,7 @@ function obj = ...
             (useDefaultParams && (isempty(moreBuf) || ...
             all(cellfun(@isempty, moreBuf))))
 
-        switch obj.Domain
+        switch obj.Name
             case {'oceans', 'npacific', 'indian'}
                 moreBuf = {'earthquakes', 10};
             otherwise
@@ -503,7 +500,7 @@ function obj = ...
 
     % Sort the more buffers
     if ~all(cellfun(@isempty, moreBuf))
-        moreBufDomain = lower(moreBuf(1:2:end));
+        moreBufDomain = cellstr(lower(string(moreBuf(1:2:end))));
         moreBufWidth = moreBuf(2:2:end);
         [moreBuf(1:2:end), moreBufSortId] = sort(moreBufDomain);
         moreBuf(2:2:end) = moreBufWidth(moreBufSortId);
@@ -515,9 +512,9 @@ function obj = ...
 
     obj.NearBy = conddefval(nearby, defaultNearby);
 
-    if ~strcmp(obj.Domain, 'greenland') && obj.NearBy
+    if ~strcmp(obj.Name, 'greenland') && obj.NearBy
         obj.NearBy = false;
-        warning('GeoDomain:unsupportedNearBy', ...
+        warning('ULMO:GeoRegion:unsupportedNearBy', ...
             ['Option NEARBY is only supported for Greenland', ...
              newline, 'Changed from true to false']);
     end
@@ -536,7 +533,7 @@ function plotlonlat(lonlat, obj, rotateBack)
         return
     end
 
-    lonlatnb = feval(ulmo.region.regionFuncName(obj.Domain), "Upscale", obj.Upscale, "Buffer", 0, ...
+    lonlatnb = feval(ulmo.region.regionFuncName(obj.Name), "Upscale", obj.Upscale, "Buffer", 0, ...
         "Latlim", obj.Latlim, "MoreBuffers", obj.MoreBuffers, ...
         "RotateBack", rotateBack);
     hold on

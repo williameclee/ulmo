@@ -28,7 +28,7 @@ function msl = plotsealeveltseries(dates, sl, lon, lat, product, unit, figtitle,
         sl = permute(sl, [2, 1, 3]);
     end
 
-    domain = GeoDomain('oceans', "Buffer", 0.5, "DefaultParams", true);
+    domain = ulmo.GeoRegion('oceans', "Buffer", 0.5, "DefaultParams", true);
     domainMask = domainmask(domain, lon, lat, "Format", 'meshgrid', "BeQuiet", true);
     gridWeights = domainMask .* cosd(lat(:));
     gridWeights(~domainMask) = 0;

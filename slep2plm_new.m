@@ -22,7 +22,7 @@
 %   r - Radius of the concentration region in degrees
 %       The default value is 30 degrees
 %   domain - Geographic domain or a latitude-longitude pair
-%       - A geographic domain (GeoDomain object).
+%       - A geographic domain (ulmo.GeoRegion object).
 %       - A string of the domain name.
 %       - A cell array of the form {'domain name', buf}.
 %       - A N-by-2 matrix of longitude-latitude vertices.
@@ -145,7 +145,7 @@ function varargout = parseinputs(varargin)
     p.KeepUnmatched = true;
     addRequired(p, 'falpha', @isnumeric);
     addOptional(p, 'Domain', domainD, ...
-        @(x) ischar(x) || iscell(x) || isa(x, "GeoDomain") || ...
+        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
         isnumeric(x) || isempty(x));
     addOptional(p, 'L', [], @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'phi', phiD, @(x) isnumeric(x) || isempty(x));
@@ -164,14 +164,14 @@ function varargout = parseinputs(varargin)
 
     truncation = round(p.Results.Truncation);
 
-    % Convert the domain to a GeoDomain object if applicable
+    % Convert the domain to a ulmo.GeoRegion object if applicable
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     L = conddefval(L, sqrt(length(falpha)) - 1);

@@ -10,7 +10,7 @@
 %
 % Input arguments
 %   domain - The geographic domain to plot
-%       - A GeoDomain object.
+%       - A ulmo.GeoRegion object.
 %       - A polyshape object.
 %       - An N-by-2 longitude-latitude matrix.
 %   lon, lat - Vectors of longitude and latitude.

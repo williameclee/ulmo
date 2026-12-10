@@ -2,11 +2,11 @@
 function domain = resolveRegionalDomain(domain, varargin)
     if iscell(domain)
         if numel(domain) == 2
-            domain = GeoDomain(domain{1}, "Buffer", domain{2}, varargin{:});
+            domain = ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, varargin{:});
         else
-            domain = GeoDomain(domain{:}, varargin{:});
+            domain = ulmo.GeoRegion(domain{:}, varargin{:});
         end
     elseif ischar(domain) || isstring(domain)
-        domain = GeoDomain(domain, varargin{:});
+        domain = ulmo.GeoRegion(domain, varargin{:});
     end
 end

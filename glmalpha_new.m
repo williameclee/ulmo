@@ -22,7 +22,7 @@
 %       - A cell array of the domain of interest (string) and the buffer
 %           value (scalar): {domain, buf}.
 %       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A GeoDomain object.
+%       - A ulmo.GeoRegion object.
 %   L - The bandwith of the spherical harmonic coefficients
 %       - A scalar L, denoting the maximum degree of the SH coefficients.
 %       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
@@ -88,7 +88,7 @@
 %   >>  glmalpha('demo3') % Calculates something and uses PLOTSLEP to plot
 %   The following examples create the same localisation matrix a
 %       geographic domain:
-%   >> domain = GeoDomain('greenland, 'Upscale', 10, 'Buffer', 1);
+%   >> domain = ulmo.GeoRegion('greenland', 'Upscale', 10, 'Buffer', 1);
 %   >>  G = glmalpha(domain, 20);
 %   >>  domain = {'greenland', 1};
 %   >>  G = glmalpha(domain, 20, 10);
@@ -283,7 +283,7 @@ function varargout = parseinputs(Inputs)
 
     ip = inputParser;
     addOptional(ip, 'Domain', dfOpt.domain, ...
-        @(x) isa(x, 'GeoDomain') || ... % GeoDomain object
+        @(x) isa(x, 'ulmo.region.GeoRegion') || ... % ulmo.GeoRegion object
         ischar(x) || isstring(x) || iscell(x) || ... % geogrpahic domain
         isnumeric(x) || isempty(x)); % polar cap or lonlat
     addOptional(ip, 'L', dfOpt.L, ...
@@ -324,14 +324,14 @@ function varargout = parseinputs(Inputs)
     beQuiet = ip.Results.BeQuiet;
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain, "Upscale", sord);
+        domain = ulmo.GeoRegion(domain, "Upscale", sord);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, "Upscale", sord);
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, "Upscale", sord);
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{1}, "Upscale", sord, domain{2:end});
+        domain = ulmo.GeoRegion(domain{1}, "Upscale", sord, domain{2:end});
     end
 
     % Validate method
@@ -358,8 +358,8 @@ function dataPath = ...
 
         if isnumeric(domain) && isscalar(domain)
             domainType = 'cap';
-        elseif isa(domain, 'GeoDomain')
-            domainType = 'GeoDomain';
+        elseif isa(domain, 'ulmo.region.GeoRegion')
+            domainType = 'region';
         elseif ismatrix(domain)
             domainType = 'lonlat';
         else
@@ -385,7 +385,7 @@ function dataPath = ...
                     num2filename(domain), L(1), L(2), sord, blox);
             end
 
-        case 'GeoDomain'
+        case 'region'
 
             if ~bp
                 outputFile = sprintf('glmalpha-%s-%i-%i.mat', ...
@@ -452,7 +452,7 @@ function plotvweightmap(G, V, domain, beQuiet, callChain)
     mesh = mesh / max(mesh(:));
     figName = 'Eigenvalue-weighted map of the Slepian functions';
 
-    if isa(domain, 'GeoDomain')
+    if isa(domain, 'ulmo.region.GeoRegion')
         lonlatd = domain.Lonlat('RotateBack', true);
     elseif ismatrix(domain)
         lonlatd = domain;

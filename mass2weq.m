@@ -11,7 +11,7 @@
 %   mass - Mass
 %       The unit is specified by the 'inputUnit' parameter.
 %   domain - Domain over which the mass is defined
-%       - GeoDomain object
+%       - ulmo.GeoRegion object
 %       - Numeric scalar specifying the area in m^2
 %       - Nx2 numeric array of (lon, lat) vertices defining a polygon
 %   density - Density of the material (default: 'water')
@@ -69,7 +69,7 @@ function varargout = mass2weq(varargin)
     end
 
     %% Computing the mass in water equivalent
-    if isa(domain, 'GeoDomain')
+    if isa(domain, 'ulmo.region.GeoRegion')
         area = domain.Area;
     elseif isnumeric(domain) && isscalar(domain)
         area = domain;
@@ -103,7 +103,7 @@ function varargout = parseinputs(varargin)
         @(x) isnumeric(x) || (iscell(x) && all(cellfun(@isnumeric, x))));
     addRequired(p, 'Domain', ...
         @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'GeoDomain') || isnumeric(x));
+        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x));
     addOptional(p, 'Density', 'water', ...
         @(x) isnumeric(x) || ((ischar(x) || isstring(x)) && ...
         ismember(x, {'water', 'seawater'})));
@@ -120,14 +120,14 @@ function varargout = parseinputs(varargin)
     unit = p.Results.Unit;
     inputUnit = p.Results.InputUnit;
 
-    % Change the domain to a GeoDomain object if appropriate
+    % Change the domain to a ulmo.GeoRegion object if appropriate
     if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     varargout = {massGton, domain, density, unit, inputUnit};

@@ -72,7 +72,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function decimalDomainCacheReadsWithoutNativeInput(t)
             % Decimal IDs must remain intact during automatic cache discovery.
-            domain = GeoDomain('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);
+            domain = ulmo.GeoRegion('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);
             t.assertTrue(contains(domain.Id, '0.5'));
             expected = steric2slept('EN4c14', domain, 0, BeQuiet = 1);
             path = t.cachePath;
