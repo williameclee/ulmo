@@ -7,9 +7,9 @@
 %
 % Input arguments
 %   domain - Geographic domain to compute the mask for.
-%       Accepts a ulmo.GeoRegion object, an (n, 2) numeric array of longitude and
-%       latitude vertices, a character vector naming a boundary function,
-%       or a polyshape object. Arctic and Antarctic ulmo.GeoRegion objects and
+%       Accepts a ulmo.GeoRegion object, a boundary-function name, a polyshape
+%       object, or an N-by-2 numeric outline with columns [longitude, latitude].
+%       Arctic and Antarctic ulmo.GeoRegion objects and
 %       function names use geographic coordinates; their mask cache names
 %       include -rotb to distinguish them from rotated masks.
 %   lon - Longitude coordinates, or [] when specifying limits and spacing.
@@ -65,12 +65,12 @@
 %   2025/07/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshsize, options)
 
     arguments (Input)
-        domain {mustBeGeographicDomain}
+        domain {ulmo.region.mustBeRegionSpec(domain, AcceptLonLat=1, AcceptPolyshape=1)}
         lon (:, :) double {mustBeFinite}
         lat (:, :) double {mustBeFinite}
         lonlim (1, 2) double {mustBeNumeric} = nan
@@ -194,8 +194,6 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
         domainPoly = polyshape(domain);
     elseif ischar(domain) || isstring(domain)
         domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain)));
-    elseif iscell(domain)
-        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain{1}), domain{2:end}));
     elseif isa(domain, 'polyshape')
         domainPoly = domain;
     else
@@ -322,8 +320,6 @@ function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf)
             domName = [domName, '-rotb'];
         end
 
-    elseif iscell(dom)
-        domName = strjoin(string(dom), '_');
     elseif ischar(dom) || isstring(dom)
         domName = char(dom);
     elseif isnumeric(dom) && extBuf > 0

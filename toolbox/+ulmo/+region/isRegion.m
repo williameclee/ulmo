@@ -15,6 +15,9 @@
 %
 % Created by
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function tf = isRegion(name)
     arguments (Input)
@@ -24,6 +27,15 @@ function tf = isRegion(name)
         tf (1, 1) logical
     end
 
-    resolved = ulmo.region.regionFuncName(name);
+    if startsWith(name, "ulmo.region.") && count(name, ".") == 2
+        % A qualified helper name cannot refer to a user-supplied boundary.
+        resolved = ulmo.region.regionFuncName(extractAfter(name, "ulmo.region."));
+        if resolved ~= name
+            tf = false;
+            return
+        end
+    else
+        resolved = ulmo.region.regionFuncName(name);
+    end
     tf = exist(which(resolved), 'file') == 2 && exist(resolved, 'class') ~= 8;
 end

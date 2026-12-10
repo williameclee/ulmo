@@ -59,11 +59,11 @@
 %   creationDate - UTC datetime when the cache was written.
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options)
     arguments (Input)
-        domain {mustBeNonempty, mustBeRegionalDomain(domain, "trend")}
+        domain {mustBeNonempty, ulmo.region.mustBeRegionSpec(domain, AcceptConstructorCell=1)}
         L double {mustBeNonempty} = 30
         timeRange datetime {mustBeNonempty, mustBeTimeRange} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
         fitwhat double {mustBeNonempty} = [3, 365.25, 182.625, 161]
@@ -88,7 +88,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         callChain = [options.CallChain, callChain];
     end
 
-    domain = resolveRegionalDomain(domain);
+    domain = ulmo.region.resolveRegionSpec(domain);
 
     if islogical(gia) && gia
         gia = 'Paulson07';
