@@ -1,9 +1,9 @@
-%% GRACEDEG2 - Reads and formats the C20 and C30 spherical harmonic corrections from GSFC TN14 or CSR TN11e.
+%% ulmo.grace.gracedeg2 - Reads and formats the C20 and C30 spherical harmonic corrections from GSFC TN14 or CSR TN11e.
 %
 % Syntax
-%   [c2030data, c2030std, dates] = GRACEDEG2()
-%   [c2030data, c2030std, dates] = GRACEDEG2(product)
-%   [c2030data, c2030std, dates] = GRACEDEG2(__, Name=Value)
+%   [c2030data, c2030std, dates] = ulmo.grace.gracedeg2()
+%   [c2030data, c2030std, dates] = ulmo.grace.gracedeg2(product)
+%   [c2030data, c2030std, dates] = ulmo.grace.gracedeg2(__, Name=Value)
 %
 % Input arguments
 %   product (optional) - Satellite laser ranging series, "TN14" or "TN11e".
@@ -40,7 +40,7 @@
 %   https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt
 %
 % Last modified
-%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
 function [c2030data, c2030std, dates] = gracedeg2(product, options)
@@ -65,7 +65,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
     outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
     beQuiet = logical(options.BeQuiet);
-    callChain = [options.CallChain, string(mfilename)];
+    callChain = [options.CallChain, "ulmo.grace." + mfilename];
 
     [downloadFun, inPath, outPath] = getIOfiles(product);
 
@@ -92,7 +92,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
         inPath = downloadFun(BeQuiet = beQuiet, CallChain = callChain);
     end
 
-    [c2030data, c2030std, dates] = readTN14TN11e(inPath);
+    [c2030data, c2030std, dates] = readGraceTN14TN11e(inPath);
 
     % Create a save file
     if options.SaveData

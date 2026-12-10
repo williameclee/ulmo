@@ -1,7 +1,7 @@
-%% READTN14TN11E - Reads satellite laser ranging estimates of C20 and C30 from GSFC TN14 or CSR TN11e.
+%% READGRACETN14TN11E - Reads satellite laser ranging estimates of C20 and C30 from GSFC TN14 or CSR TN11e.
 %
 % Syntax
-%   [c2030data, c2030std, dates] = readTN14TN11e(inPath)
+%   [c2030data, c2030std, dates] = readGraceTN14TN11e(inPath)
 %
 % Input arguments
 %   inPath - Path to a local TN14 or TN11e text file.
@@ -16,12 +16,12 @@
 %       Size: (nEpochs, 1) datetime column.
 %
 % See also
-%   GRACEDEG2, DOWNLOADGRACETN14, DOWNLOADGRACETN11E
+%   ulmo.grace.gracedeg2, DOWNLOADGRACETN14, DOWNLOADGRACETN11E
 %
 % Last modified
-%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
-function [c2030data, c2030std, dates] = readTN14TN11e(inPath)
+function [c2030data, c2030std, dates] = readGraceTN14TN11e(inPath)
 
     arguments (Input)
         inPath (1, 1) string {mustBeFile}
@@ -36,7 +36,7 @@ function [c2030data, c2030std, dates] = readTN14TN11e(inPath)
     raw = fileread(inPath);
     headerEnd = regexp(raw, '^[ \t]*Product:[ \t]*\r?$', 'lineanchors', 'end', 'once');
     if isempty(headerEnd)
-        error('ULMO:readTN14TN11e:MissingProduct', 'Missing Product: line in %s.', inPath);
+        error('ULMO:readGraceTN14TN11e:MissingProduct', 'Missing Product: line in %s.', inPath);
     end
 
     fields = textscan(raw(headerEnd + 1:end), repmat('%f', 1, 10), 'ReturnOnError', false);

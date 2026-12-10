@@ -16,7 +16,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     end
 
     properties (TestParameter)
-        reader = {@gracedeg1, @gracedeg2}
+        reader = {@ulmo.grace.gracedeg1, @ulmo.grace.gracedeg2}
         epochCount = {1, 3}
         useCache = {false, true}
         missingVariable = {'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius'}
@@ -316,13 +316,14 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
         function tn13RecordsByEpochAndOrder(testCase)
             % Associate interleaved records with their midpoint and spherical harmonic order.
-            path = fullfile(testCase.Scratch, 'TN13.txt');
+            folder = getGraceFolderPath('Degree1', EnsureExists=true);
+            path = fullfile(folder, 'TN-13_GEOC_CSR_RL0603.txt');
             writelines(["TN13 test data"
                         "end of header ==============================================================================="
                         "GRCOF2 1 1 4e-10 -5e-10 4e-12 5e-12 20200201.0030 20200301.0130 0"
                         "GRCOF2 1 1 -2e-10 3e-10 2e-12 3e-12 20200101.0000 20200201.0000 0"
                         "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], path);
-            [values, sigma, dates] = readTN13(path);
+            [values, sigma, dates] = ulmo.grace.gracedeg1(SaveData=false, BeQuiet=true);
 
             expected = zeros(2, 2, 4);
             expected(1, 1, :) = [1, 0, 1e-10, 0];
@@ -359,7 +360,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             for iCase = 1:size(cases, 1)
                 args = cases{iCase, 1};
                 iCentre = cases{iCase, 2};
-                [values, sigma, dates] = gracedeg1(args{:}, SaveData=false, BeQuiet=true);
+                [values, sigma, dates] = ulmo.grace.gracedeg1(args{:}, SaveData=false, BeQuiet=true);
                 testCase.verifyEqual(squeeze(values), [1, 0, -iCentre, 0; 0, 0, 0, 0]);
                 testCase.verifyEqual(squeeze(sigma), [1, 0, 10 + iCentre, 0; 0, 0, 0, 0]);
                 testCase.verifyEqual(dates, datetime(2020, 1, iCentre + 1));
@@ -376,7 +377,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyClass(sigma, 'double');
             testCase.verifyEqual(nargout(reader), 3);
 
-            if isequal(reader, @gracedeg1)
+            if isequal(reader, @ulmo.grace.gracedeg1)
                 positional = {'CSR', 6.3};
                 source = {'CSR', 'RL06'};
                 traditionalSource = {"CSR", 6.3, 60};
@@ -412,7 +413,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             file = dir(fullfile(testCase.Scratch, 'Degree*', '*.mat'));
             cachePath = fullfile(file.folder, file.name);
             cached = load(cachePath);
-            if isequal(reader, @gracedeg1)
+            if isequal(reader, @ulmo.grace.gracedeg1)
                 name = 'deg1Plmt';
                 textPath = fullfile(file.folder, 'TN-13_GEOC_CSR_RL0603.txt');
             else
@@ -443,8 +444,8 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
         function invalidCorrectionSource(testCase)
             % Reject malformed and ambiguous source cells before accessing files.
-            testCase.verifyError(@() gracedeg1({'CSR'}), 'ULMO:gracedeg1:InvalidSource');
-            testCase.verifyError(@() gracedeg1({'CSR', 6}, 5), 'ULMO:gracedeg1:InvalidSource');
+            testCase.verifyError(@() ulmo.grace.gracedeg1({'CSR'}), 'ULMO:gracedeg1:InvalidSource');
+            testCase.verifyError(@() ulmo.grace.gracedeg1({'CSR', 6}, 5), 'ULMO:gracedeg1:InvalidSource');
         end
 
         function cacheReuseAndForcedRefresh(testCase)

@@ -38,5 +38,5 @@ function path = downloadGraceTN11e(options)
 
     path = downloadGraceTextFile("https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt", ...
         'Degree2', 'TN11e', ...
-        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename)]);
+        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename('fullpath')) + ".m"]);
 end

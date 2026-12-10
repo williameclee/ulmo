@@ -1,7 +1,7 @@
-%% READTN13 - Reads degree-1 Stokes coefficients and standard deviations from a GRACE TN13 file.
+%% READGRACETN13 - Reads degree-1 Stokes coefficients and standard deviations from a GRACE TN13 file.
 %
 % Syntax
-%   [deg1Plmt, deg1StdPlmt, dates] = readTN13(inPath)
+%   [deg1Plmt, deg1StdPlmt, dates] = readGraceTN13(inPath)
 %
 % Input arguments
 %   inPath - Path to a local TN13 text file.
@@ -16,12 +16,12 @@
 %       Size: (nEpochs, 1) datetime column.
 %
 % See also
-%   DOWNLOADGRACETN13, GRACEDEG1
+%   DOWNLOADGRACETN13, ulmo.grace.gracedeg1
 %
 % Last modified
-%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
-function [deg1Plmt, deg1StdPlmt, dates] = readTN13(inPath)
+function [deg1Plmt, deg1StdPlmt, dates] = readGraceTN13(inPath)
 
     arguments (Input)
         inPath (1, 1) string {mustBeFile}
