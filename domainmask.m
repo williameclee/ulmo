@@ -193,9 +193,9 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
     elseif ismatrix(domain) && isnumeric(domain) && size(domain, 2) == 2
         domainPoly = polyshape(domain);
     elseif ischar(domain) || isstring(domain)
-        domainPoly = polyshape(feval(ulmo.region.regionFunctionName(domain)));
+        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain)));
     elseif iscell(domain)
-        domainPoly = polyshape(feval(ulmo.region.regionFunctionName(domain{1}), domain{2:end}));
+        domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain{1}), domain{2:end}));
     elseif isa(domain, 'polyshape')
         domainPoly = domain;
     else

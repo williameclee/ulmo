@@ -103,7 +103,7 @@ function varargout = parseinputs(varargin)
     end
 
     % Convert the domain to a GeoDomain object if applicable
-    if ischar(domain) || isstring(domain) && ulmo.region.regionFunctionFileType(domain)
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

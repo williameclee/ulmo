@@ -125,7 +125,7 @@ function [G, V, N] = glmalpha_geographic( ...
     end
 
     try
-        rotateBack = feval(ulmo.region.regionFunctionName(domain.Domain), 'rotated');
+        rotateBack = feval(ulmo.region.regionFuncName(domain.Domain), 'rotated');
     catch
         rotateBack = false;
     end
@@ -137,7 +137,7 @@ function [G, V, N] = glmalpha_geographic( ...
         % are the same regardless of if we did a buffer, as they pertain
         % to the original region
         try
-            [~, lonc, latc] = feval(ulmo.region.regionFunctionName(domain.Domain));
+            [~, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Domain));
             G = rotateGp(G, lonc, latc);
         catch
         end

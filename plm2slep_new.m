@@ -267,7 +267,7 @@ function varargout = parseinputs(varargin)
         theta = domain(3);
         omega = domain(4);
         domain = domain(1);
-    elseif ischar(domain) || isstring(domain) && ulmo.region.regionFunctionFileType(domain)
+    elseif (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain, "Upscale", upscale, moreRegionSpecs{:});
     elseif iscell(domain) && length(domain) == 2
         domain = GeoDomain(domain{1}, ...

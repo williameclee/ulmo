@@ -151,7 +151,7 @@ function varargout = parseinputs(varargin)
     saveData = p.Results.SaveData;
 
     % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && ulmo.region.regionFunctionFileType(domain)
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
         domain = GeoDomain(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...

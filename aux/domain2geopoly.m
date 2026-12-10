@@ -8,14 +8,14 @@ function [p, lon, lat] = domain2geopoly(varargin)
             lonlat = domain.Lonlat;
         case 'cell'
             domain = varargin{1};
-            lonlat = feval(ulmo.region.regionFunctionName(domain{1}), domain{2:end});
+            lonlat = feval(ulmo.region.regionFuncName(domain{1}), domain{2:end});
         case {'char', 'string'}
 
             if ismember(varargin{1}, {'coast', 'coasts', 'coastline', 'coastlines'})
                 lonlat = gshhscoastline('c');
             else
                 domain = varargin{1};
-                lonlat = feval(ulmo.region.regionFunctionName(domain));
+                lonlat = feval(ulmo.region.regionFuncName(domain));
             end
 
         case 'double'
