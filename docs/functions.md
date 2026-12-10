@@ -64,6 +64,7 @@ to support ULMO, upstream and user-supplied boundaries.
 | `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
+| `grace2seismic` | Estimates independent earthquake corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE; optional GLDAS Noah 2.1 monthly files | [API, catalogue and cache guide](grace-seismic.md). |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
