@@ -1,10 +1,10 @@
 %% oceanTopologyTest - Integration regression; requires the configured GSHHS/IHO coastline data
 %
 % Created by
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
-% Last modified by
-%   2026/12/10, En-Chi Lee
-%   2026/09/26, williameclee@arizona.edu (@williameclee)
+%   2026/09/25, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 classdef oceanTopologyTest < matlab.unittest.TestCase
 
