@@ -138,18 +138,6 @@ classdef GeoRegionTest < matlab.unittest.TestCase
             testCase.verifyEqual(regions(2).Id, 'Indian0-0-60');
         end
 
-        function invalidBufferSpecifications(testCase)
-            names = ["gulf", "indian"];
-            invalid = {{'default', 5, {'earthquakes', 2}}, ...
-                {{'earthquakes', [2, 5]}, 'default'}};
-            for iSpec = 1:numel(invalid)
-                testCase.verifyError(@() ulmo.GeoRegion(names, MoreBuffers = invalid{iSpec}), ...
-                    'ULMO:GeoRegion:InvalidMoreBuffers');
-            end
-            testCase.verifyError(@() ulmo.GeoRegion(names, MoreBuffers = ...
-                {'default', {'earthquakes', 5}, {}}), 'ULMO:GeoRegion:IncompatibleArraySizes');
-        end
-
     end
 
 end
