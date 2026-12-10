@@ -383,7 +383,7 @@ function [nObjects, domain, upscale, buf, latlim, moreBuf, nearby] = ...
     % Keep one buffer list per region, including an empty or shared list.
     if isempty(moreBuf)
         moreBuf = {{}};
-    elseif ~iscell(moreBuf) || ~iscell(moreBuf{1})
+    elseif ~iscell(moreBuf) || ~all(cellfun(@(entry) iscell(entry) || strcmpi(entry, 'default'), moreBuf), 'all')
         moreBuf = {moreBuf};
     end
     nMoreBuffers = numel(moreBuf);
@@ -500,7 +500,7 @@ function obj = ...
 
     % Sort the more buffers
     if ~all(cellfun(@isempty, moreBuf))
-        moreBufDomain = lower(moreBuf(1:2:end));
+        moreBufDomain = cellstr(lower(string(moreBuf(1:2:end))));
         moreBufWidth = moreBuf(2:2:end);
         [moreBuf(1:2:end), moreBufSortId] = sort(moreBufDomain);
         moreBuf(2:2:end) = moreBufWidth(moreBufSortId);

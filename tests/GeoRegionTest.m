@@ -1,6 +1,11 @@
 %% GEOREGIONTEST - Checks scalar and array construction of geographical regions.
 classdef GeoRegionTest < matlab.unittest.TestCase
 
+    properties (TestParameter)
+        columnInput = {false, true}
+        reverseOrder = {false, true}
+    end
+
     methods (Test)
 
         function constructorAliases(testCase)
@@ -93,6 +98,44 @@ classdef GeoRegionTest < matlab.unittest.TestCase
             testCase.verifyEqual([domains.Name], repmat("oceans", size(widths)));
             testCase.verifyEqual([domains.Upscale], zeros(size(widths)));
             testCase.verifyEqual([domains.Buffer], widths);
+        end
+
+        function mixedDefaultsPreserveRegionIds(testCase, columnInput, reverseOrder)
+            % The Indian Ocean retains its explicit buffer in either array position.
+            names = ["gulf", "indian"];
+            buffers = {'default', {'earthquakes', 5}};
+            if reverseOrder
+                names = flip(names);
+                buffers = flip(buffers);
+            end
+            if columnInput
+                names = names.';
+                buffers = buffers.';
+            end
+            regions = ulmo.GeoRegion(names, MoreBuffers = buffers);
+            testCase.verifyEqual([regions.Name], reshape(names, 1, []));
+            gulf = regions(names == "gulf");
+            indian = regions(names == "indian");
+            testCase.verifyEmpty(gulf.MoreBuffers);
+            testCase.verifyEqual(gulf.Id, 'Gulf');
+            testCase.verifyEqual(indian.MoreBuffers, {'earthquakes', 5});
+            testCase.verifyEqual(indian.Id, 'Indian0-0_Eqs5-60');
+        end
+
+        function sharedBufferPairsApplyToEachRegion(testCase)
+            % Both regions use the full shared list, sorted by boundary name.
+            shared = {'greenland', 2, 'earthquakes', 5};
+            regions = ulmo.GeoRegion(["gulf", "indian"], MoreBuffers = shared);
+            sorted = {'earthquakes', 5, 'greenland', 2};
+            testCase.verifyEqual({regions.MoreBuffers}, {sorted, sorted});
+        end
+
+        function bufferSpecificationsExpandScalarRegion(testCase)
+            % Each specification creates a separate Indian Ocean region.
+            buffers = {"default", {}, {"earthquakes", 5}};
+            regions = ulmo.GeoRegion("indian", MoreBuffers = buffers);
+            testCase.verifyEqual({regions.MoreBuffers}, {{'earthquakes', 10}, {}, {'earthquakes', 5}});
+            testCase.verifyEqual(regions(2).Id, 'Indian0-0-60');
         end
 
     end
