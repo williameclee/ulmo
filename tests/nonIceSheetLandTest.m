@@ -5,8 +5,7 @@
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee
-%   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function tests=nonIceSheetLandTest
     tests=functiontests(localfunctions);
