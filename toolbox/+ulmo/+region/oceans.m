@@ -69,8 +69,7 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
-%   2026/12/10, En-Chi Lee
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = oceans(varargin)
     %% Initialisation

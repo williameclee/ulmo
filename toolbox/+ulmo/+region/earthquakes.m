@@ -32,9 +32,8 @@
 %   >>  epicentres = [95.854, 3.316; 142.269, 38.322];
 %   >>  XY = ulmo.region.earthquakes(3, 10, epicentres);
 %
-% Last modified by
-%   2026/12/10, En-Chi Lee
-%   2024/08/09, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function XY = earthquakes(varargin)
     %% Initilisation

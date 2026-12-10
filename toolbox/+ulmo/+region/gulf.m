@@ -67,10 +67,10 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Created by
-%   2026/01/22, williameclee@arizona.edu (@williameclee)
+%   2026/01/22, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gulf(varargin)
     %% Initialisation

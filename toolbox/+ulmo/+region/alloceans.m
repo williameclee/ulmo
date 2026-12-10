@@ -67,12 +67,11 @@
 % See also
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
-% Authored by
-%   2024/11/20, williameclee@arizona.edu (@williameclee)
+% Created by
+%   2024/11/20, En-Chi Lee (williameclee@gmail.com)
 %
-% Last modified by
-%   2026/12/10, En-Chi Lee
-%   2025/08/03, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = alloceans(varargin)
     %% Initialisation
