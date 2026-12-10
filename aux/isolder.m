@@ -7,7 +7,7 @@
 %		- false: Check the date of the directory only.
 %
 % See also
-%	GRACEDEG1, SSH2XYZ
+%	ulmo.grace.gracedeg1, SSH2XYZ
 %
 % Notes
 %	This is a helper function with limited documentation.

@@ -20,7 +20,7 @@
 %   https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt
 %
 % See also
-%   GRACEDEG2, DOWNLOADGRACETN11E
+%   ulmo.grace.gracedeg2, DOWNLOADGRACETN11E
 %
 % Created by
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
@@ -39,5 +39,5 @@ function path = downloadGraceTN14(options)
     url = "https://archive.podaac.earthdata.nasa.gov/" + ...
         "podaac-ops-cumulus-docs/gracefo/open/docs/TN-14_C30_C20_GSFC_SLR.txt";
     path = downloadGraceTextFile(url, 'Degree2', 'TN14', ...
-        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename)]);
+        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename('fullpath')) + ".m"]);
 end

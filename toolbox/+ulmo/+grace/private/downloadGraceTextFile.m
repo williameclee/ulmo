@@ -37,7 +37,7 @@ function path = downloadGraceTextFile(url, subfolder, product, options)
 
     if ~options.BeQuiet
         fprintf('[ULMO>%s] Downloading %s to %s.\n', ...
-            callchaintext([options.CallChain, mfilename]), product, path);
+            callchaintext([options.CallChain, string(mfilename('fullpath')) + ".m"]), product, path);
     end
 
     tmp = tempname(folder) + ext;

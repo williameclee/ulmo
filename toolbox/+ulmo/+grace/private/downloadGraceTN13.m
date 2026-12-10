@@ -23,7 +23,7 @@
 %   https://podaac.jpl.nasa.gov/gravity/gracefo-documentation
 %
 % See also
-%   GRACEDEG1, DOWNLOADGRACETN14
+%   ulmo.grace.gracedeg1, DOWNLOADGRACETN14
 %
 % Created by
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
@@ -44,5 +44,5 @@ function path = downloadGraceTN13(centre, options)
     url = "https://archive.podaac.earthdata.nasa.gov/" + ...
         "podaac-ops-cumulus-docs/gracefo/open/docs/" + name;
     path = downloadGraceTextFile(url, 'Degree1', 'TN13', ...
-        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename)]);
+        BeQuiet = options.BeQuiet, CallChain = [options.CallChain, string(mfilename('fullpath')) + ".m"]);
 end

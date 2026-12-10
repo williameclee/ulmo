@@ -17,7 +17,7 @@ See [Linear sea-level and low-degree solvers](docs/linear-sle.md) for the shared
 ## Installation
 
 1. Download or clone this repository to your local machine.
-2. Add the repository folder and subfolders to your MATLAB path.
+2. From the repository root, run `addpath(genpath(pwd))` to include `toolbox/` and the existing source folders. Call the low-degree GRACE readers as `ulmo.grace.gracedeg1` and `ulmo.grace.gracedeg2`.
 3. Install the dependencies listed below and ensure their paths are configured properly, and the search order is set correctly (ULMO should be at the top of the order in `pathdef.m`).
 
 ## Tests

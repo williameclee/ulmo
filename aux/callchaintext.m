@@ -4,7 +4,7 @@
 %   txt = callchaintext([fun1, fun2, ...])
 %
 % Input arguments
-%   funs - Ordered caller function names.
+%   funs - Ordered function names or full paths to private MATLAB files.
 %       Consecutive duplicates appear only once.
 %
 % Output arguments
@@ -34,8 +34,17 @@ function callChainTxt = callchaintext(funs)
     links = strings(size(funs));
 
     for iCaller = 1:numel(funs)
+        caller = funs(iCaller);
+        if endsWith(caller, ".m") && contains(caller, filesep)
+            path = caller;
+            [~, label] = fileparts(caller);
+        else
+            path = which(caller);
+            label = caller;
+        end
+
         links(iCaller) = sprintf('<a href="matlab: open(''%s'')">%s</a>', ...
-            which(funs(iCaller)), funs(iCaller));
+            path, label);
     end
 
     callChainTxt = char(join(links, ">"));

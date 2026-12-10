@@ -1,11 +1,11 @@
-%% GRACEDEG1 - Reads and formats the degree-1 spherical harmonic correction from GRACE TN-13.
+%% ulmo.grace.gracedeg1 - Reads and formats the degree-1 spherical harmonic correction from GRACE TN-13.
 %
 % Syntax
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1()
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(Pcenter)
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(Pcenter, Rlevel)
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1({Pcenter, Rlevel, ...})
-%   [deg1Plmt, deg1StdPlmt, dates] = GRACEDEG1(__, Name=Value)
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1()
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1(Pcenter)
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1(Pcenter, Rlevel)
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1({Pcenter, Rlevel, ...})
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1(__, Name=Value)
 %
 % Input arguments
 %   Pcenter (optional) - GRACE data centre ('CSR', 'GFZ' or 'JPL').
@@ -44,7 +44,7 @@
 %   dates - Epoch midpoints.
 %
 % See also
-%   DOWNLOADGRACETN13, READTN13, GRACE2PLMT_NEW, SOLVEDEG1
+%   ulmo.grace.gracedeg2, GRACE2PLMT_NEW, SOLVEDEGREE1
 %
 % Data sources
 %   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
@@ -56,7 +56,7 @@
 %       More recent versions of the JPL may be available after the time of this documentation.
 %
 % Last modified
-%   2026/12/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/18, Chris Harig (charig@arizona.edu)
 
 function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
@@ -95,7 +95,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
     beQuiet = logical(options.BeQuiet);
-    callChain = [options.CallChain, string(mfilename)];
+    callChain = [options.CallChain, "ulmo.grace." + mfilename];
 
     inPath = getInputFile(Pcenter, Rlevel);
     outPath = regexprep(inPath, '\.txt$', '.mat');
@@ -144,7 +144,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
             Rlevel, inPath);
     end
 
-    [deg1Plmt, deg1StdPlmt, dates] = readTN13(inPath);
+    [deg1Plmt, deg1StdPlmt, dates] = readGraceTN13(inPath);
 
     % Create a save file
     if options.SaveData

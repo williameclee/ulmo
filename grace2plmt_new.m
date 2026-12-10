@@ -90,7 +90,7 @@
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
 %
 % See also
-%   readGraceStokes, GRACEDEG1, GRACEDEG2, SOLVEDEGREE1, CONVERTGRAVITY
+%   readGraceStokes, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, SOLVEDEGREE1, CONVERTGRAVITY
 %
 % Last modified
 %   2026/12/09, En-Chi Lee (williameclee@arizona.edu)
@@ -232,7 +232,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     % C20 and C30 correction setup
     if corrections.C2030Correction ~= "none"
         [tnC2030, tnC2030Std, tnC2030dates] = ...
-            gracedeg2(corrections.C2030Correction, "SaveData", saveData, ...
+            ulmo.grace.gracedeg2(corrections.C2030Correction, "SaveData", saveData, ...
             "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
 
         if isMascon
@@ -255,7 +255,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
     if corrections.Deg1Correction
         [tnDeg1, tnDeg1Std, tnDeg1dates] = ...
-            gracedeg1(deg1Pcenter, Rlevel, "SaveData", saveData, ...
+            ulmo.grace.gracedeg1(deg1Pcenter, Rlevel, "SaveData", saveData, ...
             "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
     end
 

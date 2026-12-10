@@ -77,7 +77,7 @@
 %       Dimension: [nmonths x 1]
 %
 % See also
-%   readGraceStokes, GRACEDEG1, GRACEDEG2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
+%   readGraceStokes, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
 %
 % Last modified
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
