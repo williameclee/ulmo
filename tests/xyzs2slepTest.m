@@ -155,7 +155,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         end
 
         function geographicDomainTopology(testCase)
-            domain = GeoDomain('xyzs2slepregionfixture');
+            domain = ulmo.GeoRegion('xyzs2slepregionfixture');
             xy = domain.Lonlat;
             testCase.verifyEqual(sum(isnan(xy(:, 1))), 2);
             [G, ~] = glmalpha_new(domain, 3, 'BeQuiet', true);

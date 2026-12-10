@@ -16,7 +16,7 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             end
 
             % Only C20 and C21 contribute to these two orthonormal modes.
-            domain = GeoDomain(domainName, 'Buffer', buffer);
+            domain = ulmo.GeoRegion(domainName, 'Buffer', buffer);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, ronm] = addmon(2);
             G = zeros(9, 2);
             G(ronm == 4, :) = [3, 4] / 5;

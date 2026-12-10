@@ -96,7 +96,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function rejectsOtherProductForms(testCase)
             % Product validation must precede reads and writes to the GRACE cache.
             product = {'CSR', 'RL06', 3};
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
             badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
             testCase.verifyError(@() grace2plmt_new(product{:}), 'MATLAB:TooManyInputs');
@@ -123,7 +123,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
         function rl05ProductAcrossFunctions(testCase)
             % Use text release labels, the effective source degree and release defaults on cache hits.
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             requested = {"JPL", "RL05", 60};
             product = {'JPL', 'RL05', 90};
             dates = datetime(2005, 1, [1 31]);
@@ -168,7 +168,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
         function trendAcceptsProductCell(testCase)
             % The cached record identifies the product passed in the fifth position.
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
             product = {'GFZ', 'RL06', 60};
             folder = fullfile(testCase.Folder, 'GRACE2TREND');
@@ -189,7 +189,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % The preset supplies the selected product once and uses Lsle=180.
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.seedGraceCache();
-            domain = GeoDomain('alloceans', 'Buffer', 0.5);
+            domain = ulmo.GeoRegion('alloceans', 'Buffer', 0.5);
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
             coeffStds = JOINT_LOW_DEGREE_FIXTURE.coeffStds(:, 1:3);
             presets = {true, 'Caron'};
@@ -334,7 +334,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 testCase.verifyEqual(cachedField, field);
             end
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             suffix = "-ICE6GD-WC21S21-Ld3_Ls3-" + domain.Id + "-uniform-SD.mat";
             testCase.verifyEqual(sort(string({files.name})), ...
                 sort(["CSR063_TN14", "CSR063_TN11e", "CSR063"] + suffix));
@@ -347,7 +347,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat'));
             testCase.installFixtures('jointlowdegreesolver', {'gia2plmt', 'kernelcp_new'});
             product = {'CSR', 'RL06', 3};
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             args = {product, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...
                  'IncludeC2030', true, 'BeQuiet', true};
             folder = fullfile(testCase.Folder, 'Degree1', 'new');
@@ -378,7 +378,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
         function usesRl05SourceBandwidth(testCase)
             % JPL RL05 uses a degree-90 source even when the solve uses degree 3.
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             coeffs = ones(1, 3);
             coeffStds = coeffs / 10;
             dates = datetime(2005, 1, 15);
@@ -419,7 +419,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             save(otherPath, '-struct', 'other');
 
             % An identity basis exposes the two fields directly in harmonic order.
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             folder = fullfile(testCase.Folder, 'GLMALPHA');
             mkdir(folder);
             G = eye(16); V = (16:-1:1)'; N = 16; EL = []; EM = [];
@@ -447,7 +447,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % A legacy Boolean record can coexist with records for both named series.
             folder = fullfile(testCase.Folder, 'GRACE2TREND');
             mkdir(folder);
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
             product = {'CSR', 'RL06', 3};
             selections = {{false, true, true, true}, {false, true, "TN14"}, {false, true, "TN11e"}};
@@ -502,7 +502,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             coeffs = reshape(1:3 * n, 3, n) .* (-1) .^ (1:n);
             coeffStds = reshape(1:3 * n, 3, n) / 100;
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             if includeC2030
                 prefix = 'CSR063-ICE6GD-WC2030C21S21';
             else
@@ -548,7 +548,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
     methods (Access = private)
 
         function seedJointCache(testCase, coeffs, coeffStds, dates)
-            domain = GeoDomain('alloceans');
+            domain = ulmo.GeoRegion('alloceans');
             filename = sprintf('CSR063-ICE6GD-WC2030C21S21-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), ...
                 'coeffs', 'coeffStds', 'dates');
@@ -589,7 +589,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 end
 
 function opts = solverOptions(c2030)
-    opts = {3, 'Lsle', 3, 'OceanDomain', GeoDomain('alloceans'), 'Method', 'uniform', ...
+    opts = {3, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), 'Method', 'uniform', ...
                 'IncludeC2030', double(c2030), 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 

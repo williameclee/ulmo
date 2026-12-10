@@ -13,19 +13,19 @@ classdef GeoDomainIdentityTest < matlab.unittest.TestCase
 
         function greenlandIdentifiers(t)
             % The default keeps its existing ID, while NearBy adds a suffix.
-            dom = GeoDomain('greenland', 'Buffer', 2);
+            dom = ulmo.GeoRegion('greenland', 'Buffer', 2);
             t.verifyEqual(dom.Id, 'Greenland0-2');
             dom.NearBy = true;
             t.verifyEqual(dom.Id, 'Greenland0-2-nearby');
-            dom = GeoDomain('greenland', 'NearBy', true);
+            dom = ulmo.GeoRegion('greenland', 'NearBy', true);
             t.verifyEqual(dom.Id, 'Greenland-nearby');
         end
 
         function otherDomainIdentifiers(t)
             % Preserve the identifiers used by existing non-Greenland caches.
-            dom = GeoDomain('arctic');
+            dom = ulmo.GeoRegion('arctic');
             t.verifyEqual(dom.Id, 'Arctic');
-            dom = GeoDomain('oceans', 'Buffer', 1);
+            dom = ulmo.GeoRegion('oceans', 'Buffer', 1);
             t.verifyEqual(dom.Id, 'Oceans0-1');
         end
 
@@ -64,7 +64,7 @@ classdef GeoDomainIdentityTest < matlab.unittest.TestCase
                     'G', 'V', 'N', 'EL', 'EM');
             end
 
-            dom = GeoDomain('greenland', 'Buffer', 2, 'NearBy', nearby);
+            dom = ulmo.GeoRegion('greenland', 'Buffer', 2, 'NearBy', nearby);
             expectedIdx = 1 + double(nearby);
             expectedMask = false(2);
             expectedMask(:, expectedIdx) = true;

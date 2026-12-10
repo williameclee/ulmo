@@ -34,15 +34,15 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
     methods (Test)
 
         function geographicMaskAndCache(t, buf)
-            % A GeoDomain and its geographic polygon must select the same cells.
+            % A ulmo.GeoRegion and its geographic polygon must select the same cells.
             lon = 0.25:0.5:359.75;
             lat = -34.75:0.5:74.75;
             expected = domainmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
-            actual = domainmask(GeoDomain('arctic'), lon, lat, ...
+            actual = domainmask(ulmo.GeoRegion('arctic'), lon, lat, ...
                 exteriorBuffer = buf, BeQuiet = true);
             t.verifyEqual(actual, expected);
-            [cached, x, y] = domainmask(GeoDomain('arctic'), lon, lat, ...
+            [cached, x, y] = domainmask(ulmo.GeoRegion('arctic'), lon, lat, ...
                 exteriorBuffer = buf, Format = 'ndgrid', BeQuiet = true);
             [expectedX, expectedY] = ndgrid(lon, lat);
             t.verifyEqual(cached, expected.');
@@ -71,7 +71,7 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
             save(path, 'mask', 'lon', 'lat', 'extBuf');
             expected = domainmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);
-            actual = domainmask(GeoDomain('arctic'), lon, lat, ...
+            actual = domainmask(ulmo.GeoRegion('arctic'), lon, lat, ...
                 exteriorBuffer = buf, BeQuiet = true);
             t.verifyEqual(actual, expected);
         end

@@ -18,7 +18,7 @@ function setupOnce(tc)
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'toolbox')));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'aux')));
     temp=tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
-    % Only source polygons are mocked; GeoDomain and boolean geometry are real.
+    % Only source polygons are mocked; ulmo.GeoRegion and boolean geometry are real.
     package = fullfile(temp.Folder, '+ulmo', '+region');
     mkdir(package);
     write(package,'alloceans',[
@@ -64,7 +64,7 @@ function testLongitudeWindow(tc)
 end
 
 function testGeoDomainIdentity(tc)
-    d=GeoDomain('nonicesheetland','Buffer',.5);
+    d=ulmo.GeoRegion('nonicesheetland','Buffer',.5);
     tc.verifyTrue(contains(d.Id,'Nonicesheetland'));
     tc.verifyEqual(d.DisplayName('long'),'Land outside Greenland and Antarctica');
     xy=d.Lonlat(180);tc.verifyTrue(all(isfinite(xy(~isnan(xy)))));

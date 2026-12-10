@@ -33,27 +33,39 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
                         "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
                         "end"], fullfile(package, packagedName + ".m"));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
-            region = t.verifyWarningFree(@() GeoDomain(packagedName));
+            region = t.verifyWarningFree(@() ulmo.GeoRegion(packagedName));
             expected = [5 5; 15 5; 15 15; 5 15; 5 5];
             t.verifyEqual(region.Lonlat, expected);
-            t.verifyEqual(region.Domain, packagedName);
+            t.verifyEqual(region.Name, packagedName);
             actual = domainmask(packagedName, [10 30], [10 20], ...
                 SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, logical([1 0; 0 0]));
         end
 
         function lookupHelpersDoNotShadowBoundaryFunctions(t)
-            % A user-defined boundary may share a short name with a lookup helper.
-            for name = ["regionFuncName", "isRegion"]
+            % A user-defined boundary may share a short name with a package member.
+            for name = ["regionFuncName", "isRegion", "GeoRegion"]
                 writelines(["function xy = " + name + "()"
                             "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
                             "end"], fullfile(t.Root, name + ".m"));
             end
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
-            for name = ["regionFuncName", "isRegion"]
+            for name = ["regionFuncName", "isRegion", "GeoRegion"]
                 mask = domainmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
                 t.verifyEqual(mask, logical([1 0; 0 0]));
             end
+        end
+
+        function savedRegionArray(t)
+            regions = ulmo.GeoRegion(["gulf", "greenland"], Buffer = [1, 2]);
+            regions(1).Name = "indian";
+            regions(2).NearBy = true;
+            file = fullfile(t.Root, 'regions.mat');
+            save(file, 'regions');
+            loaded = load(file, 'regions');
+            t.verifyEqual(loaded.regions, regions);
+            t.verifyEqual(loaded.regions(1).Id, 'Indian0-1');
+            t.verifyEqual(loaded.regions(2).Id, 'Greenland0-2-nearby');
         end
 
         function namedBoundaries(t)
@@ -69,16 +81,25 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             t.verifyEqual(ulmo.region.regionFuncName('xyzs2slepregionfixture'), "xyzs2slepregionfixture");
             t.verifyTrue(ulmo.region.isRegion("xyzs2slepregionfixture"));
             t.verifyFalse(ulmo.region.isRegion("missingregionfixture"));
+            for name = ["ulmo.region.GeoRegion", "ulmo.GeoRegion", "GeoDomain"]
+                t.verifyFalse(ulmo.region.isRegion(name));
+            end
         end
 
         function pathBoundaryAndSavedRegion(t)
             % The object originated in a pre-migration Gulf kernel cache.
             reference = load(fullfile(t.Fixtures, 'regionLookupReference.mat'));
-            t.verifyClass(reference.savedRegion, 'GeoDomain');
-            t.verifyEqual(reference.savedRegion.Id, 'Gulf');
+            t.verifyClass(reference.savedRegion, 'ulmo.region.GeoRegion');
+            region = reference.savedRegion;
+            t.verifyEqual(region, ulmo.GeoRegion("gulf"));
+            t.verifyEqual(region.Name, "gulf");
+            t.verifyFalse(isprop(region, "Domain"));
+            t.verifyEqual(region.Id, 'Gulf');
+            [cachePath, folder] = oceanfilename(region);
+            t.verifyEqual(cachePath, fullfile(folder, 'Gulf.mat'));
             t.verifyEqual(ulmo.region.regionFuncName("gulf"), "ulmo.region.gulf");
 
-            region = GeoDomain("xyzs2slepregionfixture");
+            region = ulmo.GeoRegion("xyzs2slepregionfixture");
             t.verifyEqual(region.Lonlat, xyzs2slepregionfixture());
             [~, eigenvalues, ~, ~, shannonNumber] = glmalpha_new(region, 2, ...
                 ForceNew = true, SaveData = false, BeQuiet = true);

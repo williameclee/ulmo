@@ -3,10 +3,23 @@ classdef GeoDomainTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function oceansUsesOrdinaryDefaults(testCase)
-            domain = GeoDomain('oceans');
+        function constructorAliases(testCase)
+            expected = ulmo.region.GeoRegion("gulf");
+            for region = [expected, ulmo.GeoRegion("gulf"), GeoDomain("gulf")]
+                testCase.verifyEqual(class(region), 'ulmo.region.GeoRegion');
+                testCase.verifyEqual(region, expected);
+                testCase.verifyTrue(isa(region, 'ulmo.GeoRegion'));
+                testCase.verifyTrue(isa(region, 'GeoDomain'));
+                testCase.verifyEqual(typedRegionName(region), "gulf");
+            end
+            testCase.verifyEqual(ulmo.GeoRegion(''), ulmo.region.GeoRegion());
+            testCase.verifySize(ulmo.GeoRegion.empty(0, 2), [0, 2]);
+        end
 
-            testCase.verifyEqual(domain.Domain, "oceans");
+        function oceansUsesOrdinaryDefaults(testCase)
+            domain = ulmo.GeoRegion('oceans');
+
+            testCase.verifyEqual(domain.Name, "oceans");
             testCase.verifyEqual(domain.Upscale, 0);
             testCase.verifyEqual(domain.Buffer, 0);
             testCase.verifyEqual(domain.Latlim, [-90, 90]);
@@ -15,9 +28,9 @@ classdef GeoDomainTest < matlab.unittest.TestCase
         end
 
         function indianUsesDomainSpecificDefaults(testCase)
-            domain = GeoDomain('indian', 'DefaultParams', true);
+            domain = ulmo.GeoRegion('indian', 'DefaultParams', true);
 
-            testCase.verifyEqual(domain.Domain, "indian");
+            testCase.verifyEqual(domain.Name, "indian");
             testCase.verifyEqual(domain.Upscale, 0);
             testCase.verifyEqual(domain.Buffer, 0);
             testCase.verifyEqual(domain.Latlim, [-60, 60]);
@@ -26,13 +39,13 @@ classdef GeoDomainTest < matlab.unittest.TestCase
         end
 
         function customOptionsRetainBuffersAndNormaliseUnsupportedValues(testCase)
-            domain = testCase.verifyWarning(@() GeoDomain('invaliddomain', ...
+            domain = testCase.verifyWarning(@() ulmo.GeoRegion('invaliddomain', ...
                 'Upscale', -1, 'Buffer', 1, 'Latlim', [-30, 30], ...
                 'MoreBuffers', {'earthquakes', 10}, 'NearBy', true), ...
                 ["GeoDomain:domainNotFound", "GeoDomain:invalidUpscaleValue", ...
                  "GeoDomain:unsupportedNearBy"]);
 
-            testCase.verifyEqual(domain.Domain, "invaliddomain");
+            testCase.verifyEqual(domain.Name, "invaliddomain");
             testCase.verifyEqual(domain.Upscale, 0);
             testCase.verifyEqual(domain.Buffer, 1);
             testCase.verifyEqual(domain.Latlim, [-30, 30]);
@@ -41,10 +54,10 @@ classdef GeoDomainTest < matlab.unittest.TestCase
         end
 
         function multipleNamesApplyDefaultsToEachDomain(testCase)
-            domains = GeoDomain(["oceans", "indian"], 'DefaultParams', true);
+            domains = ulmo.GeoRegion(["oceans", "indian"], 'DefaultParams', true);
 
             testCase.assertNumElements(domains, 2);
-            testCase.verifyEqual([domains.Domain], ["oceans", "indian"]);
+            testCase.verifyEqual([domains.Name], ["oceans", "indian"]);
             testCase.verifyEqual([domains.Upscale], [0, 0]);
             testCase.verifyEqual([domains.Buffer], [0, 0]);
             testCase.verifyEqual(vertcat(domains.Latlim), [-90, 90; -60, 60]);
@@ -53,15 +66,33 @@ classdef GeoDomainTest < matlab.unittest.TestCase
             testCase.verifyEqual([domains.NearBy], [false, false]);
         end
 
+        function arraysPreserveAdditionalBuffers(testCase)
+            names = ["gulf", "indian"];
+            buffers = {'earthquakes', 5};
+            regions = ulmo.GeoRegion(names, MoreBuffers = buffers);
+            testCase.verifyEqual({regions.MoreBuffers}, {buffers, buffers});
+            regions = ulmo.GeoRegion(names, MoreBuffers = {{}, buffers});
+            testCase.verifyEqual({regions.MoreBuffers}, {{}, buffers});
+            regions = ulmo.GeoRegion(names, MoreBuffers = 'default');
+            testCase.verifyEqual({regions.MoreBuffers}, {{}, {'earthquakes', 10}});
+        end
+
         function bufferVectorRepeatsScalarDomain(testCase)
             widths = 1:6;
-            domains = GeoDomain("oceans", 'DefaultParams', true, 'Buffer', widths);
+            domains = ulmo.GeoRegion("oceans", 'DefaultParams', true, 'Buffer', widths);
 
-            testCase.verifyEqual([domains.Domain], repmat("oceans", size(widths)));
+            testCase.verifyEqual([domains.Name], repmat("oceans", size(widths)));
             testCase.verifyEqual([domains.Upscale], zeros(size(widths)));
             testCase.verifyEqual([domains.Buffer], widths);
         end
 
     end
 
+end
+
+function name = typedRegionName(region)
+    arguments (Input)
+        region (1, 1) ulmo.GeoRegion
+    end
+    name = region.Name;
 end

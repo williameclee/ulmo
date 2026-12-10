@@ -46,7 +46,7 @@ classdef jointLowDegreeTest < matlab.unittest.TestCase
             save(fullfile(folder, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
             'loadinggravitationalpotential');
             product = {'CSR', 'RL06', 60};
-            domain = GeoDomain('alloceans', 'Buffer', 0.5);
+            domain = ulmo.GeoRegion('alloceans', 'Buffer', 0.5);
             cacheFolder = fullfile(folder, 'Degree1', 'new');
             mkdir(cacheFolder);
             % Seed a known cache fixture to exercise the real unit conversion.

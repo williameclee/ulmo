@@ -441,7 +441,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         end
 
         function computedBasisAndNamedDomain(t)
-            % The region name and its GeoDomain must give the same projection.
+            % The region name and its ulmo.GeoRegion must give the same projection.
             region = 'xyzs2slepregionfixture';
             [c, dates, fit, basis] = ssh2slept("NASASSHMonthly", region, 0, ...
                 t.Dates([2 4]), SaveData = false, unit = "m");
@@ -451,10 +451,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifySize(basis{1}, [1 1]);
             t.verifyGreaterThan(fit.nObs, 0);
             % ForceNew must also save the first cache when the folder is absent.
-            fromObject = ssh2slept("NASASSHMonthly", GeoDomain(region), 0, ...
+            fromObject = ssh2slept("NASASSHMonthly", ulmo.GeoRegion(region), 0, ...
                 t.Dates([2 4]), ForceNew = true, unit = "m");
             t.verifyEqual(fromObject, c, 'AbsTol', 1e-12);
-            geo = GeoDomain(region);
+            geo = ulmo.GeoRegion(region);
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             t.verifyEqual({file.name}, {sprintf('ssh2slept-NASASSHMonthly-%s-0-1-m.nc', geo.Id)});
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
@@ -576,7 +576,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             end
 
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
-            domain = GeoDomain('greenland', 'Buffer', 2, 'NearBy', nearby);
+            domain = ulmo.GeoRegion('greenland', 'Buffer', 2, 'NearBy', nearby);
             expectedIndex = 1 + double(nearby);
             [coeffs, actualDates] = ssh2slept('NASASSHMonthly', domain, 0, unit = 'm');
             t.verifyEqual(coeffs, expectedIndex * [10; 11]);

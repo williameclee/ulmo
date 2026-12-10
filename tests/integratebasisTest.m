@@ -11,7 +11,7 @@ for iDom = 1:length(domainNames)
 
         for iBuf = 1:length(bufs)
             buf = bufs(iBuf);
-            domain = GeoDomain(domainName, "Buffer", buf, "Inclination", inc);
+            domain = ulmo.GeoRegion(domainName, "Buffer", buf, "Inclination", inc);
 
             [G, V] = glmalpha_new(domain, L);
 
