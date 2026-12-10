@@ -9,6 +9,8 @@
 %   domain - Geographic domain to compute the mask for.
 %       Accepts a ulmo.GeoRegion object, a boundary-function name, a polyshape
 %       object, or an N-by-2 numeric outline with columns [longitude, latitude].
+%       A cell {name, arg1, arg2} calls the named boundary function with
+%       zero to two numeric positional arguments in the supplied order.
 %       Arctic and Antarctic ulmo.GeoRegion objects and
 %       function names use geographic coordinates; their mask cache names
 %       include -rotb to distinguish them from rotated masks.
@@ -41,7 +43,9 @@
 %   Forcenew (name-value) - Whether to recompute an existing mask.
 %       Default value: false.
 %   SaveData (name-value) - Whether to save a cache for a regular grid.
-%       Polyshape inputs are not cached.
+%       Cell inputs use the boundary name and scalar arguments joined by
+%       underscores. Polyshape inputs and cells with nonscalar arguments
+%       are evaluated without a cache.
 %       Default value: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default value: false.
@@ -70,7 +74,8 @@
 function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshsize, options)
 
     arguments (Input)
-        domain {ulmo.region.mustBeRegionSpec(domain, AcceptLonLat=1, AcceptPolyshape=1)}
+        domain {ulmo.region.mustBeRegionSpec(domain, ...
+            AcceptLonLat=1, AcceptPolyshape=1, AcceptBoundaryCell=1)}
         lon (:, :) double {mustBeFinite}
         lat (:, :) double {mustBeFinite}
         lonlim (1, 2) double {mustBeNumeric} = nan
@@ -194,6 +199,9 @@ function [mask, lonn, latt] = domainmask(domain, lon, lat, lonlim, latlim, meshs
         domainPoly = polyshape(domain);
     elseif ischar(domain) || isstring(domain)
         domainPoly = polyshape(feval(ulmo.region.regionFuncName(domain)));
+    elseif iscell(domain)
+        boundary = ulmo.region.regionFuncName(domain{1});
+        domainPoly = polyshape(feval(boundary, domain{2:end}));
     elseif isa(domain, 'polyshape')
         domainPoly = domain;
     else
@@ -320,6 +328,8 @@ function dataPath = datapath(dom, meshSize, lonLim, latLim, extBuf)
             domName = [domName, '-rotb'];
         end
 
+    elseif iscell(dom) && all(cellfun(@isscalar, dom(2:end)))
+        domName = strjoin(string(dom(:)), '_');
     elseif ischar(dom) || isstring(dom)
         domName = char(dom);
     elseif isnumeric(dom) && extBuf > 0

@@ -10,7 +10,9 @@
 %   AcceptConstructorCell (name-value) - Whether to accept a cell array
 %       starting with a boundary-function name. The constructor processes
 %       the remaining arguments.
-%   All four options default to false.
+%   AcceptBoundaryCell (name-value) - Whether to accept a boundary-function
+%       name followed by zero, one or two numeric positional arguments in a cell.
+%   All options default to false.
 %
 % See also
 %   ulmo.region.isRegion, ulmo.region.resolveRegionSpec
@@ -25,6 +27,7 @@ function mustBeRegionSpec(regionSpec, options)
         options.AcceptPolyshape (1, 1) logical = false
         options.AcceptCapRadius (1, 1) logical = false
         options.AcceptConstructorCell (1, 1) logical = false
+        options.AcceptBoundaryCell (1, 1) logical = false
     end
 
     if isa(regionSpec, 'ulmo.region.GeoRegion') || ...
@@ -38,8 +41,11 @@ function mustBeRegionSpec(regionSpec, options)
         return
     end
 
-    if options.AcceptConstructorCell && iscell(regionSpec) && ~isempty(regionSpec)
-        regionSpec = regionSpec{1};
+    if iscell(regionSpec) && ~isempty(regionSpec)
+        if options.AcceptConstructorCell || (options.AcceptBoundaryCell && ...
+                numel(regionSpec) <= 3 && all(cellfun(@isnumeric, regionSpec(2:end))))
+            regionSpec = regionSpec{1};
+        end
     end
     if (ischar(regionSpec) && isrow(regionSpec)) || isStringScalar(regionSpec)
         if ~ismissing(string(regionSpec)) && ulmo.region.isRegion(regionSpec)
