@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 classdef domainmaskPolarTest < matlab.unittest.TestCase
 
@@ -12,6 +15,7 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         buf = {0, 1.5}
+        arcticCell = {{'arctic'}, {'arctic', 2}, {"ulmo.region.arctic", 2, 1.5}}
     end
 
     methods (TestMethodSetup)
@@ -50,6 +54,36 @@ classdef domainmaskPolarTest < matlab.unittest.TestCase
             t.verifyEqual(y, expectedY);
             t.verifyEqual(domainmask('arctic', lon, lat, exteriorBuffer = buf, ...
                 BeQuiet = true), expected);
+        end
+
+        function polarBoundaryCell(t, arcticCell)
+            % Each positional argument selects a distinct geographic coastline.
+            args = arcticCell(2:end);
+            polygon = t.Polygon + [20 * numel(args), 0];
+            coastFile = oceanfilename('arctic', args{:}, "RotateBack", true);
+            p = polyshape(polygon);
+            XY = poly2xy(p);
+            save(coastFile, 'XY', 'p');
+
+            % Sample grid centres away from the edges of the rectangle.
+            lon = 0.5:89.5;
+            lat = 55.5:69.5;
+            expected = domainmask(polygon, lon, lat, SaveData = false, BeQuiet = true);
+
+            % A rotated mask with the old cell filename must be ignored.
+            folder = fullfile(t.Root, 'DOMAINMASK');
+            mkdir(folder);
+            name = strjoin(string(arcticCell), '_');
+            gridSuffix = "-H1-Box0.5_89.5_55.5_69.5.mat";
+            mask = ~expected;
+            save(fullfile(folder, "DOMAINMASK-" + name + gridSuffix), 'mask');
+            actual = domainmask(arcticCell, lon, lat, BeQuiet = true);
+            t.verifyEqual(actual, expected);
+
+            file = fullfile(folder, "DOMAINMASK-" + name + "-rotb" + gridSuffix);
+            t.assertTrue(isfile(file));
+            saved = load(file, 'mask');
+            t.verifyEqual(saved.mask, expected);
         end
 
         function ignoresRotatedMaskCache(t, buf)
