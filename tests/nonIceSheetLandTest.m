@@ -5,7 +5,7 @@
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function tests=nonIceSheetLandTest
     tests=functiontests(localfunctions);
@@ -66,7 +66,7 @@ end
 function testGeoRegionIdentity(tc)
     d=ulmo.GeoRegion('nonicesheetland','Buffer',.5);
     tc.verifyTrue(contains(d.Id,'Nonicesheetland'));
-    tc.verifyEqual(d.DisplayName('long'),'Land outside Greenland and Antarctica');
+    tc.verifyEqual(d.DisplayName('long'),"Land outside Greenland and Antarctica");
     xy=d.Lonlat(180);tc.verifyTrue(all(isfinite(xy(~isnan(xy)))));
 end
 

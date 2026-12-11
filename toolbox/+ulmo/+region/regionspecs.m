@@ -5,6 +5,7 @@
 %   [spec, upscale, buf, inclang, moreBuf] = ulmo.region.regionspecs(region, upscale, buf, inclang, moreBuf)
 %
 % The first argument can be a cell containing the leading positional inputs.
+% Region names in the returned specification and buffer pairs are scalar strings.
 % The defaults are [], 0, [-90, 90] and {}. A scalar inclination gives a
 % symmetric interval. Additional buffers are region-name and width pairs.
 % The output omits zero widths and sorts the remaining pairs by region name,
@@ -16,7 +17,7 @@ function varargout = regionspecs(varargin)
     inclangDefault = 90;
     moreBufferDefault = {};
     p = inputParser;
-    addRequired(p, 'Region', @ischar);
+    addRequired(p, 'Region', @mustBeTextScalar);
     addOptional(p, 'Upscale', upscaleDefault, ...
         @(x) (isnumeric(x) && isscalar(x)) || isempty(x));
     addOptional(p, 'Buffer', bufDefault, ...
@@ -32,7 +33,7 @@ function varargout = regionspecs(varargin)
 
     parse(p, varargin{:});
 
-    region = p.Results.Region;
+    region = string(p.Results.Region);
     upscale = p.Results.Upscale;
     buf = p.Results.Buffer;
     inclang = p.Results.Inclang;
@@ -61,12 +62,8 @@ function varargout = regionspecs(varargin)
     moreBufRegion = moreBuf(1:2:end);
     moreBufBuf = moreBuf(2:2:end);
 
-    if any(cellfun(@(x) ~ischar(x) || isstring(x), moreBufRegion))
-        error('Region names must be strings');
-    else
-        moreBufRegion = cellfun(@(x) char(lower(x)), moreBufRegion, ...
-            'UniformOutput', false);
-    end
+    cellfun(@mustBeTextScalar, moreBufRegion);
+    moreBufRegion = lower(string(moreBufRegion));
 
     if any(cellfun(@(x) ~(isnumeric(x) && isscalar(x)), moreBufBuf))
         error('Buffer values must be scalars');
@@ -79,19 +76,10 @@ function varargout = regionspecs(varargin)
     moreBufRegion = moreBufRegion(~isZeroBuf);
     moreBufBuf = moreBufBuf(~isZeroBuf);
 
-    moreBufRegion = moreBufRegion(end:-1:1);
-    moreBufBuf = moreBufBuf(end:-1:1);
-
-    % Remove duplicates
-    [moreBufRegion, idx] = unique(moreBufRegion);
+    % Sort region names and keep the last nonzero width for each name.
+    [moreBufRegion, idx] = unique(moreBufRegion, 'last');
     moreBufBuf = moreBufBuf(idx);
-
-    % Sort by region name
-    [~, idx] = sort(moreBufRegion);
-    moreBufRegion = moreBufRegion(idx);
-    moreBufBuf = moreBufBuf(idx);
-
-    moreBuf = [moreBufRegion(:)'; moreBufBuf(:)'];
+    moreBuf = [num2cell(moreBufRegion(:).'); moreBufBuf(:).'];
     moreBuf = moreBuf(:)';
 
     regionSpec = ...

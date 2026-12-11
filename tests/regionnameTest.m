@@ -2,15 +2,20 @@
 classdef regionnameTest < matlab.unittest.TestCase
     methods (Test)
         function displayNames(t)
-            t.verifyEqual(ulmo.region.regionname('natlantic'), 'N Atlantic');
-            t.verifyEqual(ulmo.region.regionname({"NAtlantic"}, 'long'), 'North Atlantic Ocean');
-            t.verifyEqual(ulmo.region.regionname("natlantic", 'abbr'), 'N Atl');
+            t.verifyEqual(ulmo.region.regionname('natlantic'), "N Atlantic");
+            t.verifyEqual(ulmo.region.regionname({"NAtlantic", 2}, 'long'), "North Atlantic Ocean");
+            t.verifyEqual(ulmo.region.regionname("natlantic", 'abbr'), "N Atl");
+            t.verifyEqual(ulmo.region.regionname({'greenland', 2}), "Greenland");
+            labels = cellfun(@ulmo.region.regionname, {'indian', 'npacific'});
+            t.verifyEqual(labels, ["Indian", "N Pacific"]);
             region = ulmo.GeoRegion('natlantic');
-            t.verifyEqual(region.DisplayName('abbreviation'), 'N Atl');
+            t.verifyEqual(region.DisplayName('abbreviation'), "N Atl");
         end
 
         function invalidCell(t)
-            t.verifyError(@() ulmo.region.regionname({42}), 'ULMO:regionname:InvalidRegion');
+            for input = {{42}, {}, {["a", "b"]}, ["a", "b"], 42}
+                t.verifyError(@() ulmo.region.regionname(input{1}), 'ULMO:regionname:InvalidRegion');
+            end
         end
     end
 end

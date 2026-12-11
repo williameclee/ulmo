@@ -44,7 +44,7 @@
 %       It is useful for finding region-specific files.
 %       NearBy=true appends -nearby to the identifier.
 %   DisplayName - The display name of the region
-%       The display name is the name of the region in a human-readable form.
+%       Returns a scalar string.
 %   Lonlat - The longitude and latitude coordinates of the region
 %       The coordinates are in the form of a closed-curved polygon.
 %   Lon, Lat - The longitude or latitude coordinates of the region
@@ -150,7 +150,7 @@ classdef GeoRegion < matlab.mixin.CustomElementSerialization
             end
 
             arguments (Output)
-                displayName (1, :) char
+                displayName (1, 1) string
             end
 
             displayName = ulmo.region.regionname(obj.Name, fmt);

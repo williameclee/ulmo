@@ -5,7 +5,8 @@
 %   name = ulmo.region.regionname(region, fmt)
 %
 % Input arguments
-%   region - Boundary-function name as text, or a cell with the name first.
+%   region - Boundary-function name as a scalar string or character vector.
+%       A region specification cell supplies the name in its first element.
 %   fmt - The format of the region name
 %       - 'abbreviation' or 'abbr' - Abbreviation
 %       - 'short' - Short name
@@ -13,13 +14,13 @@
 %       The default value is 'short'.
 %
 % Output arguments
-%   name - The full name of the region
+%   name - Display name as a scalar string.
 %
 % Example
 %   >>  ulmo.region.regionname('namerica')
-%   'N America'
+%   "N America"
 %   >>  ulmo.region.regionname('namerica', 'long')
-%   'North America'
+%   "North America"
 %
 % Last modified
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
@@ -27,145 +28,143 @@
 function displayName = regionname(region, format)
 
     arguments (Input)
-        region {mustBeA(region, {'char', 'string', 'cell'})}
-        format char {mustBeMember(format, {'abbreviation', 'abbr', 'short', 'long'})} = 'short'
+        region
+        format (1, 1) string {mustBeMember(format, ["abbreviation", "abbr", "short", "long"])} = "short"
     end
 
     arguments (Output)
-        displayName (1, :) char
+        displayName (1, 1) string
     end
 
-    if iscell(region)
+    if iscell(region) && ~isempty(region)
         region = region{1};
-
-        if ~ischar(region) && ~isstring(region)
-            error('ULMO:regionname:InvalidRegion', ...
-                'If region is a cell array, the first element should be a string.');
-        end
-
     end
-
+    region = convertCharsToStrings(region);
+    if ~isStringScalar(region)
+        error('ULMO:regionname:InvalidRegion', ...
+            'Supply a scalar region name or a cell with the name first.');
+    end
     region = lower(region);
 
-    if strcmp(format, 'abbr')
-        format = 'abbreviation';
+    if format == "abbr"
+        format = "abbreviation";
     end
 
     switch region
-        case 'namerica'
+        case "namerica"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'NA';
-                case 'short'
-                    displayName = 'N America';
-                case 'long'
-                    displayName = 'North America';
+                case "abbreviation"
+                    displayName = "NA";
+                case "short"
+                    displayName = "N America";
+                case "long"
+                    displayName = "North America";
             end
 
-        case 'samerica'
+        case "samerica"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'SA';
-                case 'short'
-                    displayName = 'S America';
-                case 'long'
-                    displayName = 'South America';
+                case "abbreviation"
+                    displayName = "SA";
+                case "short"
+                    displayName = "S America";
+                case "long"
+                    displayName = "South America";
             end
 
-        case 'nonicesheetland'
-            displayName = 'Land outside Greenland and Antarctica';
+        case "nonicesheetland"
+            displayName = "Land outside Greenland and Antarctica";
 
-        case 'continents'
-            displayName = 'All continents';
+        case "continents"
+            displayName = "All continents";
 
-        case 'oceans'
+        case "oceans"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'Global';
-                case 'short'
-                    displayName = 'Global mean';
-                case 'long'
-                    displayName = 'Global mean';
+                case "abbreviation"
+                    displayName = "Global";
+                case "short"
+                    displayName = "Global mean";
+                case "long"
+                    displayName = "Global mean";
             end
 
-        case 'atlantic'
+        case "atlantic"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'Atl';
-                case 'short'
-                    displayName = 'Atlantic';
-                case 'long'
-                    displayName = 'Atlantic Ocean';
+                case "abbreviation"
+                    displayName = "Atl";
+                case "short"
+                    displayName = "Atlantic";
+                case "long"
+                    displayName = "Atlantic Ocean";
             end
 
-        case 'natlantic'
+        case "natlantic"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'N Atl';
-                case 'short'
-                    displayName = 'N Atlantic';
-                case 'long'
-                    displayName = 'North Atlantic Ocean';
+                case "abbreviation"
+                    displayName = "N Atl";
+                case "short"
+                    displayName = "N Atlantic";
+                case "long"
+                    displayName = "North Atlantic Ocean";
             end
 
-        case 'satlantic'
+        case "satlantic"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'S Atl';
-                case 'short'
-                    displayName = 'S Atlantic';
-                case 'long'
-                    displayName = 'South Atlantic Ocean';
+                case "abbreviation"
+                    displayName = "S Atl";
+                case "short"
+                    displayName = "S Atlantic";
+                case "long"
+                    displayName = "South Atlantic Ocean";
             end
 
-        case 'pacific'
+        case "pacific"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'Pac';
-                case 'short'
-                    displayName = 'Pacific';
-                case 'long'
-                    displayName = 'Pacific Ocean';
+                case "abbreviation"
+                    displayName = "Pac";
+                case "short"
+                    displayName = "Pacific";
+                case "long"
+                    displayName = "Pacific Ocean";
             end
 
-        case 'npacific'
+        case "npacific"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'N Pac';
-                case 'short'
-                    displayName = 'N Pacific';
-                case 'long'
-                    displayName = 'North Pacific Ocean';
+                case "abbreviation"
+                    displayName = "N Pac";
+                case "short"
+                    displayName = "N Pacific";
+                case "long"
+                    displayName = "North Pacific Ocean";
             end
 
-        case 'spacific'
+        case "spacific"
 
             switch format
-                case 'abbreviation'
-                    displayName = 'S Pac';
-                case 'short'
-                    displayName = 'S Pacific';
-                case 'long'
-                    displayName = 'South Pacific Ocean';
+                case "abbreviation"
+                    displayName = "S Pac";
+                case "short"
+                    displayName = "S Pacific";
+                case "long"
+                    displayName = "South Pacific Ocean";
             end
 
-        case 'indian'
+        case "indian"
 
             switch format
-                case 'short'
-                    displayName = 'Indian';
-                case 'long'
-                    displayName = 'Indian Ocean';
+                case "short"
+                    displayName = "Indian";
+                case "long"
+                    displayName = "Indian Ocean";
                 otherwise
-                    displayName = 'Indian';
+                    displayName = "Indian";
             end
 
         otherwise
