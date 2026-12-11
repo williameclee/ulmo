@@ -21,6 +21,19 @@ classdef regionspecsTest < matlab.unittest.TestCase
                 oceanfilename('gulf', 'MoreBuffers', legacyBuffers));
         end
 
+        function northPacificEarthquakeBuffer(t)
+            % Both buffer-name types must exclude the same North Pacific cells.
+            legacyBuffers = {'earthquakes', 2};
+            [~, ~, ~, ~, buffers] = ulmo.region.regionspecs("npacific", MoreBuffer=legacyBuffers);
+            [~, legacy] = ulmo.region.npacific(Buffer=1, MoreBuffers=legacyBuffers, ...
+                ForceNew=true, SaveData=false, BeQuiet=true);
+            [~, actual] = ulmo.region.npacific(Buffer=1, MoreBuffers=buffers, ...
+                ForceNew=true, SaveData=false, BeQuiet=true);
+
+            t.verifyFalse(isinterior(actual, 129.625, 39.125));
+            t.verifyEqual(actual, legacy);
+        end
+
         function positionalAndCellArguments(t)
             % Drop zero widths, keep the last duplicate and sort by region name.
             args = {"gulf", 2, 3, 60, {"Pacific", 1, 'indian', 2, 'Gulf', 0, 'pacific', 4}};
