@@ -83,13 +83,35 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual(K, (cosd(30) - cosd(90)) * deg2rad(80) / (4 * pi), AbsTol = 1e-12);
         end
 
-        function threeVertexOutline(t)
-            % A three-row outline uses the supplied longitude and latitude columns.
+        function emptyMoreRegionSpecs(t)
+            % An explicit empty sixth argument is equivalent to omitting it.
+            region = ulmo.GeoRegion("xyzs2slepregionfixture");
+            basis = eye(4);
+            expected = integratebasis_new(basis, region.Lonlat, 2, SaveData = false);
+            for spec = {region.Lonlat, region}
+                actual = integratebasis_new(basis, spec{1}, 2, [], [], [], SaveData = false);
+                t.verifyEqual(actual, expected, AbsTol = 1e-12);
+            end
+        end
+
+        function threeRowOutlineDispatch(t)
+            % The omitted horizontal edge contributes no latitude crossings.
+            % This input checks how the routine interprets a 3-by-2 matrix.
             triangle = [15 -10; 35 22; 45 -10];
             field = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
             reference = plm2avg(field, triangle);
             actual = integratebasis_new({field}, triangle, SaveData = false);
             t.verifyEqual(actual, reference, AbsTol = 1e-12);
+        end
+
+        function closedTriangleIntegral(t)
+            % Repeating the first vertex includes the closing edge from any start.
+            triangle = [15 -10; 35 22; 45 -10];
+            field = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
+            expected = plm2avg(field, triangle([1 2 3 1], :));
+            outline = triangle([2 3 1 2], :);
+            actual = integratebasis_new({field}, outline, SaveData = false);
+            t.verifyEqual(actual, expected, AbsTol = 1e-12);
         end
 
         function capInputFormsMatchUpstream(t)

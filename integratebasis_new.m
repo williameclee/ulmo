@@ -9,12 +9,14 @@
 %       array of spherical harmonic coefficient matrices from localization.
 %   region - Integration region. It can differ from the concentration region.
 %       Use a name, {name, buffer}, constructor cell, ulmo.GeoRegion object,
-%       or N-by-2 [longitude, latitude] outline in degrees. For a cap,
-%       pass its radius or [radius, longitude, colatitude], all in degrees.
+%       or N-by-2 [longitude, latitude] outline in degrees. Close each
+%       boundary ring by repeating its first vertex as its last vertex.
+%       For a cap, pass its radius or [radius, longitude, colatitude] in degrees.
 %   J (optional) - Number of modes to integrate. Defaults to all modes.
 %   phi, theta (optional) - Longitude and colatitude of the cap centre in
 %       degrees. Both default to zero.
-%   MoreRegionSpecs (optional) - Additional region constructor arguments.
+%   MoreRegionSpecs (optional) - Cell array of additional region constructor
+%       arguments. Omit this argument or pass [] to use the region as supplied.
 %   ForceNew (name-value) - Whether to recompute cached integrals.
 %   SaveData (name-value) - Whether to save integrals for a named region.
 %
@@ -219,7 +221,7 @@ function varargout = parseinputs(varargin)
     J = conddefval(ip.Results.J, dfOpt.truncation);
     phi = conddefval(ip.Results.phi, dfOpt.phi);
     theta = conddefval(ip.Results.theta, dfOpt.theta);
-    moreRegionSpecs = ip.Results.MoreRegionSpecs;
+    moreRegionSpecs = conddefval(ip.Results.MoreRegionSpecs, {});
     forceNew = logical(ip.Results.ForceNew);
     saveData = logical(ip.Results.SaveData);
     beQuiet = logical(ip.Results.BeQuiet);
