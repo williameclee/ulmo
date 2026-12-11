@@ -47,6 +47,10 @@
 %   K1 - An intermediate result useful when rotb = 1, see KLMLMP2ROT
 %   K - An verification result useful when rotb=1, see KLMLMP2ROT
 %
+% Output file content
+%   KERNELC kernel MAT files store the concentration region in region,
+%   the kernel in Klmlmp, and the boundary coordinates in XY.
+%
 % Examples
 %   >>  L = 19;
 %   >>  [Kernel, XY] = kernelcp_new(L, 'australia');
@@ -102,35 +106,19 @@ function varargout = kernelcp_new(varargin)
     tic;
 
     %% Initialisation
-    % Generic path name that I like
-    [outputPath1, outputPath2, outputFolder1, ~] = ...
-        getoutputfile(Lmax, region, pars, rotb);
+    outputPath = getoutputfile(Lmax, region, pars, rotb);
 
     % Check if the kernel has already been calculated
     vars = {'Klmlmp', 'XY', 'K1', 'K'};
 
     if ~forceNew && ~(isstring(ngl) || ischar(ngl)) && ...
-            exist(outputPath1, 'file') && ...
-            all(ismember(vars, who('-file', outputPath1)))
-        % Check the KERNELC directory
-        data = load(outputPath1, vars{:});
+            exist(outputPath, 'file') && ...
+            all(ismember(vars, who('-file', outputPath)))
+        data = load(outputPath, vars{:});
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath1, 'localisation kernel'));
-        end
-
-        varargout = {data.Klmlmp, data.XY, data.K1, data.K};
-        return
-    elseif ~forceNew && ~(isstring(ngl) || ischar(ngl)) && ...
-            exist(outputPath2, 'file') && ...
-            all(ismember(vars, who('-file', outputPath2)))
-        % Check if you have a file in the old KERNELCP directory
-        data = load(outputPath2, vars{:});
-
-        if beQuiet <= 1
-            fprintf('[ULMO>%s] Loaded %s.\nConsider moving your kernel files back to the KERNELC directory\n', ...
-                callchaintext(callChain), filehref(outputPath1, 'localisation kernel'));
+                callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
         end
 
         varargout = {data.Klmlmp, data.XY, data.K1, data.K};
@@ -181,11 +169,6 @@ function varargout = kernelcp_new(varargin)
         if isnumeric(region)
             % This case when coordinates in degrees are input as matrix
             XY = region;
-
-            if isstring(pars) || ischar(pars)
-                % Use the input to define the file name that will be created
-                outputPath1 = sprintf('%s/WREG-%s-%i.mat', outputFolder1, pars, Lmax);
-            end
 
         else
 
@@ -292,7 +275,7 @@ function varargout = kernelcp_new(varargin)
         end
 
         % Do not save this way of calculating the kernels
-        outputPath1 = 'neveravailable';
+        outputPath = 'neveravailable';
     else
         % Regular Gauss-Legendre method here (not alternative)
 
@@ -430,13 +413,6 @@ function varargout = kernelcp_new(varargin)
         Klmlmp = Klmlmp / (4 * pi);
 
         % This then makes Klmlmp(1) the fractional area on the sphere
-
-        % Save this now
-        if isstring(pars) || ischar(pars)
-            region = pars;
-        end
-
-        % This is where the save statement used to be
     end
 
     if beQuiet == 0
@@ -478,17 +454,19 @@ function varargout = kernelcp_new(varargin)
     %% Saving and returning variables
     varargout = {Klmlmp, XY, K1, K};
 
-    if strcmp(outputPath1, 'neveravailable') || ~saveData
+    if strcmp(outputPath, 'neveravailable') || ~saveData
         return
     end
 
-    domain = region; % Existing kernel MAT-file field.
-    save(outputPath1, 'Lmax', 'Klmlmp', 'domain', 'ngl', 'XY', ...
+    if ~isfolder(fileparts(outputPath))
+        mkdir(fileparts(outputPath));
+    end
+    save(outputPath, 'Lmax', 'Klmlmp', 'region', 'ngl', 'XY', ...
         'lonc', 'latc', 'K1', 'K', '-v7.3')
 
     if beQuiet <= 1
         fprintf('[ULMO>%s] Saved %s.\n', ...
-            callchaintext(callChain), filehref(outputPath1, 'localisation kernel'));
+            callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
     end
 
 end
@@ -549,9 +527,7 @@ function varargout = parseinputs(Inputs)
         {Lmax, region, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain};
 end
 
-function varargout = getoutputfile(Lmax, region, pars, rotb)
-    outputFolder1 = fullfile(getenv('IFILES'), 'KERNELC');
-    outputFolder2 = fullfile(getenv('IFILES'), 'KERNELCP');
+function outputPath = getoutputfile(Lmax, region, pars, rotb)
 
     if isstring(region) || ischar(region)
 
@@ -588,13 +564,12 @@ function varargout = getoutputfile(Lmax, region, pars, rotb)
             end
 
         case 'lonlat'
-            outputName = sprintf('%s-%i.mat', hash(region, 'sha1'), Lmax);
+            if ischar(pars) || isStringScalar(pars)
+                outputName = sprintf('WREG-%s-%i.mat', pars, Lmax);
+            else
+                outputName = sprintf('%s-%i.mat', hash(region, 'sha1'), Lmax);
+            end
     end
 
-    outputPath1 = fullfile(outputFolder1, outputName);
-    outputPath2 = fullfile(outputFolder2, outputName);
-
-    varargout = ...
-        {outputPath1, outputPath2, ...
-         outputFolder1, outputFolder2};
+    outputPath = fullfile(getenv('IFILES'), 'KERNELC', outputName);
 end

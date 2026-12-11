@@ -16,7 +16,6 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             mkdir(fullfile(tmp.Folder, 'KERNELC'));
-            mkdir(fullfile(tmp.Folder, 'KERNELCP'));
             mkdir(fullfile(tmp.Folder, 'EARTHMODELS', 'CONSTANTS'));
             Earth.Radius = 6371000;
             Earth.DegDis = Earth.Radius * pi / 180;
@@ -43,7 +42,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             end
         end
 
-        function constructorPrecedenceAndLegacyCache(t)
+        function constructorPrecedenceAndCacheLookup(t)
             % The stored values distinguish a cache hit from a fresh calculation.
             name = 'xyzs2slepregionfixture';
             region = ulmo.GeoRegion(name, Upscale = 4, Buffer = 2);
@@ -51,7 +50,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             XY = [7 8];
             K1 = 11;
             K = 12;
-            file = fullfile(t.Folder, 'KERNELCP', ['WREG-', region.Id, '-1.mat']);
+            file = fullfile(t.Folder, 'KERNELC', ['WREG-', region.Id, '-1.mat']);
             save(file, 'Klmlmp', 'XY', 'K1', 'K');
             spec = {name, 'Buffer', 2, 'Upscale', 4};
             [actual, outline, first, last] = kernelcp_new(1, spec, 3, ...
