@@ -8,6 +8,7 @@
 %   SLEP2PLM, PLM2SLEP
 %
 % Last modified by
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2024/08/13, williameclee@arizona.edu (@williameclee)
 
 function slep2plm_demo(varargin)
@@ -20,7 +21,7 @@ function slep2plm_demo(varargin)
     funName = p.Results.FunctionName;
 
     % Load the sample data
-    domain = ulmo.GeoRegion('npacific', 'Buffer', 1, 'DefaultParams', true);
+    region = ulmo.GeoRegion('npacific', 'Buffer', 1, 'DefaultParams', true);
     L = 60;
     meshSize = 1;
 
@@ -29,12 +30,12 @@ function slep2plm_demo(varargin)
 
     %% Calculation
     % Project the data to the Slepian basis
-    slep = plm2slep_new(Plm, domain, L);
+    slep = plm2slep_new(Plm, region, L);
     % Convert the spherical harmonic coefficients to meshes
     [mesh, lon, lat] = plm2xyz(Plm, meshSize, "BeQuiet", true);
 
     % Localise the with Slepian functions and convert them to meshes
-    meshLcl = slep2xyz(slep, domain, L, meshSize, ...
+    meshLcl = slep2xyz(slep, region, L, meshSize, ...
         "BeQuiet", true);
 
     %% Plotting
@@ -56,23 +57,23 @@ function slep2plm_demo(varargin)
 
     % Map before localisation
     subplot(1, 2, 1)
-    loadbasemap(domain, "PrjMethod", 'eqaazim')
+    loadbasemap(region, "PrjMethod", 'eqaazim')
     loadcbar(cLevels, "Title", cbarTitle, "Location", 'southoutside')
     title('Before localisation')
 
     contourfm(lat, lon, mesh, cLevels, "LineStyle", 'none')
     plotm(coastLonlat(:, 2), coastLonlat(:, 1), 'k', "LineWidth", 0.5)
-    plotm(domain.Lat("Anchors", true), domain.Lon("Anchors", true), ...
+    plotm(region.Lat("Anchors", true), region.Lon("Anchors", true), ...
         'k', "LineWidth", 1.5)
 
     % Map after localisation
     subplot(1, 2, 2)
-    loadbasemap(domain, "PrjMethod", 'eqaazim')
+    loadbasemap(region, "PrjMethod", 'eqaazim')
     loadcbar(cLevels, "Title", cbarTitle, "Location", 'southoutside')
     title('After localisation')
 
     contourfm(lat, lon, meshLcl, cLevels, "LineStyle", 'none')
     plotm(coastLonlat(:, 2), coastLonlat(:, 1), 'k', "LineWidth", 0.5)
-    plotm(domain.Lat("Anchors", true), domain.Lon("Anchors", true), ...
+    plotm(region.Lat("Anchors", true), region.Lon("Anchors", true), ...
         'k', "LineWidth", 1.5)
 end

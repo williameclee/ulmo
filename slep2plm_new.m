@@ -1,38 +1,37 @@
-%% SLEP2PLM
-% Finds the spherical harmonic expansion coefficients of a function whose
-% Slepian-basis (in terms of a SINGLE-CAP, potentially rotated Slepian
-% basis) expansion coefficients are known.
+%% SLEP2PLM_NEW - Reconstructs spherical harmonic coefficients from a Slepian basis.
 %
 % Syntax
-%   slep2plm('demo')
+%   slep2plm_new('demo')
 %       Runs a demo for the Slepian to spherical harmonic expansion.
-%   [plm, V, N] = slep2plm(falpha, r, L, phi, theta, omega)
+%   [plm, V, N] = slep2plm_new(falpha, r, L, phi, theta, omega)
 %       Finds the expansion coefficients of the Slepian basis of a polar
 %       cap into the spherical harmonics.
-%   [plm, V, N] = slep2plm(falpha, domain, L)
+%   [plm, V, N] = slep2plm_new(falpha, region, L)
 %       Finds the expansion coefficients of the Slepian basis of a
-%       geographic domain into the spherical harmonics.
-%   [plm, V, N] = slep2plm(__, 'Truncation', truncation)
+%       geographical region into the spherical harmonics.
+%   [plm, V, N] = slep2plm_new(__, 'Truncation', truncation)
 %       Finds the expansion with the specified number of Slepian functions
 %       to use.
-%   [__, MTAP, truncation] = slep2plm(__)
+%   [__, MTAP, truncation] = slep2plm_new(__)
 %
 % Input arguments
 %   falpha - Slepian expansion coefficients
 %   r - Radius of the concentration region in degrees
 %       The default value is 30 degrees
-%   domain - Geographic domain or a latitude-longitude pair
-%       - A geographic domain (ulmo.GeoRegion object).
-%       - A string of the domain name.
-%       - A cell array of the form {'domain name', buf}.
-%       - A N-by-2 matrix of longitude-latitude vertices.
+%   region - Concentration region for the Slepian basis.
+%       Supply a boundary-function name, a ulmo.GeoRegion object, a cell
+%       of constructor arguments (including {name, buffer}), or an N-by-2
+%       outline with columns [longitude, latitude] in degrees.
+%       Alternatively, pass the concentration region by name using region=value.
 %   L - Bandwidth of the window
-%       The default value is 18.
+%       The default is sqrt(length(falpha)) - 1.
 %   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
 %       rotation of the centre of the tapers in degrees
 %       The default values are 0.
 %   truncation - The number of Slepian functions to use in the expansion
 %       The default value is the Shannon number N.
+%   BeQuiet (name-value) - Whether to suppress basis computation messages from GLMALPHA_NEW.
+%       Default flag: true.
 %
 % Output arguments
 %   plm - Standard-type real spherical harmonic expansion coefficients
@@ -43,13 +42,14 @@
 %       The default value is round(N).
 %
 % Examples
-%   The following example demonstrate the use of PLM2SLEP and SLEP2PLM:
+%   Reconstruct and plot a field concentrated in the North Pacific.
 %   >>  slep2plm_new('demo')
 %
 % See also
-%   PTOSLEP, GLMALPHA, GLMALPHAPTO, PLM2SLEP, SLEP2XYZ, XYZ2SLEP
+%   GLMALPHA_NEW, PLM2SLEP_NEW, SLEP2XYZ
 %
 % Last modified by
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2026/12/10, williameclee@arizona.edu (@williameclee)
 %   2023/10/21, fjsimons@alum.mit.edu (@fjsimons)
 
@@ -71,14 +71,14 @@ function varargout = slep2plm_new(varargin)
     end
 
     % Parse inputs
-    [falpha, domain, L, phi, theta, omega, truncation] = ...
+    [falpha, region, L, phi, theta, omega, truncation, beQuiet] = ...
         parseinputs(varargin{:});
 
     %% Computing the projection
     % Find the projection of the Slepian basis onto the spherical harmonics
     if phi == 0 && theta == 0 && omega == 0
-        % A geographic domain or a latitude-longitude pair
-        [G, V, ~, ~, N, ~, MTAP] = glmalpha_new(domain, L, "BeQuiet", true);
+        % North-polar cap or geographical concentration region
+        [G, V, ~, ~, N, ~, MTAP] = glmalpha_new(region, L, "BeQuiet", beQuiet);
     else
         % A polar cap
         % Need to get a complete GLMALPHA but for the rotated basis
@@ -86,7 +86,7 @@ function varargout = slep2plm_new(varargin)
         % MTAP will still identify what the order of the unrotated original
         % was
         [G, V, ~, ~, N, ~, MTAP] = ...
-            glmalphapto(domain, L, phi, theta, omega);
+            glmalphapto(region, L, phi, theta, omega);
     end
 
     % Truncate the expansion
@@ -136,27 +136,27 @@ end
 
 %% Subfunctions
 function varargout = parseinputs(varargin)
-    domainD = 30;
+    defaultRegion = 30;
     phiD = 0;
     thetaD = 0;
     omegaD = 0;
 
     p = inputParser;
-    p.KeepUnmatched = true;
     addRequired(p, 'falpha', @isnumeric);
-    addOptional(p, 'Domain', domainD, ...
-        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
-        isnumeric(x) || isempty(x));
+    addOptional(p, 'region', defaultRegion, ...
+        @(x) isnumeric(x) || iscell(x) || isa(x, 'ulmo.region.GeoRegion') || isempty(x) || ...
+        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, p.Parameters))));
     addOptional(p, 'L', [], @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'phi', phiD, @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'theta', thetaD, @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'omega', omegaD, @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'Truncation', [], @(x) isnumeric(x) || isempty(x));
 
+    addParameter(p, 'BeQuiet', true, @(x) (islogical(x) || isnumeric(x)) && isscalar(x));
     parse(p, varargin{:});
     falpha = p.Results.falpha;
 
-    domain = conddefval(p.Results.Domain, domainD);
+    region = conddefval(p.Results.region, defaultRegion);
     L = p.Results.L;
     phi = conddefval(p.Results.phi, phiD);
     theta = conddefval(p.Results.theta, thetaD);
@@ -164,19 +164,12 @@ function varargout = parseinputs(varargin)
 
     truncation = round(p.Results.Truncation);
 
-    % Convert the domain to a ulmo.GeoRegion object if applicable
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain);
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = ulmo.GeoRegion(domain{:});
-    end
+    ulmo.region.mustBeRegionSpec(region, AcceptCapRadius=true, AcceptLonLat=true, AcceptConstructorCell=true);
+    region = ulmo.region.resolveRegionSpec(region);
 
     L = conddefval(L, sqrt(length(falpha)) - 1);
 
-    varargout = {falpha, domain, L, phi, theta, omega, truncation};
+    varargout = {falpha, region, L, phi, theta, omega, truncation, p.Results.BeQuiet};
 end
 
 function plotmesh(lmcosi)

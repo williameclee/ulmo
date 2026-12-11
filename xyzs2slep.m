@@ -3,7 +3,7 @@
 % share coordinates, a retained basis, and any weights or observation errors.
 %
 % Syntax
-%   [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, domain, L)
+%   [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L)
 %   [coeffs, V, N, fit] = xyzs2slep(vals, design = d)
 %   [__] = xyzs2slep(__, "Name", Value)
 %
@@ -12,14 +12,14 @@
 %       Size: (nPts, nField), or a vector of length nPts for one field.
 %       Unit: field units.
 %   lon (optional) - Paired longitudes, wrapped to [0, 360).
-%       Supply lon, lat, domain, and L together to build a design.
+%       Supply lon, lat, region, and L together to build a design.
 %       Size: (nPts, 1) or (1, nPts).
 %       Unit: degrees east.
 %   lat (optional) - Paired latitudes in [-90, 90].
 %       Required with lon; omit when supplying design.
 %       Size: (nPts, 1) or (1, nPts).
 %       Unit: degrees north.
-%   domain (optional) - Region used to construct the Slepian basis.
+%   region (optional) - Concentration region used to construct the Slepian basis.
 %       Accepts a scalar ulmo.GeoRegion, region name/cell, closed [lon, lat]
 %       polygon, or scalar north-polar cap radius in (0, 180]. Required
 %       with lon; omit when supplying design.
@@ -31,15 +31,15 @@
 %       positional geometry, GVN, and truncation. Supply weights or errors
 %       for the current observations. See the output fields below.
 %       Size: scalar structure.
-%       Default design: omitted (evaluated from lon, lat, domain, and L).
-%   GVN (name-value) - Supplied {G, V, N} for the requested domain and L.
+%       Default design: omitted (evaluated from lon, lat, region, and L).
+%   GVN (name-value) - Supplied {G, V, N} for the requested region and L.
 %       G contains real harmonic coefficients in ADDMOUT order. V contains
 %       their concentration eigenvalues; N is the full Shannon number.
 %       Supplied columns retain their order and signs.
 %       Size: three-element cell; G is ((L+1)^2, nBasis), V has nBasis
 %       elements, and N is scalar.
 %       Unit: dimensionless.
-%       Default basis: {}, computed from domain and L.
+%       Default basis: {}, computed from region and L.
 %   truncation (name-value) - Positive integer number J of leading modes.
 %       Size: scalar or empty.
 %       Default count: [], using min(nBasis, max(1, round(N))) for a full
@@ -127,15 +127,16 @@
 %   2026/10/06, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2026/11/09, En-Chi Lee (williameclee@gmail.com)
 
-function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, domain, L, options)
+function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, options)
 
     arguments (Input)
         vals (:, :) {mustBeNumeric, mustBeReal}
         lon = []
         lat = []
-        domain = []
+        region = []
         L = []
         options.design (1, 1) struct
         options.GVN cell = {}
@@ -172,9 +173,9 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, domain, L, opti
 
         lon = design.lon;
         lat = design.lat;
-    elseif any([isempty(lon), isempty(lat), isempty(domain), isempty(L)])
+    elseif any([isempty(lon), isempty(lat), isempty(region), isempty(L)])
         error('ULMO:xyzs2slep:MissingGeometry', ...
-        'When a fit design is not provided for reuse, lon, lat, domain, and L must all be provided.');
+        'When a fit design is not provided for reuse, lon, lat, region, and L must all be provided.');
     end
 
     [lon, lat] = preparecoords(lon, lat);
@@ -250,7 +251,7 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, domain, L, opti
         GVN = design.GVN;
         sampled = design.A;
     else
-        GVN = prepareGVN(domain, L, options);
+        GVN = prepareGVN(region, L, options);
     end
 
     [G, V, N] = GVN{:};
@@ -496,13 +497,13 @@ end
 %% PREPAREGVN - Constructs or accepts a basis and retains its leading modes.
 %
 % Input arguments
-%   domain, L - Region and maximum degree accepted by XYZS2SLEP.
+%   region, L - Region and maximum degree accepted by XYZS2SLEP.
 %   options - Validated options structure; uses GVN and truncation.
 %
 % Output arguments
 %   GVN - Cell {G, V, N} for J retained modes. G is ((L+1)^2, J),
 %       V is (J, 1), and N is the full scalar Shannon number.
-function GVN = prepareGVN(domain, L, options)
+function GVN = prepareGVN(region, L, options)
 
     validateattributes(L, {'numeric'}, {'real', 'scalar', 'integer', 'nonnegative', 'finite'});
     J = options.truncation;
@@ -513,16 +514,16 @@ function GVN = prepareGVN(domain, L, options)
         order = 1:size(G, 2);
     else
 
-        if isnumeric(domain) && isscalar(domain)
+        if isnumeric(region) && isscalar(region)
             % Use the slepian_alpha routine for polar cap
-            validateattributes(domain, {'numeric'}, {'real', 'finite', '>', 0, '<=', 180});
-            [G, V, ~, ~, N] = glmalpha(domain, L);
-        elseif (isa(domain, 'ulmo.region.GeoRegion') && isscalar(domain)) || ischar(domain) || ...
-                (isstring(domain) && isscalar(domain)) || iscell(domain) || ...
-                (isnumeric(domain) && ismatrix(domain) && size(domain, 2) == 2)
-            [G, V, ~, ~, N] = glmalpha_new(domain, L, 'BeQuiet', true);
+            validateattributes(region, {'numeric'}, {'real', 'finite', '>', 0, '<=', 180});
+            [G, V, ~, ~, N] = glmalpha(region, L);
+        elseif (isa(region, 'ulmo.region.GeoRegion') && isscalar(region)) || ischar(region) || ...
+                (isstring(region) && isscalar(region)) || iscell(region) || ...
+                (isnumeric(region) && ismatrix(region) && size(region, 2) == 2)
+            [G, V, ~, ~, N] = glmalpha_new(region, L, 'BeQuiet', true);
         else
-            error('ULMO:xyzs2slep:InvalidDomain', 'Supply a region, polygon or cap radius.');
+            error('ULMO:xyzs2slep:InvalidRegion', 'Supply a region, polygon or cap radius.');
         end
 
         [V, order] = sort(V(:), 'descend');

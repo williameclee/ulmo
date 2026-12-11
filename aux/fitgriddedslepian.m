@@ -1,7 +1,7 @@
 %% FITGRIDDEDSLEPIAN - Fits gridded fields to a retained Slepian basis.
 %
 % Syntax
-%   [coeffs, fits, buf, wghtMthd] = FITGRIDDEDSLEPIAN(fields, dates, lon, lat, domain, L, GVN)
+%   [coeffs, fits, buf, wghtMthd] = FITGRIDDEDSLEPIAN(fields, dates, lon, lat, region, L, GVN)
 %   [__] = FITGRIDDEDSLEPIAN(__, "Name", value)
 %
 % Input arguments
@@ -11,7 +11,9 @@
 %   dates - Strictly increasing datetime vector with one date per epoch.
 %   lon, lat - Coordinate vectors accepted by PREPAREGRIDCOORDINATES.
 %       Unit: degrees east and north, respectively.
-%   domain - Target domain.
+%   region - Target region used to calculate areaFraction.
+%       For positive L, observations up to 90/L degrees outside the
+%       target can also contribute to the fit.
 %   L - Maximum harmonic degree for the basis, used to determine the buffer zone size.
 %   GVN - Retained {G, V, N} from PREPARESLEPIANBASIS. The fit uses every column of G.
 %   RequireGlobalLongitude (name-value) - Whether to require a complete longitude cycle.
@@ -43,16 +45,19 @@
 %
 % Created by
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
-        fields, dates, lon, lat, domain, L, GVN, options)
+        fields, dates, lon, lat, region, L, GVN, options)
 
     arguments (Input)
         fields (1, 1) struct
         dates datetime {mustBeVector, mustBeNonempty, mustBeFinite}
         lon
         lat
-        domain
+        region
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         GVN cell {mustBeGVN}
         options.RequireGlobalLongitude (1, 1) logical = false
@@ -80,11 +85,11 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
         hasAnyObs = hasAnyObs | any(~isnan(vals), 3);
     end
 
-    mask = ulmo.region.regionmask(domain, lon, lat, Format = 'ndgrid', SaveData = options.SaveData, BeQuiet = true);
+    mask = ulmo.region.regionmask(region, lon, lat, Format = 'ndgrid', SaveData = options.SaveData, BeQuiet = true);
 
     if L > 0
         buf = 90 / L;
-        obsMask = ulmo.region.regionmask(domain, lon, lat, Format = 'ndgrid', ...
+        obsMask = ulmo.region.regionmask(region, lon, lat, Format = 'ndgrid', ...
             exteriorBuffer = buf, SaveData = options.SaveData, ForceNew = options.ForceNew, BeQuiet = true);
     else
         buf = 0;
@@ -129,7 +134,7 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
             if isempty(design)
                 [c, ~, ~, stats, design] = xyzs2slep( ...
                     vals(:, epochs), gridLon(pts), gridLat(pts), ...
-                    domain, L, GVN = GVN, truncation = J, weight = wghts, missingPolicy = "omit");
+                    region, L, GVN = GVN, truncation = J, weight = wghts, missingPolicy = "omit");
             else
                 [c, ~, ~, stats] = xyzs2slep(vals(:, epochs), design = design, ...
                     weight = wghts, missingPolicy = "omit");

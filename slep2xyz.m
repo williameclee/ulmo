@@ -1,21 +1,20 @@
-%% SLEP2XYZ
-% Converts Slepian coefficients to a 2D mesh on a sphere.
+%% SLEP2XYZ - Reconstructs a longitude–latitude grid from Slepian coefficients.
 %
 % Syntax
-%   [mesh, lon, lat] = slep2xyz(falpha, domain)
-%   [mesh, lon, lat] = slep2xyz(falpha, domain, L)
-%   [mesh, lon, lat] = slep2xyz(falpha, domain, L, meshSize)
-%   [mesh, lon, lat] = slep2xyz(falpha, domain, L, meshSize, truncation)
+%   [mesh, lon, lat] = slep2xyz(falpha, region)
+%   [mesh, lon, lat] = slep2xyz(falpha, region, L)
+%   [mesh, lon, lat] = slep2xyz(falpha, region, L, meshSize)
+%   [mesh, lon, lat] = slep2xyz(falpha, region, L, meshSize, truncation)
 %   [mesh, lon, lat, V, N] = slep2xyz(__)
 %   slep2xyz('demo')
 %
 % Input arguments
 %   falpha - Slepian expansion coefficients
-%   domain - Geographic domain or a latitude-longitude pair
-%       - A geographic domain (ulmo.GeoRegion object).
-%       - A string of the domain name.
-%       - A cell array of the form {'domain name', buf}.
-%       - A N-by-2 matrix of longitude-latitude vertices.
+%   region - Concentration region for the Slepian basis.
+%       Supply a boundary-function name, a ulmo.GeoRegion object, a cell
+%       of constructor arguments (including {name, buffer}), or an N-by-2
+%       outline with columns [longitude, latitude] in degrees. A scalar
+%       specifies a north-polar cap radius in degrees.
 %   L - Bandwidth of the window
 %       The default value is the degree of the data.
 %   meshSize - The size of the mesh
@@ -38,12 +37,13 @@
 %   The function is essentially a wrapper for SLEP2PLM and PLM2XYZ.
 %
 % See also
-%   PLM2SLEP, SLEP2PLM, PLM2XYZ, XYZ2PLM
+%   PLM2SLEP_NEW, SLEP2PLM_NEW, PLM2XYZ
 %
 % Last modified by
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2026/12/10, williameclee@arizona.edu (@williameclee)
 
-function varargout = slep2xyz(slep, domain, varargin)
+function varargout = slep2xyz(slep, region, varargin)
     %% Initialisation
     % Demos
     if ischar(slep) || isstring(slep)
@@ -58,11 +58,11 @@ function varargout = slep2xyz(slep, domain, varargin)
     end
 
     % Parsing inputs
-    [slep, domain, L, lp, meshSize, truncation, gaussianSize, beQuiet] = ...
-        parseinputs(slep, domain, varargin{:});
+    [slep, region, L, lp, meshSize, truncation, gaussianSize, beQuiet] = ...
+        parseinputs(slep, region, varargin{:});
 
     %% Computing the mesh
-    [lmcosi, V, N] = slep2plm_new(slep, domain, L, "Truncation", truncation);
+    [lmcosi, V, N] = slep2plm_new(slep, region, L, "Truncation", truncation);
     lmcosi = lmcosi(lmcosi(:, 1) <= lp, :);
 
     if gaussianSize > 0
@@ -79,8 +79,8 @@ end
 function varargout = parseinputs(varargin)
     p = inputParser;
     addRequired(p, 'SlepianCoefficient', @isnumeric);
-    addRequired(p, 'Domain', ...
-        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
+    addRequired(p, 'region', ...
+        @(x) ischar(x) || isStringScalar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
         isnumeric(x));
     addOptional(p, 'L', [], @isnumeric);
     addOptional(p, 'MeshSize', 1, @isnumeric);
@@ -90,8 +90,9 @@ function varargout = parseinputs(varargin)
     addParameter(p, 'BeQuiet', false, @islogical);
     parse(p, varargin{:});
     slep = p.Results.SlepianCoefficient;
-    domain = p.Results.Domain;
-    L = p.Results.L;
+    region = p.Results.region;
+    Ldata = sqrt(length(slep)) - 1;
+    L = conddefval(p.Results.L, Ldata);
     meshSize = p.Results.MeshSize;
     truncation = p.Results.Truncation;
     gaussianSize = p.Results.Gaussian;
@@ -102,18 +103,7 @@ function varargout = parseinputs(varargin)
         lp = L;
     end
 
-    % Convert the domain to a ulmo.GeoRegion object if applicable
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain);
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = ulmo.GeoRegion(domain{:});
-    end
-
     % Check if L is valid
-    Ldata = sqrt(length(slep)) - 1;
 
     if floor(Ldata) ~= L
         error('Invalid input size')
@@ -125,5 +115,5 @@ function varargout = parseinputs(varargin)
 
     L = min(L, Ldata);
 
-    varargout = {slep, domain, L, lp, meshSize, truncation, gaussianSize, beQuiet};
+    varargout = {slep, region, L, lp, meshSize, truncation, gaussianSize, beQuiet};
 end
