@@ -23,8 +23,7 @@ Grace = GraceRaw{1, :} - GiaCorrMass;
 clear GraceRaw
 
 %% Plotting
-domainDisplaynames = ...
-    cellfun(@domainname, domainList, 'UniformOutput', false);
+domainDisplaynames = cellfun(@ulmo.region.regionname, domainList);
 
 figure(1)
 clf

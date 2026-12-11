@@ -30,7 +30,7 @@
 %       clipped at the poles. Longitude spacing cancels in area ratios.
 %
 % See also
-%   fitgriddedslepian, domainmask
+%   fitgriddedslepian, ulmo.region.regionmask
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)

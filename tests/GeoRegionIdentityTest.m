@@ -68,7 +68,7 @@ classdef GeoRegionIdentityTest < matlab.unittest.TestCase
             expectedIdx = 1 + double(nearby);
             expectedMask = false(2);
             expectedMask(:, expectedIdx) = true;
-            t.verifyEqual(domainmask(dom, lon, lat, BeQuiet = true), expectedMask);
+            t.verifyEqual(ulmo.region.regionmask(dom, lon, lat, BeQuiet = true), expectedMask);
             t.verifyEqual(kernelcp_new(0, dom, BeQuiet = true), expectedIdx / 10);
             [~, eigenvalue] = glmalpha_new(dom, 0, BeQuiet = true);
             t.verifyEqual(eigenvalue, expectedIdx / 10);

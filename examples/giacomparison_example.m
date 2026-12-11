@@ -201,7 +201,7 @@ function plotgiacomparison(~, domainList, trend, modelList)
 
     xlim(xlimRange)
     xticks(1:length(domainList))
-    xticklabels(cellfun(@(x) ulmo.GeoRegion(x).DisplayName, domainList, 'UniformOutput', false))
+    xticklabels(cellfun(@ulmo.region.regionname, domainList))
 
     xlabel('Ocean basins')
     ylabel('Trend [mm/year]')

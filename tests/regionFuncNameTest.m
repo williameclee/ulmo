@@ -37,14 +37,15 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             expected = [5 5; 15 5; 15 15; 5 15; 5 5];
             t.verifyEqual(region.Lonlat, expected);
             t.verifyEqual(region.Name, packagedName);
-            actual = domainmask(packagedName, [10 30], [10 20], ...
+            actual = ulmo.region.regionmask(packagedName, [10 30], [10 20], ...
                 SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, logical([1 0; 0 0]));
         end
 
         function lookupHelpersDoNotShadowBoundaryFunctions(t)
             % A user-defined boundary may share a short name with a package member.
-            helperNames = ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec"];
+            helperNames = ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec", ...
+                "regionmask", "regionname", "region2geopoly", "regionspecs"];
             for name = helperNames
                 writelines(["function xy = " + name + "()"
                             "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
@@ -53,7 +54,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
             for name = helperNames
                 t.verifyFalse(ulmo.region.isRegion("ulmo.region." + name));
-                mask = domainmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
+                mask = ulmo.region.regionmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
                 t.verifyEqual(mask, logical([1 0; 0 0]));
             end
         end
@@ -86,6 +87,22 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             for name = ["ulmo.region.GeoRegion", "ulmo.GeoRegion", "GeoDomain"]
                 t.verifyFalse(ulmo.region.isRegion(name));
             end
+        end
+
+        function readsPreRenameGulfMask(t)
+            reference = load(fullfile(t.Fixtures, 'regionLookupReference.mat'));
+            folder = fullfile(t.Root, 'DOMAINMASK');
+            mkdir(folder);
+            % Only the original mask is available in this temporary data root.
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Root));
+            file = fullfile(folder, 'DOMAINMASK-Gulf-H2-Box250_284_15_33.mat');
+            save(file, '-struct', 'reference', 'mask', 'lon', 'lat');
+            [mask, lon, lat] = ulmo.region.regionmask(reference.savedRegion, ...
+                reference.lon, reference.lat, BeQuiet = true);
+            [expectedLon, expectedLat] = meshgrid(reference.lon, reference.lat);
+            t.verifyEqual(mask, reference.mask);
+            t.verifyEqual(lon, expectedLon);
+            t.verifyEqual(lat, expectedLat);
         end
 
         function pathBoundaryAndSavedRegion(t)

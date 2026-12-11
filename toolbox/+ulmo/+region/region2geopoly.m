@@ -1,24 +1,42 @@
-function [p, lon, lat] = domain2geopoly(varargin)
+%% ulmo.region.region2geopoly - Converts a geographical region to a polygon geoshape.
+%
+% Syntax
+%   [p, lon, lat] = ulmo.region.region2geopoly(regionSpec)
+%   [p, lon, lat] = ulmo.region.region2geopoly(lon, lat)
+%   [p, lon, lat] = ulmo.region.region2geopoly(__, tolerance, LonOrigin=origin, Inverse=tf)
+%
+% Input arguments
+%   regionSpec - A region object, boundary name, boundary-call cell or
+%       N-by-2 outline with columns [longitude, latitude]. Separate
+%       longitude and latitude inputs must be column vectors in degrees.
+%   tolerance (optional) - Angular tolerance for boundary reduction, in degrees.
+%       Default tolerance: 0.5.
+%   LonOrigin (name-value) - Central meridian in degrees. Default meridian: 180.
+%   Inverse (name-value) - Whether to return the complement of the region.
+%       Defaults to true when only coordinates or a region specification are
+%       supplied, and false when any optional argument is supplied.
+
+function [p, lon, lat] = region2geopoly(varargin)
 
     parseStart = 2;
 
     switch class(varargin{1})
         case 'ulmo.region.GeoRegion'
-            domain = varargin{1};
-            lonlat = domain.Lonlat;
+            regionSpec = varargin{1};
+            lonlat = regionSpec.Lonlat;
         case 'cell'
-            domain = varargin{1};
-            if ~isa(domain{1}, 'function_handle')
-                domain{1} = ulmo.region.regionFuncName(domain{1});
+            regionSpec = varargin{1};
+            if ~isa(regionSpec{1}, 'function_handle')
+                regionSpec{1} = ulmo.region.regionFuncName(regionSpec{1});
             end
-            lonlat = feval(domain{:});
+            lonlat = feval(regionSpec{:});
         case {'char', 'string'}
 
             if ismember(varargin{1}, {'coast', 'coasts', 'coastline', 'coastlines'})
                 lonlat = gshhscoastline('c');
             else
-                domain = varargin{1};
-                lonlat = feval(ulmo.region.regionFuncName(domain));
+                regionSpec = varargin{1};
+                lonlat = feval(ulmo.region.regionFuncName(regionSpec));
             end
 
         case 'double'

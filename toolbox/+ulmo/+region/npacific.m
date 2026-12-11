@@ -67,7 +67,7 @@
 %   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = npacific(varargin)
     %% Initialisation
@@ -164,7 +164,7 @@ function coastPoly = manualadjustments(coastPoly, buf, moreBufs, lonOrigin)
             'Lonlim', [156, 160; 122, 124; 118, 120; 124, 125; 124, 126.9], ...
             'LongitudeOrigin', lonOrigin);
 
-        if any(strcmp(moreBufs, 'earthquakes'))
+        if ~isempty(moreBufs) && any(cellfun(@(name) strcmp(name, "earthquakes"), moreBufs(1:2:end)))
             coastPoly = addlandregion(coastPoly, ...
                 'Latlim', [38, 40; 35, 36], ...
                 'Lonlim', [129, 130; 130, 131], ...

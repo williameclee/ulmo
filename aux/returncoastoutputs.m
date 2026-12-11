@@ -25,7 +25,7 @@ function vout = returncoastoutputs(nOut, XY, oceanPoly, varargin)
         callerName = st(2).name;
     end
 
-    figTitle = sprintf('%s (%s)', domainname(callerName, 'long'), upper(callerName));
+    figTitle = sprintf('%s (%s)', ulmo.region.regionname(callerName, 'long'), upper(callerName));
 
     figure(figNum)
     clf

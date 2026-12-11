@@ -44,13 +44,13 @@
 %   dataPath = oceanfilename('indian', 'Upscale', 1, 'Buffer', 1)
 %
 % Last modified by
-%   2024/08/10, williameclee@arizona.edu (@williameclee)
+%   2026/12/11, williameclee@arizona.edu (@williameclee)
 
 function [dataPath, dataFolder, fileExists] = ...
         oceanfilename(domain, varargin)
     p = inputParser;
     addRequired(p, 'Domain', ...
-        @(x) isa(x, 'ulmo.region.GeoRegion') || ischar(x) || iscell(x));
+        @(x) isa(x, 'ulmo.region.GeoRegion') || isStringScalar(x) || ischar(x) || iscell(x));
     addOptional(p, 'Upscale', 0, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(p, 'Buffer', 0);
@@ -74,7 +74,7 @@ function [dataPath, dataFolder, fileExists] = ...
         dataFolder = fullfile(getenv('IFILES'), 'COASTS');
     end
 
-    if ischar(domain)
+    if isStringScalar(domain) || ischar(domain)
         domain = ulmo.GeoRegion(domain, 'Upscale', upscale, 'Buffer', buf, ...
             'Latlim', latlim, 'MoreBuffers', moreBuf);
     elseif iscell(domain)

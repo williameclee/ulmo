@@ -8,7 +8,7 @@
 %	STERIC2LONLATT, SSH2LONLATT
 %
 % Last modified by
-%	2025/11/03, williameclee@arizona.edu (@williameclee)
+%	2026/12/11, williameclee@arizona.edu (@williameclee)
 
 function msl = plotsealeveltseries(dates, sl, lon, lat, product, unit, figtitle, options)
 
@@ -29,7 +29,7 @@ function msl = plotsealeveltseries(dates, sl, lon, lat, product, unit, figtitle,
     end
 
     domain = ulmo.GeoRegion('oceans', "Buffer", 0.5, "DefaultParams", true);
-    domainMask = domainmask(domain, lon, lat, "Format", 'meshgrid', "BeQuiet", true);
+    domainMask = ulmo.region.regionmask(domain, lon, lat, "Format", 'meshgrid', "BeQuiet", true);
     gridWeights = domainMask .* cosd(lat(:));
     gridWeights(~domainMask) = 0;
     gridWeights = gridWeights ./ sum(gridWeights, 'all', 'omitmissing');

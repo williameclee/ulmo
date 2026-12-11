@@ -1,10 +1,23 @@
-function varargout = domainspecs(varargin)
+%% ulmo.region.regionspecs - Normalises positional boundary arguments into a region specification.
+%
+% Syntax
+%   [spec, upscale, buf, inclang, moreBuf] = ulmo.region.regionspecs(region)
+%   [spec, upscale, buf, inclang, moreBuf] = ulmo.region.regionspecs(region, upscale, buf, inclang, moreBuf)
+%
+% The first argument can be a cell containing the leading positional inputs.
+% Region names in the returned specification and buffer pairs are scalar strings.
+% The defaults are [], 0, [-90, 90] and {}. A scalar inclination gives a
+% symmetric interval. Additional buffers are region-name and width pairs.
+% The output omits zero widths and sorts the remaining pairs by region name,
+% retaining the last nonzero width for each name.
+
+function varargout = regionspecs(varargin)
     upscaleDefault = [];
     bufDefault = 0;
     inclangDefault = 90;
     moreBufferDefault = {};
     p = inputParser;
-    addRequired(p, 'Domain', @ischar);
+    addRequired(p, 'Region', @mustBeTextScalar);
     addOptional(p, 'Upscale', upscaleDefault, ...
         @(x) (isnumeric(x) && isscalar(x)) || isempty(x));
     addOptional(p, 'Buffer', bufDefault, ...
@@ -20,7 +33,7 @@ function varargout = domainspecs(varargin)
 
     parse(p, varargin{:});
 
-    domain = p.Results.Domain;
+    region = string(p.Results.Region);
     upscale = p.Results.Upscale;
     buf = p.Results.Buffer;
     inclang = p.Results.Inclang;
@@ -46,15 +59,11 @@ function varargout = domainspecs(varargin)
         moreBuf = moreBufferDefault;
     end
 
-    moreBufDomain = moreBuf(1:2:end);
+    moreBufRegion = moreBuf(1:2:end);
     moreBufBuf = moreBuf(2:2:end);
 
-    if any(cellfun(@(x) ~ischar(x) || isstring(x), moreBufDomain))
-        error('Domain names must be strings');
-    else
-        moreBufDomain = cellfun(@(x) char(lower(x)), moreBufDomain, ...
-            'UniformOutput', false);
-    end
+    cellfun(@mustBeTextScalar, moreBufRegion);
+    moreBufRegion = lower(string(moreBufRegion));
 
     if any(cellfun(@(x) ~(isnumeric(x) && isscalar(x)), moreBufBuf))
         error('Buffer values must be scalars');
@@ -64,27 +73,18 @@ function varargout = domainspecs(varargin)
 
     % Remove zero buffer values
     isZeroBuf = cellfun(@(x) x == 0, moreBufBuf);
-    moreBufDomain = moreBufDomain(~isZeroBuf);
+    moreBufRegion = moreBufRegion(~isZeroBuf);
     moreBufBuf = moreBufBuf(~isZeroBuf);
 
-    moreBufDomain = moreBufDomain(end:-1:1);
-    moreBufBuf = moreBufBuf(end:-1:1);
-    
-    % Remove duplicates
-    [moreBufDomain, idx] = unique(moreBufDomain);
+    % Sort region names and keep the last nonzero width for each name.
+    [moreBufRegion, idx] = unique(moreBufRegion, 'last');
     moreBufBuf = moreBufBuf(idx);
-
-    % Sort by domain name
-    [~, idx] = sort(moreBufDomain);
-    moreBufDomain = moreBufDomain(idx);
-    moreBufBuf = moreBufBuf(idx);
-
-    moreBuf = [moreBufDomain(:)'; moreBufBuf(:)'];
+    moreBuf = [num2cell(moreBufRegion(:).'); moreBufBuf(:).'];
     moreBuf = moreBuf(:)';
 
-    domainSpecs = ...
-        {domain, 'Upscale', upscale, 'Buffer', buf, ...
+    regionSpec = ...
+        {region, 'Upscale', upscale, 'Buffer', buf, ...
          'Inclang', inclang, 'MoreBuffer', moreBuf};
 
-    varargout = {domainSpecs, upscale, buf, inclang, moreBuf};
+    varargout = {regionSpec, upscale, buf, inclang, moreBuf};
 end

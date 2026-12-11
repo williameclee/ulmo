@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -425,7 +425,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             [c, ~] = steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
             fit = readCachedFit(t.cachePath, "stericSlept");
             [x, y] = ndgrid(t.Data.lon(1:end - 1), flip(t.Data.lat));
-            mask = domainmask(t.Polygon, x(:, 1), y(1, :), Format = 'ndgrid', SaveData = false, BeQuiet = true);
+            mask = ulmo.region.regionmask(t.Polygon, x(:, 1), y(1, :), Format = 'ndgrid', SaveData = false, BeQuiet = true);
             lat = flip(t.Data.lat); d = diff(lat);
             edges = [lat(1) - d(1) / 2; (lat(1:end - 1) + lat(2:end)) / 2; lat(end) + d(end) / 2];
             w = repmat(diff(sind(max(-90, min(90, edges)))).', 12, 1);
@@ -558,7 +558,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function [c, fit] = fitReference(t, grid, lon, lat, basis)
             [x, y] = ndgrid(lon, lat);
-            mask = domainmask(t.Polygon, lon, lat, Format = 'ndgrid', exteriorBuffer = 90, SaveData = false, BeQuiet = true);
+            mask = ulmo.region.regionmask(t.Polygon, lon, lat, Format = 'ndgrid', exteriorBuffer = 90, SaveData = false, BeQuiet = true);
             values = reshape(grid, [], size(grid, 3));
             [c, ~, ~, fit] = xyzs2slep(values(mask(:), :), x(mask), y(mask), t.Polygon, 1, ...
                 GVN = basis, truncation = size(basis{1}, 2), weight = cosd(y(mask)), missingPolicy = 'omit');

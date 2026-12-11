@@ -34,8 +34,9 @@ function resolved = regionFuncName(name)
 
     resolved = name;
     if isvarname(name) && ~any(strcmpi(name, ...
-            ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec"]))
-        % Skip the lookup helpers and the region class.
+            ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec", ...
+            "regionmask", "regionname", "region2geopoly", "regionspecs"]))
+        % Leave short helper and class names available to user-supplied boundaries.
         qualified = "ulmo.region." + name;
         if ~isempty(which(qualified))
             resolved = qualified;
