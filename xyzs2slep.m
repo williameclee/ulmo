@@ -128,7 +128,6 @@
 %
 % Last modified
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, options)
 
