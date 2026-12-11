@@ -1,0 +1,132 @@
+%% SLEPIANREGIONTEST - Checks region dispatch in the three core Slepian routines.
+%
+% Created by
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+
+classdef slepianRegionTest < matlab.unittest.TestCase
+    properties
+        Folder
+    end
+
+    methods (TestMethodSetup)
+        function isolateCaches(t)
+            tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            t.Folder = tmp.Folder;
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', tmp.Folder));
+            t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+            mkdir(fullfile(tmp.Folder, 'KERNELC'));
+            mkdir(fullfile(tmp.Folder, 'EARTHMODELS', 'CONSTANTS'));
+            Earth.Radius = 6371000;
+            Earth.DegDis = Earth.Radius * pi / 180;
+            save(fullfile(tmp.Folder, 'EARTHMODELS', 'CONSTANTS', 'Earth.mat'), 'Earth');
+        end
+    end
+
+    methods (Test)
+        function namedForms(t)
+            % The fixture supplies identical vertices for each constructor form.
+            name = "xyzs2slepregionfixture";
+            region = ulmo.GeoRegion(name);
+            basis = eye(4);
+            expectedK = kernelcp_new(1, region, SaveData = false, BeQuiet = true);
+            expectedI = integratebasis_new(basis, region.Lonlat, SaveData = false);
+            for spec = {name, {name, 0}, region}
+                K = kernelcp_new(1, spec{1}, SaveData = false, BeQuiet = true);
+                [~, values] = glmalpha_new(spec{1}, 1, "J", 2, SaveData = false, BeQuiet = true);
+                I = integratebasis_new(basis, spec{1}, SaveData = false);
+                t.verifyEqual(K, expectedK, AbsTol = 1e-12);
+                sorted = sort(eig(expectedK), 'descend');
+                t.verifyEqual(values, sorted(1:2), AbsTol = 1e-12);
+                t.verifyEqual(I, expectedI, AbsTol = 1e-12);
+            end
+        end
+
+        function constructorPrecedenceAndCacheLookup(t)
+            % The stored values distinguish a cache hit from a fresh calculation.
+            name = 'xyzs2slepregionfixture';
+            region = ulmo.GeoRegion(name, Upscale = 4, Buffer = 2);
+            Klmlmp = 42;
+            XY = [7 8];
+            K1 = 11;
+            K = 12;
+            file = fullfile(t.Folder, 'KERNELC', ['WREG-', region.Id, '-1.mat']);
+            save(file, 'Klmlmp', 'XY', 'K1', 'K');
+            spec = {name, 'Buffer', 2, 'Upscale', 4};
+            [actual, outline, first, last] = kernelcp_new(1, spec, 3, ...
+                'rotb', false, SaveData = false, BeQuiet = true);
+            t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, K1, K});
+            actual = kernelcp_new(1, 'region', region, SaveData = false, BeQuiet = true);
+            t.verifyEqual(actual, Klmlmp);
+            mkdir(fullfile(t.Folder, 'EIGFUNINT'));
+            eigfunINT = [7 9];
+            save(fullfile(t.Folder, 'EIGFUNINT', ['EIGFUNINT-', region.Id, '-1.mat']), 'eigfunINT');
+            actual = integratebasis_new(eye(4), {name, 1}, 2, [], [], ...
+                {'Buffer', 2, 'Upscale', 4}, SaveData = false);
+            t.verifyEqual(actual, eigfunINT);
+        end
+
+        function rejectsDomainOption(t)
+            % Once name-value arguments start, only region can name the region input.
+            region = ulmo.GeoRegion("xyzs2slepregionfixture");
+            expected = 'MATLAB:InputParser:UnmatchedParameter';
+            t.verifyError(@() glmalpha_new(region, 1, SaveData=false, Domain=region), expected);
+            t.verifyError(@() kernelcp_new(1, region, SaveData=false, Domain=region), expected);
+            t.verifyError(@() integratebasis_new(eye(4), region, SaveData=false, Domain=region), expected);
+        end
+
+        function patches(t)
+            % The degree-zero kernel is the fractional area on the sphere.
+            K = kernelcp_new(0, 'patch', deg2rad([90, 75, 30]), SaveData = false, BeQuiet = true);
+            t.verifyEqual(K, (1 - cosd(30)) / 2, AbsTol = 1e-6);
+            K = kernelcp_new(0, "sqpatch", [], SaveData = false, BeQuiet = true);
+            t.verifyEqual(K, (cosd(30) - cosd(90)) * deg2rad(80) / (4 * pi), AbsTol = 1e-12);
+        end
+
+        function emptyMoreRegionSpecs(t)
+            % An explicit empty sixth argument is equivalent to omitting it.
+            region = ulmo.GeoRegion("xyzs2slepregionfixture");
+            basis = eye(4);
+            expected = integratebasis_new(basis, region.Lonlat, 2, SaveData = false);
+            for spec = {region.Lonlat, region}
+                actual = integratebasis_new(basis, spec{1}, 2, [], [], [], SaveData = false);
+                t.verifyEqual(actual, expected, AbsTol = 1e-12);
+            end
+        end
+
+        function threeRowOutlineDispatch(t)
+            % The omitted horizontal edge contributes no latitude crossings.
+            % This input checks how the routine interprets a 3-by-2 matrix.
+            triangle = [15 -10; 35 22; 45 -10];
+            field = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
+            reference = plm2avg(field, triangle);
+            actual = integratebasis_new({field}, triangle, SaveData = false);
+            t.verifyEqual(actual, reference, AbsTol = 1e-12);
+        end
+
+        function closedTriangleIntegral(t)
+            % Repeating the first vertex includes the closing edge from any start.
+            triangle = [15 -10; 35 22; 45 -10];
+            field = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
+            expected = plm2avg(field, triangle([1 2 3 1], :));
+            outline = triangle([2 3 1 2], :);
+            actual = integratebasis_new({field}, outline, SaveData = false);
+            t.verifyEqual(actual, expected, AbsTol = 1e-12);
+        end
+
+        function capInputFormsMatchUpstream(t)
+            modes = {[0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2]};
+            radius = 20;
+            longitude = 84;
+            colatitude = 73;
+            expected = integratebasis(modes, radius, 1, longitude, colatitude);
+            params = [radius, longitude, colatitude];
+            for cap = {params, params.'}
+                actual = integratebasis_new(modes, cap{1}, SaveData=false);
+                t.verifyEqual(actual, expected, AbsTol=1e-12);
+            end
+            actual = integratebasis_new(modes, radius, 1, longitude, colatitude, SaveData=false);
+            t.verifyEqual(actual, expected, AbsTol=1e-12);
+        end
+    end
+end

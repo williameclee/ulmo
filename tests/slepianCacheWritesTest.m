@@ -4,6 +4,9 @@
 %
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianCacheWritesTest < matlab.unittest.TestCase
 
@@ -23,7 +26,7 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.Folder = tmp.Folder;
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', t.Folder));
 
-            for folder = ["GLMALPHA", "KERNELC", "KERNELCP", "LEGENDRE", "EARTHMODELS/CONSTANTS"]
+            for folder = ["GLMALPHA", "KERNELC", "LEGENDRE", "EARTHMODELS/CONSTANTS"]
                 mkdir(fullfile(t.Folder, folder));
             end
 
@@ -43,6 +46,43 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyEqual(unsaved, saved, AbsTol = 1e-12);
             t.verifyGreaterThan(size(snapshot(t.Folder), 1), size(before, 1));
             t.verifyTrue(isfile(fullfile(t.Folder, 'gausslegendrecof.mat')));
+        end
+
+        function kernelStoresRegion(t)
+            t.calculate('kernel');
+            files = dir(fullfile(t.Folder, 'KERNELC', '*.mat'));
+            t.assertNumElements(files, 1);
+            cache = load(fullfile(files.folder, files.name));
+            t.verifyEqual(cache.region, t.Polygon);
+            t.verifyFalse(isfield(cache, 'domain'));
+        end
+
+        function labelledOutlineUsesSameFileForReadAndWrite(t)
+            kernelcp_new(1, t.Polygon, "test-outline", BeQuiet=true);
+            file = fullfile(t.Folder, 'KERNELC', 'WREG-test-outline-1.mat');
+            cache = load(file, 'region');
+            t.verifyEqual(cache.region, t.Polygon);
+            Klmlmp = 42;
+            save(file, 'Klmlmp', '-append');
+            cached = kernelcp_new(1, t.Polygon, "test-outline", SaveData=false, BeQuiet=true);
+            t.verifyEqual(cached, Klmlmp);
+        end
+
+        function ignoresRetiredKernelFolder(t)
+            expected = t.calculate('kernel');
+            files = dir(fullfile(t.Folder, 'KERNELC', '*.mat'));
+            t.assertNumElements(files, 1);
+            currentFile = fullfile(files.folder, files.name);
+            retiredFolder = fullfile(t.Folder, 'KERNELCP');
+            mkdir(retiredFolder);
+            retiredFile = fullfile(retiredFolder, files.name);
+            movefile(currentFile, retiredFile);
+            Klmlmp = 42;
+            save(retiredFile, 'Klmlmp', '-append');
+
+            actual = t.calculate('kernel', SaveData=false);
+            t.verifyEqual(actual, expected, AbsTol=1e-12);
+            t.verifyFalse(isfile(currentFile));
         end
 
         function cachedAndForcedRequestsPreserveFiles(t, target)

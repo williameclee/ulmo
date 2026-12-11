@@ -151,6 +151,17 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             end
         end
 
+        function defaultUpscale(t)
+            % Constructor options take precedence over the calling routine's default.
+            name = "greenland";
+            buffered = ulmo.GeoRegion(name, Upscale=3, Buffer=1);
+            t.verifyEqual(ulmo.region.resolveRegionSpec({name, 1}, DefaultUpscale=3), buffered);
+            explicit = ulmo.GeoRegion(name, Upscale=4, Buffer=1);
+            t.verifyEqual(ulmo.region.resolveRegionSpec({name, 4, 1}, DefaultUpscale=3), explicit);
+            t.verifyEqual(ulmo.region.resolveRegionSpec({name, 1}, 'Upscale', 4, DefaultUpscale=3), explicit);
+            t.verifyEqual(ulmo.region.resolveRegionSpec(explicit, DefaultUpscale=3), explicit);
+        end
+
         function extraConstructorOptions(t)
             region = ulmo.GeoRegion('greenland', Buffer=1, NearBy=true);
             t.verifyEqual(ulmo.region.resolveRegionSpec({'greenland', 1}, 'NearBy', true), region);

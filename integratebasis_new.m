@@ -1,39 +1,44 @@
-%% INTEGRATEBASIS - Accepts a Slepian basis and integrates the functions within a region.
-% The integrals reported are in fractional sphere area. You may want to
-% convert this to real sphere area via x(4*pi*R^2).
+%% INTEGRATEBASIS_NEW - Integrates Slepian modes over the specified region.
 %
 % Syntax
-%   eigfunINT = INTEGRATEBASIS(eigfun, domain, J)
-%   eigfunINT = INTEGRATEBASIS(eigfun, r, J, phi, theta)
+%   eigfunINT = integratebasis_new(eigfun, region, J)
+%   eigfunINT = integratebasis_new(eigfun, radius, J, phi, theta)
 %
 % Input arguments
-%   eigfun - The eigfun
-%       This can be either the G you get from GLMALPHA or a cell array of
-%       the functions as in LOCALIZATION.
-%   domain - The region
-%       Can be formatted multiple ways as in GLMALPHA
-%   J - How many functions you want to do this for
-%       The default is all of them
-%   phi, theta - Longitude and colatitude of the centre in degrees
-%       There is no omega here because a rotation of the polar cap
-%       functions does not affect their integration
+%   eigfun - Slepian modes as columns of G from glmalpha_new or a cell
+%       array of spherical harmonic coefficient matrices from localization.
+%   region - Integration region. It can differ from the concentration region.
+%       Use a name, {name, buffer}, constructor cell, ulmo.GeoRegion object,
+%       or N-by-2 [longitude, latitude] outline in degrees. Close each
+%       boundary ring by repeating its first vertex as its last vertex.
+%       For a cap, pass its radius or [radius, longitude, colatitude] in degrees.
+%   J (optional) - Number of modes to integrate. Defaults to all modes.
+%   phi, theta (optional) - Longitude and colatitude of the cap centre in
+%       degrees. Both default to zero.
+%   MoreRegionSpecs (optional) - Cell array of additional region constructor
+%       arguments. Omit this argument or pass [] to use the region as supplied.
+%   ForceNew (name-value) - Whether to recompute cached integrals.
+%   SaveData (name-value) - Whether to save integrals for a named region.
 %
 % Output arguments
-%   eigfunINT - The integrals of the eigfun over the region
-%       These are in real sphere area, depending on your radius.
+%   eigfunINT - Mode integrals in fractional sphere area. Multiply by
+%       4*pi*R^2 for area integrals on a sphere of radius R.
+%
+% Examples
+%   % The cache identifies the integration region and degree. Bypass it
+%   % when integrating a different basis with the same region and degree.
+%   G = glmalpha_new("greenland", 8);
+%   I = integratebasis_new(G, "gulf", 3, ForceNew=true, SaveData=false);
 %
 % See also
 %   PLM2AVG, PLM2AVGP
 %
-% Note
-%   The function is not properly tested yet.
-%
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2016/11/01, Chris Harig (charig@email.arizona.edu)
 
 function varargout = integratebasis_new(varargin)
-    [eigfun, domain, J, phi, theta, forceNew, saveData, beQuiet, callChain] = ...
+    [eigfun, region, J, phi, theta, forceNew, saveData, beQuiet, callChain] = ...
         parseinputs(varargin{:});
 
     %% Initialisation
@@ -41,7 +46,8 @@ function varargout = integratebasis_new(varargin)
     if ischar(eigfun) || isstring(eigfun)
         % Evaluate the specified expression
         eval(eigfun);
-    elseif isnumeric(eigfun)
+    end
+    if isnumeric(eigfun)
         % We must have a G matrix from glmalpha (already sorted)
         % Reorder them into a cell array
         [n, m] = size(eigfun);
@@ -76,12 +82,12 @@ function varargout = integratebasis_new(varargin)
     end
 
     %% Find file
-    domainType = domaintype(domain);
+    regionType = regiontype(region);
 
-    if strcmp(domainType, 'geographic')
-        dataFile = getoutputfile(domain, L);
+    if strcmp(regionType, 'geographic')
+        dataFile = getoutputfile(region, L);
 
-        if ~forceNew && exist(dataFile, 'file')
+        if ~forceNew && isfile(dataFile) && ismember('eigfunINT', who('-file', dataFile))
             load(dataFile, 'eigfunINT');
 
             if ~beQuiet
@@ -105,7 +111,7 @@ function varargout = integratebasis_new(varargin)
     end
 
     %% Main
-    switch domaintype(domain)
+    switch regionType
         case 'geographic'
             % Default parameters
             defval('buf', 0);
@@ -114,16 +120,16 @@ function varargout = integratebasis_new(varargin)
 
             % Rotate if needed
             try
-                rotb = feval(ulmo.region.regionFuncName(domain.Name), 'rotated');
+                rotb = feval(ulmo.region.regionFuncName(region.Name), 'rotated');
             catch
             end
 
             if isscalar(rotb) && rotb
                 % Return the coordinates and do the rotation
                 try
-                    [XY, lonc, latc] = domain.Lonlat;
+                    [XY, lonc, latc] = region.Lonlat;
                 catch
-                    [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Name), pars, buf);
+                    [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name), pars, buf);
                 end
 
                 [thetap, phip, ~] = ...
@@ -136,22 +142,22 @@ function varargout = integratebasis_new(varargin)
             else
 
                 try
-                    XY = domain.Lonlat;
+                    XY = region.Lonlat;
                 catch
-                    XY = feval(ulmo.region.regionFuncName(domain.Name), ...
-                        domain.Upscale, domain.Buffer);
+                    XY = feval(ulmo.region.regionFuncName(region.Name), ...
+                        region.Upscale, region.Buffer);
                 end
 
             end
 
         case 'lonlat'
             % We have straight coordinates
-            XY = domain;
+            XY = region;
 
         case 'polar'
-            XY = [(1:360)', repmat(90 - domain, 360, 1)];
+            XY = [(1:360)', repmat(90 - region, 360, 1)];
             [thetap, phip, ~] = ...
-                rottp(deh2rad(90 - XY(:, 2)), deg2rad(XY(:, 1)), ...
+                rottp(deg2rad(90 - XY(:, 2)), deg2rad(XY(:, 1)), ...
                 0, deg2rad(-theta), deg2rad(-phi));
             lonp = rad2deg(phip);
             latp = 90 - rad2deg(thetap);
@@ -174,7 +180,7 @@ function varargout = integratebasis_new(varargin)
     end
 
     %% Returning requested outpput
-    if strcmp(domainType, 'geographic') && saveData
+    if strcmp(regionType, 'geographic') && saveData
         save(dataFile, 'eigfunINT');
 
         if ~beQuiet
@@ -189,17 +195,17 @@ end
 
 %% Subfunctions
 function varargout = parseinputs(varargin)
-    dfOpt.eigfun = '[~, eigfun] = localization(15, domain);';
-    dfOpt.domain = 'africa';
+    dfOpt.eigfun = '[~, eigfun] = localization(15, region);';
+    dfOpt.region = 'africa';
     dfOpt.truncation = [];
     dfOpt.phi = 0;
     dfOpt.theta = 0;
 
     ip = inputParser;
     addOptional(ip, 'eigfun', dfOpt.eigfun);
-    addOptional(ip, 'Domain', dfOpt.domain, ...
-        @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || isempty(x));
+    addOptional(ip, 'region', dfOpt.region, ...
+        @(x) isnumeric(x) || iscell(x) || isa(x, 'ulmo.region.GeoRegion') || isempty(x) || ...
+        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
     addOptional(ip, 'J', dfOpt.truncation);
     addOptional(ip, 'phi', dfOpt.phi);
     addOptional(ip, 'theta', dfOpt.theta);
@@ -211,64 +217,58 @@ function varargout = parseinputs(varargin)
     parse(ip, varargin{:});
 
     eigfun = conddefval(ip.Results.eigfun, dfOpt.eigfun);
-    domain = conddefval(ip.Results.Domain, dfOpt.domain);
+    region = conddefval(ip.Results.region, dfOpt.region);
     J = conddefval(ip.Results.J, dfOpt.truncation);
     phi = conddefval(ip.Results.phi, dfOpt.phi);
     theta = conddefval(ip.Results.theta, dfOpt.theta);
-    moreRegionSpecs = ip.Results.MoreRegionSpecs;
+    moreRegionSpecs = conddefval(ip.Results.MoreRegionSpecs, {});
     forceNew = logical(ip.Results.ForceNew);
     saveData = logical(ip.Results.SaveData);
     beQuiet = logical(ip.Results.BeQuiet);
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain, moreRegionSpecs{:});
-    elseif iscell(domain) && length(domain) == 2
-        domain = ulmo.GeoRegion( ...
-            domain{1}, "Buffer", domain{2}, moreRegionSpecs{:});
-    elseif iscell(domain)
-        domain = ulmo.GeoRegion(domain{:}, moreRegionSpecs{:});
+    if isnumeric(region) && isvector(region) && numel(region) == 3
+        phi = region(2);
+        theta = region(3);
+        region = region(1);
     end
-
-    if isnumeric(domain) && length(domain) == 3
-        phi = domain(2);
-        theta = domain(3);
-        domain = domain(1);
-    end
+    ulmo.region.mustBeRegionSpec(region, AcceptCapRadius = true, ...
+        AcceptLonLat = true, AcceptConstructorCell = true);
+    region = ulmo.region.resolveRegionSpec(region, moreRegionSpecs{:});
 
     varargout = ...
-        {eigfun, domain, J, phi, theta, forceNew, saveData, beQuiet, callChain};
+        {eigfun, region, J, phi, theta, forceNew, saveData, beQuiet, callChain};
 end
 
-function domainType = domaintype(domain)
+function regionType = regiontype(region)
 
-    if isnumeric(domain)
+    if isnumeric(region)
 
-        if isscalar(domain)
+        if isscalar(region)
             % We have a polar cap
-            domainType = 'polar';
+            regionType = 'polar';
         else
             % We have straight coordinates
-            domainType = 'lonlat';
+            regionType = 'lonlat';
         end
 
-    elseif isa(domain, 'ulmo.region.GeoRegion')
+    elseif isa(region, 'ulmo.region.GeoRegion')
         % We have a geographic region
-        domainType = 'geographic';
+        regionType = 'geographic';
     else
-        error('What format is your domain? %s', class(domain));
+        error('What format is your region? %s', class(region));
     end
 
 end
 
-function filePath = getoutputfile(domain, L)
+function filePath = getoutputfile(region, L)
     dataFolder = fullfile(getenv('IFILES'), 'EIGFUNINT');
 
     if ~exist(dataFolder, 'dir')
         mkdir(dataFolder);
     end
 
-    fileName = sprintf('EIGFUNINT-%s-%d.mat', domain.Id, L);
+    fileName = sprintf('EIGFUNINT-%s-%d.mat', region.Id, L);
 
     filePath = fullfile(dataFolder, fileName);
 end
