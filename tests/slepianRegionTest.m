@@ -57,7 +57,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             [actual, outline, first, last] = kernelcp_new(1, spec, 3, ...
                 'rotb', false, SaveData = false, BeQuiet = true);
             t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, K1, K});
-            actual = kernelcp_new(1, 'Domain', region, SaveData = false, BeQuiet = true);
+            actual = kernelcp_new(1, 'region', region, SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, Klmlmp);
             mkdir(fullfile(t.Folder, 'EIGFUNINT'));
             eigfunINT = [7 9];
@@ -65,6 +65,15 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             actual = integratebasis_new(eye(4), {name, 1}, 2, [], [], ...
                 {'Buffer', 2, 'Upscale', 4}, SaveData = false);
             t.verifyEqual(actual, eigfunINT);
+        end
+
+        function rejectsDomainOption(t)
+            % Once name-value arguments start, only region can name the region input.
+            region = ulmo.GeoRegion("xyzs2slepregionfixture");
+            expected = 'MATLAB:InputParser:UnmatchedParameter';
+            t.verifyError(@() glmalpha_new(region, 1, SaveData=false, Domain=region), expected);
+            t.verifyError(@() kernelcp_new(1, region, SaveData=false, Domain=region), expected);
+            t.verifyError(@() integratebasis_new(eye(4), region, SaveData=false, Domain=region), expected);
         end
 
         function patches(t)

@@ -525,16 +525,10 @@ function varargout = parseinputs(Inputs)
     addParameter(ip, 'BeQuiet', dfOpt.BeQuiet, ...
         @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
     addParameter(ip, 'CallChain', {}, @iscell);
-    % Older callers can also supply the positional region by name.
-    addParameter(ip, 'Domain', []);
     parse(ip, Inputs{:});
 
     Lmax = conddefval(ip.Results.Lmax, dfOpt.Lmax);
-    region = ip.Results.region;
-    if ~ismember('Domain', ip.UsingDefaults)
-        region = ip.Results.Domain;
-    end
-    region = conddefval(region, dfOpt.region);
+    region = conddefval(ip.Results.region, dfOpt.region);
     pars = conddefval(ip.Results.pars, dfOpt.pars);
     ngl = conddefval(ip.Results.ngl, dfOpt.ngl);
     rotb = logical(conddefval(ip.Results.rotb, dfOpt.rotb));

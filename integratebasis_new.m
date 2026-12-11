@@ -43,7 +43,6 @@ function varargout = integratebasis_new(varargin)
     % Sort out what CC is
     if ischar(eigfun) || isstring(eigfun)
         % Evaluate the specified expression
-        domain = region; %#ok<NASGU> Older expressions may refer to domain.
         eval(eigfun);
     end
     if isnumeric(eigfun)
@@ -217,16 +216,10 @@ function varargout = parseinputs(varargin)
     addParameter(ip, 'SaveData', true, @(x) islogical(x) || isnumeric(x));
     addParameter(ip, 'BeQuiet', false, @(x) islogical(x) || isnumeric(x));
     addParameter(ip, 'CallChain', {}, @iscell);
-    % Older callers can also supply the positional region by name.
-    addParameter(ip, 'Domain', []);
     parse(ip, varargin{:});
 
     eigfun = conddefval(ip.Results.eigfun, dfOpt.eigfun);
-    region = ip.Results.region;
-    if ~ismember('Domain', ip.UsingDefaults)
-        region = ip.Results.Domain;
-    end
-    region = conddefval(region, dfOpt.region);
+    region = conddefval(ip.Results.region, dfOpt.region);
     J = conddefval(ip.Results.J, dfOpt.truncation);
     phi = conddefval(ip.Results.phi, dfOpt.phi);
     theta = conddefval(ip.Results.theta, dfOpt.theta);
