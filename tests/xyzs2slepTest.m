@@ -120,9 +120,14 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             [expected, expectedLon, expectedLat] = plm2xyz(harmonics, 10, BeQuiet=true);
             [grid, lon, lat, V, N] = slep2xyz(c, name, 3, 10, 5, BeQuiet=true);
             testCase.verifyEqual(grid, expected, AbsTol=2e-12);
-            inferred = slep2xyz(c, name, MeshSize=10, Truncation=5, BeQuiet=true);
-            testCase.verifyEqual(inferred, expected, AbsTol=2e-12);
             testCase.verifyEqual({lon, lat, V, N}, {expectedLon, expectedLat, expectedV, expectedN});
+        end
+
+        function gridRequiresBasisDegree(testCase)
+            % Four retained degree-3 modes have the same count as a full degree-1 basis.
+            c = (1:4)' / 16;
+            testCase.verifyError(@() slep2xyz(c, "xyzs2slepregionfixture", MeshSize=10, Truncation=4), ...
+                'ULMO:slep2xyz:MissingDegree');
         end
 
         function noisyLeastSquaresAndBlocks(testCase)

@@ -1,7 +1,6 @@
 %% SLEP2XYZ - Reconstructs a longitude–latitude grid from Slepian coefficients.
 %
 % Syntax
-%   [mesh, lon, lat] = slep2xyz(falpha, region)
 %   [mesh, lon, lat] = slep2xyz(falpha, region, L)
 %   [mesh, lon, lat] = slep2xyz(falpha, region, L, meshSize)
 %   [mesh, lon, lat] = slep2xyz(falpha, region, L, meshSize, truncation)
@@ -15,8 +14,8 @@
 %       of constructor arguments (including {name, buffer}), or an N-by-2
 %       outline with columns [longitude, latitude] in degrees. A scalar
 %       specifies a north-polar cap radius in degrees.
-%   L - Bandwidth of the window
-%       The default value is the degree of the data.
+%   L - Maximum harmonic degree used to construct the Slepian basis.
+%       Supply L explicitly for each reconstruction.
 %   meshSize - The size of the mesh
 %       The default value is 1.
 %   truncation - The number of Slepian functions to use in the expansion
@@ -91,8 +90,11 @@ function varargout = parseinputs(varargin)
     parse(p, varargin{:});
     slep = p.Results.SlepianCoefficient;
     region = p.Results.region;
-    Ldata = sqrt(length(slep)) - 1;
-    L = conddefval(p.Results.L, Ldata);
+    L = p.Results.L;
+    if isempty(L)
+        error('ULMO:slep2xyz:MissingDegree', ...
+            'Supply the maximum harmonic degree L used to construct the Slepian basis.');
+    end
     meshSize = p.Results.MeshSize;
     truncation = p.Results.Truncation;
     gaussianSize = p.Results.Gaussian;
@@ -104,7 +106,7 @@ function varargout = parseinputs(varargin)
     end
 
     % Check if L is valid
-
+    Ldata = sqrt(length(slep)) - 1;
     if floor(Ldata) ~= L
         error('Invalid input size')
     end
