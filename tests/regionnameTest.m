@@ -13,7 +13,7 @@ classdef regionnameTest < matlab.unittest.TestCase
         end
 
         function invalidCell(t)
-            for input = {{42}, {}, {["a", "b"]}, ["a", "b"], 42}
+            for input = {{42}, {}, {{'gulf'}, 2}, {["a", "b"]}, ["a", "b"], 42}
                 t.verifyError(@() ulmo.region.regionname(input{1}), 'ULMO:regionname:InvalidRegion');
             end
         end

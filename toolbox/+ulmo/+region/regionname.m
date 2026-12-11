@@ -39,7 +39,9 @@ function displayName = regionname(region, format)
     if iscell(region) && ~isempty(region)
         region = region{1};
     end
-    region = convertCharsToStrings(region);
+    if ischar(region)
+        region = convertCharsToStrings(region);
+    end
     if ~isStringScalar(region)
         error('ULMO:regionname:InvalidRegion', ...
             'Supply a scalar region name or a cell with the name first.');
