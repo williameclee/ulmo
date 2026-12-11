@@ -1,21 +1,22 @@
 %% GRACE2SLEPT_NEW - Takes GRACE data created by GRACE2PLMT and projects onto a Slepian basis.
 %
 % Syntax
-%   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(product, domain, L)
+%   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(product, region, L)
 %   [slept, stdSlept, dates] = ...
-%       GRACE2SLEPT_NEW(product, domain, L, phi, theta, omega, Truncation=J)
+%       GRACE2SLEPT_NEW(product, region, L, phi, theta, omega, Truncation=J)
 %   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(__, 'Name', Value)
-%   [__, domain, G, eigfun, V, N] = GRACE2SLEPT_NEW(__)
+%   [__, region, G, eigfun, V, N] = GRACE2SLEPT_NEW(__)
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
 %       Centres: CSR, GFZ, JPL or CSR mascon.
 %       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
 %       Default product: {'CSR', 'RL06', 60}.
-%   domain (optional) - Named ulmo.GeoRegion, domain name or constructor arguments,
-%       polar-cap radius in degrees, or an N-by-2 longitude/latitude polygon.
-%       Use {name, buffer} for a buffered domain.
-%       Default domain: 'greenland'.
+%   region (optional) - Concentration region as a configured ulmo.GeoRegion,
+%       boundary-function name, constructor arguments,
+%       polar-cap radius in degrees, or an N-by-2 outline in [longitude, latitude] order.
+%       Use {name, buffer} for a buffered region.
+%       Default region: 'greenland'.
 %   L (optional) - Maximum degree or pair [Lmin, Lmax] for a band-pass basis.
 %       Default bandwidth: 60.
 %   phi, theta, omega (optional) - Longitude, colatitude and anticlockwise
@@ -59,10 +60,10 @@
 %   dates - Time stamps of the coefficients
 %       The time stamps are the midpoints of the time intervals of the
 %       input data.
-%       Datatype: DATATIME | DOUBLE
+%       Datatype: DATETIME | DOUBLE
 %           (depending on the TimeFormat input)
 %       Dimension: [ndates x 1]
-%   domain - Resolved ulmo.GeoRegion object, polar-cap radius or numeric outline.
+%   region - Resolved ulmo.GeoRegion object, polar-cap radius or numeric outline.
 %   G - The unitary matrix of localisation coefficients
 %   eigfun - A cell array with cosine/sine coefficients eigenfunctions
 %   V - The eigenvalues in this ordering
@@ -79,10 +80,10 @@
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
 
-function varargout = grace2slept_new(product, domain, L, phi, theta, omega, options)
+function varargout = grace2slept_new(product, region, L, phi, theta, omega, options)
     arguments (Input)
         product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
-        domain {mustBeNonempty, ulmo.region.mustBeRegionSpec(domain, ...
+        region {mustBeNonempty, ulmo.region.mustBeRegionSpec(region, ...
             AcceptLonLat=1, AcceptCapRadius=1, AcceptConstructorCell=1)} = 'greenland'
         L double {mustBeBandwidth} = 60
         phi (1,1) double = 0
@@ -104,9 +105,9 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
         options.CallChain cell {mustBeNonempty}
     end
 
-    domainSpecs = {};
+    regionSpecs = {};
     if isfield(options, 'MoreRegionSpecs')
-        domainSpecs = options.MoreRegionSpecs;
+        regionSpecs = options.MoreRegionSpecs;
     end
     timelim = graceTimeRange(options);
     callChain = {mfilename};
@@ -117,7 +118,7 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     product = resolveGraceSHProduct(product);
     corrections = gracecorrections(product{2}, options);
 
-    domain = ulmo.region.resolveRegionSpec(domain, domainSpecs{:});
+    region = ulmo.region.resolveRegionSpec(region, regionSpecs{:});
 
     if ~isequal(options.RecomputeDegree1, false)
         options.ForceNew = true;
@@ -140,11 +141,18 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
         truncation = options.Truncation;
     end
     if strcmp(truncation, 'N')
-        truncation = ceil((L(end) + 1) ^ 2 * domain.Spharea);
+        if isa(region, 'ulmo.region.GeoRegion')
+            areaFraction = region.SphArea;
+        elseif isscalar(region)
+            areaFraction = spharea(region, 1);
+        else
+            areaFraction = spharea(region);
+        end
+        truncation = ceil(ldim * areaFraction);
     end
 
     % Output file
-    outputPath = getoutputfile(domain, L, ...
+    outputPath = getoutputfile(region, L, ...
         product, truncation, options.Unit, bp, ...
         corrections, options.LoveNumSource);
 
@@ -165,13 +173,13 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
             formatoutput(data.slept, data.stdSlept, data.dates, timelim, options.OutputFormat, options.TimeFormat);
 
         if nargout <= 4
-            varargout = {slept, stdSlept, dates, domain};
+            varargout = {slept, stdSlept, dates, region};
             return
         end
 
         [G, CC, V, N] = ...
-            getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
-        varargout = {slept, stdSlept, dates, domain, G, CC, V, N};
+            getslepianbasis(region, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
+        varargout = {slept, stdSlept, dates, region, G, CC, V, N};
 
         return
     end
@@ -196,7 +204,7 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
     end
 
     [G, CC, V, N, ronmW] = ...
-        getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
+        getslepianbasis(region, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
 
     nDates = length(dates);
     % GRACE
@@ -223,12 +231,12 @@ function varargout = grace2slept_new(product, domain, L, phi, theta, omega, opti
         formatoutput(slept, stdSlept, dates, timelim, options.OutputFormat, options.TimeFormat);
 
     % Collect output
-    varargout = {slept, stdSlept, dates, domain, G, CC, V, N};
+    varargout = {slept, stdSlept, dates, region, G, CC, V, N};
 
 end
 
 %% Subfunctions
-function outputPath = getoutputfile(domain, L, ...
+function outputPath = getoutputfile(region, L, ...
         product, truncation, unit, bp, ...
         corrections, loveNumSrc)
 
@@ -261,47 +269,33 @@ function outputPath = getoutputfile(domain, L, ...
         unit = sprintf('%s_%s', unit, loveNumSrcSanitized);
     end
 
-    switch domainType(domain)
-        case 'polar'
-            r = domain;
-
-            outputFile = sprintf( ...
-                'grace2slept-%s-CAP-%i-%s-%i-%s.mat', ...
-                productStr, r, Lstr, truncation, unit);
-
-        case {'region', 'lonlat'}
-
-            switch domainType(domain)
-                case 'region'
-                    domainId = domain.Id;
-                case 'lonlat'
-                    domainId = hash(domain, 'sha1');
-            end
-
-            % The name of the save file
-            outputFile = sprintf( ...
-                'grace2slept-%s-%s-%s-%i-%s.mat', ...
-                productStr, domainId, Lstr, truncation, unit);
-
+    if isnumeric(region) && isscalar(region)
+        regionId = sprintf('CAP-%i', region);
+    elseif isa(region, 'ulmo.region.GeoRegion')
+        regionId = region.Id;
+    else
+        regionId = hash(region, 'sha1');
     end
+    outputFile = sprintf('grace2slept-%s-%s-%s-%i-%s.mat', ...
+        productStr, regionId, Lstr, truncation, unit);
 
     outputPath = fullfile(outputFolder, outputFile);
 end
 
 % Get the auxiliary data (GLMALPHA, etc.)
 function [G, CC, V, N, ronmW] = ...
-        getslepianbasis(domain, L, phi, theta, omega, maxL, truncation, beQuiet)
+        getslepianbasis(region, L, phi, theta, omega, maxL, truncation, beQuiet)
     [~, ~, ~, lmcosiW, ~, ~, ~, ~, ~, ronmW] = addmon(maxL);
 
     if phi == 0 && theta == 0 && omega == 0
         [G, V, ~, ~, N] = glmalpha_new( ...
-            domain, L, "J", truncation, "BeQuiet", beQuiet);
+            region, L, "J", truncation, "BeQuiet", beQuiet);
     else
         % Need to get a complete GLMALPHA but for the rotated basis
         % Definitely, "single-order" has lost its meaning here, but the MTAP
         % will still identify what the order of the unrotated original was
         [G, V, ~, ~, N] ...
-            = glmalphapto(domain, L, phi, theta, omega);
+            = glmalphapto(region, L, phi, theta, omega);
         % Since GLMALPHAPTO currently has no option to limit a basis to J,
         % do it here
         G = G(:, 1:truncation);
@@ -350,23 +344,6 @@ function [slept, stdSlept, dates] = ...
     end
 
 end
-
-% Figute out which type of domain is used
-function domainType = domainType(domain)
-
-    if isa(domain, 'ulmo.region.GeoRegion')
-        domainType = 'region';
-    elseif isnumeric(domain) && isscalar(domain)
-        domainType = 'polar';
-    elseif isnumeric(domain) && size(domain, 2) == 2
-        domainType = 'lonlat';
-    else
-        error('Unknown domain type')
-    end
-
-end
-
-
 
 function mustBeBandwidth(value)
     if isempty(value) || numel(value) > 2
