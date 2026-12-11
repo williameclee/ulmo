@@ -119,16 +119,7 @@ function [G, V, N] = glmalpha_geographic( ...
 
     % Now do the rotation
     if isscalar(rotateBack) && rotateBack
-        % Get the rotation parameters to rotate G. Note, the region
-        % rotation angles that we return from the functions (lonc, latc)
-        % are the same regardless of if we did a buffer, as they pertain
-        % to the original region
-        try
-            [~, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name));
-        catch
-            return
-        end
-
+        [~, lonc, latc] = region.Lonlat;
         G = ulmo.slepian.rotateGp(G, lonc, latc, SaveData=saveData);
     end
 
