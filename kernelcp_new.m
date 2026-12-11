@@ -520,7 +520,8 @@ function varargout = parseinputs(Inputs)
     elseif (ischar(region) || isStringScalar(region)) && strcmp(region, 'sqpatch')
         pars = conddefval(pars, deg2rad([30, 90, 10, 90]));
     else
-        region = resolveSlepianRegion(region, pars);
+        ulmo.region.mustBeRegionSpec(region, AcceptLonLat=true, AcceptConstructorCell=true);
+        region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=pars);
     end
 
     varargout = ...

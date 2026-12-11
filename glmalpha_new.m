@@ -319,9 +319,8 @@ function varargout = parseinputs(Inputs)
     beQuiet = ip.Results.BeQuiet;
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    if ~(isnumeric(region) && isscalar(region))
-        region = resolveSlepianRegion(region, sord);
-    end
+    ulmo.region.mustBeRegionSpec(region, AcceptCapRadius=true, AcceptLonLat=true, AcceptConstructorCell=true);
+    region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=sord);
 
     % Validate method
     if ~(strcmpi(method, "Simons") || strcmpi(method, "efficient"))
