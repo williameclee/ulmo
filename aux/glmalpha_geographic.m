@@ -1,5 +1,5 @@
 %% GLMALPHA_GEOGRAPHIC
-% Finds G, V, and N for the given grographical domain.
+% Finds G, V, and N for the given concentration region.
 % This is an auxiliary function separated from GLMALPHA.
 %
 % Notes
@@ -10,14 +10,14 @@
 %
 % Input arguments
 %   L - The maximum degree and order of the spherical harmonic expansion
-%   domain - The domain of the spherical harmonic expansion
+%   region - The concentration region
 %       - A ulmo.GeoRegion object.
 %       - A lonlat matrix.
 %   upscale - How many times to upscale the data
 %       This corresponds to the argument SORD in GLMALPHA.
-%   anti - Whether to use the anti-domain
-%   rotb - Whether to rotate back the domain
-%       This is only available for an ulmo.GeoRegion object, where the domain
+%   isComplement - Whether to concentrate in the complement of the region
+%   rotb - Whether to rotate back the region
+%       This is only available for an ulmo.GeoRegion object, where the region
 %       function supports the argument 'rotated'.
 %   ldim - The dimension of the kernel
 %   bp - is a band-pass L
@@ -28,10 +28,10 @@
 %   GLMALPHA, KERNELC, KERNELCP, LOCALIZATION
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N] = glmalpha_geographic( ...
-        L, domain, upscale, isAntiDomain, rotateBack, ldim, isBp, ...
+        L, region, upscale, isComplement, rotateBack, ldim, isBp, ...
         EL, EM, xver, forceNew, saveData, beQuiet, mesg, callChain)
 
     %% Computing the kernel
@@ -42,14 +42,14 @@ function [G, V, N] = glmalpha_geographic( ...
         ~verLessThan('matlab', '8.2'));
     % Actually computing the kernel
     if canRunParallel || ~saveData
-        Kernel = kernelcp_new(L, domain, upscale, ...
+        Kernel = kernelcp_new(L, region, upscale, ...
             "ForceNew", forceNew, "SaveData", saveData, "BeQuiet", beQuiet, "CallChain", callChain);
     else
-        Kernel = kernelc(L, domain, upscale);
+        Kernel = kernelc(L, region, upscale);
     end
 
-    if isAntiDomain
-        % Get the complimentary region
+    if isComplement
+        % Get the complementary region
         Kernel = eye(size(Kernel)) - Kernel;
     end
 
@@ -88,16 +88,16 @@ function [G, V, N] = glmalpha_geographic( ...
     if ~isBp % low pass
         difer(ldim * Kernel(1) - N, [], [], mesg)
     else % band pass
-        difer(ldim * spharea(domain) - N, [], [], mesg)
+        difer(ldim * spharea(region) - N, [], [], mesg)
     end
 
     % Check if the expansion of a basis function is indeed either 1 or 0
     if ~isBp && xver == 1
         disp('Excessive verification')
         % Is the area right? Don't be too demanding
-        difer(Kernel(1) - abs(isAntiDomain - spharea(domain)), 4, [], mesg)
+        difer(Kernel(1) - abs(isComplement - spharea(region)), 4, [], mesg)
         % This is a bit double up... but it's only for excessive verification
-        [V1, C, ~, ~, ~, ~, GG] = localization(L, domain, upscale);
+        [V1, C, ~, ~, ~, ~, GG] = localization(L, region, upscale);
         difer(V(:) - V1(:), [], [], mesg)
         % A test by expansion and orthogonality
         for index = 1:length(C)
@@ -115,7 +115,7 @@ function [G, V, N] = glmalpha_geographic( ...
     %% Rotation checking
     % This is only available for an ulmo.GeoRegion object and not a lonlat
     % matrix.
-    if isnumeric(domain)
+    if isnumeric(region)
 
         if rotateBack
             warning('Rotation is not supported for lonlat matrices')
@@ -125,7 +125,7 @@ function [G, V, N] = glmalpha_geographic( ...
     end
 
     try
-        rotateBack = feval(ulmo.region.regionFuncName(domain.Name), 'rotated');
+        rotateBack = feval(ulmo.region.regionFuncName(region.Name), 'rotated');
     catch
         rotateBack = false;
     end
@@ -137,7 +137,7 @@ function [G, V, N] = glmalpha_geographic( ...
         % are the same regardless of if we did a buffer, as they pertain
         % to the original region
         try
-            [~, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Name));
+            [~, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name));
             G = rotateGp(G, lonc, latc);
         catch
         end

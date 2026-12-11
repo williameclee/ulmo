@@ -1,5 +1,5 @@
 {
-  "_schemaVersion": "0.1.0",
+  "_schemaVersion": "1.0.0",
   "_typedefs": {
     "GRACE_product": {
       "purpose": "GRACE product",
@@ -21,19 +21,19 @@
     }
   },
   "kernelcp_new": {
-    "purpose": "Compute the Slepian localisation kernel matrix (parallel)",
+    "description": "Compute the Slepian localisation kernel matrix (parallel)",
     "inputs": [
       {
-        "name": "L",
+        "name": "Lmax",
         "kind": "required",
-        "type": ["numeric", "integer", "scalar", ">0"],
-        "purpose": "maximum SH d/o"
+        "type": ["numeric", "integer", "scalar", ">=0"],
+        "purpose": "maximum spherical harmonic degree"
       },
       {
-        "name": "Domain",
+        "name": "region",
         "kind": "required",
-        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
-        "purpose": "type of region"
+        "type": [["char"], ["string", "scalar"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
+        "purpose": "concentration region, including patch and sqpatch"
       },
       {
         "name": "ForceNew",
@@ -58,14 +58,15 @@
   "glmalpha_new": {
     "inputs": [
       {
-        "name": "domain",
+        "name": "region",
         "kind": "required",
-        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]]
+        "type": [["char"], ["string", "scalar"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "scalar", "real"], ["numeric", "ncols=2", "real"]],
+        "purpose": "concentration region or cap radius in degrees"
       },
       {
         "name": "L",
         "kind": "required",
-        "type": ["numeric", "integer", "scalar", ">0"]
+        "type": [["numeric", "integer", "scalar", ">=0"], ["numeric", "integer", "numel=2", ">=0"]]
       },
       {
         "name": "RotateBack",
@@ -100,10 +101,10 @@
         "kind": "required"
       },
       {
-        "name": "Domain",
+        "name": "region",
         "kind": "required",
-        "type": [["char"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"]],
-        "purpose": "region of interest"
+        "type": [["char"], ["string", "scalar"], ["cell"], ["ulmo.region.GeoRegion"], ["numeric", "ncols=2", "real"], ["numeric", "scalar", "real"], ["numeric", "vector", "numel=3", "real"]],
+        "purpose": "integration region"
       },
       {
         "name": "J",

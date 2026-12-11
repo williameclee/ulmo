@@ -1,4 +1,4 @@
-%% ulmo.region.resolveRegionSpec - Constructs a named region for GRACE analysis.
+%% ulmo.region.resolveRegionSpec - Resolves a region specification.
 %
 % Input arguments
 %   regionSpec - Boundary-function name, cell of constructor arguments,

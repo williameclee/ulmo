@@ -1,42 +1,39 @@
-%% GLMALPHA - Returns the spherical harmonic coefficients of Slepian functions of a polar cap or geographical region.
+%% GLMALPHA_NEW - Returns the spherical harmonic coefficients of Slepian functions of a polar cap or geographical region.
 % Only in the geographical case are the eigenvalues automatically sorted;
 % if not, the column dimension is always block-ordered by virtue of the
 % construction. The matrix G is orthogonal, G'*G is the identity. In column
 % truncated form, G(:,1:J)*G(:,1:J)' is not the identity also, but rather
 % a projection with eigenvalues 0 and 1.
 %
-% Synatx
-%   [G, V, EL, EM, N] = glmalpha(r, L)
-%   [G, V, EL, EM, N] = glmalpha(domain, L)
-%   [G, V, EL, EM, N] = glmalpha(__, upscale)
-%   [G, V, EL, EM, N] = glmalpha(__, 'Name', value)
+% Syntax
+%   [G, V, EL, EM, N] = glmalpha_new(r, L)
+%   [G, V, EL, EM, N] = glmalpha_new(region, L)
+%   [G, V, EL, EM, N] = glmalpha_new(__, upscale)
+%   [G, V, EL, EM, N] = glmalpha_new(__, 'Name', value)
 %   [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
-%       glmalpha(r, L, numpoles, blox, upco, rescale, truncation, anti)
-%   glmalpha(demoId)
+%       glmalpha_new(r, L, numpoles, blox, upco, rescale, truncation, anti)
+%   glmalpha_new(demoId)
 %
 % Input arguments
 %   r - The angular extent of the spherical cap radius in degrees
-%   domain - The domain of interest
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A ulmo.GeoRegion object.
-%   L - The bandwith of the spherical harmonic coefficients
+%   region - Concentration region. Use a scalar cap radius in degrees,
+%       a boundary-function name, {name, buffer}, a constructor cell,
+%       a ulmo.GeoRegion object, or an N-by-2 [longitude, latitude] outline
+%       in degrees.
+%   L - The bandwidth of the spherical harmonic coefficients
 %       - A scalar L, denoting the maximum degree of the SH coefficients.
 %       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
 %           degree of the SH coefficients.
 %   sord - The type of the region
-%       It takes on different values depending on the type of the domain.
-%       - For the polar cap (i.e. the domain is a scalar), it takes on the
+%       It takes on different values depending on the type of the region.
+%       - For the polar cap (i.e. the region is a scalar), it takes on the
 %           following values:
 %           1: Single polar cap of radius TH.
 %           2: Double polar cap, each of radius TH.
 %           The default value is 1.
-%       - For a geographical domain, it denotes the amount of upscaling
-%           applied to the vertices of the domain.
-%           The default value is 10.
+%       - For a geographical region, it denotes the amount of upscaling
+%           applied to the vertices of the region.
+%           The region constructor supplies the default upscaling.
 %   The following options are only for axisymmetric polar caps:
 %   blox - The ordering of the spherical harmonic coefficients
 %       - 0: Standard (lm) row ordering, l = 0:L, m = -l:l as ADDMOUT.
@@ -55,7 +52,7 @@
 %   There are three more options that hold only for the geographic
 %   cases
 %   truncation - The number of eigenfunctions saved and returned
-%   anti - Whether to compute the domain or its complement.
+%   anti - Whether to compute the region or its complement.
 %       - 0: Get exactly the region that you specify.
 %       - 1: Get the opposite of the region you specify.
 %       The default value is 0.
@@ -71,7 +68,7 @@
 %   G - The unitary matrix of localisation coefficients
 %       Each column is the SH expansion of the corresponding eigenfunction
 %   V - The eigenvalues of the Slepian functions
-%       If the domain is geographic, V and G are sorted in descending order
+%       If the region is geographic, V and G are sorted in descending order
 %   EL - The vector with spherical harmonic degrees as first index of G
 %   EM - The vector with spherical harmonic orders as first index of G
 %   N - The Shannon number
@@ -82,16 +79,15 @@
 %
 % Examples
 %   The following examples illustrate the use of glmalpha:
-%   >>  glmalpha('demo1') % Illustrates the block sorting and checks
+%   >>  glmalpha_new('demo1') % Illustrates the block sorting and checks
 %       unitarity
-%   >>  glmalpha('demo2') % Makes a coupling kernel a la BCOUPLING
-%   >>  glmalpha('demo3') % Calculates something and uses PLOTSLEP to plot
-%   The following examples create the same localisation matrix a
-%       geographic domain:
-%   >> domain = ulmo.GeoRegion('greenland', 'Upscale', 10, 'Buffer', 1);
-%   >>  G = glmalpha(domain, 20);
-%   >>  domain = {'greenland', 1};
-%   >>  G = glmalpha(domain, 20, 10);
+%   >>  glmalpha_new('demo2') % Makes a coupling kernel a la BCOUPLING
+%   >>  glmalpha_new('demo3') % Calculates something and uses PLOTSLEP to plot
+%   These calls use the same concentration region:
+%   >> region = ulmo.GeoRegion('greenland', 'Upscale', 10, 'Buffer', 1);
+%   >>  G = glmalpha_new(region, 20);
+%   >>  region = {'greenland', 1};
+%   >>  G = glmalpha_new(region, 20, 10);
 %
 % See also
 %   GLMALPHAPTO, ADDMOUT, ADDMON, KERNELC, GALPHA, DLMLMP, GLM2LMCOSI,
@@ -109,7 +105,7 @@
 %   back...
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, F J Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
@@ -117,8 +113,8 @@
 function varargout = glmalpha_new(varargin)
     %% Initialisation & demos
     % demos
-    if (ischar(varargin{1}) || isstring(varargin{1})) && ...
-            contains(varargin{1}, 'demo')
+    if nargin && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
+            any(strcmp(varargin{1}, {'demo1', 'demo2', 'demo3'}))
 
         switch varargin{1}
             case 'demo1'
@@ -134,7 +130,7 @@ function varargout = glmalpha_new(varargin)
     end
 
     % Parse inputs
-    [domain, L, sord, blox, upco, resc, truncation, anti, rotb, method, ...
+    [region, L, sord, blox, upco, resc, truncation, anti, rotb, method, ...
          forceNew, saveData, beQuiet, callChain] = ...
         parseinputs(varargin);
 
@@ -148,9 +144,9 @@ function varargout = glmalpha_new(varargin)
     % Output file
     vars = {'G', 'V', 'EL', 'EM', 'N'};
 
-    isCap = isnumeric(domain) && isscalar(domain);
+    isCap = isnumeric(region) && isscalar(region);
     dataPath = ...
-        getoutputfile(domain, L, sord, blox, upco, resc, ...
+        getoutputfile(region, L, sord, blox, upco, resc, ...
         truncation, anti, bp);
 
     GM2AL = [];
@@ -171,7 +167,7 @@ function varargout = glmalpha_new(varargin)
 
         if anti
             error("ULMO:glmalpha:UnsupportedComputationMethod", ...
-                ['Computing the Slepian kernel for the complement of the domain is not supported by the efficient method.', ...
+                ['Computing the Slepian kernel for the complement of the region is not supported by the efficient method.', ...
              'Change the method to "Simons".'])
         elseif ~isscalar(L)
             error("ULMO:glmalpha:UnsupportedComputationMethod", ...
@@ -180,13 +176,13 @@ function varargout = glmalpha_new(varargin)
         end
 
         [EM, EL, ~, ~] = addmout(maxL);
-        [G, V, N] = glmalpha_eff(domain, L, truncation, rotb, ...
+        [G, V, N] = glmalpha_eff(region, L, truncation, rotb, ...
             ForceNew = forceNew, SaveData = saveData, BeQuiet = beQuiet);
 
         varargout = {G, V, EL, EM, N, GM2AL, MTAP, IMTAP};
 
         if nargout == 0
-            plotvweightmap(G, V, domain, beQuiet, callChain)
+            plotvweightmap(G, V, region, beQuiet, callChain)
         end
 
         return
@@ -205,7 +201,7 @@ function varargout = glmalpha_new(varargin)
         varargout = {data.G, data.V, data.EL, data.EM, data.N, GM2AL, MTAP, IMTAP};
 
         if nargout == 0
-            plotvweightmap(data.G, data.V, domain, beQuiet, callChain)
+            plotvweightmap(data.G, data.V, region, beQuiet, callChain)
         end
 
         return
@@ -220,7 +216,7 @@ function varargout = glmalpha_new(varargin)
     if ~isCap
         upscale = sord;
         [G, V, N] = glmalpha_geographic( ...
-            maxL, domain, upscale, anti, rotb, ldim, bp, EL, EM, xver, ...
+            maxL, region, upscale, anti, rotb, ldim, bp, EL, EM, xver, ...
             forceNew, saveData, beQuiet, mesg, callChain);
 
         G = G(:, 1:truncation);
@@ -239,7 +235,7 @@ function varargout = glmalpha_new(varargin)
     else
         % For AXISYMMETRIC REGIONS
         [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = glmalpha_axisymmetric( ...
-            domain, sord, L, lp, bp, EM, EL, blkm, blox, upco, xver, resc);
+            region, sord, L, lp, bp, EM, EL, blkm, blox, upco, xver, resc);
 
         if ~strcmp(dataPath, 'neveravailable') && saveData
 
@@ -265,12 +261,12 @@ function varargout = glmalpha_new(varargin)
     end
 
     %% Plot eignvalue-weighted maps
-    plotvweightmap(G, V, domain, beQuiet, callChain)
+    plotvweightmap(G, V, region, beQuiet, callChain)
 end
 
 %% Subfunctions
 function varargout = parseinputs(Inputs)
-    dfOpt.domain = 30;
+    dfOpt.region = 30;
     dfOpt.L = 18;
     dfOpt.sord = [];
     dfOpt.blox = 0;
@@ -282,10 +278,9 @@ function varargout = parseinputs(Inputs)
     dfOpt.Method = "Simons";
 
     ip = inputParser;
-    addOptional(ip, 'Domain', dfOpt.domain, ...
-        @(x) isa(x, 'ulmo.region.GeoRegion') || ... % ulmo.GeoRegion object
-        ischar(x) || isstring(x) || iscell(x) || ... % geogrpahic domain
-        isnumeric(x) || isempty(x)); % polar cap or lonlat
+    addOptional(ip, 'region', dfOpt.region, ...
+        @(x) isnumeric(x) || iscell(x) || isa(x, 'ulmo.region.GeoRegion') || isempty(x) || ...
+        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
     addOptional(ip, 'L', dfOpt.L, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'sord', dfOpt.sord, ...
@@ -307,9 +302,15 @@ function varargout = parseinputs(Inputs)
     addParameter(ip, 'SaveData', true, @(x) islogical(x) || isnumeric(x));
     addParameter(ip, 'BeQuiet', false, @(x) islogical(x) || isnumeric(x));
     addParameter(ip, 'CallChain', {}, @iscell);
+    % Older callers can also supply the positional region by name.
+    addParameter(ip, 'Domain', []);
     parse(ip, Inputs{:});
 
-    domain = conddefval(ip.Results.Domain, dfOpt.domain);
+    region = ip.Results.region;
+    if ~ismember('Domain', ip.UsingDefaults)
+        region = ip.Results.Domain;
+    end
+    region = conddefval(region, dfOpt.region);
     L = conddefval(ip.Results.L, dfOpt.L);
     sord = conddefval(ip.Results.sord, dfOpt.sord);
     blox = conddefval(ip.Results.blox, dfOpt.blox);
@@ -324,14 +325,8 @@ function varargout = parseinputs(Inputs)
     beQuiet = ip.Results.BeQuiet;
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    % Change the domain to a ulmo.GeoRegion object if appropriate
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain, "Upscale", sord);
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, "Upscale", sord);
-    elseif iscell(domain) && length(domain) >= 3
-        domain = ulmo.GeoRegion(domain{1}, "Upscale", sord, domain{2:end});
+    if ~(isnumeric(region) && isscalar(region))
+        region = resolveSlepianRegion(region, sord);
     end
 
     % Validate method
@@ -346,69 +341,69 @@ function varargout = parseinputs(Inputs)
     end
 
     varargout = ...
-        {domain, L, sord, blox, upco, resc, J, anti, rotateBack, method, ...
+        {region, L, sord, blox, upco, resc, J, anti, rotateBack, method, ...
          forceNew, saveData, beQuiet, callChain};
 end
 
 function dataPath = ...
-        getoutputfile(domain, L, sord, blox, upco, resc, truncation, ...
+        getoutputfile(region, L, sord, blox, upco, resc, truncation, ...
         anti, bp)
 
     if upco == 0 && resc == 0
 
-        if isnumeric(domain) && isscalar(domain)
-            domainType = 'cap';
-        elseif isa(domain, 'ulmo.region.GeoRegion')
-            domainType = 'region';
-        elseif ismatrix(domain)
-            domainType = 'lonlat';
+        if isnumeric(region) && isscalar(region)
+            regionType = 'cap';
+        elseif isa(region, 'ulmo.region.GeoRegion')
+            regionType = 'region';
+        elseif ismatrix(region)
+            regionType = 'lonlat';
         else
-            error('Unrecognised domain type.')
+            error('Unrecognised region type.')
         end
 
         % Don't bother with Efficient Slepian's own folder because it is offloaded to glmalpha_eff
         dataFolder = fullfile(getenv('IFILES'), 'GLMALPHA');
     else
-        domainType = 'pto';
+        regionType = 'pto';
         dataFolder = fullfile(getenv('IFILES'), 'GLMALPHAPTO');
     end
 
-    switch domainType
+    switch regionType
         case 'cap'
             sord = conddefval(sord, 1);
 
             if ~bp
                 outputFile = sprintf('glmalpha-%s-%i-%i-%i.mat', ...
-                    num2filename(domain), L, sord, blox);
+                    num2filename(region), L, sord, blox);
             else
                 outputFile = sprintf('glmalphabl-%s-%i-%i-%i-%i.mat', ...
-                    num2filename(domain), L(1), L(2), sord, blox);
+                    num2filename(region), L(1), L(2), sord, blox);
             end
 
         case 'region'
 
             if ~bp
                 outputFile = sprintf('glmalpha-%s-%i-%i.mat', ...
-                    domain.Id, L, truncation);
+                    region.Id, L, truncation);
             else
                 outputFile = sprintf('glmalphabl-%s-%i-%i-%i.mat', ...
-                    domain.Id, L(1), L(2), truncation);
+                    region.Id, L(1), L(2), truncation);
             end
 
         case 'lonlat'
 
             if ~bp
                 outputFile = sprintf('glmalpha-%s-%i-%i.mat', ...
-                    hash(domain, 'sha1'), L, truncation);
+                    hash(region, 'sha1'), L, truncation);
             else
                 outputFile = sprintf('glmalphabl-%s-%i-%i-%i.mat', ...
-                    hash(domain, 'sha1'), L(1), L(2), truncation);
+                    hash(region, 'sha1'), L(1), L(2), truncation);
             end
 
         case 'pto'
             % Make a hash, who cares if it's human-readable?
             outputFile = sprintf('%s.mat', ...
-                hash([domain, L(:).', conddefval(sord, 1), blox, upco, resc], 'sha1'));
+                hash([region, L(:).', conddefval(sord, 1), blox, upco, resc], 'sha1'));
             % For excessive verification of the upco'd case
     end
 
@@ -439,7 +434,7 @@ function [lp, bp, maxL, ldim] = ldimension(L)
 
 end
 
-function plotvweightmap(G, V, domain, beQuiet, callChain)
+function plotvweightmap(G, V, region, beQuiet, callChain)
 
     if ~beQuiet
         t = tic;
@@ -452,10 +447,10 @@ function plotvweightmap(G, V, domain, beQuiet, callChain)
     mesh = mesh / max(mesh(:));
     figName = 'Eigenvalue-weighted map of the Slepian functions';
 
-    if isa(domain, 'ulmo.region.GeoRegion')
-        lonlatd = domain.Lonlat('RotateBack', true);
-    elseif ismatrix(domain)
-        lonlatd = domain;
+    if isa(region, 'ulmo.region.GeoRegion')
+        lonlatd = region.Lonlat('RotateBack', true);
+    elseif ismatrix(region)
+        lonlatd = region;
     end
 
     figure(999)

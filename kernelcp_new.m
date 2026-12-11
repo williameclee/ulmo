@@ -1,5 +1,4 @@
-%% KERNELCP
-% Calculates the localisation matrix for some domain on the sphere.
+%% KERNELCP_NEW - Computes the localisation kernel for a concentration region.
 % Not for polar patches! And not good for near-polar patches! (See
 % GRUNBAUM)
 % NOT WITHOUT MODIFICATIONS FOR REGIONS CONTAINING THE NORTH POLE OR THE
@@ -7,37 +6,25 @@
 % This is the parallel version of KERNELC.
 %
 % Syntax
-%   kernelcp(demoId)
+%   kernelcp_new(demoId)
 %       Runs a demonstration of the KERNELCP function.
-%   [Kernel, XY, K1, K] = kernelcp(Lmax, dom, pars, ngl, rotb)
-%       Calculates the localisation kernel for a given domain.
+%   [Kernel, XY, K1, K] = kernelcp_new(Lmax, region, pars, ngl, rotb)
+%       Calculates the localisation kernel for a given region.
 %
 % Input arguments
 %   Lmax - Maximum angular degree (bandwidth)
-%   dom - The domain on the sphere where the kernel is to be calculated
-%       - 'patch': spherical patch, with parameters in the argument PARS.
-%           Note: better use GRUNBAUM/PLM2ROT in this case.
-%       - 'sqpatch': square patch, with parameters in argument PARS.
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A ulmo.GeoRegion object.
-%       The default value is 'patch'.
-%   pars - Specification of the domain
-%       - For patch, it should be [th0, ph0, thR], where...
-%           - th0: Colatitude of the cap center, in radians.
-%           - ph0: Longitude of the cap center, in radians.
-%           - thR: Radius of the cap, in radians.
-%       - For sqpatch, it should be [thN, thS, phW, phE]
-%       - For a geographic domain specified as a string or cell, it is the
-%           amount of upscaling to apply to the vertices of the domain.
-%       - A string with the file name where the data will be saved.
+%   region - Concentration region. Use a boundary-function name, {name, buffer},
+%       constructor cell, ulmo.GeoRegion object, or N-by-2 [longitude, latitude]
+%       outline in degrees. Use 'patch' or 'sqpatch' for a parameterised patch.
+%       Default region: 'greenland'.
+%   pars - Boundary upscaling for a name or constructor cell, or a cache
+%       identifier for an outline. Patch parameters are in radians.
+%       'patch': [centre colatitude, centre longitude, angular radius].
+%       'sqpatch': [north colatitude, south colatitude, west longitude, east longitude].
 %   ngl - The degree of the Gauss-Legendre integration, or 'alternative'
 %           for an alternative calculation method (not parallel)
 %       The default value is 200.
-%   RotateBack - Whether to rotate the kernel back to its original
+%   rotb - Whether to rotate the kernel back to its original
 %       orientation
 %       - 0: No rotation
 %       - 1: For, e.g. 'antarctica', 'contshelves', if you rotated
@@ -62,30 +49,30 @@
 %
 % Examples
 %   >>  L = 19;
-%   >>  [Kernel, XY] = kernelcp(L, 'australia');
-%   >> Kernel2 = kernelcp(L, 'australia', [], 'alternative');
+%   >>  [Kernel, XY] = kernelcp_new(L, 'australia');
+%   >> Kernel2 = kernelcp_new(L, 'australia', [], 'alternative');
 %   and then DIFER, EIG, PLOTSLEP, etc, to evaluate the difference
-%   >>  kernelcp('demo1') % For an illustration of the Antarctica matrix
-%   >>  kernelcp('demo2') % For an illustration of the Antarctica functions
-%   >>  kernelcp('demo3') % For a show of Australia
-%   >>  kernelcp('demo4') % For a demonstration of the rotation of the
+%   >>  kernelcp_new('demo1') % For an illustration of the Antarctica matrix
+%   >>  kernelcp_new('demo2') % For an illustration of the Antarctica functions
+%   >>  kernelcp_new('demo3') % For a show of Australia
+%   >>  kernelcp_new('demo4') % For a demonstration of the rotation of the
 %       kernel
-%   >>  kernelcp('demo5') % For a demonstration of kernelcp
+%   >>  kernelcp_new('demo5') % For a demonstration of kernelcp
 %
 % See also
 %   LOCALIZATION, SDWREGIONS, GLMALPHA, DLMLMP, KERNELC2D,
 %   PLOTSLEP, PLM2AVG, KERNELC, LEGENDREPRODINT, DLMLMP
 %
 % Last modified by
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, fjsimons@alum.mit.edu (@fjsimons)
 %   2017/05/26, plattner@alumni.ethz.ch (@AlainPlattner)
 %   2016/09/23, charig@princeton.edu (@harig00)
 
 function varargout = kernelcp_new(varargin)
     % Demos
-    if ischar(varargin{1}) || isstring(varargin{1}) && ...
-            contains(varargin{1}, 'demo')
+    if nargin && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
+            startsWith(varargin{1}, 'demo')
 
         switch varargin{1}
             case 'demo1'
@@ -99,7 +86,7 @@ function varargout = kernelcp_new(varargin)
             case 'demo5'
                 kernelcp_demo5
             otherwise
-                error(['Unknown demo ', demoname])
+                error('ULMO:kernelcp_new:UnknownDemo', 'Unknown demo %s.', varargin{1})
         end
 
         return
@@ -107,7 +94,7 @@ function varargout = kernelcp_new(varargin)
     end
 
     % Parse inputs
-    [Lmax, domain, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain] = ...
+    [Lmax, region, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain] = ...
         parseinputs(varargin);
     K1 = nan; %#ok<NASGU>
     K = nan; %#ok<NASGU>
@@ -117,7 +104,7 @@ function varargout = kernelcp_new(varargin)
     %% Initialisation
     % Generic path name that I like
     [outputPath1, outputPath2, outputFolder1, ~] = ...
-        getoutputfile(Lmax, domain, pars, rotb);
+        getoutputfile(Lmax, region, pars, rotb);
 
     % Check if the kernel has already been calculated
     vars = {'Klmlmp', 'XY', 'K1', 'K'};
@@ -158,7 +145,7 @@ function varargout = kernelcp_new(varargin)
             callchaintext(callChain), templine);
     end
 
-    if strcmp(domain, 'patch')
+    if strcmp(region, 'patch')
         % For future reference
         th0 = pars(1);
         ph0 = pars(2);
@@ -181,7 +168,7 @@ function varargout = kernelcp_new(varargin)
         thN = (th0 - thR);
         thS = (th0 + thR);
         XY = [lon, lat];
-    elseif strcmp(domain, 'sqpatch')
+    elseif strcmp(region, 'sqpatch')
         thN = pars(1);
         thS = pars(2);
         phW = pars(3);
@@ -191,9 +178,9 @@ function varargout = kernelcp_new(varargin)
              phE, pi / 2 - thN; phW, pi / 2 - thN]);
     else
 
-        if isnumeric(domain)
+        if isnumeric(region)
             % This case when coordinates in degrees are input as matrix
-            XY = domain;
+            XY = region;
 
             if isstring(pars) || ischar(pars)
                 % Use the input to define the file name that will be created
@@ -203,9 +190,9 @@ function varargout = kernelcp_new(varargin)
         else
 
             try
-                XY = domain.Lonlat;
+                XY = region.Lonlat;
             catch
-                XY = feval(ulmo.region.regionFuncName(domain.Name), domain.Upscale, domain.Buffer);
+                XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
             end
 
         end
@@ -226,7 +213,7 @@ function varargout = kernelcp_new(varargin)
         % Try oversampling the Nyquist degree by a certain factor
         degres = 180 / sqrt(Lmax * (Lmax + 1)) / fax;
         % Calculate the mask function
-        [~, ~, r, lon, lat] = geoboxcap(Lmax, domain, [], degres);
+        [~, ~, r, lon, lat] = geoboxcap(Lmax, region, [], degres);
         % Prepare the reindexing arrays
         % We're not fully using the recursion here, so there is wastage
         % Perform the masked spherical harmonic transform
@@ -286,10 +273,10 @@ function varargout = kernelcp_new(varargin)
             disp('so its eigenfunctions will show up in the right place')
             disp(' ')
             % Get the rotation parameters for this particular region
-            if isa(domain, 'ulmo.region.GeoRegion')
-                [XY, lonc, latc] = domain.Lonlat;
+            if isa(region, 'ulmo.region.GeoRegion')
+                [XY, lonc, latc] = region.Lonlat;
             else
-                [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain), pars);
+                [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region), pars);
             end
 
             if nargout < 4
@@ -340,15 +327,14 @@ function varargout = kernelcp_new(varargin)
             ind = ind + l + 1;
         end
 
-        if strcmp(domain, 'patch')
-            % Get the parameters of the dom
+        if strcmp(region, 'patch')
+            % Longitude intervals for the spherical patch
             phint = dphpatch(acos(x), thR, th0, ph0);
-        elseif strcmp(domain, 'sqpatch')
+        elseif strcmp(region, 'sqpatch')
             % Always the same longitudinal integration interval
             phint = repmat([phW, phE], length(x), 1);
         else
             % Now we may have multiple pairs
-            % Changed "dom" to "XY" here CTH
             phint = dphregion(acosd(x), [], XY);
             phint = deg2rad(phint);
         end
@@ -412,7 +398,7 @@ function varargout = kernelcp_new(varargin)
 
         % Verify that the first value correctly gives the area of
         % the patch
-        if strcmp(domain, 'patch')
+        if strcmp(region, 'patch')
             parea = 2 * pi * (1 - cos(thR));
             apo = abs(parea - Klmlmp(1)) / parea;
             % fprintf( ...
@@ -423,7 +409,7 @@ function varargout = kernelcp_new(varargin)
                 error('Something wrong with the area element: radians/degrees ?')
             end
 
-        elseif strcmp(domain, 'sqpatch')
+        elseif strcmp(region, 'sqpatch')
             parea = (cos(thN) - cos(thS)) * (phE - phW);
             apo = abs(parea - Klmlmp(1)) / parea;
             % fprintf( ...
@@ -435,7 +421,7 @@ function varargout = kernelcp_new(varargin)
             end
 
         else
-            % fprintf('Area of the domain approximated as %8.3e\n', ...
+            % fprintf('Area of the region approximated as %8.3e\n', ...
             %     Klmlmp(1))
         end
 
@@ -447,7 +433,7 @@ function varargout = kernelcp_new(varargin)
 
         % Save this now
         if isstring(pars) || ischar(pars)
-            domain = pars;
+            region = pars;
         end
 
         % This is where the save statement used to be
@@ -464,16 +450,16 @@ function varargout = kernelcp_new(varargin)
     % e.g. for Antarctica or ContShelves without needing to rotate as
     % part of LOCALIZATION
     if rotb && ...
-            (((ischar(domain) || isstring(domain)) && ismember(domain, {'antarctica', 'contshelves'})) || ...
-            isa(domain, 'ulmo.region.GeoRegion') && ismember(domain.Name, {'antarctica', 'contshelves'}))
+            (((ischar(region) || isstring(region)) && ismember(region, {'antarctica', 'contshelves'})) || ...
+            isa(region, 'ulmo.region.GeoRegion') && ismember(region.Name, {'antarctica', 'contshelves'}))
         % Get the rotation parameters for this particular region
-        if ischar(domain) || isstring(domain)
-            [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain), pars);
-        elseif isa(domain, 'ulmo.region.GeoRegion')
-            [XY, lonc, latc] = feval(ulmo.region.regionFuncName(domain.Name), "Upscale", domain.Upscale, "Buffer", domain.Buffer);
+        if ischar(region) || isstring(region)
+            [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region), pars);
+        elseif isa(region, 'ulmo.region.GeoRegion')
+            [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name), "Upscale", region.Upscale, "Buffer", region.Buffer);
         else
             error('ULMO:kernelcp_new:CannotRotate', ...
-                'Domain type %s not recognised for rotation', upper(class(domain)))
+                'Region type %s not recognised for rotation', upper(class(region)))
         end
 
         if nargout < 4
@@ -496,6 +482,7 @@ function varargout = kernelcp_new(varargin)
         return
     end
 
+    domain = region; % Existing kernel MAT-file field.
     save(outputPath1, 'Lmax', 'Klmlmp', 'domain', 'ngl', 'XY', ...
         'lonc', 'latc', 'K1', 'K', '-v7.3')
 
@@ -510,7 +497,7 @@ end
 function varargout = parseinputs(Inputs)
     % Define fallback values
     dfOpt.Lmax = 12;
-    dfOpt.domain = 'greenland';
+    dfOpt.region = 'greenland';
     dfOpt.pars = [];
     dfOpt.ngl = 200;
     dfOpt.rotb = false;
@@ -521,13 +508,14 @@ function varargout = parseinputs(Inputs)
     ip = inputParser;
     addOptional(ip, 'Lmax', dfOpt.Lmax, ...
         @(x) isnumeric(x) || isempty(x));
-    addOptional(ip, 'Domain', dfOpt.domain, ...
-        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
-        isnumeric(x) || isempty(x));
+    addOptional(ip, 'region', dfOpt.region, ...
+        @(x) isnumeric(x) || iscell(x) || isa(x, 'ulmo.region.GeoRegion') || isempty(x) || ...
+        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
     addOptional(ip, 'pars', dfOpt.pars, ...
-        @(x) isnumeric(x) || ischar(x) || iscell(x) || isempty(x));
+        @(x) isnumeric(x) || iscell(x) || isempty(x) || ...
+        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
     addOptional(ip, 'ngl', dfOpt.ngl, ...
-        @(x) isnumeric(x) || ischar(x) || isempty(x));
+        @(x) isnumeric(x) || strcmp(x, 'alternative') || isempty(x));
     addOptional(ip, 'rotb', dfOpt.rotb, ...
         @(x) isnumeric(x) || islogical(x) || isempty(x));
     addParameter(ip, 'ForceNew', dfOpt.ForceNew, ...
@@ -537,10 +525,16 @@ function varargout = parseinputs(Inputs)
     addParameter(ip, 'BeQuiet', dfOpt.BeQuiet, ...
         @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
     addParameter(ip, 'CallChain', {}, @iscell);
+    % Older callers can also supply the positional region by name.
+    addParameter(ip, 'Domain', []);
     parse(ip, Inputs{:});
 
     Lmax = conddefval(ip.Results.Lmax, dfOpt.Lmax);
-    domain = conddefval(ip.Results.Domain, dfOpt.domain);
+    region = ip.Results.region;
+    if ~ismember('Domain', ip.UsingDefaults)
+        region = ip.Results.Domain;
+    end
+    region = conddefval(region, dfOpt.region);
     pars = conddefval(ip.Results.pars, dfOpt.pars);
     ngl = conddefval(ip.Results.ngl, dfOpt.ngl);
     rotb = logical(conddefval(ip.Results.rotb, dfOpt.rotb));
@@ -549,62 +543,58 @@ function varargout = parseinputs(Inputs)
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    % Change the domain to a ulmo.GeoRegion object if appropriate
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain, "Upscale", pars);
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, "Upscale", pars);
-    elseif iscell(domain) && length(domain) >= 3
-        domain = ulmo.GeoRegion(domain{1}, "Upscale", pars, domain{2:end});
+    if (ischar(region) || isStringScalar(region)) && strcmp(region, 'patch')
+        pars = conddefval(pars, deg2rad([90, 75, 30]));
+    elseif (ischar(region) || isStringScalar(region)) && strcmp(region, 'sqpatch')
+        pars = conddefval(pars, deg2rad([30, 90, 10, 90]));
+    else
+        region = resolveSlepianRegion(region, pars);
     end
 
     varargout = ...
-        {Lmax, domain, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain};
+        {Lmax, region, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain};
 end
 
-function varargout = getoutputfile(Lmax, domain, pars, rotb)
+function varargout = getoutputfile(Lmax, region, pars, rotb)
     outputFolder1 = fullfile(getenv('IFILES'), 'KERNELC');
     outputFolder2 = fullfile(getenv('IFILES'), 'KERNELCP');
 
-    if isstring(domain) || ischar(domain)
+    if isstring(region) || ischar(region)
 
-        switch domain
-            case 'sqpatch' % If the domain is a square patch
-                domainType = 'sqpatch';
-            case 'patch' % If the domain is a spherical patch
-                domainType = 'patch';
+        switch region
+            case 'sqpatch' % If the region is a square patch
+                regionType = 'sqpatch';
+            case 'patch' % If the region is a spherical patch
+                regionType = 'patch';
             otherwise
-                error('Unknown domain type')
+                error('Unknown region type')
         end
 
-    elseif iscell(domain) || isa(domain, "ulmo.region.GeoRegion")
-        domainType = 'geographic';
+    elseif iscell(region) || isa(region, "ulmo.region.GeoRegion")
+        regionType = 'geographic';
     else
-        domainType = 'lonlat';
+        regionType = 'lonlat';
     end
 
-    switch domainType
+    switch regionType
         case 'sqpatch'
-            defval('pars', deh2rad([30, 90, 10, 90]));
             pars = round(rad2deg(pars));
             outputName = sprintf('%s-%i-%i-%i-%i-%i.mat', ...
-                domain, Lmax, pars(1), pars(2), pars(3), pars(4));
+                region, Lmax, pars(1), pars(2), pars(3), pars(4));
         case 'patch'
-            defval('pars', deg2rad([90, 75, 30]));
             pars = round(rad2deg(pars));
-            outputName = sprintf('%s-%i-%i-%i-%i.mat', domain, Lmax, ...
+            outputName = sprintf('%s-%i-%i-%i-%i.mat', region, Lmax, ...
                 pars(1), pars(2), pars(3));
         case 'geographic'
 
-            if ismember(domain.Name, {'antarctica', 'contshelves'}) && rotb
-                outputName = sprintf('WREG-%s-%i-1.mat', domain.Id, Lmax);
+            if ismember(region.Name, {'antarctica', 'contshelves'}) && rotb
+                outputName = sprintf('WREG-%s-%i-1.mat', region.Id, Lmax);
             else
-                outputName = sprintf('WREG-%s-%i.mat', domain.Id, Lmax);
+                outputName = sprintf('WREG-%s-%i.mat', region.Id, Lmax);
             end
 
         case 'lonlat'
-            outputName = sprintf('%s-%i.mat', hash(domain, 'sha1'), Lmax);
+            outputName = sprintf('%s-%i.mat', hash(region, 'sha1'), Lmax);
     end
 
     outputPath1 = fullfile(outputFolder1, outputName);
