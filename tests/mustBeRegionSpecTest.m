@@ -119,7 +119,7 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
 
             trendFolder = fullfile(root, 'GRACE2TREND');
             mkdir(trendFolder);
-            G2T = struct('Domain', region, 'L', 3, 'TimeRange', dates, ...
+            G2T = struct('Region', region, 'L', 3, 'TimeRange', dates, ...
                 'Product', {product}, 'Corrections', {{false, false, "none"}}, ...
                 'Date', dates, 'Total', [31; 41], 'TotalError', 0, 'TotalFit', [], ...
                 'FitParams', [], 'FitParamErrors', []);
@@ -148,6 +148,29 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
                     Truncation=1, Unit="GRAV", SaveData=false, BeQuiet=true);
                 t.verifyEqual(values, slept);
                 t.verifyEqual(region, inputs{iSpec});
+            end
+        end
+
+        function numericShannonTruncation(t)
+            % Four degrees (1 to 4) give 24 modes. A 60-degree cap takes six.
+            root = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('GRACE', root));
+            folder = fullfile(root, 'SlepianExpansions');
+            mkdir(folder);
+            % The small polygon occupies less than one mode at these degrees.
+            outline = [10 0; 20 0; 20 10; 10 10; 10 0];
+            inputs = {60, outline};
+            ids = ["CAP-60", string(hash(outline, 'sha1'))];
+            counts = [6, 1];
+            dates = datetime(2005, 1, 15);
+            for iRegion = 1:2
+                slept = 1:counts(iRegion);
+                stdSlept = ones(size(slept));
+                filename = sprintf('grace2slept-JPL0590-%s-1-4-%d-GRAV.mat', ids(iRegion), counts(iRegion));
+                save(fullfile(folder, filename), 'slept', 'stdSlept', 'dates');
+                actual = grace2slept_new({'JPL', 'RL05', 90}, inputs{iRegion}, [1 4], ...
+                    Truncation="N", Unit="GRAV", SaveData=false, BeQuiet=true);
+                t.verifyEqual(actual, slept);
             end
         end
 
