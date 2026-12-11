@@ -97,7 +97,7 @@
 %   Region functions such as ANTARCTICA have a default behavior to indicate
 %   if their eigenfunctions should be rotated (e.g. back to a pole). If you
 %   want eigenfunctions for the region at the equator then rotate them back
-%   after the fact using ROTATEGP.
+%   after the fact using ulmo.slepian.rotateGp.
 %   Should be able to update this to retain the rank order per m as well as
 %   the global ordering. Does this work for the whole-sphere? In that case,
 %   should really want G to be the identity - all though of course,

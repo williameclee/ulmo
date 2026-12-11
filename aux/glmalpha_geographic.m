@@ -66,7 +66,7 @@ function [G, V, N] = glmalpha_geographic( ...
     V = V(:);
     G = G(:, fliplr(isrt));
 
-    [~, ~, ~, lmcosi, ~, ~, ems, els, R1, R2] = addmon(maxL);
+    [~, ~, ~, ~, ~, ~, ems, els, R1, R2] = addmon(maxL);
     % This indexes the orders of G back as 0 -101 -2-1012 etc
     G = G(R1, :);
     % Check indexing
@@ -125,24 +125,11 @@ function [G, V, N] = glmalpha_geographic( ...
         % to the original region
         try
             [~, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name));
-            if size(G, 2) == size(G, 1)
-                G = rotateGp(G, lonc, latc);
-                return
-            end
         catch
             return
         end
 
-        % rotateGp infers the degree from a square basis. Each band-pass
-        % column still has the full harmonic row layout through maxL.
-        for iMode = 1:size(G, 2)
-            cosi = lmcosi(:, 3:4);
-            cosi(R2) = G(:, iMode);
-            rotated = plm2rot([lmcosi(:, 1:2), cosi], -lonc, latc, 0);
-            cosi = rotated(:, 3:4);
-            G(:, iMode) = cosi(R2);
-        end
-
+        G = ulmo.slepian.rotateGp(G, lonc, latc);
     end
 
 end

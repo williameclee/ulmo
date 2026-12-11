@@ -66,11 +66,29 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             end
         end
 
+        function rotatesSquareAndTruncatedBases(t)
+            % At degree one, a 90-degree y rotation sends [x,z,y] to [-z,x,y].
+            useRotationFixture(t);
+            rotation = [1 0 0 0; 0 0 -1 0; 0 1 0 0; 0 0 0 1];
+            G = reshape(1:16, 4, 4);
+            for nModes = [4 3 1]
+                basis = G(:, 1:nModes);
+                actual = ulmo.slepian.rotateGp(basis, 0, 90);
+                t.verifyEqual(actual, rotation * basis, AbsTol=1e-12);
+            end
+
+            % The upstream square rotation gives a reference for degrees 1 to 4.
+            fullBasis = eye(25);
+            expected = rotateGp(fullBasis, 37, -28);
+            actual = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28);
+            t.verifyEqual(actual, expected(:, 2:end), AbsTol=1e-12);
+        end
+
         function rotatesGeographicBandPass(t)
             % The Arctic boundary is stored in a rotated frame.
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Folder));
             writeArcticCoastlineFixture(t.Folder, [10 60; 20 60; 20 65; 10 65; 10 60]);
-            mkdir(fullfile(t.Folder, 'DLMB')); % Directory used by the upstream rotation routine.
+            useRotationFixture(t);
             region = ulmo.GeoRegion('arctic');
             K = kernelcp_new(1, region.Lonlat, SaveData=false, BeQuiet=true);
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
@@ -170,5 +188,24 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             actual = integratebasis_new(modes, radius, 1, longitude, colatitude, SaveData=false);
             t.verifyEqual(actual, expected, AbsTol=1e-12);
         end
+    end
+end
+
+function useRotationFixture(t)
+    folder = t.Folder;
+    mkdir(fullfile(folder, 'DLMB'));
+    if license('test', 'Distrib_Computing_Toolbox') && ~isempty(ver('parallel'))
+        % Existing workers retain their own IFILES between test methods.
+        spmd
+            previousFolder = getenv('IFILES');
+            setenv('IFILES', folder);
+        end
+        t.addTeardown(@restoreWorkerFolders, previousFolder);
+    end
+end
+
+function restoreWorkerFolders(previousFolder)
+    spmd
+        setenv('IFILES', previousFolder);
     end
 end
