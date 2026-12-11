@@ -8,6 +8,10 @@ classdef slepianRegionTest < matlab.unittest.TestCase
         Folder
     end
 
+    properties (TestParameter)
+        arcticBuffer = {0, 1}
+    end
+
     methods (TestMethodSetup)
         function isolateCaches(t)
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
@@ -39,6 +43,77 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 sorted = sort(eig(expectedK), 'descend');
                 t.verifyEqual(values, sorted(1:2), AbsTol = 1e-12);
                 t.verifyEqual(I, expectedI, AbsTol = 1e-12);
+            end
+        end
+
+        function geographicBandPass(t)
+            % Compare returned modes with the kernel in the same harmonic order.
+            outline = [10 0; 20 0; 20 10; 10 10; 10 0];
+            named = ulmo.GeoRegion("xyzs2slepregionfixture", Buffer=1);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(4);
+            for region = {outline, named}
+                K = kernelcp_new(4, region{1}, SaveData=false, BeQuiet=true);
+                K = K(toBasis, toBasis);
+                [G, V, degrees, ~, N] = glmalpha_new(region{1}, [1 4], SaveData=false, BeQuiet=true);
+                inBand = degrees >= 1;
+                bandK = K(inBand, inBand);
+                t.assertSize(G, [25, 24]);
+                t.verifyEqual(G(~inBand, :), zeros(1, 24));
+                t.verifyEqual(G' * G, eye(24), AbsTol=1e-12);
+                t.verifyEqual(V, sort(eig(bandK), 'descend'), AbsTol=1e-12);
+                t.verifyEqual(bandK * G(inBand, :), G(inBand, :) * diag(V), AbsTol=1e-12);
+                t.verifyEqual(N, trace(bandK), AbsTol=1e-12);
+
+                [~, lowPass] = glmalpha_new(region{1}, 4, SaveData=false, BeQuiet=true);
+                [~, fromZero] = glmalpha_new(region{1}, [0 4], SaveData=false, BeQuiet=true);
+                t.verifyEqual(fromZero, lowPass, AbsTol=1e-12);
+            end
+        end
+
+        function rotatesSquareAndTruncatedBases(t)
+            % At degree one, a 90-degree y rotation sends [x,z,y] to [-z,x,y].
+            useRotationFixture(t);
+            rotation = [1 0 0 0; 0 0 -1 0; 0 1 0 0; 0 0 0 1];
+            G = reshape(1:16, 4, 4);
+            for nModes = [4 3 1]
+                basis = G(:, 1:nModes);
+                actual = ulmo.slepian.rotateGp(basis, 0, 90);
+                t.verifyEqual(actual, rotation * basis, AbsTol=1e-12);
+            end
+
+            % The upstream square rotation gives a reference for degrees 1 to 4.
+            fullBasis = eye(25);
+            unsaved = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28, SaveData=false);
+            t.verifyFalse(isfile(fullfile(t.Folder, 'DLMB', 'dlmb-004.mat')));
+            expected = rotateGp(fullBasis, 37, -28);
+            actual = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28);
+            t.verifyEqual(unsaved, expected(:, 2:end), AbsTol=1e-12);
+            t.verifyEqual(actual, expected(:, 2:end), AbsTol=1e-12);
+        end
+
+        function rotatesGeographicBandPass(t, arcticBuffer)
+            % Rotate the modes when only the requested Arctic outline is available.
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Folder));
+            writeArcticCoastlineFixture(t.Folder, [10 60; 20 60; 20 65; 10 65; 10 60]);
+            useRotationFixture(t);
+            region = ulmo.GeoRegion('arctic', Buffer=arcticBuffer);
+            if arcticBuffer > 0
+                movefile(fullfile(t.Folder, 'Arctic.mat'), oceanfilename(region));
+            end
+            K = kernelcp_new(1, region.Lonlat, SaveData=false, BeQuiet=true);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
+            K = K(toBasis, toBasis);
+            % In degree-one basis order [C11, C10, S11], the Arctic's
+            % 90-degree y rotation maps [x,z,y] to [-z,x,y].
+            rotation = [0 -1 0; 1 0 0; 0 0 1];
+            geographicK = rotation * K(2:4, 2:4) * rotation';
+            cacheFolder = fullfile(t.Folder, 'DLMB');
+            for saveData = [false true]
+                [G, V] = glmalpha_new(region, [1 1], SaveData=saveData, BeQuiet=true);
+                t.assertSize(G, [4, 3]);
+                t.verifyEqual(geographicK * G(2:4, :), G(2:4, :) * diag(V), AbsTol=1e-12);
+                t.verifyEqual(isfolder(cacheFolder), saveData);
+                t.verifyEqual(isfile(fullfile(cacheFolder, 'dlmb-001.mat')), saveData);
             end
         end
 
@@ -128,5 +203,23 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             actual = integratebasis_new(modes, radius, 1, longitude, colatitude, SaveData=false);
             t.verifyEqual(actual, expected, AbsTol=1e-12);
         end
+    end
+end
+
+function useRotationFixture(t)
+    folder = t.Folder;
+    if license('test', 'Distrib_Computing_Toolbox') && ~isempty(ver('parallel'))
+        % Existing workers retain their own IFILES between test methods.
+        spmd
+            previousFolder = getenv('IFILES');
+            setenv('IFILES', folder);
+        end
+        t.addTeardown(@restoreWorkerFolders, previousFolder);
+    end
+end
+
+function restoreWorkerFolders(previousFolder)
+    spmd
+        setenv('IFILES', previousFolder);
     end
 end
