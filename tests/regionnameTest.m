@@ -12,6 +12,11 @@ classdef regionnameTest < matlab.unittest.TestCase
             t.verifyEqual(region.DisplayName('abbreviation'), "N Atl");
         end
 
+        function emptyDisplayName(t)
+            t.verifyEqual(ulmo.region.regionname(''), "");
+            t.verifyEqual(ulmo.region.regionname(""), "");
+        end
+
         function invalidCell(t)
             for input = {{42}, {}, {{'gulf'}, 2}, {["a", "b"]}, ["a", "b"], 42}
                 t.verifyError(@() ulmo.region.regionname(input{1}), 'ULMO:regionname:InvalidRegion');
