@@ -2,6 +2,9 @@
 % Isolated data roots cover fresh calculations, cached reads and forced
 % calculations without creating or replacing basis, kernel or quadrature files.
 %
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 
@@ -43,6 +46,14 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyEqual(unsaved, saved, AbsTol = 1e-12);
             t.verifyGreaterThan(size(snapshot(t.Folder), 1), size(before, 1));
             t.verifyTrue(isfile(fullfile(t.Folder, 'gausslegendrecof.mat')));
+        end
+
+        function kernelRetainsRegionField(t)
+            t.calculate('kernel');
+            files = dir(fullfile(t.Folder, 'KERNELC', '*.mat'));
+            t.assertNumElements(files, 1);
+            cache = load(fullfile(files.folder, files.name), 'domain');
+            t.verifyEqual(cache.domain, t.Polygon);
         end
 
         function cachedAndForcedRequestsPreserveFiles(t, target)
