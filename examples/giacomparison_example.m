@@ -20,24 +20,24 @@ function [trend, giaTrend] = giacomparison_example
         giaTrend = zeros([nDomains, nModels]);
 
         for iDomain = 1:nDomains
-            domain = ulmo.GeoRegion(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
+            region = ulmo.GeoRegion(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
 
-            [date, slept] = grace2slept_new({'CSR', 'RL06', 60}, domain, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
+            [slept, ~, date] = grace2slept_new({'CSR', 'RL06', 60}, region, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
 
             parfor iModel = 1:nModels
                 model = modelList{iModel};
-                [~, giaSlept] = gia2slept(date, model, domain, L, "BeQuiet", true);
+                [~, giaSlept] = gia2slept(date, model, region, L, "BeQuiet", true);
                 calSlept = slept - giaSlept;
                 [~, ~, ~, ~, ~, ~, totalparams, ~, ~] = ...
                     slept2resid_new(calSlept, date, [3, 365.0, 181.0], ...
-                    "Domain", domain, "Unit", 'year', "BeQuiet", true);
+                    "region", region, "Unit", 'year', "BeQuiet", true);
 
-                trend(iDomain, iModel) = mass2weq(totalparams(2), domain, 'seawater', 'mm');
+                trend(iDomain, iModel) = mass2weq(totalparams(2), region, 'seawater', 'mm');
                 [~, ~, ~, ~, ~, ~, totalparams, ~, ~] = ...
                     slept2resid_new(giaSlept, date, [3, 365.0, 181.0], ...
-                    "Domain", domain, "Unit", 'year', "BeQuiet", true);
+                    "region", region, "Unit", 'year', "BeQuiet", true);
 
-                giaTrend(iDomain, iModel) = mass2weq(totalparams(2), domain, 'seawater', 'mm');
+                giaTrend(iDomain, iModel) = mass2weq(totalparams(2), region, 'seawater', 'mm');
 
                 if iscell(model)
                     modelStr = strjoin(model, '_');
@@ -46,9 +46,9 @@ function [trend, giaTrend] = giacomparison_example
                 end
 
                 fprintf('Total trend in %s is %.2f mm/year (GIA model: %s)\n', ...
-                    domain.DisplayName, trend(iDomain, iModel), modelStr);
+                    region.DisplayName, trend(iDomain, iModel), modelStr);
                 fprintf('GIA trend in %s is %.2f mm/year (GIA model: %s)\n', ...
-                    domain.DisplayName, trend(iDomain, iModel), modelStr);
+                    region.DisplayName, trend(iDomain, iModel), modelStr);
             end
 
         end

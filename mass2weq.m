@@ -1,8 +1,7 @@
-%% MASS2WEQ
-% Converts mass to water equivalent
+%% MASS2WEQ - Converts mass to water-equivalent height over a region.
 %
 % Syntax
-%   weq = mass2weq(mass, domain)
+%   weq = mass2weq(mass, region)
 %   weq = mass2weq(__, density, unit)
 %   weq = mass2weq(__, density, unit, inputUnit)
 %   [weq, convFac] = mass2weq(__)
@@ -10,8 +9,8 @@
 % Input arguments
 %   mass - Mass
 %       The unit is specified by the 'inputUnit' parameter.
-%   domain - Domain over which the mass is defined
-%       - ulmo.GeoRegion object
+%   region - Region whose area is used for normalisation.
+%       - ulmo.GeoRegion object, boundary name or constructor cell
 %       - Numeric scalar specifying the area in m^2
 %       - Nx2 numeric array of (lon, lat) vertices defining a polygon
 %   density - Density of the material (default: 'water')
@@ -31,12 +30,12 @@
 %   convFac - Conversion factor from mass to water equivalent
 %
 % Last modified by
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
+%   2026/12/11, williameclee@arizona.edu (@williameclee)
 
 function varargout = mass2weq(varargin)
     %% Initialisation
     % Parse inputs
-    [massGton, domain, density, unit, inputUnit] = ...
+    [massGton, region, density, unit, inputUnit] = ...
         parseinputs(varargin{:});
 
     if isnumeric(density)
@@ -69,12 +68,12 @@ function varargout = mass2weq(varargin)
     end
 
     %% Computing the mass in water equivalent
-    if isa(domain, 'ulmo.region.GeoRegion')
-        area = domain.Area;
-    elseif isnumeric(domain) && isscalar(domain)
-        area = domain;
-    elseif isnumeric(domain) && ismatrix(domain)
-        sphArea = spharea(domain);
+    if isa(region, 'ulmo.region.GeoRegion')
+        area = region.Area;
+    elseif isnumeric(region) && isscalar(region)
+        area = region;
+    elseif isnumeric(region) && ismatrix(region)
+        sphArea = spharea(region);
         area = sphArea * (4 * pi * 6370e3 ^ 2);
     end
 
@@ -101,7 +100,7 @@ function varargout = parseinputs(varargin)
     p = inputParser;
     addRequired(p, 'Mass', ...
         @(x) isnumeric(x) || (iscell(x) && all(cellfun(@isnumeric, x))));
-    addRequired(p, 'Domain', ...
+    addRequired(p, 'region', ...
         @(x) ischar(x) || isstring(x) || iscell(x) ...
         || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x));
     addOptional(p, 'Density', 'water', ...
@@ -115,20 +114,12 @@ function varargout = parseinputs(varargin)
     parse(p, varargin{:});
 
     massGton = p.Results.Mass;
-    domain = p.Results.Domain;
+    region = p.Results.region;
     density = p.Results.Density;
     unit = p.Results.Unit;
     inputUnit = p.Results.InputUnit;
 
-    % Change the domain to a ulmo.GeoRegion object if appropriate
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain);
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = ulmo.GeoRegion(domain{:});
-    end
+    region = ulmo.region.resolveRegionSpec(region);
 
-    varargout = {massGton, domain, density, unit, inputUnit};
+    varargout = {massGton, region, density, unit, inputUnit};
 end

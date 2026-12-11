@@ -1,16 +1,16 @@
 %% GRACE2TREND - Reads GRACE data and computes the mass trend projected onto a set of Slepian functions, with optional corrections applied.
 %
 % Syntax
-%   [date, total] = grace2trend(domain)
-%   [date, total] = grace2trend(domain, L, timeRange, fitwhat)
-%   [date, total] = grace2trend(domain, L, timeRange, fitwhat, product, GIACorrection=gia)
+%   [date, total] = grace2trend(region)
+%   [date, total] = grace2trend(region, L, timeRange, fitwhat)
+%   [date, total] = grace2trend(region, L, timeRange, fitwhat, product, GIACorrection=gia)
 %   [date, total] = grace2trend(__, 'Name', Value)
 %   [date, total, totalerror, totalfit, f, ferror] = grace2trend(__)
 %   [__, slept, sleptSig, sleptRes] = grace2trend(__)
 %
 % Input arguments
-%   domain - ulmo.GeoRegion, geographic function name or domain constructor arguments.
-%       Use {name, buffer} for a buffered domain.
+%   region - ulmo.GeoRegion, boundary-function name or region constructor arguments.
+%       Use {name, buffer} for a buffered region.
 %   L (optional) - Maximum degree or pair [Lmin, Lmax] for the regional basis.
 %       Default bandwidth: 30.
 %   timeRange (optional) - Inclusive pair of datetime bounds.
@@ -41,8 +41,8 @@
 %
 % Output arguments
 %   date - Time stamps of the time series in DATETIME format
-%   total - The total mass localised in the domain
-%       The unit is in gigaton (10^12 kg).
+%   total - Total mass integrated over the region (Gt), or water-equivalent
+%       height averaged over the region (mm) when Normalisation is enabled.
 %   totalerror - The uncertainty (1-sigma) associated with the total time
 %       series
 %   totalfit - A linear fit to the total
@@ -56,14 +56,17 @@
 %   sleptRes - Residual time series for each Slepian coefficient
 %
 % Output file content
+%   G2T - One record per saved calculation. Region stores the configured
+%       ulmo.GeoRegion used for projection, integration and area normalisation.
+%       Remove outdated trend files containing the former Domain field.
 %   creationDate - UTC datetime when the cache was written.
 %
 % Last modified
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options)
+function varargout = grace2trend(region, L, timeRange, fitwhat, product, options)
     arguments (Input)
-        domain {mustBeNonempty, ulmo.region.mustBeRegionSpec(domain, AcceptConstructorCell=1)}
+        region {mustBeNonempty, ulmo.region.mustBeRegionSpec(region, AcceptConstructorCell=1)}
         L double {mustBeNonempty} = 30
         timeRange datetime {mustBeNonempty, mustBeTimeRange} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
         fitwhat double {mustBeNonempty} = [3, 365.25, 182.625, 161]
@@ -88,13 +91,13 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
         callChain = [options.CallChain, callChain];
     end
 
-    domain = ulmo.region.resolveRegionSpec(domain);
+    region = ulmo.region.resolveRegionSpec(region);
 
     if islogical(gia) && gia
         gia = 'Paulson07';
     end
 
-    [outputPath, ~, outputExists] = outputfile(domain);
+    [outputPath, ~, outputExists] = outputfile(region);
     corrections = {gia, selection.Deg1Correction, selection.C2030Correction};
 
     %% Loading precomuted data
@@ -104,7 +107,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
             load(outputPath, 'G2T');
 
             iExp = experimentnumber( ...
-                G2T, domain, L, timeRange, product, corrections);
+                G2T, region, L, timeRange, product, corrections);
 
             if ~isnan(iExp)
                 date = G2T(iExp).Date;
@@ -122,12 +125,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
 
                 if options.Normalisation
                     [total, totalerror, totalfit, fitparams, fitparamerrors] = ...
-                        mass2weq({total, totalerror, totalfit, fitparams, fitparamerrors}, domain);
-                    % total = mass2weq(total, domain);
-                    % totalerror = mass2weq(totalerror, domain);
-                    % totalfit = mass2weq(totalfit, domain);
-                    % fitparams = mass2weq(fitparams, domain);
-                    % fitparamerrors = mass2weq(fitparamerrors, domain);
+                        mass2weq({total, totalerror, totalfit, fitparams, fitparamerrors}, region);
                 end
 
                 varargout = ...
@@ -142,7 +140,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
 
     %% Loading data
     [slept, ~, date, ~, G, ~, V, N] = ...
-        grace2slept_new(product, domain, L, ...
+        grace2slept_new(product, region, L, ...
         "TimeRange", timeRange, "Unit", 'SD', ...
         "Deg1Correction", selection.Deg1Correction, "C2030Correction", selection.C2030Correction, ...
         "SaveData", options.SaveData, "BeQuiet", options.BeQuiet);
@@ -150,14 +148,14 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
     % Correct for GIA
     if gia
         [~, giaSlept] = ...
-            gia2slept(date, gia, domain, L, "BeQuiet", options.BeQuiet);
+            gia2slept(date, gia, region, L, "BeQuiet", options.BeQuiet);
         slept = slept - giaSlept;
     end
 
     %% Computing trends
     [sleptSig, sleptRes, ~, ~, total, alphavarall, fitparams, ...
          fitparamerrors, totalfit] = ...
-        slept2resid_new(slept, date, fitwhat, "Domain", domain, ...
+        slept2resid_new(slept, date, fitwhat, "region", region, ...
         "Unit", 'year', "BeQuiet", options.BeQuiet);
 
     totalerror = sqrt(alphavarall);
@@ -175,7 +173,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
             G2T = struct;
         end
 
-        G2T(h).Domain = domain;
+        G2T(h).Region = region;
         G2T(h).L = L;
         G2T(h).TimeRange = timeRange;
         G2T(h).Product = product;
@@ -205,12 +203,7 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
 
     if options.Normalisation
         [total, totalerror, totalfit, fitparams, fitparamerrors] = ...
-            mass2weq({total, totalerror, totalfit, fitparams, fitparamerrors}, domain);
-        % total = mass2weq(total, domain);
-        % totalerror = mass2weq(totalerror, domain);
-        % totalfit = mass2weq(totalfit, domain);
-        % fitparams = mass2weq(fitparams, domain);
-        % fitparamerrors = mass2weq(fitparamerrors, domain);
+            mass2weq({total, totalerror, totalfit, fitparams, fitparamerrors}, region);
     end
 
     varargout = ...
@@ -220,14 +213,14 @@ function varargout = grace2trend(domain, L, timeRange, fitwhat, product, options
 end
 
 %% Subfunctions
-function [outputPath, outputFolder, outputExists] = outputfile(domain)
+function [outputPath, outputFolder, outputExists] = outputfile(region)
     outputFolder = fullfile(getenv('IFILES'), upper(mfilename));
 
     if ~exist(outputFolder, 'dir')
         mkdir(outputFolder);
     end
 
-    outputFile = sprintf('%s-%s.mat', mfilename, domain.Name);
+    outputFile = sprintf('%s-%s.mat', mfilename, region.Name);
     outputPath = fullfile(outputFolder, outputFile);
 
     outputExists = exist(outputPath, "file");
@@ -235,12 +228,12 @@ function [outputPath, outputFolder, outputExists] = outputfile(domain)
 end
 
 function iExp = ...
-        experimentnumber(G2T, domain, L, timeRange, product, corrections)
+        experimentnumber(G2T, region, L, timeRange, product, corrections)
     iExp = nan;
 
     for iiExp = 1:length(G2T)
 
-        if isequal(G2T(iiExp).Domain, domain) && ...
+        if isequal(G2T(iiExp).Region, region) && ...
                 isequal(G2T(iiExp).L, L) && ...
                 isequal(G2T(iiExp).TimeRange, timeRange) && ...
                 isequal(G2T(iiExp).Product, product) && ...

@@ -1,25 +1,22 @@
-%% SLEPT2RESID
+%% SLEPT2RESID_NEW - Fits a time series of Slepian coefficients.
 % Takes a time series of Slepian coefficients and fits a desired
 % combination of functions (e.g. secular, annual, semiannual, etc.) to
 % each coefficient in order to separate 'signal' from residual.
-% You can choose to fit either a mean, linear, quadratic, or cubic fuction
+% You can choose to fit either a mean, linear, quadratic, or cubic function
 % as your 'base' function to each Slepian coefficient, by using 'FITWHAT'.
 % In these cases of higher functions, they are only used if they pass an
 % F-test for variance reduction. For example, a cubic term is only used if
 % it is significantly better than a quadratic function.
 %
-% If you also provide the Slepian functions (CC) and region (domain) for
-% this localisation, then we assume that you want the fitting to the
-% integrated functions, i.e. if you have surface density, then using the
-% integrated Slepian function would give you total mass change in a region.
-% In addition, there will be a fitting of the combination (total) of the
-% Slepian functions up to the Shannon number for this localisation.
+% Request the total to integrate the Slepian coefficients over the specified region.
 %
 % Syntax
-%   [sleptSig, sleptRes, ftests] = slept2resid(slept, dates, fitwhat, ...
-%       givenerrors, specialterms, CC, domain)
-%   [__, extravalues, total, alphavarall, totalparams, ...
-%       totalparamerrors, totalfit, eigfunInt, alphavar] = slept2resid(__)
+%   [sleptSig, sleptRes, ftests] = slept2resid_new(slept, dates, fitwhat)
+%   [__, extravalues, total] = slept2resid_new(slept, dates, region=region)
+%   [__, extravalues, total] = slept2resid_new(slept, dates, fitwhat, ...
+%       givenerrors, specialterms, region)
+%   [__, alphavarall, totalparams, totalparamerrors, totalfit, ...
+%       eigfunInt, alphavar] = slept2resid_new(__)
 %
 % Input arguments
 %   sleptCoeffs - The time series of Slepian coefficients
@@ -49,12 +46,12 @@
 %   specialterms - A cell array such as {2, 'periodic', 1460}
 %       At the moment this is pretty specific to our needs, but could be
 %       expanded later.
-%   CC - The localisation Slepian functions
-%       This is can be the cell array obtained from GRACE2SLEPT, or the
-%       localisation matrix G from GLMALPHA.
-%   domain - The region of interest
-%   J - Number of largest eigenfunctions in which to expand
-%       The default value is the rounded Shannon number.
+%   region - Concentration and integration region for the combined fit.
+%       Accepts a boundary name, constructor cell, configured ulmo.GeoRegion
+%       or numeric outline in [longitude, latitude] order.
+%   MoreRegionSpecs - Additional constructor arguments for a named region.
+%   N - Number of largest eigenfunctions in which to expand
+%       The default is the Shannon number rounded up.
 %
 % Output arguments
 %   sleptSig - The least-squares fitted function for each Slepian
@@ -101,13 +98,13 @@
 %       integrals.
 %
 % Last modified by
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
+%   2026/12/11, williameclee@arizona.edu (@williameclee)
 %   2012/06/26, charig@princeton.edu (@harig00)
 
 function varargout = slept2resid_new(varargin)
     %% Initialisation
     % Parse inputs
-    [slept, date, fitwhat, givenerrors, spTerms, domain, truncation, ...
+    [slept, date, fitwhat, givenerrors, spTerms, region, truncation, ...
          unit, doNormalisation, transFlag, beQuiet, callChain] = parseinputs(varargin{:});
 
     % Format dates
@@ -273,11 +270,11 @@ function varargout = slept2resid_new(varargin)
         error('Something fishy about your L');
     end
 
-    if isa(domain, 'ulmo.region.GeoRegion')
-        XY = domain.Lonlat;
+    if isa(region, 'ulmo.region.GeoRegion')
+        XY = region.Lonlat;
     else
         % Coordinates or a string, either works
-        XY = domain;
+        XY = region;
     end
 
     % Calculate the Shannon number for this basis
@@ -298,22 +295,9 @@ function varargout = slept2resid_new(varargin)
     % first (and once for each function), then multiply by slepcoffs to
     % get the monthly values.  This is much faster.
 
-    if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
-        G = glmalpha_new(domain, L, "BeQuiet", beQuiet, "CallChain", callChain);
-
-        try
-            eigfunINT = integratebasis_new( ...
-                G, domain, truncation, "BeQuiet", beQuiet, "CallChain", callChain);
-        catch
-            eigfunINT = integratebasis_new( ...
-                G, domain, truncation, "BeQuiet", beQuiet, "ForceNew", true, " CallChain", callChain);
-        end
-
-    else
-        G = glmalpha_new(domain, L, phi, theta, omega, "BeQuiet", beQuiet, "CallChain", callChain);
-        eigfunINT = integratebasis_new( ...
-            G, domain, truncation, phi, theta, "BeQuiet", beQuiet, "CallChain", callChain);
-    end
+    G = glmalpha_new(region, L, "BeQuiet", beQuiet, "CallChain", callChain);
+    eigfunINT = integratebasis_new(G, region, truncation, ...
+        "BeQuiet", beQuiet, "CallChain", callChain);
 
     % Since Int should have units of (fn * m^2), need to go from fractional
     % sphere area to real area.  If the fn is surface density, this output is
@@ -384,20 +368,20 @@ function varargout = parseinputs(varargin)
     fitwhatD = [3, 365.0];
     givenerrorsD = [];
     specialtermsD = {NaN};
-    domainD = [];
+    regionD = [];
     ND = [];
 
     ip = inputParser;
     addOptional(ip, 'slept', sleptD);
     addOptional(ip, 'date', dateD, @(x) isnumeric(x) || isdatetime(x));
-    addOptional(ip, 'Fit', fitwhatD);
-    addOptional(ip, 'givenerrors', givenerrorsD);
-    addOptional(ip, 'specialterms', specialtermsD);
-    addOptional(ip, 'Domain', domainD, ...
-        @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || isempty(x));
-    addOptional(ip, 'N', ND);
-    addOptional(ip, 'MoreDomainSpecs', {});
+    addOptional(ip, 'Fit', fitwhatD, @(x) isnumeric(x) || isduration(x));
+    addOptional(ip, 'givenerrors', givenerrorsD, @isnumeric);
+    addOptional(ip, 'specialterms', specialtermsD, @(x) iscell(x) || isempty(x));
+    addOptional(ip, 'region', regionD, ...
+        @(x) iscell(x) || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || ...
+        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
+    addOptional(ip, 'N', ND, @isnumeric);
+    addOptional(ip, 'MoreRegionSpecs', {}, @iscell);
     addParameter(ip, 'Unit', 'original', @(x) ischar(x) ...
         && ismember(x, {'original', 'year'}));
     addParameter(ip, 'BeQuiet', false, @(x) islogical(x) || isnumeric(x));
@@ -409,9 +393,9 @@ function varargout = parseinputs(varargin)
     fitwhat = conddefval(ip.Results.Fit, fitwhatD);
     givenerrors = conddefval(ip.Results.givenerrors, givenerrorsD);
     specialterms = conddefval(ip.Results.specialterms, specialtermsD);
-    domain = conddefval(ip.Results.Domain, domainD);
+    region = conddefval(ip.Results.region, regionD);
     N = conddefval(ip.Results.N, ND);
-    moreDomainSpecs = ip.Results.MoreDomainSpecs;
+    moreRegionSpecs = ip.Results.MoreRegionSpecs;
     unit = ip.Results.Unit;
     doNormalisation = logical(ip.Results.Normalisation);
     beQuiet = logical(ip.Results.BeQuiet);
@@ -435,22 +419,19 @@ function varargout = parseinputs(varargin)
         fitwhat = days(fitwhat);
     end
 
-    % Change the domain to a ulmo.GeoRegion object if appropriate
-    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
-        domain = ulmo.GeoRegion(domain, moreDomainSpecs{:});
-    elseif iscell(domain) && length(domain) == 2
-        domain = ...
-            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, moreDomainSpecs{:});
-    elseif iscell(domain) && length(domain) >= 3
-        domain = ulmo.GeoRegion(domain{1}, moreDomainSpecs{:}, domain{2:end});
+    if iscell(region) && numel(region) >= 3
+        % Explicit constructor arguments in the region cell take precedence.
+        region = ulmo.region.resolveRegionSpec(region{1}, moreRegionSpecs{:}, region{2:end});
+    else
+        region = ulmo.region.resolveRegionSpec(region, moreRegionSpecs{:});
     end
 
     if strcmp(slept, sleptD)
         % Evaluate the specified expression
-        [slept, ~, date, domain, ~, ~] = eval(slept);
+        [slept, ~, date, region, ~, ~] = eval(slept);
     else
         givenerrors = conddefval(givenerrors, ones(size(slept)));
     end
 
-    varargout = {slept, date, fitwhat, givenerrors, specialterms, domain, N, unit, doNormalisation, transFlag, beQuiet, callChain};
+    varargout = {slept, date, fitwhat, givenerrors, specialterms, region, N, unit, doNormalisation, transFlag, beQuiet, callChain};
 end

@@ -235,13 +235,13 @@ function [Grace, GiaCorrMass] = getgracedata(domainList, modelList, L, timeRange
         'RowNames', modelList);
 
     for iDomain = 1:nDomains
-        domain = ulmo.GeoRegion(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
-        [date, slept] = grace2slept_new({'CSR', 'RL06', 60}, domain, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
+        region = ulmo.GeoRegion(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
+        [slept, ~, date] = grace2slept_new({'CSR', 'RL06', 60}, region, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
         [~, ~, ~, ~, ~, ~, totalparams, ~, ~] = ...
             slept2resid_new(slept, date, [3, 365.0, 181.0], ...
-            "Domain", domain, "Unit", 'year', "BeQuiet", true);
+            "region", region, "Unit", 'year', "BeQuiet", true);
 
-        Grace{1, iDomain} = mass2weq(totalparams(2), domain, 'seawater', 'mm');
+        Grace{1, iDomain} = mass2weq(totalparams(2), region, 'seawater', 'mm');
 
         parfor iModel = 1:nModels
             model = modelList{iModel};
@@ -250,9 +250,9 @@ function [Grace, GiaCorrMass] = getgracedata(domainList, modelList, L, timeRange
                 model = 'mascon';
             end
 
-            [~, ~, ~, ~, total] = gia2slept(model, domain, L, "BeQuiet", true);
+            [~, ~, ~, ~, total] = gia2slept(model, region, L, "BeQuiet", true);
             % calSlept = slept - giaSlept;
-            GiaCorrMass{iModel, iDomain} = mass2weq(total, domain, 'seawater', 'mm');
+            GiaCorrMass{iModel, iDomain} = mass2weq(total, region, 'seawater', 'mm');
         end
 
     end
