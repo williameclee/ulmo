@@ -216,14 +216,16 @@ function varargout = glmalpha_new(varargin)
     if ~isCap
         upscale = sord;
         [G, V, N] = glmalpha_geographic( ...
-            maxL, region, upscale, anti, rotb, ldim, bp, EL, EM, xver, ...
+            L, region, upscale, anti, rotb, ldim, bp, EL, EM, xver, ...
             forceNew, saveData, beQuiet, mesg, callChain);
 
         G = G(:, 1:truncation);
         V = V(1:truncation);
 
         if saveData
-
+            if ~isfolder(fileparts(dataPath))
+                mkdir(fileparts(dataPath));
+            end
             try
                 save(dataPath, '-v7.3', 'G', 'V', 'EL', 'EM', 'N')
             catch

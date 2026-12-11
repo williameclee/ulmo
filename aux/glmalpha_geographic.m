@@ -2,14 +2,8 @@
 % Finds G, V, and N for the given concentration region.
 % This is an auxiliary function separated from GLMALPHA.
 %
-% Notes
-%   So far we only have wanted to remove small portions of the kernel.
-%   Therefore at the moment here, we make the whole thing, and the apply
-%   the bp after the fact. However, in the future if you want a bp at large
-%   L, we should modify kernelcp to only make a partial kernel.
-%
 % Input arguments
-%   L - The maximum degree and order of the spherical harmonic expansion
+%   L - Maximum spherical harmonic degree or degree range [Lmin, Lmax].
 %   region - The concentration region
 %       - A ulmo.GeoRegion object.
 %       - A lonlat matrix.
@@ -35,6 +29,7 @@ function [G, V, N] = glmalpha_geographic( ...
         EL, EM, xver, forceNew, saveData, beQuiet, mesg, callChain)
 
     %% Computing the kernel
+    maxL = L(end);
     % See if we can run this calculation in parallel
     canRunParallel = license('test', 'distrib_computing_toolbox') && ...
         (verLessThan('matlab', '8.2') && ...
@@ -42,10 +37,10 @@ function [G, V, N] = glmalpha_geographic( ...
         ~verLessThan('matlab', '8.2'));
     % Actually computing the kernel
     if canRunParallel || ~saveData
-        Kernel = kernelcp_new(L, region, upscale, ...
+        Kernel = kernelcp_new(maxL, region, upscale, ...
             "ForceNew", forceNew, "SaveData", saveData, "BeQuiet", beQuiet, "CallChain", callChain);
     else
-        Kernel = kernelc(L, region, upscale);
+        Kernel = kernelc(maxL, region, upscale);
     end
 
     if isComplement
@@ -53,19 +48,16 @@ function [G, V, N] = glmalpha_geographic( ...
         Kernel = eye(size(Kernel)) - Kernel;
     end
 
-    if isBp
-        % Remove the beginning section of the kernel
-        rem = isBp * L(1) ^ 2;
-        Kernel(:, 1:rem) = [];
-        Kernel(1:rem, :) = [];
-    end
-
-    %% Calculating the eigenfunctions/values
-    if ~isBp % low pass
+    % The degree-zero diagonal element is the fractional area of the region.
+    areaFraction = Kernel(1, 1);
+    if isBp && L(1) > 0
+        bandRows = (L(1) ^ 2 + 1):(maxL + 1) ^ 2;
+        Kernel = Kernel(bandRows, bandRows);
+        [bandG, V] = eig(Kernel);
+        G = zeros((maxL + 1) ^ 2, ldim, 'like', bandG);
+        G(bandRows, :) = bandG;
+    else
         [G, V] = eig(Kernel);
-    else % band pass
-        [Gbp, V] = eig(Kernel);
-        G(L(1) ^ 2 + 1:end, :) = Gbp;
     end
 
     % Sort the eigenfunctions/eigenvalues
@@ -74,7 +66,7 @@ function [G, V, N] = glmalpha_geographic( ...
     V = V(:);
     G = G(:, fliplr(isrt));
 
-    [~, ~, ~, ~, ~, ~, ems, els, R1, R2] = addmon(L);
+    [~, ~, ~, lmcosi, ~, ~, ems, els, R1, R2] = addmon(maxL);
     % This indexes the orders of G back as 0 -101 -2-1012 etc
     G = G(R1, :);
     % Check indexing
@@ -84,12 +76,7 @@ function [G, V, N] = glmalpha_geographic( ...
     % Calculate Shannon number and compare this with the theory
     N = sum(V);
 
-    % Is the Shannon number right? Need the area of the region
-    if ~isBp % low pass
-        difer(ldim * Kernel(1) - N, [], [], mesg)
-    else % band pass
-        difer(ldim * spharea(region) - N, [], [], mesg)
-    end
+    difer(ldim * areaFraction - N, [], [], mesg)
 
     % Check if the expansion of a basis function is indeed either 1 or 0
     if ~isBp && xver == 1
@@ -138,8 +125,32 @@ function [G, V, N] = glmalpha_geographic( ...
         % to the original region
         try
             [~, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name));
-            G = rotateGp(G, lonc, latc);
+            if size(G, 2) == size(G, 1)
+                G = rotateGp(G, lonc, latc);
+                return
+            end
         catch
+            return
+        end
+
+        % rotateGp infers the degree from a square basis. Each band-pass
+        % column still has the full harmonic row layout through maxL.
+        method = 'dlmb';
+        rotationFolder = fullfile(getenv('IFILES'), 'DLMB');
+        if saveData
+            if ~isfolder(rotationFolder)
+                mkdir(rotationFolder);
+            end
+        elseif ~isfile(fullfile(rotationFolder, sprintf('dlmb-%3.3i.mat', maxL)))
+            % Use in-memory Wigner matrices when a rotation cache is unavailable.
+            method = 'blanco';
+        end
+        for iMode = 1:size(G, 2)
+            cosi = lmcosi(:, 3:4);
+            cosi(R2) = G(:, iMode);
+            rotated = plm2rot([lmcosi(:, 1:2), cosi], -lonc, latc, 0, method);
+            cosi = rotated(:, 3:4);
+            G(:, iMode) = cosi(R2);
         end
 
     end
