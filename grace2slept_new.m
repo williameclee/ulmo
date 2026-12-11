@@ -291,24 +291,14 @@ function [G, CC, V, N, ronmW] = ...
         [G, V, ~, ~, N] = glmalpha_new( ...
             region, L, "J", truncation, "BeQuiet", beQuiet);
     else
-        % Need to get a complete GLMALPHA but for the rotated basis
-        % Definitely, "single-order" has lost its meaning here, but the MTAP
-        % will still identify what the order of the unrotated original was
-        [G, V, ~, ~, N] ...
-            = glmalphapto(region, L, phi, theta, omega);
-        % Since GLMALPHAPTO currently has no option to limit a basis to J,
-        % do it here
-        G = G(:, 1:truncation);
+        [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
     end
 
-    % Sort by decreasing eigenvalue
+    % Cap bases group modes by harmonic order. Rank them globally before truncation.
     [V, sortId] = sort(V, 'descend');
-    G = G(:, sortId);
+    G = G(:, sortId(1:truncation));
+    V = V(1:truncation);
 
-    % If you don't do this, the eigenfunctions are ordered in the way
-    %   that they correspond to single-orders back when, unrotated, they
-    %   belonged to a polar cap, and the eigenvalues are sorted within
-    %   these blocks. This is useful for, e.g. SPIE2009_1 a la SDSNEEUW.
     % Collect the eigenvector output into a format that PLM2XYZ knows how to interpret
     CC = cell(1, size(G, 2));
 
