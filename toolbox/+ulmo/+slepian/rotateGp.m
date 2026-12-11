@@ -62,10 +62,10 @@ function rotated = rotateMode(mode, lmcosi, coeffIndices, lonc, latc, cacheName,
     if saveData || isfile(fullfile(cacheFolder, cacheName))
         lmcosi = plm2rot(lmcosi, -lonc, latc, 0);
     else
-        % Blanco changes the warning settings and prints a timing for each mode.
+        % Blanco changes the process warning settings.
         warningState = warning;
         restoreWarnings = onCleanup(@() warning(warningState));
-        [~, lmcosi] = evalc('plm2rot(lmcosi, -lonc, latc, 0, ''blanco'')');
+        lmcosi = plm2rot(lmcosi, -lonc, latc, 0, 'blanco');
     end
     rotated = lmcosi(coeffIndices);
 end
