@@ -22,7 +22,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.addTeardown(@() setenv('IFILES', original));
             setenv('IFILES', root);
 
-            for folder = ["GLMALPHA", "KERNELC", "KERNELCP", "SDWCAP", "GLMALPHAPTO", "LEGENDRE"]
+            for folder = ["GLMALPHA", "KERNELC", "KERNELCP", "SDWCAP", "GLMALPHAPTO", "LEGENDRE", "DLMB"]
                 mkdir(fullfile(root, folder));
             end
 
@@ -66,6 +66,68 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyEqual(inverse, lmcosi, 'AbsTol', 2e-12);
             projected = plm2slep_new(lmcosi, testCase.Polygon, 3, 'BeQuiet', true);
             testCase.verifyEqual(actual, projected(1:J), 'AbsTol', 2e-11);
+        end
+
+        function transformRegionForms(testCase)
+            % Reuse the same degree-3 basis for projection and reconstruction.
+            regionName = "xyzs2slepregionfixture";
+            region = ulmo.GeoRegion(regionName);
+            lmcosi = testCase.toPlm((1:16)' / 16);
+            expected = plm2slep_new(lmcosi, region, 3);
+            for spec = {char(regionName), regionName, {regionName, 0}, region}
+                c = plm2slep_new(lmcosi, spec{1}, 3);
+                testCase.verifyEqual(c, expected, AbsTol=2e-12);
+                c = plm2slep_new(lmcosi, region=spec{1}, L=3);
+                testCase.verifyEqual(c, expected, AbsTol=2e-12);
+                recovered = slep2plm_new(c, region=spec{1}, L=3, Truncation=16);
+                testCase.verifyEqual(recovered, lmcosi, AbsTol=2e-12);
+            end
+
+            % The constructor's explicit Upscale must override the transform default.
+            configured = ulmo.GeoRegion(regionName, Upscale=4, Buffer=2);
+            c = plm2slep_new(lmcosi, {regionName, 2}, 3, Upscale=3, MoreRegionSpecs={'Upscale', 4});
+            cache = fullfile(getenv('IFILES'), 'GLMALPHA', ['glmalpha-', configured.Id, '-3-16.mat']);
+            testCase.verifyTrue(isfile(cache));
+            testCase.verifyEqual(slep2plm_new(c, configured, 3, Truncation=16), lmcosi, AbsTol=2e-12);
+            c = plm2slep_new(lmcosi, {regionName, 'Upscale', 4, 'Buffer', 2}, 3);
+            testCase.verifyEqual(slep2plm_new(c, configured, 3, Truncation=16), lmcosi, AbsTol=2e-12);
+
+            unknown = 'MATLAB:InputParser:UnmatchedParameter';
+            testCase.verifyError(@() plm2slep_new(lmcosi, region, 3, BeQuiet=true, Domain=region), unknown);
+            testCase.verifyError(@() slep2plm_new(c, region, 3, BeQuiet=true, Domain=region), unknown);
+            testCase.verifyError(@() plm2slep_new(lmcosi, region, 3, BeQuiet=true, MoreDomainSpecs={}), unknown);
+        end
+
+        function transformCapForms(testCase)
+            % An omitted radius selects the north-polar cap. A vector rotates it.
+            lmcosi = testCase.toPlm((1:16)' / 16);
+            north = plm2slep_new(lmcosi, L=3);
+            testCase.verifyEqual(north, plm2slep_new(lmcosi, 30, 3), AbsTol=2e-12);
+            cap = [30, 84, 73, 12];
+            rotated = plm2slep_new(lmcosi, cap(1), 3, cap(2), cap(3), cap(4));
+            for spec = {cap, cap.'}
+                testCase.verifyEqual(plm2slep_new(lmcosi, spec{1}, 3), rotated, AbsTol=2e-12);
+            end
+            testCase.verifyGreaterThan(norm(rotated - north), 1e-3);
+            testCase.verifyError(@() plm2slep_new(lmcosi, cap(1:3), 3), 'ULMO:plm2slep:InvalidCap');
+        end
+
+        function synthesisGridUsesInverseTransform(testCase)
+            % Check the grid, coordinates and basis diagnostics at the same truncation.
+            c = (1:16)' / 16;
+            name = "xyzs2slepregionfixture";
+            [harmonics, expectedV, expectedN] = slep2plm_new(c, name, 3, Truncation=5);
+            [expected, expectedLon, expectedLat] = plm2xyz(harmonics, 10, BeQuiet=true);
+            [grid, lon, lat, V, N] = slep2xyz(c, name, 3, 10, 5, BeQuiet=true);
+            testCase.verifyEqual(grid, expected, AbsTol=2e-12);
+            testCase.verifyEqual({lon, lat, V, N}, {expectedLon, expectedLat, expectedV, expectedN});
+        end
+
+        function gridRequiresBasisDegree(testCase)
+            % Four retained degree-3 modes have the same count as a full degree-1 basis.
+            c = (1:4)' / 16;
+            testCase.verifyError(@() slep2xyz(c, "xyzs2slepregionfixture", MeshSize=10, Truncation=4), ...
+                'ULMO:slep2xyz:MissingDegree');
         end
 
         function noisyLeastSquaresAndBlocks(testCase)
@@ -154,14 +216,14 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
                 testCase.Polygon, 3, truncation = J, rankTolerance = 0.999), 'ULMO:xyzs2slep:RankDeficient');
         end
 
-        function geographicDomainTopology(testCase)
-            domain = ulmo.GeoRegion('xyzs2slepregionfixture');
-            xy = domain.Lonlat;
+        function geographicalRegionTopology(testCase)
+            region = ulmo.GeoRegion('xyzs2slepregionfixture');
+            xy = region.Lonlat;
             testCase.verifyEqual(sum(isnan(xy(:, 1))), 2);
-            [G, ~] = glmalpha_new(domain, 3, 'BeQuiet', true);
+            [G, ~] = glmalpha_new(region, 3, 'BeQuiet', true);
             c = (1:5)' / 3;
             data = testCase.synthesize(G(:, 1:5) * c);
-            actual = xyzs2slep(data, testCase.Lon, testCase.Lat, domain, 3, truncation = 5);
+            actual = xyzs2slep(data, testCase.Lon, testCase.Lat, region, 3, truncation = 5);
             testCase.verifyEqual(actual, c, 'AbsTol', 2e-11);
             byName = xyzs2slep(data, testCase.Lon, testCase.Lat, 'xyzs2slepregionfixture', 3, truncation = 5);
             byCell = xyzs2slep(data, testCase.Lon, testCase.Lat, {'xyzs2slepregionfixture', 0}, 3, truncation = 5);
@@ -169,7 +231,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyEqual(byCell, actual, 'AbsTol', 2e-11);
             % Verify that the actual kernel excludes the island and includes
             % the disconnected component, rather than only a bounding box.
-            [~, ~, ~, ~, actualN] = glmalpha_new(domain, 3, 'BeQuiet', true);
+            [~, ~, ~, ~, actualN] = glmalpha_new(region, 3, 'BeQuiet', true);
             [~, ~, ~, ~, outerN] = glmalpha_new(xy(1:5, :), 3, 'BeQuiet', true);
             [~, ~, ~, ~, holeN] = glmalpha_new(xy(7:11, :), 3, 'BeQuiet', true);
             [~, ~, ~, ~, islandN] = glmalpha_new(xy(13:17, :), 3, 'BeQuiet', true);
