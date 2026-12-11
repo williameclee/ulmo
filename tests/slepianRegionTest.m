@@ -79,8 +79,11 @@ classdef slepianRegionTest < matlab.unittest.TestCase
 
             % The upstream square rotation gives a reference for degrees 1 to 4.
             fullBasis = eye(25);
+            unsaved = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28, SaveData=false);
+            t.verifyFalse(isfile(fullfile(t.Folder, 'DLMB', 'dlmb-004.mat')));
             expected = rotateGp(fullBasis, 37, -28);
             actual = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28);
+            t.verifyEqual(unsaved, expected(:, 2:end), AbsTol=1e-12);
             t.verifyEqual(actual, expected(:, 2:end), AbsTol=1e-12);
         end
 
@@ -97,9 +100,14 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             % 90-degree y rotation maps [x,z,y] to [-z,x,y].
             rotation = [0 -1 0; 1 0 0; 0 0 1];
             geographicK = rotation * K(2:4, 2:4) * rotation';
-            [G, V] = glmalpha_new(region, [1 1], BeQuiet=true);
-            t.assertSize(G, [4, 3]);
-            t.verifyEqual(geographicK * G(2:4, :), G(2:4, :) * diag(V), AbsTol=1e-12);
+            cacheFolder = fullfile(t.Folder, 'DLMB');
+            for saveData = [false true]
+                [G, V] = glmalpha_new(region, [1 1], SaveData=saveData, BeQuiet=true);
+                t.assertSize(G, [4, 3]);
+                t.verifyEqual(geographicK * G(2:4, :), G(2:4, :) * diag(V), AbsTol=1e-12);
+                t.verifyEqual(isfolder(cacheFolder), saveData);
+                t.verifyEqual(isfile(fullfile(cacheFolder, 'dlmb-001.mat')), saveData);
+            end
         end
 
         function constructorPrecedenceAndCacheLookup(t)
@@ -193,7 +201,6 @@ end
 
 function useRotationFixture(t)
     folder = t.Folder;
-    mkdir(fullfile(folder, 'DLMB'));
     if license('test', 'Distrib_Computing_Toolbox') && ~isempty(ver('parallel'))
         % Existing workers retain their own IFILES between test methods.
         spmd
