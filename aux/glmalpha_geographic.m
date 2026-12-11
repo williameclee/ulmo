@@ -15,7 +15,7 @@
 %       function supports the argument 'rotated'.
 %   ldim - The dimension of the kernel
 %   bp - is a band-pass L
-%   saveData (optional) - Whether to save kernel and quadrature cache files.
+%   saveData (optional) - Whether to save kernel, quadrature and rotation cache files.
 %       Default flag: true.
 %
 % See also
@@ -129,7 +129,7 @@ function [G, V, N] = glmalpha_geographic( ...
             return
         end
 
-        G = ulmo.slepian.rotateGp(G, lonc, latc);
+        G = ulmo.slepian.rotateGp(G, lonc, latc, SaveData=saveData);
     end
 
 end
