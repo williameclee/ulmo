@@ -135,20 +135,10 @@ function [G, V, N] = glmalpha_geographic( ...
 
         % rotateGp infers the degree from a square basis. Each band-pass
         % column still has the full harmonic row layout through maxL.
-        method = 'dlmb';
-        rotationFolder = fullfile(getenv('IFILES'), 'DLMB');
-        if saveData
-            if ~isfolder(rotationFolder)
-                mkdir(rotationFolder);
-            end
-        elseif ~isfile(fullfile(rotationFolder, sprintf('dlmb-%3.3i.mat', maxL)))
-            % Use in-memory Wigner matrices when a rotation cache is unavailable.
-            method = 'blanco';
-        end
         for iMode = 1:size(G, 2)
             cosi = lmcosi(:, 3:4);
             cosi(R2) = G(:, iMode);
-            rotated = plm2rot([lmcosi(:, 1:2), cosi], -lonc, latc, 0, method);
+            rotated = plm2rot([lmcosi(:, 1:2), cosi], -lonc, latc, 0);
             cosi = rotated(:, 3:4);
             G(:, iMode) = cosi(R2);
         end
