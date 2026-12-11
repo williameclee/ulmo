@@ -8,6 +8,10 @@ classdef slepianRegionTest < matlab.unittest.TestCase
         Folder
     end
 
+    properties (TestParameter)
+        arcticBuffer = {0, 1}
+    end
+
     methods (TestMethodSetup)
         function isolateCaches(t)
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
@@ -87,12 +91,15 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual(actual, expected(:, 2:end), AbsTol=1e-12);
         end
 
-        function rotatesGeographicBandPass(t)
-            % The Arctic boundary is stored in a rotated frame.
+        function rotatesGeographicBandPass(t, arcticBuffer)
+            % Rotate the modes when only the requested Arctic outline is available.
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Folder));
             writeArcticCoastlineFixture(t.Folder, [10 60; 20 60; 20 65; 10 65; 10 60]);
             useRotationFixture(t);
-            region = ulmo.GeoRegion('arctic');
+            region = ulmo.GeoRegion('arctic', Buffer=arcticBuffer);
+            if arcticBuffer > 0
+                movefile(fullfile(t.Folder, 'Arctic.mat'), oceanfilename(region));
+            end
             K = kernelcp_new(1, region.Lonlat, SaveData=false, BeQuiet=true);
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
             K = K(toBasis, toBasis);
