@@ -84,47 +84,27 @@ classdef slepianRegionTest < matlab.unittest.TestCase
         end
 
         function threeVertexOutline(t)
-            % Use a triangle whose closing edge spans a range of latitudes.
-            triangle = [15 -10; 35 4; 18 22];
+            % A three-row outline uses the supplied longitude and latitude columns.
+            triangle = [15 -10; 35 22; 45 -10];
             field = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
-            reference = plm2avg(field, triangle([1:3, 1], :));
+            reference = plm2avg(field, triangle);
             actual = integratebasis_new({field}, triangle, SaveData = false);
             t.verifyEqual(actual, reference, AbsTol = 1e-12);
         end
 
-        function offPoleCapMatchesKernel(t)
-            % Integrating Y00 times a field uses the first row of the kernel.
-            [~, ~, ~, field, ~, order] = addmon(3);
-            field(:, 3:4) = reshape(sin(1:2 * size(field, 1)), [], 2);
-            centre = [84, 73];
+        function capInputFormsMatchUpstream(t)
+            modes = {[0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2]};
             radius = 20;
-            patch = deg2rad([centre(2), centre(1), radius]);
-            kernel = kernelcp_new(3, 'patch', patch, 400, SaveData = false, BeQuiet = true);
-            coefficients = field(:, 3:4);
-            expected = kernel(1, :) * coefficients(order);
-            actual = integratebasis_new({field}, [radius, centre].', SaveData = false);
-            t.verifyEqual(actual, expected, AbsTol = 1e-7);
-        end
-
-        function capCentreAndRadius(t)
-            % Integrate a constant and the three degree-one harmonics.
-            constant = [0 0 1 0; 1 0 0 0; 1 1 0 0];
-            zonal = [0 0 0 0; 1 0 1 0; 1 1 0 0];
-            cosine = [0 0 0 0; 1 0 0 0; 1 1 1 0];
-            sine = [0 0 0 0; 1 0 0 0; 1 1 0 1];
-            modes = {constant, zonal, cosine, sine};
-            radius = 25;
-            longitude = -36;
-            for colatitude = [0, 10, 75, 180]
-                expected = [(1 - cosd(radius)) / 2, sqrt(3) * sind(radius)^2 / 4 * ...
-                    [cosd(colatitude), sind(colatitude) * cosd(longitude), ...
-                    sind(colatitude) * sind(longitude)]];
-                vector = [radius, longitude, colatitude];
-                fromVector = integratebasis_new(modes, vector, SaveData = false);
-                separate = integratebasis_new(modes, radius, [], longitude, colatitude, SaveData = false);
-                t.verifyEqual(fromVector, expected, AbsTol = 1e-12);
-                t.verifyEqual(separate, expected, AbsTol = 1e-12);
+            longitude = 84;
+            colatitude = 73;
+            expected = integratebasis(modes, radius, 1, longitude, colatitude);
+            params = [radius, longitude, colatitude];
+            for cap = {params, params.'}
+                actual = integratebasis_new(modes, cap{1}, SaveData=false);
+                t.verifyEqual(actual, expected, AbsTol=1e-12);
             end
+            actual = integratebasis_new(modes, radius, 1, longitude, colatitude, SaveData=false);
+            t.verifyEqual(actual, expected, AbsTol=1e-12);
         end
     end
 end

@@ -151,19 +151,15 @@ function varargout = integratebasis_new(varargin)
         case 'lonlat'
             % We have straight coordinates
             XY = region;
-            if all(isfinite(XY), 'all') && ~isequal(XY(1, :), XY(end, :))
-                XY(end + 1, :) = XY(1, :);
-            end
 
         case 'polar'
-            % Integrate the circular cap directly, including caps that contain a pole.
-            weights = capWeights(L, region, phi, theta);
-            eigfunINT = zeros(1, round(J));
-            for iMode = 1:round(J)
-                eigfunINT(iMode) = sum(weights .* eigfun{iMode}(:, 3:4), 'all');
-            end
-            varargout = {eigfunINT};
-            return
+            XY = [(1:360)', repmat(90 - region, 360, 1)];
+            [thetap, phip, ~] = ...
+                rottp(deg2rad(90 - XY(:, 2)), deg2rad(XY(:, 1)), ...
+                0, deg2rad(-theta), deg2rad(-phi));
+            lonp = rad2deg(phip);
+            latp = 90 - rad2deg(thetap);
+            XY = [lonp, latp];
     end
 
     % Run parallel if possible
@@ -240,29 +236,6 @@ function varargout = parseinputs(varargin)
 
     varargout = ...
         {eigfun, region, J, phi, theta, forceNew, saveData, beQuiet, callChain};
-end
-
-function weights = capWeights(L, radius, longitude, colatitude)
-    arguments (Input)
-        L
-        radius (1, 1) double {mustBeInRange(radius, 0, 180)}
-        longitude (1, 1) double {mustBeFinite}
-        colatitude (1, 1) double {mustBeInRange(colatitude, 0, 180)}
-    end
-
-    % Each degree-l harmonic integrates to its value at the cap centre
-    % times half the integral of P_l(x) from cos(radius) to 1.
-    edge = plm(0:L + 1, 0, cosd(radius));
-    moments = [sind(radius / 2)^2; ...
-        (edge(1:end - 2) - edge(3:end)) ./ (2 * (2 * (1:L).' + 1))];
-    [orders, degrees] = addmon(L);
-    values = zeros(size(degrees));
-    for degree = 0:L
-        values(degrees == degree) = sqrt(2 * degree + 1) * ...
-            legendre(degree, cosd(colatitude), 'sch');
-    end
-    weights = moments(degrees + 1) .* values .* ...
-        [cosd(orders * longitude), sind(orders * longitude)];
 end
 
 function regionType = regiontype(region)
