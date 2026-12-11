@@ -37,6 +37,35 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             testCase.verifyEqual(cachedStd, sigma);
         end
 
+        function projectsBandPassOutline(t)
+            % Project two synthetic Stokes epochs onto the leading regional mode.
+            [~, source, dates] = prepareStokesField(t);
+            outline = [10 0; 20 0; 20 10; 10 10; 10 0];
+            args = {{'CSR', 'RL06', 60}, outline, [1 4], 'Unit', 'GRAV', ...
+                'C2030Correction', 'TN11e', 'Truncation', 'N', 'BeQuiet', true};
+            [values, sigma, midpoints, ~, G, ~, V, N] = grace2slept_new(args{:});
+            t.assertSize(G, [25, 1]);
+
+            K = kernelcp_new(4, outline, SaveData=false, BeQuiet=true);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis, ronm] = addmon(4);
+            K = K(toBasis, toBasis);
+            bandK = K(2:end, 2:end);
+            t.verifyEqual(V, max(eig(bandK)), AbsTol=1e-12);
+            t.verifyEqual(bandK * G(2:end), V * G(2:end), AbsTol=1e-12);
+            t.verifyEqual(N, trace(bandK), AbsTol=1e-12);
+
+            % The source contains only C20 and C21 with formal uncertainties.
+            weights = [G(ronm == 4); G(ronm == 5)];
+            t.verifyEqual(values, [1 2; 3 4] * weights, AbsTol=1e-14);
+            t.verifyEqual(sigma, sqrt([2 1; 4 3].^2 * weights.^2), AbsTol=1e-14);
+            t.verifyEqual(midpoints, dates);
+
+            delete(source);
+            [cached, cachedSigma] = grace2slept_new(args{:});
+            t.verifyEqual(cached, values);
+            t.verifyEqual(cachedSigma, sigma);
+        end
+
         function truncatesPolarCapAtShannonNumber(testCase)
             % A 60-degree cap retains six of the 24 modes at degrees 1 to 4.
             [~, source] = prepareStokesField(testCase);

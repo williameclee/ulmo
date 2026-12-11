@@ -42,6 +42,52 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             end
         end
 
+        function geographicBandPass(t)
+            % Compare returned modes with the kernel in the same harmonic order.
+            outline = [10 0; 20 0; 20 10; 10 10; 10 0];
+            named = ulmo.GeoRegion("xyzs2slepregionfixture", Buffer=1);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(4);
+            for region = {outline, named}
+                K = kernelcp_new(4, region{1}, SaveData=false, BeQuiet=true);
+                K = K(toBasis, toBasis);
+                [G, V, degrees, ~, N] = glmalpha_new(region{1}, [1 4], SaveData=false, BeQuiet=true);
+                inBand = degrees >= 1;
+                bandK = K(inBand, inBand);
+                t.assertSize(G, [25, 24]);
+                t.verifyEqual(G(~inBand, :), zeros(1, 24));
+                t.verifyEqual(G' * G, eye(24), AbsTol=1e-12);
+                t.verifyEqual(V, sort(eig(bandK), 'descend'), AbsTol=1e-12);
+                t.verifyEqual(bandK * G(inBand, :), G(inBand, :) * diag(V), AbsTol=1e-12);
+                t.verifyEqual(N, trace(bandK), AbsTol=1e-12);
+
+                [~, lowPass] = glmalpha_new(region{1}, 4, SaveData=false, BeQuiet=true);
+                [~, fromZero] = glmalpha_new(region{1}, [0 4], SaveData=false, BeQuiet=true);
+                t.verifyEqual(fromZero, lowPass, AbsTol=1e-12);
+            end
+        end
+
+        function rotatesGeographicBandPass(t)
+            % The Arctic boundary is stored in a rotated frame.
+            t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Folder));
+            writeArcticCoastlineFixture(t.Folder, [10 60; 20 60; 20 65; 10 65; 10 60]);
+            region = ulmo.GeoRegion('arctic');
+            K = kernelcp_new(1, region.Lonlat, SaveData=false, BeQuiet=true);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
+            K = K(toBasis, toBasis);
+            % In degree-one basis order [C11, C10, S11], the Arctic's
+            % 90-degree y rotation maps [x,z,y] to [-z,x,y].
+            rotation = [0 -1 0; 1 0 0; 0 0 1];
+            geographicK = rotation * K(2:4, 2:4) * rotation';
+            [G, V] = glmalpha_new(region, [1 1], SaveData=false, BeQuiet=true);
+            t.assertSize(G, [4, 3]);
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'DLMB')));
+            t.verifyEqual(geographicK * G(2:4, :), G(2:4, :) * diag(V), AbsTol=1e-12);
+
+            [savedG, savedV] = glmalpha_new(region, [1 1], BeQuiet=true);
+            t.verifyEqual(savedV, V, AbsTol=1e-12);
+            t.verifyEqual(geographicK * savedG(2:4, :), savedG(2:4, :) * diag(savedV), AbsTol=1e-12);
+        end
+
         function constructorPrecedenceAndCacheLookup(t)
             % The stored values distinguish a cache hit from a fresh calculation.
             name = 'xyzs2slepregionfixture';
