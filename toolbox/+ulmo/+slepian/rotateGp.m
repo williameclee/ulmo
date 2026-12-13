@@ -11,7 +11,7 @@
 %   latc - Rotation angle for the y axis.
 %       Unit: degrees.
 %   SaveData (name-value) - Whether to save missing Wigner rotation matrices.
-%       Default option: true. 
+%       Default option: true.
 %
 % Output arguments
 %   Grot - Rotated Slepian basis matrix.
