@@ -1,4 +1,4 @@
-%% ulmo.grace.gracedeg2 - Reads and formats the C20 and C30 spherical harmonic corrections from GSFC TN14 or CSR TN11e.
+%% GRACEDEG2 - Reads and formats the C20 and C30 spherical harmonic corrections from GSFC TN14 or CSR TN11e.
 %
 % Syntax
 %   [c2030data, c2030std, dates] = ulmo.grace.gracedeg2()
@@ -40,15 +40,15 @@
 %   https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
 function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
     arguments (Input)
         product (1, 1) string {mustBeMember(product, ["TN14", "TN11e"])} = "TN14"
-        options.TimeFormat (1, 1) string = "datetime"
-        options.OutputFormat (1, 1) string = "timefirst"
+        options.TimeFormat (1, 1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datetime"
+        options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
         options.SaveData (1, 1) logical = true
         options.BeQuiet (1, 1) logical = false
@@ -61,10 +61,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
         dates (:, 1) {mustBeA(dates, {'datetime', 'double'})}
     end
 
-    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
-    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
-    beQuiet = logical(options.BeQuiet);
     callChain = [options.CallChain, "ulmo.grace." + mfilename];
 
     [downloadFun, inPath, outPath] = getIOfiles(product);
@@ -77,19 +74,19 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
             all(ismember(vars, who('-file', outPath)))
         data = load(outPath, 'c2030data', 'c2030std', 'dates');
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(outPath, 'C20/C30 data'));
         end
 
-        [c2030data, c2030std, dates] = ...
-            formatoutput(data.c2030data, data.c2030std, data.dates, timeFormat, outputFormat);
+        [c2030data, c2030std, dates] = formatoutput( ...
+            data.c2030data, data.c2030std, data.dates, options.TimeFormat, options.OutputFormat);
         return
     end
 
     %% Processing raw data
     if ~isfile(inPath) || forceNew == 2
-        inPath = downloadFun(BeQuiet = beQuiet, CallChain = callChain);
+        inPath = downloadFun(BeQuiet = options.BeQuiet, CallChain = callChain);
     end
 
     [c2030data, c2030std, dates] = readGraceTN14TN11e(inPath);
@@ -98,7 +95,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
     if options.SaveData
         save(outPath, vars{:}, '-v7.3')
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
                 callchaintext(callChain), filehref(outPath, 'processed C20/C30 data'));
         end
@@ -106,8 +103,8 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
     end
 
     % Collect output
-    [c2030data, c2030std, dates] = ...
-        formatoutput(c2030data, c2030std, dates, timeFormat, outputFormat);
+    [c2030data, c2030std, dates] = formatoutput( ...
+        c2030data, c2030std, dates, options.TimeFormat, options.OutputFormat);
 end
 
 %% Subfunctions
@@ -129,8 +126,8 @@ function [downloadFun, inPath, outPath] = getIOfiles(product)
 end
 
 % Format outputs
-function [c2030data, c2030sigma, dates] = ...
-        formatoutput(c2030data, c2030sigma, dates, timeFmt, outputFmt)
+function [c2030data, c2030sigma, dates] = formatoutput( ...
+        c2030data, c2030sigma, dates, timeFmt, outputFmt)
 
     if strcmp(timeFmt, 'datenum')
         dates = datenum(dates); %#ok<DATNM>

@@ -1,4 +1,4 @@
-%% ulmo.grace.gracedeg1 - Reads and formats the degree-1 spherical harmonic correction from GRACE TN-13.
+%% GRACEDEG1 - Reads and formats the degree-1 spherical harmonic correction from GRACE TN-13.
 %
 % Syntax
 %   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1()
@@ -53,10 +53,9 @@
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_GFZ_RL0603.txt
 %   For JPL RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0603.txt
-%       More recent versions of the JPL may be available after the time of this documentation.
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/18, Chris Harig (charig@arizona.edu)
 
 function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
@@ -64,8 +63,8 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     arguments (Input)
         Pcenter {mustBeA(Pcenter, {'char', 'string', 'cell'})} = 'CSR'
         Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric'})} = 'RL06'
-        options.TimeFormat (1, 1) string = "datetime"
-        options.OutputFormat (1, 1) string = "timefirst"
+        options.TimeFormat (1, 1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datetime"
+        options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
         options.SaveData (1, 1) logical = true
         options.BeQuiet (1, 1) logical = false
@@ -73,8 +72,8 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     end
 
     arguments (Output)
-        deg1Plmt (:, :, :) {mustBeA(deg1Plmt, 'double')}
-        deg1StdPlmt (:, :, :) {mustBeA(deg1StdPlmt, 'double')}
+        deg1Plmt (:, :, :) double
+        deg1StdPlmt (:, :, :) double
         dates (:, 1) {mustBeA(dates, {'datetime', 'double'})}
     end
 
@@ -91,10 +90,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
     Pcenter = validatestring(Pcenter, {'CSR', 'GFZ', 'JPL'});
     Rlevel = normaliseGraceRelease(Rlevel);
-    timeFormat = string(validatestring(options.TimeFormat, ["datetime", "datenum"]));
-    outputFormat = string(validatestring(options.OutputFormat, ["timefirst", "traditional"]));
     forceNew = uint8(double(options.ForceNew) * 2);
-    beQuiet = logical(options.BeQuiet);
     callChain = [options.CallChain, "ulmo.grace." + mfilename];
 
     inPath = getInputFile(Pcenter, Rlevel);
@@ -109,13 +105,13 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
             all(ismember(vars, who('-file', outPath)))
         data = load(outPath, vars{:});
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(outPath, 'degree-1 data'));
         end
 
-        [deg1Plmt, deg1StdPlmt, dates] = ...
-            formatoutput(data.deg1Plmt, data.deg1StdPlmt, data.dates, timeFormat, outputFormat);
+        [deg1Plmt, deg1StdPlmt, dates] = formatoutput( ...
+            data.deg1Plmt, data.deg1StdPlmt, data.dates, options.TimeFormat, options.OutputFormat);
 
         return
     end
@@ -126,7 +122,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
         if ~isfile(inPath) || forceNew == 2
 
             try
-                inPath = downloadGraceTN13(Pcenter, BeQuiet = beQuiet, CallChain = callChain);
+                inPath = downloadGraceTN13(Pcenter, BeQuiet = options.BeQuiet, CallChain = callChain);
             catch exception
                 % A failed refresh can still use the previous local file.
                 if ~isfile(inPath)
@@ -150,7 +146,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     if options.SaveData
         save(outPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
                 callchaintext(callChain), filehref(outPath, 'degree-1 data'));
         end
@@ -158,8 +154,8 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
     end
 
     % Collect output
-    [deg1Plmt, deg1StdPlmt, dates] = ...
-        formatoutput(deg1Plmt, deg1StdPlmt, dates, timeFormat, outputFormat);
+    [deg1Plmt, deg1StdPlmt, dates] = formatoutput( ...
+        deg1Plmt, deg1StdPlmt, dates, options.TimeFormat, options.OutputFormat);
 end
 
 %% Subfunctions
