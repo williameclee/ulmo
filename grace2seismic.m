@@ -31,8 +31,8 @@
 %       Default range: [] (all available GRACE observations).
 %   RemoveGLDAS (name-value) - Whether to subtract Noah 2.1 monthly storage
 %       before fitting, using overlap averages over actual GRACE windows.
-%   truncation (name-value) - Positive retained mode count or [].
 %       Default flag: false.
+%   Truncation (name-value) - Positive retained mode count or [].
 %       Default count: [], using max(1, round(N)), bounded by basis size.
 %   polynomialDegree (name-value) - Nonnegative polynomial degree.
 %       Default degree: 2.
@@ -98,7 +98,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
         options.TimeFormat (1, 1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
         options.TimeRange {mustBeTimeRange} = []
         options.RemoveGLDAS (1, 1) logical = false
-        options.truncation double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive, mustBeFinite} = []
+        options.Truncation double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive, mustBeFinite} = []
         options.polynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
         options.periods {mustBeA(options.periods, {'numeric', 'duration'})} = years([1, 0.5])
         options.FitRange {mustBeTimeRange} = []
@@ -139,7 +139,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
 
     corrections = gracecorrections(product{2}, options);
     defaultCorrections = gracecorrections(product{2}, struct());
-    nondefault = ~isempty(options.truncation) || options.polynomialDegree ~= 2 || ...
+    nondefault = ~isempty(options.Truncation) || options.polynomialDegree ~= 2 || ...
         ~isequal(periodYears(:).', [1, 0.5]) || ~isempty(options.FitRange) || ...
         ~strcmpi(options.LoveNumSource, 'ISSM') || ...
         ~isequal(corrections, defaultCorrections) || ...
@@ -215,7 +215,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
             end
 
             GVN = seismiccapbasis(epicentres(iEvent, :), radius(iEvent), L, ...
-                options.truncation, SaveData = options.SaveData);
+                Truncation = options.Truncation, SaveData = options.SaveData);
             G = GVN{1};
             fitRange = options.FitRange;
 
