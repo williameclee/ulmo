@@ -5,8 +5,8 @@
 %
 % Syntax
 %   [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
-%       grace2seismic(product, earthquakes, radius, eventDates, L)
-%   [__] = grace2seismic(__, RemoveGLDAS=true, SaveData=false)
+%       ulmo.seismic.grace2seismic(product, earthquakes, radius, eventDates, L)
+%   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
 %   product - GRACE {centre, release, degree} cell, as in GRACE2PLMT_NEW.
@@ -81,7 +81,7 @@
 %   fixed.
 %
 % See also
-%   slept2seismic, grace2plmt_new, graceepochs, seismiccapbasis
+%   ulmo.seismic.slept2seismic, grace2plmt_new, graceepochs
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
@@ -174,7 +174,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
     amplitudes = zeros(nEvents, nHarmonics);
     variances = zeros(nEvents, nHarmonics);
     source = [];
-    callChain = {mfilename};
+    callChain = {['ulmo.seismic.', mfilename]};
 
     for iEvent = 1:nEvents
         cache = cachepath(product, names(iEvent), radius(iEvent), eventDates(iEvent), ...
@@ -230,7 +230,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
 
             GVN = seismiccapbasis(epicentres(iEvent, :), radius(iEvent), L, basisArgs{:});
             G = GVN{1};
-            [step, stepStd] = slept2seismic(source * G, dates, eventDates(iEvent), [], fitArgs{:});
+            [step, stepStd] = ulmo.seismic.slept2seismic(source * G, dates, eventDates(iEvent), [], fitArgs{:});
             field = packfield(step * G.', template, mapping);
             sigma = packfield(sqrt(stepStd .^ 2 * (G .^ 2).'), template, mapping);
 

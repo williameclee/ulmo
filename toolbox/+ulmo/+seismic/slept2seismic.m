@@ -3,9 +3,9 @@
 % Each output row is an incremental event field, in input event order.
 %
 % Syntax
-%   [seis, seisSigma] = slept2seismic(slept, dates, eventDates)
-%   [seis, seisSigma] = slept2seismic(slept, dates, eventDates, sigma)
-%   [seis, seisSigma] = slept2seismic(__, "Name", Value)
+%   [seis, seisSigma] = ulmo.seismic.slept2seismic(slept, dates, eventDates)
+%   [seis, seisSigma] = ulmo.seismic.slept2seismic(slept, dates, eventDates, sigma)
+%   [seis, seisSigma] = ulmo.seismic.slept2seismic(__, "Name", Value)
 %
 % Input arguments
 %   slept - Slepian coefficients.

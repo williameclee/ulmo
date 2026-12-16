@@ -36,7 +36,7 @@
 %   https://hydro1.gesdisc.eosdis.nasa.gov/data/GLDAS/GLDAS_NOAH10_M.2.1/
 %
 % See also
-%   grace2seismic, convertgravity, gausslegendrecof
+%   ulmo.seismic.grace2seismic, convertgravity, gausslegendrecof
 %
 % Created by
 %   2026/11/12, En-Chi Lee (williameclee@gmail.com)

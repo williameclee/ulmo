@@ -15,7 +15,7 @@
 %   expectedDates - Catalogue event days, or NaT for unnamed coordinates.
 %
 % See also
-%   grace2seismic, num2filename
+%   ulmo.seismic.grace2seismic, num2filename
 %
 % Created by
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)

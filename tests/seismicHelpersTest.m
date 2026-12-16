@@ -14,6 +14,11 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders=true));
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            % Test isolated copies without exposing the private folder on the path.
+            source = fullfile(root, 'toolbox', '+ulmo', '+seismic', 'private');
+            copyfile(fullfile(source, 'resolveearthquakes.m'), fixture.Folder);
+            copyfile(fullfile(source, 'seismiccapbasis.m'), fixture.Folder);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixture.Folder));
             old = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', old));
             setenv('IFILES', fixture.Folder);

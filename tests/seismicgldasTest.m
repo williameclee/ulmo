@@ -19,6 +19,10 @@ classdef seismicgldasTest < matlab.unittest.TestCase
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders=true));
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            % Test isolated copies without exposing the private folder on the path.
+            source = fullfile(root, 'toolbox', '+ulmo', '+seismic', 'private');
+            copyfile(fullfile(source, 'seismicgldas.m'), fixture.Folder);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixture.Folder));
             testCase.Folder = fixture.Folder;
             old = getenv('GLDASDATA');
             testCase.addTeardown(@() setenv('GLDASDATA', old));
