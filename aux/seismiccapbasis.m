@@ -21,9 +21,6 @@
 %   prepareslepianbasis, glmalpha_new, ulmo.slepian.rotateGp
 %
 % Created by
-%   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
-%
-% Last modified
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 
 function GVN = seismiccapbasis(epicentre, radius, L, options)
