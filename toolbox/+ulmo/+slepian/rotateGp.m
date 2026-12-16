@@ -2,17 +2,12 @@
 %
 % Syntax
 %   Grot = ulmo.slepian.rotateGp(G, [alpha, beta, gamma])
-%   Grot = ulmo.slepian.rotateGp(G, lonc, latc)
 %   Grot = ulmo.slepian.rotateGp(__, SaveData=false)
 %
 % Input arguments
 %   G - Full or truncated Slepian basis with one mode per column.
-%   [alpha, beta, gamma] - Active Euler rotations about the fixed z, y and
-%       z axes, in that order. The signs follow PLM2ROT.
-%       Unit: degrees.
-%   lonc - Longitude angle in the two-scalar form.
-%       Unit: degrees.
-%   latc - Rotation angle for the y axis in the two-scalar form.
+%   angles - Euler angles [alpha, beta, gamma] for active rotations about
+%       the fixed z, y and z axes, in that order. The signs follow PLM2ROT.
 %       Unit: degrees.
 %   SaveData (name-value) - Whether to save missing Wigner rotation matrices.
 %       Default option: true.
@@ -21,7 +16,6 @@
 %   Grot - Rotated Slepian basis matrix.
 %
 % Notes
-%   The two-scalar form is equivalent to rotateGp(G, [-lonc, latc, 0]).
 %   To centre a north polar cap at longitude lon and latitude lat, use
 %   ulmo.slepian.rotateGp(G, [0, lat - 90, -lon]).
 %
@@ -33,12 +27,11 @@
 %   2016/06/24, Chris Harig (charig@princeton.edu)
 %   2012/07/13, FJ Simons (fjsimons@alum.mit.edu)
 
-function Grot = rotateGp(G, angles, latc, options)
+function Grot = rotateGp(G, angles, options)
 
     arguments (Input)
         G (:, :) double {mustBeReal}
         angles (1, :) {mustBeNumeric, mustBeReal, mustBeFinite}
-        latc {mustBeNumeric, mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
         options.SaveData (1, 1) logical = true
     end
 
@@ -46,14 +39,13 @@ function Grot = rotateGp(G, angles, latc, options)
         Grot (:, :) double {mustBeReal}
     end
 
-    angles = double(angles);
-    if isscalar(angles) && isscalar(latc)
-        angles = [-angles, double(latc), 0];
-    elseif numel(angles) ~= 3 || ~isempty(latc)
+    % A fixed (1, 3) argument size would expand a scalar to three angles.
+    if numel(angles) ~= 3
         error('ULMO:rotateGp:InvalidAngles', ...
-            'Supply [alpha, beta, gamma] or two scalar angles lonc and latc.');
+            'Supply the three Euler angles [alpha, beta, gamma] in degrees.');
     end
 
+    angles = double(angles);
     maxDegree = sqrt(size(G, 1)) - 1;
 
     if maxDegree < 0 || maxDegree ~= fix(maxDegree)

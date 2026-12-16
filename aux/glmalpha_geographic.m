@@ -120,7 +120,7 @@ function [G, V, N] = glmalpha_geographic( ...
     % Now do the rotation
     if isscalar(rotateBack) && rotateBack
         [~, lonc, latc] = region.Lonlat;
-        G = ulmo.slepian.rotateGp(G, lonc, latc, SaveData=saveData);
+        G = ulmo.slepian.rotateGp(G, [-lonc, latc, 0], SaveData=saveData);
     end
 
 end

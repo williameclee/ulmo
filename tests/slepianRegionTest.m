@@ -77,16 +77,17 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             G = reshape(1:16, 4, 4);
             for nModes = [4 3 1]
                 basis = G(:, 1:nModes);
-                actual = ulmo.slepian.rotateGp(basis, 0, 90);
+                actual = ulmo.slepian.rotateGp(basis, [0, 90, 0]);
                 t.verifyEqual(actual, rotation * basis, AbsTol=1e-12);
             end
 
             % The upstream square rotation gives a reference for degrees 1 to 4.
             fullBasis = eye(25);
-            unsaved = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28, SaveData=false);
+            angles = [-37, -28, 0];
+            unsaved = ulmo.slepian.rotateGp(fullBasis(:, 2:end), angles, SaveData=false);
             t.verifyFalse(isfile(fullfile(t.Folder, 'DLMB', 'dlmb-004.mat')));
             expected = rotateGp(fullBasis, 37, -28);
-            actual = ulmo.slepian.rotateGp(fullBasis(:, 2:end), 37, -28);
+            actual = ulmo.slepian.rotateGp(fullBasis(:, 2:end), angles);
             t.verifyEqual(unsaved, expected(:, 2:end), AbsTol=1e-12);
             t.verifyEqual(actual, expected(:, 2:end), AbsTol=1e-12);
         end
@@ -112,8 +113,6 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             end
             t.verifyEqual(unsaved, expected, AbsTol=1e-12);
             t.verifyEqual(saved, expected, AbsTol=1e-12);
-            t.verifyEqual(ulmo.slepian.rotateGp(G, [-37, -28, 0]), ...
-                ulmo.slepian.rotateGp(G, 37, -28), AbsTol=1e-12);
         end
 
         function polarAxisAndFinalRotation(t)
@@ -129,14 +128,14 @@ classdef slepianRegionTest < matlab.unittest.TestCase
         end
 
         function angleValidationAndIdentity(t)
-            % The identity needs no cache. Incomplete or mixed forms are invalid.
+            % The identity needs no cache. Supply exactly three angles.
             G = eye(4);
             t.verifyEqual(ulmo.slepian.rotateGp(G, [0, 0, 0]), G);
             t.verifyFalse(isfolder(fullfile(t.Folder, 'DLMB')));
             id = 'ULMO:rotateGp:InvalidAngles';
             t.verifyError(@() ulmo.slepian.rotateGp(G, 30), id);
             t.verifyError(@() ulmo.slepian.rotateGp(G, [10, 20]), id);
-            t.verifyError(@() ulmo.slepian.rotateGp(G, [10, 20, 30], 40), id);
+            t.verifyError(@() ulmo.slepian.rotateGp(G, [10, 20, 30, 40]), id);
             t.verifyError(@() ulmo.slepian.rotateGp(G, [0, 0, NaN]), ...
                 'MATLAB:validators:mustBeFinite');
         end
