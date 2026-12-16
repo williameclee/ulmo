@@ -16,11 +16,20 @@
 %       Size: (nMonths, 2).
 %   times - Midpoints of the calendar intervals in UTC.
 %       Size: (nMonths, 1).
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [filePaths, timeBounds, times] = locateRawGldasFiles(product)
 
 arguments (Input)
     product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
+end
+
+arguments (Output)
+    filePaths (:, 1) string
+    timeBounds (:, 2) datetime
+    times (:, 1) datetime
 end
 
 dataFolder = getenv('GLDASDATA');
