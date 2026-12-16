@@ -22,7 +22,7 @@
 %   GLMALPHA, KERNELC, KERNELCP, LOCALIZATION
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N] = glmalpha_geographic( ...
         L, region, upscale, isComplement, rotateBack, ldim, isBp, ...
@@ -120,7 +120,7 @@ function [G, V, N] = glmalpha_geographic( ...
     % Now do the rotation
     if isscalar(rotateBack) && rotateBack
         [~, lonc, latc] = region.Lonlat;
-        G = ulmo.slepian.rotateGp(G, lonc, latc, SaveData=saveData);
+        G = ulmo.slepian.rotateGp(G, [-lonc, latc, 0], SaveData=saveData);
     end
 
 end
