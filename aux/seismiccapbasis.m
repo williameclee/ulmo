@@ -8,8 +8,8 @@
 %   epicentre - [longitude, latitude] in degrees.
 %   radius - Cap radius in degrees, including both land and ocean.
 %   L - Maximum harmonic degree, at least 2. The basis uses degrees 2:L.
-%   Truncation (name-value) - Positive retained mode count.
-%       Default: [] retains max(1, round(N)) modes, bounded by the basis size.
+%   Truncation (name-value) - Positive integer number of Slepian modes to retain.
+%       Default count: max(1, round(N)), bounded by the cap basis size.
 %   SaveData (name-value) - Whether to save the polar basis and rotation matrices.
 %       Default flag: true.
 %
@@ -32,14 +32,14 @@ function GVN = seismiccapbasis(epicentre, radius, L, options)
         epicentre (1, 2) double {mustBeFinite, mustBeReal}
         radius (1, 1) double {mustBePositive, mustBeLessThanOrEqual(radius, 180)}
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)}
-        options.Truncation double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive, mustBeFinite} = []
+        options.Truncation (1, 1) double {mustBeInteger, mustBePositive, mustBeFinite}
         options.SaveData (1, 1) logical = true
     end
 
     [G, V, ~, ~, N] = glmalpha_new(radius, [2, L], SaveData = options.SaveData, BeQuiet = true);
     [V, order] = sort(V(:), 'descend');
 
-    if isempty(options.Truncation)
+    if ~isfield(options, 'Truncation')
         options.Truncation = min(size(G, 2), max(1, round(N)));
     end
 

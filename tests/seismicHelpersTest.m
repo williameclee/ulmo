@@ -6,7 +6,7 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/13, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
     methods (TestMethodSetup)
@@ -127,7 +127,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
         function bandpassCacheReusesRestrictedBasis(testCase)
             first = seismiccapbasis([0, 90], 60, 4, SaveData=true);
-            second = seismiccapbasis([0, 90], 60, 4, Truncation=[], SaveData=false);
+            second = seismiccapbasis([0, 90], 60, 4, SaveData=false);
             testCase.verifyEqual(second, first);
             testCase.verifyNumElements(dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.mat')), 1);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'SDWCAP')));

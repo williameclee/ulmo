@@ -26,20 +26,21 @@
 %       Default format: timefirst.
 %   TimeFormat (name-value) - datetime or datenum for returned dates.
 %       Default format: datenum, as in GRACE2PLMT_NEW.
-%   TimeRange (name-value) - Inclusive returned-midpoint range. Does not
-%       restrict observations used to estimate an event.
-%       Default range: [] (all available GRACE observations).
+%   TimeRange (name-value) - Inclusive range of GRACE midpoints to return.
+%       Specify two datetimes or serial date numbers. The fit is unchanged.
+%       Default range: all available GRACE observations.
 %   RemoveGLDAS (name-value) - Whether to subtract Noah 2.1 monthly storage
 %       before fitting, using overlap averages over actual GRACE windows.
 %       Default flag: false.
-%   Truncation (name-value) - Positive retained mode count or [].
-%       Default count: [], using max(1, round(N)), bounded by basis size.
+%   Truncation (name-value) - Positive integer number of Slepian modes to retain.
+%       Default count: max(1, round(N)), bounded by the cap basis size.
 %   polynomialDegree (name-value) - Nonnegative polynomial degree.
 %       Default degree: 2.
 %   periods (name-value) - Positive harmonic periods in numeric years or durations.
 %       Default periods: years([1, 0.5]); [] omits harmonics.
-%   FitRange (name-value) - Optional fit interval for uncached experiments.
-%       Default range: [] (all available GRACE observations).
+%   FitRange (name-value) - Inclusive range of GRACE midpoints to fit.
+%       Specify two datetimes or serial date numbers.
+%       Default range: all available GRACE observations.
 %   LoveNumSource (name-value) - Load Love-number source for GRACE and GLDAS.
 %       Default source: ISSM.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement.
@@ -75,6 +76,7 @@
 %       retainedModeCount, shannonNumber, background, fit dates and GLDAS.
 %
 % Notes
+%   Specifying Truncation or FitRange requires ForceNew=true and SaveData=false.
 %   Errors assume independent Slepian modes and events; GLDAS is
 %   fixed.
 %
@@ -96,12 +98,12 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["SD", "POT", "GRAV"])} = "SD"
         options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.TimeFormat (1, 1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
-        options.TimeRange {mustBeTimeRange} = []
+        options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.RemoveGLDAS (1, 1) logical = false
-        options.Truncation double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive, mustBeFinite} = []
+        options.Truncation (1, 1) double {mustBeInteger, mustBePositive, mustBeFinite}
         options.polynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
         options.periods {mustBeA(options.periods, {'numeric', 'duration'})} = years([1, 0.5])
-        options.FitRange {mustBeTimeRange} = []
+        options.FitRange {mustBeNonempty, mustBeTimeRange}
         options.LoveNumSource (1, 1) string = "ISSM"
         options.Deg1Correction (1, 1) logical
         options.C2030Correction (1, 1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
@@ -139,14 +141,26 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
 
     corrections = gracecorrections(product{2}, options);
     defaultCorrections = gracecorrections(product{2}, struct());
-    nondefault = ~isempty(options.Truncation) || options.polynomialDegree ~= 2 || ...
-        ~isequal(periodYears(:).', [1, 0.5]) || ~isempty(options.FitRange) || ...
+    hasTruncation = isfield(options, 'Truncation');
+    hasFitRange = isfield(options, 'FitRange');
+    nondefault = hasTruncation || hasFitRange || options.polynomialDegree ~= 2 || ...
+        ~isequal(periodYears(:).', [1, 0.5]) || ...
         ~strcmpi(options.LoveNumSource, 'ISSM') || ...
         ~isequal(corrections, defaultCorrections) || ...
         ~isequal(options.RecomputeDegree1, false);
     assert(~nondefault || (options.ForceNew && ~options.SaveData), ...
         'ULMO:grace2seismic:NondefaultCache', ...
     'Nondefault fit, truncation or correction settings require ForceNew=true and SaveData=false.');
+
+    basisArgs = {'SaveData', options.SaveData};
+    if hasTruncation
+        basisArgs = [basisArgs, {'Truncation', options.Truncation}];
+    end
+
+    fitArgs = {'polynomialDegree', options.polynomialDegree, 'periods', options.periods};
+    if hasFitRange
+        fitArgs = [fitArgs, {'FitRange', convertdates(options.FitRange)}];
+    end
 
     [epochs, synthetic, equatorRadius] = graceepochs(product);
     epochs = epochs(~synthetic, :);
@@ -214,19 +228,9 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
                 'GRACE degrees 2:L must be finite at every observation.');
             end
 
-            GVN = seismiccapbasis(epicentres(iEvent, :), radius(iEvent), L, ...
-                Truncation = options.Truncation, SaveData = options.SaveData);
+            GVN = seismiccapbasis(epicentres(iEvent, :), radius(iEvent), L, basisArgs{:});
             G = GVN{1};
-            fitRange = options.FitRange;
-
-            if isempty(fitRange)
-                fitRange = dates([1, end]).';
-            else
-                fitRange = convertdates(fitRange);
-            end
-
-            [step, stepStd] = slept2seismic(source * G, dates, eventDates(iEvent), [], ...
-                polynomialDegree = options.polynomialDegree, periods = options.periods, FitRange = fitRange);
+            [step, stepStd] = slept2seismic(source * G, dates, eventDates(iEvent), [], fitArgs{:});
             field = packfield(step * G.', template, mapping);
             sigma = packfield(sqrt(stepStd .^ 2 * (G .^ 2).'), template, mapping);
 
@@ -265,7 +269,7 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
         seconds(epochs(:, 2) - epochs(:, 1));
     keep = true(numel(dates), 1);
 
-    if ~isempty(options.TimeRange)
+    if isfield(options, 'TimeRange')
         range = convertdates(options.TimeRange);
         keep = dates >= range(1) & dates <= range(2);
     end
