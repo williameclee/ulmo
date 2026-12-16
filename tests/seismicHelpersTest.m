@@ -3,12 +3,13 @@
 % cap dispatch, retained-mode ordering and rotation to the epicentre.
 %
 % Created by
-%   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
-%
-% Last modified
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
+    properties (Access = private)
+        CatalogueFile
+    end
+
     methods (TestMethodSetup)
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
@@ -16,14 +17,19 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             % Test isolated copies without exposing the private folder on the path.
             source = fullfile(root, 'toolbox', '+ulmo', '+seismic', 'private');
-            copyfile(fullfile(source, 'resolveearthquakes.m'), fixture.Folder);
-            copyfile(fullfile(source, 'seismiccapbasis.m'), fixture.Folder);
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixture.Folder));
+            helpers = fullfile(fixture.Folder, 'helpers');
+            mkdir(helpers);
+            testCase.CatalogueFile = fullfile(fixture.Folder, 'earthquake_catalogue.csv');
+            copyfile(fullfile(fileparts(source), 'earthquake_catalogue.csv'), testCase.CatalogueFile);
+            copyfile(fullfile(source, 'resolveearthquakes.m'), helpers);
+            copyfile(fullfile(source, 'seismiccapbasis.m'), helpers);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(helpers));
             old = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', old));
             setenv('IFILES', fixture.Folder);
         end
     end
+
     methods (Test)
         function numbersHaveReadableRoundTripRepresentation(testCase)
             testCase.verifyEqual(num2filename(121.48), '121p48');
@@ -37,14 +43,39 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             end
             testCase.verifyNotEqual(num2filename(121.480001), num2filename(121.480002));
         end
+
         function aliasesAndMixedCellsResolveInOrder(testCase)
             [xy, names, dates] = resolveearthquakes({'Maule', [142.373, 38.297], 'Indian Ocean'});
             testCase.verifyEqual(xy, [-72.733, -35.909; 142.373, 38.297; 95.982, 3.295]);
             testCase.verifyEqual(names, ["Chile"; "Tohoku"; "Sumatra"]);
             testCase.verifyEqual(dates, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2004, 12, 26)]);
-            [~, names] = resolveearthquakes(["Tōhoku", "SUMATRA-2004"]);
-            testCase.verifyEqual(names, ["Tohoku"; "Sumatra"]);
+            [~, names] = resolveearthquakes(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
+            testCase.verifyEqual(names, ["Tohoku"; "Sumatra"; "Chile"; "Tohoku"]);
         end
+
+        function characterVectorsAndStringsResolveIdentically(testCase)
+            [xy, name, time] = resolveearthquakes('mAuLe');
+            [coords, names, times] = resolveearthquakes({"Maule", 'CHILE', xy});
+            testCase.verifyEqual(coords, repmat(xy, 3, 1));
+            testCase.verifyEqual(names, repmat(name, 3, 1));
+            testCase.verifyEqual(times, repmat(time, 3, 1));
+            testCase.verifyError(@() resolveearthquakes(["Chile", string(missing)]), ...
+                'ULMO:resolveearthquakes:InvalidInput');
+            testCase.verifyError(@() resolveearthquakes(['Chile'; 'Maule']), ...
+                'ULMO:resolveearthquakes:InvalidInput');
+        end
+
+        function catalogueEditsApplyOnNextCall(testCase)
+            % Replace only the temporary catalogue and check both lookup paths.
+            testCase.verifyError(@() resolveearthquakes("TestEvent"), 'ULMO:resolveearthquakes:UnknownName');
+            writelines(["name,time,longitude,latitude,aliases"; ...
+                "TestEvent,2020-04-05,12,-34,First/Second Alias"], testCase.CatalogueFile);
+            [xy, names, dates] = resolveearthquakes({"testEVENT", 'fIrSt', "SECOND-ALIAS", [12, -34]});
+            testCase.verifyEqual(xy, repmat([12, -34], 4, 1));
+            testCase.verifyEqual(names, repmat("TestEvent", 4, 1));
+            testCase.verifyEqual(dates, repmat(datetime(2020, 4, 5), 4, 1));
+        end
+
         function wrappedLongitudesAndPolesHaveCanonicalNames(testCase)
             [xy, names] = resolveearthquakes([287.267, -35.909; 180, 0; -180, 0; 77, 90; -42, 90]);
             testCase.verifyEqual(names(1), "Chile");
@@ -52,6 +83,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyEqual(names(4), names(5));
             testCase.verifyEqual(xy(4:5, 1), [0; 0]);
         end
+
         function invalidEntriesAreRejected(testCase)
             cases = {{[]}, {NaN, 'Sumatra'}, {1}, {struct()}, {[0, 91]}, {""}, {missing}};
             for iCase = 1:numel(cases)
@@ -59,6 +91,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
                     errorid(cases{iCase}));
             end
         end
+
         function polarBasisHasExpectedConcentrationAndOrthonormality(testCase)
             basis = seismiccapbasis([0, 90], 60, 4, SaveData=false);
             N = 21 * (1 - cosd(60)) / 2;
@@ -80,6 +113,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             G = basis{1}(5:end, :);
             testCase.verifyEqual(D(5:end, 5:end) * G, G .* basis{2}.', AbsTol=1e-11);
         end
+
         function capRotatesToEpicentreAndPreservesModeSpectrum(testCase)
             L = 4;
             centre = [121.48, -30.72];
@@ -112,6 +146,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyTrue(isfile(fullfile(getenv('IFILES'), 'DLMB', 'dlmb-004.mat')));
             testCase.verifyEqual(saved{1}, rotated{1}, AbsTol=1e-12);
         end
+
         function fractionalRadiiDoNotSharePolarCache(testCase)
             [~, ~, ~, ~, first] = glmalpha_new(20.1, 4, SaveData=true, BeQuiet=true);
             [~, ~, ~, ~, second] = glmalpha_new(20.2, 4, SaveData=true, BeQuiet=true);
@@ -120,6 +155,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p1-4-1-0.mat')));
             testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p2-4-1-0.mat')));
         end
+
         function bandpassWithZeroMinimumMatchesLowpass(testCase)
             [G, V, ~, ~, N] = glmalpha_new(60, [0, 4], SaveData=false, BeQuiet=true);
             [lowpass, lowpassV, ~, ~, lowpassN] = glmalpha_new(60, 4, SaveData=false, BeQuiet=true);
@@ -130,6 +166,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
                 lowpass * diag(lowpassV) * lowpass.', AbsTol=1e-12);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'SDWCAP')));
         end
+
         function bandpassCacheReusesRestrictedBasis(testCase)
             first = seismiccapbasis([0, 90], 60, 4, SaveData=true);
             second = seismiccapbasis([0, 90], 60, 4, SaveData=false);
@@ -137,11 +174,13 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.mat')), 1);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'SDWCAP')));
         end
+
         function emptyTruncationIsRejected(testCase)
             % Omit Truncation to select the default mode count.
             testCase.verifyError(@() seismiccapbasis([0, 90], 60, 4, Truncation = [], SaveData = false), ...
                 'MATLAB:validation:IncompatibleSize');
         end
+
         function minimumDegreeAndMaximumTruncation(testCase)
             basis = seismiccapbasis([10, -20], 60, 2, Truncation=5, SaveData=false);
             testCase.verifySize(basis{1}, [9, 5]);
@@ -159,9 +198,9 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
 end
 
 function id = errorid(input)
-    if isequal(input, {""})
-        id = 'ULMO:resolveearthquakes:UnknownName';
-    else
-        id = 'ULMO:resolveearthquakes:InvalidInput';
-    end
+if isequal(input, {""})
+    id = 'ULMO:resolveearthquakes:UnknownName';
+else
+    id = 'ULMO:resolveearthquakes:InvalidInput';
+end
 end
