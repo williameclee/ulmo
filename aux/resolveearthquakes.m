@@ -14,10 +14,6 @@
 %   names - Normalised catalogue names or encoded coordinates, (nEvents, 1).
 %   expectedDates - Catalogue event days, or NaT for unnamed coordinates.
 %
-% Notes
-%   Catalogue and sources: docs/grace-seismic.md. Matching coordinates
-%   within 1e-10 degrees resolve to the same catalogue entry as its name.
-%
 % See also
 %   grace2seismic, num2filename
 %

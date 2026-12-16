@@ -13,8 +13,7 @@
 %       Supported releases are "RL05" and "RL06".
 %   earthquakes - Name, name vector, (nEvents, 2) [longitude, latitude]
 %       matrix, or cell vector mixing scalar names and coordinate pairs.
-%       Names: Sumatra (2004), Tohoku (2011), Chile (2010), and aliases
-%       documented in docs/grace-seismic.md. Coordinates are in degrees.
+%       Unit: degrees.
 %   radius - Positive cap radius, at most 180 degrees; scalar or event vector.
 %   eventDates - Datetime or MATLAB datenum vector, one time per event.
 %       Rounded to the nearest UTC midnight; noon rounds to the next day.
@@ -32,8 +31,8 @@
 %       Default range: [] (all available GRACE observations).
 %   RemoveGLDAS (name-value) - Whether to subtract Noah 2.1 monthly storage
 %       before fitting, using overlap averages over actual GRACE windows.
-%       Default flag: false. See docs/grace-seismic.md for input data.
 %   truncation (name-value) - Positive retained mode count or [].
+%       Default flag: false.
 %       Default count: [], using max(1, round(N)), bounded by basis size.
 %   polynomialDegree (name-value) - Nonnegative polynomial degree.
 %       Default degree: 2.
@@ -76,17 +75,11 @@
 %       retainedModeCount, shannonNumber, background, fit dates and GLDAS.
 %
 % Notes
-%   The default fit is ordinary least squares over the full available
-%   record. Errors assume independent Slepian modes and events; GLDAS is
-%   fixed. No extra physical or basis-normalisation factor is applied.
-%   Nondefault background, fit range, truncation, Love numbers or low-degree
-%   corrections require ForceNew=true and SaveData=false, because the short
-%   cache names deliberately omit those settings. Users clear outdated caches.
-%   PLM2ROT's DLMB dependency has no save control. See docs/grace-seismic.md
-%   for filename rules, catalogue sources and GLDAS coverage requirements.
+%   Errors assume independent Slepian modes and events; GLDAS is
+%   fixed.
 %
 % See also
-%   slept2seismic, grace2plmt_new, graceepochs, seismiccapbasis, writeshnc, readshnc
+%   slept2seismic, grace2plmt_new, graceepochs, seismiccapbasis
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
