@@ -2,7 +2,7 @@
 % Fits each event in its own cap using dimensionless Stokes coefficients.
 %
 % Syntax
-%   [seisPlmt, seisStdPlmt, times, eventPlm] = ...
+%   [seis, seisStd, time, events] = ...
 %       ulmo.seismic.grace2seismic(product, eqs, radius, eqTimes, L)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius, [], L)
@@ -28,8 +28,6 @@
 %       Default quantity: SD (kg/m^2).
 %   OutputFormat (name-value) - timefirst or traditional.
 %       Default format: timefirst.
-%   TimeFormat (name-value) - datetime or datenum for returned dates.
-%       Default format: datenum, as in GRACE2PLMT_NEW.
 %   TimeRange (name-value) - Inclusive range of GRACE midpoints to return.
 %       Specify two datetimes. The fit is unchanged.
 %       Default range: all available GRACE observations.
@@ -65,13 +63,13 @@
 %       Default flag: false.
 %
 % Output arguments
-%   seisPlmt, seisStdPlmt - Combined correction and standard deviation in
+%   seismic, seismicStd - Combined correction and standard deviation in
 %       lmcosi layout, with degree/order labels in both arrays.
 %       Size: (nDates, addmup(L), 4), or (addmup(L), 4, nDates) for traditional.
 %       Unit: selected Unit for coefficient columns.
 %       Degrees 0 and 1 have zero coefficients and standard deviations.
-%   times - Actual GRACE interval midpoints. Size: (nDates, 1).
-%   eventPlm - Static jumps in input event order and the same Unit.
+%   time - Actual GRACE interval midpoints. Size: (nDates, 1).
+%   events - Static jumps in input event order and the same Unit.
 %       Size: (nEvents, addmup(L), 4), or (addmup(L), 4, nEvents).
 %
 % Output file content
@@ -94,7 +92,7 @@
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
-function [seisPlmt, seisStdPlmt, times, eventPlm] = grace2seismic( ...
+function [seis, seisStd, time, events] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
 
 arguments (Input)
@@ -105,12 +103,11 @@ arguments (Input)
     L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product{3}
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["SD", "POT", "GRAV"])} = "SD"
     options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
-    options.TimeFormat (1, 1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datenum"
     options.TimeRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.RemoveGLDAS (1, 1) logical = false
     options.Truncation (1, 1) double {mustBeInteger, mustBePositive, mustBeFinite}
     options.polynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
-    options.Periods (:, 1) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
+    options.Periods (1, :) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
     options.FitRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.LoveNumSource (1, 1) string = "ISSM"
     options.Deg1Correction (1, 1) logical
@@ -137,16 +134,14 @@ if isscalar(radius)
     radius = repmat(radius, nEvents, 1);
 end
 
-periodYears = years(options.Periods);
-
-corrections = gracecorrections(product{2}, options);
-defaultCorrections = gracecorrections(product{2}, struct());
+corrs = gracecorrections(product{2}, options);
+dfltCorrs = gracecorrections(product{2}, struct());
 hasTruncation = isfield(options, 'Truncation');
 hasFitRange = isfield(options, 'FitRange');
 nondefault = hasTruncation || hasFitRange || options.polynomialDegree ~= 2 || ...
-    ~isequal(periodYears(:).', [1, 0.5]) || ...
+    ~isequal(options.Periods, years([1, 0.5])) || ...
     ~strcmpi(options.LoveNumSource, 'ISSM') || ...
-    ~isequal(corrections, defaultCorrections) || ...
+    ~isequal(corrs, dfltCorrs) || ...
     ~isequal(options.RecomputeDegree1, false);
 assert(~nondefault || (options.ForceNew && ~options.SaveData), ...
     'ULMO:grace2seismic:NondefaultCache', ...
@@ -162,139 +157,75 @@ if hasFitRange
     fitArgs = [fitArgs, {'FitRange', options.FitRange}];
 end
 
-[timeBounds, synthetic, equatorRadius] = graceepochs(product);
-timeBounds = timeBounds(~synthetic, :);
-times = mean(timeBounds, 2);
-assert(all(diff(times) > seconds(0)) && all(timeBounds(:, 2) > timeBounds(:, 1)), ...
-    'ULMO:grace2seismic:InvalidWindows', ...
-    'GRACE windows must have unique midpoints and positive duration.');
+[timeBound, ~, earthRadius] = graceepochs(product, "IncludeSynthetic", false);
+time = mean(timeBound, 2);
+
 [~, ~, ~, template, ~, ~, ~, ~, ~, mapping] = addmon(L);
-[~, degrees] = addmout(L);
-nHarmonics = (L + 1) ^ 2;
-amplitudes = zeros(nEvents, nHarmonics);
-variances = zeros(nEvents, nHarmonics);
-source = [];
-callChain = {['ulmo.seismic.', mfilename]};
+[~, shDegree] = addmout(L);
+nModes = (L + 1) ^ 2;
+eventShmode = zeros(nEvents, nModes);
+eventVarShmode = zeros(nEvents, nModes);
+gsm = []; % May or may not be GLDAS-removed
+options.CallChain = {['ulmo.seismic.', mfilename]};
 
 for iEvent = 1:nEvents
-    cache = getOutputPath(product, eqNames(iEvent), radius(iEvent), eqTimes(iEvent), ...
+    outPath = getOutputPath(product, eqNames(iEvent), radius(iEvent), eqTimes(iEvent), ...
         isCanonical(iEvent), L, options.RemoveGLDAS, options.LoveNumSource, options.SaveData);
     requiredVars = {'degree', 'order', 'cs', 'time', 'coefficients', 'uncertainty'};
-    complete = false;
+    isComplete = false;
 
-    if ~options.ForceNew && isfile(cache)
-        info = ncinfo(cache);
-        complete = all(ismember(requiredVars, {info.Variables.Name}));
+    if ~options.ForceNew && isfile(outPath)
+        info = ncinfo(outPath);
+        isComplete = all(ismember(requiredVars, {info.Variables.Name}));
     end
 
-    if complete
-        [field, sigma] = readshnc(cache);
-        assert(isequal(size(field), [size(template, 1), 4]), ...
+    if isComplete
+        [event, eventStd] = readshnc(outPath);
+        assert(isequal(size(event), [size(template, 1), 4]), ...
             'ULMO:grace2seismic:CacheShape', 'The cache must contain one degree-L event field.');
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(callChain), ...
-                filehref(cache, sprintf('%s correction', eqNames(iEvent))));
+                filehref(outPath, sprintf('%s correction', eqNames(iEvent))));
         end
 
     else
-
-        if isempty(source)
-            [stokesShlmcosi, ~, expTimes] = grace2plmt_new(product, "GRAV", ...
-                OutputFormat = "timefirst", TimeFormat = "datetime", ...
-                Deg1Correction = corrections.Deg1Correction, ...
-                C2030Correction = corrections.C2030Correction, ...
-                RecomputeDegree1 = options.RecomputeDegree1, ...
-                ForceNew = options.ForceNew, SaveData = options.SaveData, ...
-                BeQuiet = options.BeQuiet, CallChain = callChain);
-            [matched, locations] = ismember(times, expTimes);
-            assert(all(matched) && numel(expTimes) == numel(times), ...
-                'ULMO:grace2seismic:Dates', 'GRACE coefficients must match every actual solution window.');
-            assert(size(stokesShlmcosi, 2) >= size(template, 1), ...
-                'ULMO:grace2seismic:Bandwidth', 'The loaded GRACE record does not cover L.');
-            stokesShlmcosi = stokesShlmcosi(locations, 1:size(template, 1), :);
-            source = reshape(stokesShlmcosi(:, :, 3:4), numel(times), []);
-            source = source(:, mapping);
-
-            if options.RemoveGLDAS
-                storage = seismicgldas(timeBounds, L, "GRAV", options.LoveNumSource, equatorRadius);
-                storage = reshape(storage(:, :, 3:4), numel(times), []);
-                source = source - storage(:, mapping);
-            end
-
-            source(:, degrees < 2) = 0;
-            assert(all(isfinite(source), 'all'), 'ULMO:grace2seismic:MissingCoefficients', ...
-                'GRACE degrees 2:L must be finite at every observation.');
-        end
-
-        GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
-        G = GVN{1};
-        [step, stepStd] = ulmo.seismic.slept2seismic(source * G, times, eqTimes(iEvent), [], fitArgs{:});
-        field = packfield(step * G.', template, mapping);
-        sigma = packfield(sqrt(stepStd .^ 2 * (G .^ 2).'), template, mapping);
-
-        if options.SaveData
-
-            if options.RemoveGLDAS
-                gldasDesc = 'GLDAS_NOAH10_M.2.1; four soil layers + canopy + snow; monthly overlap means';
-            else
-                gldasDesc = 'none';
-            end
-
-            attributes = {'epicentre', eqCoords(iEvent, :), 'radius', radius(iEvent), ...
-                'max_slep_mode', size(G, 2), 'shannon_number', GVN{3}, ...
-                'polynomial_degree', options.polynomialDegree, 'periods_years', periodYears, ...
-                'fit_start', char(string(times(1), 'yyyy-MM-dd HH:mm:ss')), ...
-                'fit_end', char(string(times(end), 'yyyy-MM-dd HH:mm:ss')), ...
-                'love_number_source', char(options.LoveNumSource), ...
-                'gldas_removed', double(options.RemoveGLDAS), 'gldas_product', gldasDesc, ...
-                'description', 'Static independent event jump; uncertainty is standard deviation'};
-
-            writeshnc(cache, field, sigma, eqTimes(iEvent), 'GRAV', Attributes = attributes);
-
-            if ~options.BeQuiet
-                fprintf('[ULMO>%s] Saved %s.\n', callchaintext(callChain), ...
-                    filehref(cache, sprintf('%s correction', eqNames(iEvent))));
-            end
-
-        end
-
+        [event, eventStd, gsm] = fitOneEarthquake( ...
+            radius(iEvent), eqCoords(iEvent, :), eqTimes(iEvent), eqNames(iEvent), ...
+            outPath, gsm, product, corrs, time, timeBound, earthRadius, ...
+            L, template, mapping, shDegree, basisArgs, fitArgs, options.Periods, options);
     end
 
     % Convert the static jump and its standard deviation only after cache I/O.
     if options.Quantity ~= "GRAV"
-        conversionArgs = {'EquatorRadius', equatorRadius, 'LoveNumSource', options.LoveNumSource};
-        field = convertgravity(field, 'GRAV', options.Quantity, conversionArgs{:});
-        sigma = convertgravity(sigma, 'GRAV', options.Quantity, conversionArgs{:});
+        conversionArgs = {'EquatorRadius', earthRadius, 'LoveNumSource', options.LoveNumSource};
+        event = convertgravity(event, 'GRAV', options.Quantity, conversionArgs{:});
+        eventStd = convertgravity(eventStd, 'GRAV', options.Quantity, conversionArgs{:});
     end
 
-    fitCoeffs = field(:, 3:4);
-    fitCoeffUncs = sigma(:, 3:4);
-    amplitudes(iEvent, :) = fitCoeffs(mapping);
-    variances(iEvent, :) = fitCoeffUncs(mapping) .^ 2;
+    eventShcs = event(:, 3:4);
+    eventStdShcs = eventStd(:, 3:4);
+    eventShmode(iEvent, :) = eventShcs(mapping);
+    eventVarShmode(iEvent, :) = eventStdShcs(mapping) .^ 2;
 end
 
-weights = max(0, seconds(timeBounds(:, 2) - max(timeBounds(:, 1), eqTimes.'))) ./ ...
-    seconds(timeBounds(:, 2) - timeBounds(:, 1));
-keep = true(numel(times), 1);
+weights = max(0, seconds(timeBound(:, 2) - max(timeBound(:, 1), eqTimes.'))) ./ ...
+    seconds(timeBound(:, 2) - timeBound(:, 1));
+keep = true(numel(time), 1);
 
 if isfield(options, 'TimeRange')
-    keep = times >= options.TimeRange(1) & times <= options.TimeRange(2);
+    keep = time >= options.TimeRange(1) & time <= options.TimeRange(2);
 end
 
-seisPlmt = packseries(weights(keep, :) * amplitudes, template, mapping);
-seisStdPlmt = packseries(sqrt(weights(keep, :) .^ 2 * variances), template, mapping);
-eventPlm = packseries(amplitudes, template, mapping);
-times = times(keep);
+seis = packseries(weights(keep, :) * eventShmode, template, mapping);
+seisStd = packseries(sqrt(weights(keep, :) .^ 2 * eventVarShmode), template, mapping);
+events = packseries(eventShmode, template, mapping);
+time = time(keep);
 
 if options.OutputFormat == "traditional"
-    seisPlmt = permute(seisPlmt, [2, 3, 1]);
-    seisStdPlmt = permute(seisStdPlmt, [2, 3, 1]);
-    eventPlm = permute(eventPlm, [2, 3, 1]);
-end
-
-if options.TimeFormat == "datenum"
-    times = datenum(times); %#ok<DATNM>
+    seis = permute(seis, [2, 3, 1]);
+    seisStd = permute(seisStd, [2, 3, 1]);
+    events = permute(events, [2, 3, 1]);
 end
 end
 
@@ -332,4 +263,70 @@ coeffs = zeros(size(values, 1), nRows * 2);
 coeffs(:, mapping) = values;
 series = cat(3, repmat(reshape(template(:, 1:2), 1, nRows, 2), size(values, 1), 1, 1), ...
     reshape(coeffs, size(values, 1), nRows, 2));
+end
+
+function [event, eventStd, gsm] = fitOneEarthquake( ...
+    radius, eqCoord, eqTime, eqName, outPath, ...
+    gsm, product, corrs, times, timeBounds, equatorRadius, ...
+    L, template, mapping, shDegree, basisArgs, fitArgs, periods, options)
+% Load the GRACE coefficients only for the first uncached event.
+if isempty(gsm)
+    [gsm, ~, expTimes] = grace2plmt_new(product, "GRAV", ...
+        OutputFormat = "timefirst", TimeFormat = "datetime", ...
+        Deg1Correction = corrs.Deg1Correction, ...
+        C2030Correction = corrs.C2030Correction, ...
+        RecomputeDegree1 = options.RecomputeDegree1, ...
+        ForceNew = options.ForceNew, SaveData = options.SaveData, ...
+        BeQuiet = options.BeQuiet, CallChain = options.CallChain);
+    [matched, locations] = ismember(times, expTimes);
+    assert(all(matched) && numel(expTimes) == numel(times), ...
+        'ULMO:grace2seismic:Dates', 'GRACE coefficients must match every actual solution window.');
+    assert(size(gsm, 2) >= size(template, 1), ...
+        'ULMO:grace2seismic:Bandwidth', 'The loaded GRACE record does not cover L.');
+    gsm = gsm(locations, 1:size(template, 1), :);
+    gsm = reshape(gsm(:, :, 3:4), numel(times), []);
+    gsm = gsm(:, mapping);
+
+    if options.RemoveGLDAS
+        tws = seismicgldas(timeBounds, L, "GRAV", options.LoveNumSource, equatorRadius);
+        tws = reshape(tws(:, :, 3:4), numel(times), []);
+        gsm = gsm - tws(:, mapping);
+    end
+
+    gsm(:, shDegree < 2) = 0;
+    assert(all(isfinite(gsm), 'all'), 'ULMO:grace2seismic:MissingCoefficients', ...
+        'GRACE degrees 2:L must be finite at every observation.');
+end
+
+GVN = seismiccapbasis(eqCoord, radius, L, basisArgs{:});
+G = GVN{1};
+[step, stepStd] = ulmo.seismic.slept2seismic(gsm * G, times, eqTime, [], fitArgs{:});
+event = packfield(step * G.', template, mapping);
+eventStd = packfield(sqrt(stepStd .^ 2 * (G .^ 2).'), template, mapping);
+
+if options.SaveData
+
+    if options.RemoveGLDAS
+        gldasDesc = 'GLDAS_NOAH10_M.2.1; four soil layers + canopy + snow; monthly overlap means';
+    else
+        gldasDesc = 'none';
+    end
+
+    attributes = {'epicentre', eqCoord, 'radius', radius, ...
+        'max_slep_mode', size(G, 2), 'shannon_number', GVN{3}, ...
+        'polynomial_degree', options.polynomialDegree, 'periods_years', years(periods), ...
+        'fit_start', char(string(times(1), 'yyyy-MM-dd HH:mm:ss')), ...
+        'fit_end', char(string(times(end), 'yyyy-MM-dd HH:mm:ss')), ...
+        'love_number_source', char(options.LoveNumSource), ...
+        'gldas_removed', double(options.RemoveGLDAS), 'gldas_product', gldasDesc, ...
+        'description', 'Static independent event jump; uncertainty is standard deviation'};
+
+    writeshnc(outPath, event, eventStd, eqTime, 'GRAV', Attributes = attributes);
+
+    if ~options.BeQuiet
+        fprintf('[ULMO>%s] Saved %s.\n', callchaintext(callChain), ...
+            filehref(outPath, sprintf('%s correction', eqName)));
+    end
+
+end
 end
