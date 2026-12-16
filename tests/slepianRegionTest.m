@@ -91,6 +91,56 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual(actual, expected(:, 2:end), AbsTol=1e-12);
         end
 
+        function explicitEulerAngles(t)
+            % Compare both cache paths with one direct rotation per retained mode.
+            useRotationFixture(t);
+            angles = [37, -28, 61];
+            G = reshape(sin(1:100), 25, 4);
+            unsaved = ulmo.slepian.rotateGp(G, angles, SaveData=false);
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'DLMB')));
+            saved = ulmo.slepian.rotateGp(G, angles);
+            t.verifyTrue(isfile(fullfile(t.Folder, 'DLMB', 'dlmb-004.mat')));
+
+            [~, ~, ~, field, ~, ~, ~, ~, ~, mapping] = addmon(4);
+            coeffs = field(:, 3:4);
+            expected = zeros(size(G));
+            for iMode = 1:size(G, 2)
+                coeffs(mapping) = G(:, iMode);
+                rotated = plm2rot([field(:, 1:2), coeffs], 37, -28, 61);
+                values = rotated(:, 3:4);
+                expected(:, iMode) = values(mapping);
+            end
+            t.verifyEqual(unsaved, expected, AbsTol=1e-12);
+            t.verifyEqual(saved, expected, AbsTol=1e-12);
+            t.verifyEqual(ulmo.slepian.rotateGp(G, [-37, -28, 0]), ...
+                ulmo.slepian.rotateGp(G, 37, -28), AbsTol=1e-12);
+        end
+
+        function polarAxisAndFinalRotation(t)
+            % Degree-one coefficients represent the cap axis in [x, z, y] order.
+            north = [0; 0; 1; 0];
+            lon = 121.48;
+            lat = -30.72;
+            axis = ulmo.slepian.rotateGp(north, [0, lat - 90, -lon]);
+            t.verifyEqual(axis, [0; cosd(lat)*cosd(lon); sind(lat); cosd(lat)*sind(lon)], ...
+                AbsTol=1e-12);
+            x = [0; 1; 0; 0];
+            t.verifyEqual(ulmo.slepian.rotateGp(x, [0, 0, -90]), [0; 0; 0; 1], AbsTol=1e-12);
+        end
+
+        function angleValidationAndIdentity(t)
+            % The identity needs no cache. Incomplete or mixed forms are invalid.
+            G = eye(4);
+            t.verifyEqual(ulmo.slepian.rotateGp(G, [0, 0, 0]), G);
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'DLMB')));
+            id = 'ULMO:rotateGp:InvalidAngles';
+            t.verifyError(@() ulmo.slepian.rotateGp(G, 30), id);
+            t.verifyError(@() ulmo.slepian.rotateGp(G, [10, 20]), id);
+            t.verifyError(@() ulmo.slepian.rotateGp(G, [10, 20, 30], 40), id);
+            t.verifyError(@() ulmo.slepian.rotateGp(G, [0, 0, NaN]), ...
+                'MATLAB:validators:mustBeFinite');
+        end
+
         function rotatesGeographicBandPass(t, arcticBuffer)
             % Rotate the modes when only the requested Arctic outline is available.
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Folder));
