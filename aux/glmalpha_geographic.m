@@ -22,7 +22,7 @@
 %   GLMALPHA, KERNELC, KERNELCP, LOCALIZATION
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N] = glmalpha_geographic( ...
         L, region, upscale, isComplement, rotateBack, ldim, isBp, ...
