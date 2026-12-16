@@ -99,7 +99,7 @@ arguments (Input)
     product {mustBeGraceSHProduct}
     eqs
     radius double {mustBeReal, mustBeFinite, mustBePositive, mustBeLessThanOrEqual(radius, 180)}
-    eqTimes = []
+    eqTimes datetime = NaT(0, 1);
     L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product{3}
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["SD", "POT", "GRAV"])} = "SD"
     options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
@@ -121,10 +121,6 @@ end
 product = resolveGraceSHProduct(product);
 assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
 
-% MATLAB cannot convert the [] placeholder to datetime during argument validation.
-if isnumeric(eqTimes) && isempty(eqTimes)
-    eqTimes = NaT(0, 1);
-end
 [eqCoords, eqNames, eqTimes, isCanonical] = resolveEarthquakeSpecs(eqs, eqTimes, MustHaveTime = true);
 nEvents = size(eqCoords, 1);
 
