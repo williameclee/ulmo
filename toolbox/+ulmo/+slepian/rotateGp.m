@@ -15,15 +15,11 @@
 % Output arguments
 %   Grot - Rotated Slepian basis matrix.
 %
-% Notes
-%   To centre a north polar cap at longitude lon and latitude lat, use
-%   ulmo.slepian.rotateGp(G, [0, lat - 90, -lon]).
-%
 % See also
 %   GLMALPHA_NEW
 %
 % Last modified
-%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 %   2016/06/24, Chris Harig (charig@princeton.edu)
 %   2012/07/13, FJ Simons (fjsimons@alum.mit.edu)
 
