@@ -42,8 +42,9 @@
 %       Default count: max(1, round(N)), bounded by the cap basis size.
 %   polynomialDegree (name-value) - Nonnegative polynomial degree.
 %       Default degree: 2.
-%   periods (name-value) - Positive harmonic periods in numeric years or durations.
-%       Default periods: years([1, 0.5]); [] omits harmonics.
+%   Periods (name-value) - Harmonic periods for the background in the fit.
+%       Use years([]) to omit harmonics.
+%       Default periods: years([1, 0.5]).
 %   FitRange (name-value) - Inclusive range of GRACE midpoints to fit.
 %       Specify two datetimes.
 %       Default range: all available GRACE observations.
@@ -83,7 +84,8 @@
 %
 % Notes
 %   Supply datetimes in UTC without a time zone.
-%   Specifying Truncation or FitRange requires ForceNew=true and SaveData=false.
+%   Specifying Truncation, FitRange or nondefault Periods requires
+%   ForceNew=true and SaveData=false.
 %   Errors assume independent Slepian modes and events; GLDAS is
 %   fixed.
 %
@@ -109,7 +111,7 @@ arguments (Input)
     options.RemoveGLDAS (1, 1) logical = false
     options.Truncation (1, 1) double {mustBeInteger, mustBePositive, mustBeFinite}
     options.polynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
-    options.periods {mustBeA(options.periods, {'numeric', 'duration'})} = years([1, 0.5])
+    options.Periods (:, 1) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
     options.FitRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.LoveNumSource (1, 1) string = "ISSM"
     options.Deg1Correction (1, 1) logical
@@ -127,31 +129,16 @@ assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the G
 if isnumeric(eqTimes) && isempty(eqTimes)
     eqTimes = NaT(0, 1);
 end
-[eqCoords, eqNames, eqTimes, isCanonical] = resolveearthquakes(eqs, eqTimes);
+[eqCoords, eqNames, eqTimes, isCanonical] = resolveearthquakes(eqs, eqTimes, MustHaveTime = true);
 nEvents = size(eqCoords, 1);
+
 assert(isvector(radius) && (isscalar(radius) || numel(radius) == nEvents), ...
     'ULMO:grace2seismic:EventCount', 'Supply one radius per event or a shared scalar radius.');
-
-unresolved = find(isnat(eqTimes), 1);
-if ~isempty(unresolved)
-    error('ULMO:grace2seismic:MissingEventTime', ...
-        'Supply a date for event %d at [%g, %g]. No catalogue date is available.', ...
-        unresolved, eqCoords(unresolved, 1), eqCoords(unresolved, 2));
-end
-
 if isscalar(radius)
     radius = repmat(radius, nEvents, 1);
 end
 
-periodYears = options.periods;
-
-if isduration(periodYears)
-    periodYears = years(periodYears);
-end
-
-assert(isreal(periodYears) && (isempty(periodYears) || isvector(periodYears)) && ...
-    all(isfinite(periodYears) & periodYears > 0, 'all'), ...
-    'ULMO:grace2seismic:Periods', 'Periods must be finite positive years or durations.');
+periodYears = years(options.Periods);
 
 corrections = gracecorrections(product{2}, options);
 defaultCorrections = gracecorrections(product{2}, struct());
@@ -171,7 +158,7 @@ if hasTruncation
     basisArgs = [basisArgs, {'Truncation', options.Truncation}];
 end
 
-fitArgs = {'polynomialDegree', options.polynomialDegree, 'periods', options.periods};
+fitArgs = {'polynomialDegree', options.polynomialDegree, 'periods', options.Periods};
 if hasFitRange
     fitArgs = [fitArgs, {'FitRange', options.FitRange}];
 end

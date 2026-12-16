@@ -58,7 +58,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ULMO_SEISMIC_FIXTURE.sigma(:, :, 3:4) = 0.01;
             testCase.addTeardown(@() clearfixture());
             copyfile(fullfile(testCase.Root, 'tests', 'fixtures', 'seismic', ...
-            'grace2plmt_new.m.txt'), fullfile(testCase.Scratch, 'grace2plmt_new.m'));
+                'grace2plmt_new.m.txt'), fullfile(testCase.Scratch, 'grace2plmt_new.m'));
             clear grace2plmt_new
             testCase.addTeardown(@() clearloader());
 
@@ -301,9 +301,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             % Fail before loading GRACE when a catalogue date is unavailable.
             xy = [121.48, -30.72];
             testCase.verifyError(@() testCase.call(xy, 60, []), ...
-                'ULMO:grace2seismic:MissingEventTime');
+                'ULMO:resolveearthquakes:MissingEventTime');
             testCase.verifyError(@() testCase.call({'Sumatra', xy}, 60, [testCase.Events(1), NaT]), ...
-                'ULMO:grace2seismic:MissingEventTime');
+                'ULMO:resolveearthquakes:MissingEventTime');
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 0);
         end
@@ -409,20 +409,37 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-12);
         end
 
+        function periodsAcceptConvertibleValues(testCase)
+            % Equivalent text and duration vectors must give the same fit.
+            args = {[0, 90], 60, testCase.Events(1)};
+            expected = testCase.call(args{:}, Periods = days([365, 180]), ForceNew = true, SaveData = false);
+            actual = testCase.call(args{:}, Periods = ["8760:00:00", "4320:00:00"], ...
+                ForceNew = true, SaveData = false);
+            testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
+        end
+
+        function periodsRejectNumericYears(testCase)
+            % MATLAB cannot convert numeric years or [] to durations.
+            for value = {[1, 0.5], []}
+                testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), ...
+                    Periods = value{1}), 'MATLAB:validation:UnableToConvert');
+            end
+        end
+
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
-            alternatives = {{'polynomialDegree', 1}, {'periods', []}, {'Truncation', 3}, ...
-                                                  {'FitRange', testCase.Dates([10, end]).'}, {'Deg1Correction', false}, ...
-                                                  {'C2030Correction', "TN11e"}, {'LoveNumSource', 'Wahr'}};
+            alternatives = {{'polynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
+                {'FitRange', testCase.Dates([10, end]).'}, {'Deg1Correction', false}, ...
+                {'C2030Correction', "TN11e"}, {'LoveNumSource', 'Wahr'}};
 
             for iOption = 1:numel(alternatives)
                 args = alternatives{iOption};
                 testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), args{:}), ...
-                'ULMO:grace2seismic:NondefaultCache');
+                    'ULMO:grace2seismic:NondefaultCache');
             end
 
             actual = testCase.call('Sumatra', 60, testCase.Events(1), ...
-                polynomialDegree = 1, periods = [], Truncation = 3, C2030Correction = "TN11e", ...
+                polynomialDegree = 1, Periods = years([]), Truncation = 3, C2030Correction = "TN11e", ...
                 ForceNew = true, SaveData = false);
             args = struct(ULMO_SEISMIC_FIXTURE.arguments{:});
             testCase.verifyEqual(args.C2030Correction, "TN11e");
@@ -432,22 +449,22 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function eventPairingAndInvalidCells(testCase)
             testCase.verifyError(@() testCase.call({'Sumatra', [1, 2]}, 60, testCase.Events(1)), ...
-            'ULMO:grace2seismic:EventCount');
+                'ULMO:grace2seismic:EventCount');
             testCase.verifyError(@() testCase.call('Sumatra', [10, 20], testCase.Events(1)), ...
-            'ULMO:grace2seismic:EventCount');
+                'ULMO:grace2seismic:EventCount');
             testCase.verifyError(@() testCase.call({[1; 2]}, 60, testCase.Events(1)), ...
-            'ULMO:resolveearthquakes:InvalidInput');
+                'ULMO:resolveearthquakes:InvalidInput');
             testCase.verifyError(@() testCase.call([1, 100], 60, testCase.Events(1)), ...
-            'ULMO:resolveearthquakes:InvalidInput');
+                'ULMO:resolveearthquakes:InvalidInput');
             testCase.verifyError(@() testCase.call('unknown', 60, testCase.Events(1)), ...
-            'ULMO:resolveearthquakes:UnknownName');
+                'ULMO:resolveearthquakes:UnknownName');
         end
 
         function fallbackRootAndProductNormalisation(testCase)
             setenv('GRACEDATA', '');
             ulmo.seismic.grace2seismic({'csr', "RL06", 60}, 'Sumatra', 60, testCase.Events(1), 4, BeQuiet = true);
             testCase.verifyTrue(isfile(fullfile(testCase.Scratch, 'GRACE', 'Seismic', ...
-            'grace2seismic-CSR0660-Sumatra_60-L4-SD.nc')));
+                'grace2seismic-CSR0660-Sumatra_60-L4-SD.nc')));
         end
 
         function sharedProductValidation(testCase)
@@ -456,7 +473,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
             for product = {{'CSR', 'RL04', 60}, {'CSR mascon', 'RL05', 720}, {'CSR', 'RL06', 90}}
                 testCase.verifyError(@() ulmo.seismic.grace2seismic(product{1}, args{:}), ...
-                'ULMO:Epochs:UnsupportedProduct');
+                    'ULMO:Epochs:UnsupportedProduct');
             end
 
         end
@@ -465,11 +482,11 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             % Use the same input forms as the GRACE loader.
             args = {'Sumatra', 60, testCase.Events(1)};
             testCase.verifyError(@() testCase.call(args{:}, Deg1Correction = []), ...
-            'MATLAB:validation:IncompatibleSize');
+                'MATLAB:validation:IncompatibleSize');
 
             for value = {[], {}, '', "ice6gd", 42}
                 testCase.verifyError(@() testCase.call(args{:}, RecomputeDegree1 = value{1}), ...
-                'ULMO:mustBeGraceRecomputation:InvalidInput');
+                    'ULMO:mustBeGraceRecomputation:InvalidInput');
             end
 
         end
@@ -510,7 +527,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             ULMO_SEISMIC_FIXTURE.dates(1) = ULMO_SEISMIC_FIXTURE.dates(1) + days(1);
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1)), ...
-            'ULMO:grace2seismic:Dates');
+                'ULMO:grace2seismic:Dates');
         end
 
         function missingGldasCannotReuseUncorrectedCache(testCase)
@@ -519,7 +536,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.addTeardown(@() setenv('GLDASDATA', old));
             setenv('GLDASDATA', fullfile(testCase.Scratch, 'missing'));
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
-            'ULMO:seismicgldas:MissingData');
+                'ULMO:seismicgldas:MissingData');
         end
 
     end
@@ -546,15 +563,15 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 end
 
 function clearfixture()
-    clear global ULMO_SEISMIC_FIXTURE
+clear global ULMO_SEISMIC_FIXTURE
 end
 
 function clearloader()
-    clear grace2plmt_new
+clear grace2plmt_new
 end
 
 function data = readbytes(path)
-    fid = fopen(path, 'r');
-    cleanup = onCleanup(@() fclose(fid));
-    data = fread(fid, Inf, '*uint8');
+fid = fopen(path, 'r');
+cleanup = onCleanup(@() fclose(fid));
+data = fread(fid, Inf, '*uint8');
 end

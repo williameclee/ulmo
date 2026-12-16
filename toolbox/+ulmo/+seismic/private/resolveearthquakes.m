@@ -11,6 +11,8 @@
 %   eqTimes (optional) - Datetime vector, one time per event.
 %       Supplied times override catalogue dates.
 %       Default value: NaT(0, 1).
+%   MustHaveTime (name-value) - Whether all events must have a resolved time.
+%       Default flag: false.
 %
 % Output arguments
 %   coords - Epicentre coordinates.
@@ -22,11 +24,12 @@
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
-function [coords, names, times, isCanonical] = resolveearthquakes(events, eqTimes)
+function [coords, names, times, isCanonical] = resolveearthquakes(events, eqTimes, options)
 
 arguments (Input)
     events
     eqTimes (:, 1) datetime = NaT(0, 1)
+    options.MustHaveTime (1, 1) logical = false
 end
 
 arguments (Output)
@@ -73,6 +76,13 @@ if ~isempty(eqTimes)
 end
 
 isCanonical = ~isnat(catTimes) & times == catTimes;
+
+unresolved = find(isnat(times), 1);
+if options.MustHaveTime && ~isempty(unresolved)
+    error('ULMO:resolveearthquakes:MissingEventTime', ...
+        'Supply a date for event %d at [%g, %g]. No catalogue date is available.', ...
+        unresolved, coords(unresolved, 1), coords(unresolved, 2));
+end
 end
 
 %% Subfunctions
