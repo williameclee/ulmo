@@ -1,27 +1,39 @@
-%% RESOLVEEARTHQUAKES - Resolves event names and mixed epicentre inputs.
+%% RESOLVEEARTHQUAKES - Resolves earthquake names, epicentres and dates.
 %
 % Syntax
-%   [coords, names, times] = resolveearthquakes(events)
+%   [coords, names, times, isCanonical] = resolveearthquakes(events)
+%   [__] = resolveearthquakes(events, eqTimes)
 %
 % Input arguments
 %   events - Event names, aliases, [longitude, latitude] pairs in degrees,
 %       or a cell vector mixing names and pairs. Text matching ignores case,
 %       spaces and punctuation.
+%   eqTimes (optional) - Datetime vector, one time per event.
+%       Supplied times override catalogue dates.
+%       Default value: NaT(0, 1).
 %
 % Output arguments
 %   coords - Epicentre coordinates.
 %   names - Normalised event names or encoded coordinates.
-%   times - Event dates, or NaT for unnamed coordinates.
+%   times - Resolved UTC days, or NaT if neither input nor catalogue gives a date.
+%   isCanonical - Logical column vector. True when the epicentre matches a
+%       catalogue entry and the resolved day equals its catalogue date.
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
-function [coords, names, times] = resolveearthquakes(events)
+function [coords, names, times, isCanonical] = resolveearthquakes(events, eqTimes)
+
+arguments (Input)
+    events
+    eqTimes (:, 1) datetime = NaT(0, 1)
+end
 
 arguments (Output)
     coords (:, 2) double
     names (:, 1) string
     times (:, 1) datetime
+    isCanonical (:, 1) logical
 end
 
 if isnumeric(events)
@@ -41,13 +53,26 @@ assert(iscell(events) && isvector(events) && ~isempty(events), ...
 
 coords = zeros(numel(events), 2);
 names = strings(numel(events), 1);
-times = NaT(numel(events), 1);
+catTimes = NaT(numel(events), 1);
 
 for iEvent = 1:numel(events)
-    [coords(iEvent,:), names(iEvent), times(iEvent)] = resolveoneearthquake(...
-        events(iEvent), catalog, aliases);
+    [coords(iEvent, :), names(iEvent), catTimes(iEvent)] = resolveoneearthquake( ...
+        events{iEvent}, catalog, aliases);
 end
 
+times = catTimes;
+if ~isempty(eqTimes)
+    % Preserve the public error identifiers for invalid event dates.
+    assert(numel(eqTimes) == numel(events), 'ULMO:grace2seismic:EventCount', ...
+        'Supply one time per event or omit eqTimes to use catalogue dates.');
+
+    supplied = ~isnat(eqTimes);
+    assert(all(isfinite(eqTimes(supplied))), 'ULMO:grace2seismic:InvalidDates', ...
+        'Supplied event times must be finite.');
+    times(supplied) = dateshift(eqTimes(supplied) + hours(12), 'start', 'day');
+end
+
+isCanonical = ~isnat(catTimes) & times == catTimes;
 end
 
 %% Subfunctions

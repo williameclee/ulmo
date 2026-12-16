@@ -122,6 +122,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             writeshnc(path, field, sigma, testCase.Events(1), 'SD');
             [p, s, ~, event] = ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, ...
                 testCase.Events(1), 60, BeQuiet = true);
+            % Omitting both times and degree must reuse the same catalogue cache.
+            implicit = ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, BeQuiet = true);
+            testCase.verifyEqual(implicit, p);
             testCase.verifyEqual(squeeze(event), field);
             testCase.verifyEqual(p(end, :, 3:4), reshape(field(:, 3:4), 1, [], 2));
             testCase.verifyEqual(s(:, :, 3:4), zeros(numel(testCase.Dates), size(field, 1), 2));
@@ -262,12 +265,47 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function namesAliasesAndCoordinatesShareCache(testCase)
             expected = testCase.call('Sumatra', 60, testCase.Events(1));
             actual = testCase.call([95.982, 3.295], 60, testCase.Events(1));
-            alias = testCase.call('Indian Ocean', 60, datenum(testCase.Events(1))); %#ok<DATNM>
+            alias = testCase.call('Indian Ocean', 60, []);
             testCase.verifyEqual(actual, expected);
             testCase.verifyEqual(alias, expected);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
             testCase.verifyNumElements(dir(fullfile(getenv('GRACEDATA'), 'Seismic', '*.nc')), 1);
+        end
+
+        function emptyTimesUseCatalogueForAliasesAndCoordinates(testCase)
+            % Catalogue lookup must give the same fits and weights as explicit dates.
+            eqs = {'Indian Ocean', [-72.733, -35.909]};
+            [actual, sigma, ~, events] = testCase.call(eqs, 60, [], SaveData = false);
+            [expected, expectedSigma, ~, expectedEvents] = testCase.call( ...
+                ["Sumatra", "Chile"], 60, testCase.Events, SaveData = false);
+            testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
+            testCase.verifyEqual(sigma, expectedSigma, AbsTol = 1e-13);
+            testCase.verifyEqual(events, expectedEvents, AbsTol = 1e-13);
+        end
+
+        function missingTimesPreserveExplicitOverrides(testCase)
+            % Resolve only the NaT entry and retain the explicit override.
+            eqs = ["Sumatra", "Chile"];
+            times = [NaT, datetime(2010, 2, 28, 8, 0, 0)];
+            actual = testCase.call(eqs, 60, times);
+            expected = testCase.call(eqs, 60, [testCase.Events(1); datetime(2010, 2, 28)]);
+            testCase.verifyEqual(actual, expected);
+            testCase.verifyTrue(isfile(testCase.cache('Sumatra_60-L4-SD')));
+            testCase.verifyTrue(isfile(testCase.cache('Chile_60-T20100228-L4-SD')));
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
+        end
+
+        function unmatchedEpicentresRequireExplicitTimes(testCase)
+            % Fail before loading GRACE when a catalogue date is unavailable.
+            xy = [121.48, -30.72];
+            testCase.verifyError(@() testCase.call(xy, 60, []), ...
+                'ULMO:grace2seismic:MissingEventTime');
+            testCase.verifyError(@() testCase.call({'Sumatra', xy}, 60, [testCase.Events(1), NaT]), ...
+                'ULMO:grace2seismic:MissingEventTime');
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 0);
         end
 
         function namedOverrideAndCoordinateFilenames(testCase)
@@ -332,19 +370,30 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function emptyRangesAndTruncationAreRejected(testCase)
             % Only omission selects the default range or mode count.
             args = {'Sumatra', 60, testCase.Events(1)};
-            testCase.verifyError(@() testCase.call(args{:}, TimeRange = []), ...
-            'MATLAB:validators:mustBeNonempty');
-            testCase.verifyError(@() testCase.call(args{:}, FitRange = []), ...
-            'MATLAB:validators:mustBeNonempty');
+            testCase.verifyError(@() testCase.call(args{:}, TimeRange = datetime.empty), ...
+                'MATLAB:validation:IncompatibleSize');
+            testCase.verifyError(@() testCase.call(args{:}, FitRange = datetime.empty), ...
+                'MATLAB:validation:IncompatibleSize');
             testCase.verifyError(@() testCase.call(args{:}, Truncation = []), ...
-            'MATLAB:validation:IncompatibleSize');
+                'MATLAB:validation:IncompatibleSize');
+        end
+
+        function eventTimesAndRangesRejectSerialDates(testCase)
+            % Supply datetimes for event times and both ranges.
+            bounds = datenum(testCase.Dates([1, end])); %#ok<DATNM>
+            testCase.verifyError(@() testCase.call('Sumatra', 60, bounds(1)), ...
+                'MATLAB:validation:UnableToConvert');
+            testCase.verifyError(@() testCase.call('Sumatra', 60, [], TimeRange = bounds), ...
+                'MATLAB:validation:UnableToConvert');
+            testCase.verifyError(@() testCase.call('Sumatra', 60, [], FitRange = bounds), ...
+                'MATLAB:validation:UnableToConvert');
         end
 
         function explicitFitRangeAndTruncationReachFit(testCase)
             % Fit a subset of dates and modes while returning every epoch.
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             selected = 10:90;
-            fitRange = datenum(testCase.Dates(selected([1, end]))); %#ok<DATNM>
+            fitRange = testCase.Dates(selected([1, end]));
             [~, ~, dates, event] = testCase.call([0, 90], 60, testCase.Events(1), ...
                 FitRange = fitRange, Truncation = 2, TimeFormat = "datetime", ...
                 ForceNew = true, SaveData = false);

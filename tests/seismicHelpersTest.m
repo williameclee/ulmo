@@ -53,6 +53,36 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyEqual(names, ["Tohoku"; "Sumatra"; "Chile"; "Tohoku"]);
         end
 
+        function catalogueDatesAndFlagsFollowEventOrder(testCase)
+            % Unmatched coordinates can be resolved without supplying a date.
+            events = {'Maule', [142.373, 38.297], [121, 20]};
+            [~, ~, dates, isCanonical] = resolveearthquakes(events);
+            testCase.verifyEqual(dates(1:2), [datetime(2010, 2, 27); datetime(2011, 3, 11)]);
+            testCase.verifyTrue(isnat(dates(3)));
+            testCase.verifyEqual(isCanonical, [true; true; false]);
+
+            [~, ~, dates, isCanonical] = resolveearthquakes(events, [NaT, NaT, datetime(2010, 2, 27)]);
+            testCase.verifyEqual(dates(3), datetime(2010, 2, 27));
+            testCase.verifyEqual(isCanonical, [true; true; false]);
+        end
+
+        function canonicalDayUsesUtcNoonCutoff(testCase)
+            % The second before noon stays on the catalogue day.
+            noon = datetime(2004, 12, 26, 12, 0, 0);
+            times = [noon - seconds(1), noon, NaT];
+            events = ["Sumatra", "Indian Ocean", "Chile"];
+            [~, ~, dates, isCanonical] = resolveearthquakes(events, times);
+            testCase.verifyEqual(dates, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
+            testCase.verifyEqual(isCanonical, [true; false; true]);
+        end
+
+        function serialEventDatesAreRejected(testCase)
+            % The resolver accepts only datetime values for supplied dates.
+            serialDate = datenum(datetime(2010, 2, 27)); %#ok<DATNM>
+            testCase.verifyError(@() resolveearthquakes("Chile", serialDate), ...
+                'MATLAB:validation:UnableToConvert');
+        end
+
         function characterVectorsAndStringsResolveIdentically(testCase)
             [xy, name, time] = resolveearthquakes('mAuLe');
             [coords, names, times] = resolveearthquakes({"Maule", 'CHILE', xy});
