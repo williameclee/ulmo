@@ -11,7 +11,11 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
 
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders = true));
+            toolbox = fullfile(root, 'toolbox');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(toolbox));
+            % Exercise the private helper in its own folder until the grid reader is available.
+            folder = fullfile(toolbox, '+ulmo', '+hydrology', 'private');
+            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(folder));
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             source = fullfile(fixture.Folder, 'source');
             testCase.ProductFolder = fullfile(source, 'NOAH21');
@@ -75,7 +79,7 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             archive = fullfile(testCase.ProductFolder, 'archive');
             monthfile(archive, '200401');
             monthfile(archive, '200402');
-            testCase.verifyEqual(locateRawGldasFiles(), path);
+            testCase.verifyEqual(locateRawGldasFiles(ulmo.hydrology.GLDASProduct.NOAH21), path);
         end
 
         function preservesCalendarIntervalsAcrossGap(testCase)

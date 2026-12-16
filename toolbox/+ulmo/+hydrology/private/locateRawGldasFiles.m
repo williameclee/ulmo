@@ -1,4 +1,6 @@
 %% LOCATERAWGLDASFILES - Locates monthly GLDAS files and computes their calendar intervals.
+% Searches only the product folder under GLDASDATA or, if unset,
+% IFILES/GLDAS/GLDAS2.1. Missing months leave gaps in the returned dates.
 %
 % Syntax
 %   [filePaths, timeBounds, times] = locateRawGldasFiles(product)
@@ -18,7 +20,7 @@
 function [filePaths, timeBounds, times] = locateRawGldasFiles(product)
 
 arguments (Input)
-    product (1, 1) GLDASProduct = "NOAH21"
+    product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
 end
 
 dataFolder = getenv('GLDASDATA');
@@ -30,7 +32,7 @@ if isempty(dataFolder)
 end
 
 switch product
-    case GLDASProduct.NOAH21
+    case ulmo.hydrology.GLDASProduct.NOAH21
         files = dir(fullfile(dataFolder, char(product), 'GLDAS_NOAH10_M.A*.021.nc4'));
         fnamePattern = '^GLDAS_NOAH10_M\.A([0-9]{4}(?:0[1-9]|1[0-2]))\.021\.nc4$';
 end
