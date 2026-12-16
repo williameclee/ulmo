@@ -75,8 +75,8 @@ and existing MAT files restore the saved name and region options.
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
-| `ulmo.seismic.grace2seismic` | Fits each earthquake independently in its own cap and combines the corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE and optional GLDAS Noah 2.1 monthly files | |
 | `ulmo.seismic.slept2seismic` | Fits earthquake steps jointly in a supplied Slepian basis and returns their coefficients and standard errors. | none | none | |
+| `ulmo.seismic.grace2seismic` | Fits each earthquake independently in its own cap and combines the corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE and optional GLDAS Noah 2.1 monthly files | |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
