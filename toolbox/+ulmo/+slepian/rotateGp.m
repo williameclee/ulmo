@@ -7,7 +7,8 @@
 % Input arguments
 %   G - Full or truncated Slepian basis with one mode per column.
 %   angles - Euler angles [alpha, beta, gamma] for active rotations about
-%       the fixed z, y and z axes, in that order. The signs follow PLM2ROT.
+%       the fixed z, y and z axes, in that order.
+%       The signs follow PLM2ROT.
 %       Unit: degrees.
 %   SaveData (name-value) - Whether to save missing Wigner rotation matrices.
 %       Default option: true.
@@ -38,7 +39,7 @@ function Grot = rotateGp(G, angles, options)
     % A fixed (1, 3) argument size would expand a scalar to three angles.
     if numel(angles) ~= 3
         error('ULMO:rotateGp:InvalidAngles', ...
-            'Supply the three Euler angles [alpha, beta, gamma] in degrees.');
+        'Supply the three Euler angles [alpha, beta, gamma] in degrees.');
     end
 
     angles = double(angles);
