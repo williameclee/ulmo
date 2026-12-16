@@ -322,6 +322,36 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfolder(fullfile(testCase.Scratch, 'SDWCAP')));
         end
 
+        function emptyRangesAndTruncationAreRejected(testCase)
+            % Only omission selects the default range or mode count.
+            args = {'Sumatra', 60, testCase.Events(1)};
+            testCase.verifyError(@() testCase.call(args{:}, TimeRange = []), ...
+            'MATLAB:validators:mustBeNonempty');
+            testCase.verifyError(@() testCase.call(args{:}, FitRange = []), ...
+            'MATLAB:validators:mustBeNonempty');
+            testCase.verifyError(@() testCase.call(args{:}, Truncation = []), ...
+            'MATLAB:validation:IncompatibleSize');
+        end
+
+        function explicitFitRangeAndTruncationReachFit(testCase)
+            % Fit a subset of dates and modes while returning every epoch.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            selected = 10:90;
+            fitRange = datenum(testCase.Dates(selected([1, end]))); %#ok<DATNM>
+            [~, ~, dates, event] = testCase.call([0, 90], 60, testCase.Events(1), ...
+                FitRange = fitRange, Truncation = 2, TimeFormat = "datetime", ...
+                ForceNew = true, SaveData = false);
+            testCase.verifyEqual(dates, testCase.Dates);
+
+            basis = seismiccapbasis([0, 90], 60, testCase.L, Truncation = 2, SaveData = false);
+            G = basis{1};
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
+            values = reshape(ULMO_SEISMIC_FIXTURE.plmt(selected, :, 3:4), numel(selected), []);
+            step = slept2seismic(values(:, mapping) * G, dates(selected), testCase.Events(1));
+            actual = reshape(event(1, :, 3:4), [], 2);
+            testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-12);
+        end
+
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'polynomialDegree', 1}, {'periods', []}, {'Truncation', 3}, ...

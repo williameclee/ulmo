@@ -132,6 +132,11 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.mat')), 1);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'SDWCAP')));
         end
+        function emptyTruncationIsRejected(testCase)
+            % Omit Truncation to select the default mode count.
+            testCase.verifyError(@() seismiccapbasis([0, 90], 60, 4, Truncation = [], SaveData = false), ...
+                'MATLAB:validation:IncompatibleSize');
+        end
         function minimumDegreeAndMaximumTruncation(testCase)
             basis = seismiccapbasis([10, -20], 60, 2, Truncation=5, SaveData=false);
             testCase.verifySize(basis{1}, [9, 5]);
