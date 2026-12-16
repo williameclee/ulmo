@@ -181,7 +181,7 @@ for iEvent = 1:nEvents
             'ULMO:grace2seismic:CacheShape', 'The cache must contain one degree-L event field.');
 
         if ~options.BeQuiet
-            fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(callChain), ...
+            fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqNames(iEvent))));
         end
 
@@ -320,7 +320,7 @@ if options.SaveData
     writeshnc(outPath, event, eventStd, eqTime, 'GRAV', Attributes = attributes);
 
     if ~options.BeQuiet
-        fprintf('[ULMO>%s] Saved %s.\n', callchaintext(callChain), ...
+        fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
             filehref(outPath, sprintf('%s correction', eqName)));
     end
 
