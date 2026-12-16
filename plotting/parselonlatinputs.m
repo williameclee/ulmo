@@ -4,7 +4,7 @@
 %   [lon, lat, __, type] = parselonlatinputs(lon, lat, __)
 %   [lon, lat, __, type] = parselonlatinputs(lonlat, __)
 %   [lon, lat, __, type] = parselonlatinputs(p, __)
-%   [lon, lat, __, type] = parselonlatinputs(geodomain, __)
+%   [lon, lat, __, type] = parselonlatinputs(region, __)
 %
 % Input arguments
 %   lon, lat - Numeric array of longitudes and latitudes
@@ -12,7 +12,7 @@
 %   lonlat - N-by-2 (or 2-by-N) numeric array of longitude and latitude
 %       coordinates
 %   p - polyshape object
-%   geodomain - GeoDomain object
+%   region - ulmo.GeoRegion object
 %   Any other arguments are not processed and passed back to the caller.
 %
 % Output arguments
@@ -20,7 +20,7 @@
 %   type - which type of input was used
 %       0 - lon and lat
 %       1 - polyshape
-%       2 - GeoDomain
+%       2 - ulmo.GeoRegion
 %
 % Author
 %   2024/08/12, En-Chi Lee (williameclee@gmail.com)
@@ -66,10 +66,9 @@ function varargout = parselonlatinputs(varargin)
         % First input is a polyshape
         [lon, lat] = boundary(varargin{1});
         varargin(1) = [];
-    elseif isa(varargin{1}, 'GeoDomain')
-        % This class is found in the slepian_ulmo package
+    elseif isa(varargin{1}, 'ulmo.region.GeoRegion')
         typeflag = 2;
-        % First input is a GeoDomain
+        % First input is a ulmo.GeoRegion
         domain = varargin{1};
         lonlat = domain.Lonlat;
         lon = lonlat(:, 1);

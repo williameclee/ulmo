@@ -11,41 +11,59 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ## Functions by Category
 
-### Domain Processing
+### Region Processing
+
+Direct calls to the named region boundary functions below now use `ulmo.region.<name>`.
+For example, change `gulf(...)` to `ulmo.region.gulf(...)` and `@gulf` to
+`@ulmo.region.gulf`. Keep the short name in region specifications such as
+`ulmo.GeoRegion("gulf")`, `ulmo.region.regionmask("gulf", ...)` and `MoreBuffers = {'earthquakes', 10}`.
+For a name supplied at run time, use `feval(ulmo.region.regionFuncName(name), ...)`
+to support ULMO, upstream and user-supplied boundaries.
+
+Construct a named region with `region = ulmo.GeoRegion("gulf")`.
+Its class is `ulmo.region.GeoRegion`. Read or assign the boundary-function name
+through `region.Name`. The legacy constructor `GeoDomain` remains an alias,
+and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `GeoDomain` (class) | Stores and provides methods for geographic domain information. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), MATLAB Mapping Toolbox | none |
+| `ulmo.region.GeoRegion` (class) | Stores geographical region parameters and provides boundary coordinates, area and cache identifiers. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), MATLAB Mapping Toolbox | none |
+| `ulmo.region.regionmask` | Computes a logical mask on a longitude–latitude grid. | Depends on the specified boundary | Boundary data for named regions |
+| `ulmo.region.regionname` | Returns the abbreviated, short or long display name of a region as a scalar string. | none | none |
+| `ulmo.region.region2geopoly` | Converts a boundary to a polygon geoshape and returns its longitude and latitude. | MATLAB Mapping Toolbox | Boundary data for named regions |
+| `ulmo.region.regionspecs` | Normalises positional region and buffer arguments into a specification with scalar string region names. | none | none |
 | `gshhscoastline` | Returns the global coastline data. | | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/) |
-| `mass2weq` | Converts total mass change to equivalent sea level change. | | |
-| `oceans` | Returns the boundary of the 'global' ocean domain *for GMOM* computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `alloceans` | Returns the boundary of the true global ocean domain *for solving the SLE* as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `npacific` | Returns the boundary of the North Pacific Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `spacific` | Returns the boundary of the South Pacific Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `natlantic` | Returns the boundary of the North Atlantic Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `satlantic` | Returns the boundary of the South Atlantic Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `indian` | Returns the boundary of the Indian Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `earthquakes` | Returns the boundary of the megathrust earthquake mask as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `arctic` | Returns the boundary of the Arctic Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `pacific` | Returns the boundary of the Pacific Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `atlantic` | Returns the boundary of the Atlantic Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `gulf` | Returns the boundary of the Gulf of Mexico. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `mass2weq` | Converts total mass change to water-equivalent height over the specified region or area. | | |
+| `ulmo.region.oceans` | Returns the boundary of the global analysis region for GMOM computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.alloceans` | Returns the whole-ocean boundary used to solve the SLE in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.npacific` | Returns the boundary of the North Pacific Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.spacific` | Returns the boundary of the South Pacific Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.natlantic` | Returns the boundary of the North Atlantic Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.satlantic` | Returns the boundary of the South Atlantic Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.indian` | Returns the boundary of the Indian Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.earthquakes` | Returns the boundary of the megathrust earthquake mask as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.arctic` | Returns the boundary of the Arctic Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.pacific` | Returns the boundary of the Pacific Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.atlantic` | Returns the boundary of the Atlantic Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.gulf` | Returns the boundary of the Gulf of Mexico. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.nonicesheetland` | Returns the land boundary outside the Greenland and Antarctic ice sheets. | MATLAB Mapping Toolbox, slepian_alpha | GSHHG |
 
 ### Spherical Harmonic/Slepian Function Processing
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `glmalpha_new` | Computes the projection matrix of Slepian functions. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | Replacement for `glmalpha` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `GeoDomain` objects. |
-| `integratebasis_new` | Integrate the Slepian functions within the domain. | [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) | none | Replacement for `integratebasis` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `GeoDomain` objects. |
-| `kernelcp_new` | Computes the localisation matrix of Slepian functions in parallel. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `kernelcp` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `GeoDomain` objects. |
-| `plm2slep_new` | Projects spherical harmonics onto Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `plm2slep` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `GeoDomain` objects. |
+| `glmalpha_new` | Computes a Slepian basis for a polar cap or geographical concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | Replacement for `glmalpha` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
+| `ulmo.slepian.rotateGp` | Rotates the spherical harmonic coefficients of each Slepian mode into geographical coordinates. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Accepts full and truncated sets of modes. |
+| `integratebasis_new` | Integrates Slepian modes over a specified integration region. | [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) | none | Replacement for `integratebasis` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `ulmo.GeoRegion` objects. |
+| `kernelcp_new` | Computes the localisation kernel for a patch, named concentration region or longitude–latitude outline. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `kernelcp` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
+| `plm2slep_new` | Projects spherical harmonic coefficients onto the Slepian basis for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `plm2slep` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
 | `plm2avgp` | Computes the integral of spherical harmonics over a domain in parallel. | [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) | none | Replacement for `plm2avgp` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `plm2xyz` | Projects spherical harmonics onto latitude-longitude grids/points. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `plm2xyz` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git). |
-| `slep2plm_new` | Projects Slepian functions back to spherical harmonics. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slep2plm` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `GeoDomain` objects. |
-| `xyzs2slep` | Fits one or more scalar fields on shared coordinates to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | | |
+| `slep2plm_new` | Reconstructs spherical harmonic coefficients from the Slepian basis for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slep2plm` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
+| `xyzs2slep` | Fits scalar fields on shared coordinates to a Slepian basis for a polar cap or geographical region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | | |
 | `ssh2slept` | Fits SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | [Prepared monthly NASA-SSH maps](nasa-ssh-processing.md#prepare-calendar-month-means) | |
-| `slep2xyz` | Projects Slepian functions onto latitude-longitude grids/points. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | WIP |
-| `slept2resid_new` | Fits a time series | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slept2resid` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `GeoDomain` objects. |
+| `slep2xyz` | Reconstructs a longitude–latitude grid from Slepian coefficients for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | WIP |
+| `slept2resid_new` | Fits Slepian coefficient time series and integrates them over the specified region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slept2resid` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `ulmo.GeoRegion` objects. |
 | `slept2seismic` | Estimates static earthquake coefficients and standard errors in a supplied Slepian basis. | none | none | |
 | `sphgaussfilt` | Apply Gaussian filter to spherical harmonics | none | none | |
 
@@ -53,13 +71,10 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `downloadGraceTN13` | Downloads RL06 degree-1 geocentre motion for CSR, GFZ or JPL. | | PO.DAAC | |
-| `downloadGraceTN14` | Downloads GSFC TN14 C20 and C30. | | PO.DAAC | |
-| `downloadGraceTN11e` | Downloads CSR TN11e C20 and C30. | | [UT/CSR](https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt) | Returns the path to `Degree2/TN11E.txt`. |
-| `readTN13` | Reads degree-1 Stokes coefficients, standard deviations and epoch midpoints from a local TN13 text file. | | GRACE TN13 | |
-| `readTN14TN11e` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints from a local SLR text file. | | GSFC TN14 or CSR TN11e | |
-| `gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
-| `gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
+| `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
+| `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
+| `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
+| `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 | `grace2seismic` | Estimates independent earthquake corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE; optional GLDAS Noah 2.1 monthly files | [API, catalogue and cache guide](grace-seismic.md). |
 
@@ -133,4 +148,4 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ---
 
-Last modified: 2026/12/04, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/10, [@williameclee](mailto:williameclee@gmail.com)

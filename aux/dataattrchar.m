@@ -19,7 +19,7 @@
 %       file.
 %
 % Last modified by
-%   2024/08/12, williameclee@arizona.edu (@williameclee)
+%   2026/12/11, williameclee@arizona.edu (@williameclee)
 
 function dataFileAttr = dataattrchar(varargin)
     p = inputParser;
@@ -130,7 +130,7 @@ end
 % It also creates abbrevaitions for the domain names in the moreBufs to
 % keep the file name short
 function moreBuf = formatmorebuf(moreBuf)
-    moreBufDomain = lower(moreBuf(1:2:end));
+    moreBufDomain = cellstr(lower(string(moreBuf(1:2:end))));
     moreBufWidth = moreBuf(2:2:end);
     [moreBuf(1:2:end), moreBufSortId] = sort(moreBufDomain);
     moreBuf(2:2:end) = moreBufWidth(moreBufSortId);

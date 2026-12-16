@@ -16,7 +16,7 @@
 %   L (optional) - SLE bandwidth.
 %       Default bandwidth: 96.
 %   oceanDomain (optional) - Ocean domain accepted by KERNELCP_NEW.
-%       Default domain: GeoDomain('alloceans', "Buffer", 0.5).
+%       Default domain: ulmo.GeoRegion('alloceans', "Buffer", 0.5).
 %   GIA (name-value) - GIA model name as a character vector.
 %       GIA correction is required; logical flags are not accepted.
 %       Default model: 'ice6gd'.
@@ -205,8 +205,8 @@ function varargout = parseinputs(inputs)
     addOptional(ip, 'Product', {'CSR', 'RL06', 60}, ...
         @(x) iscell(x) && length(x) == 3);
     addOptional(ip, 'L', 96, @(x) isscalar(x) && isnumeric(x));
-    addOptional(ip, 'OceanDomain', GeoDomain('alloceans', "Buffer", 0.5), ...
-        @(x) isa(x, 'GeoDomain') || ischar(x) || (iscell(x) && length(x) == 2) ...
+    addOptional(ip, 'OceanDomain', ulmo.GeoRegion('alloceans', "Buffer", 0.5), ...
+        @(x) isa(x, 'ulmo.region.GeoRegion') || ischar(x) || (iscell(x) && length(x) == 2) ...
         || (isnumeric(x) && size(x, 2) == 2));
     addOptional(ip, 'GIA', 'ice6gd', @(x) ischar(x));
     addOptional(ip, 'RotationFeedback', true, ...
@@ -216,7 +216,7 @@ function varargout = parseinputs(inputs)
     addParameter(ip, 'RecomputeC21S21', false, @(x) islogical(x) && isscalar(x));
     addParameter(ip, 'Frame', 'CF', @(x) ischar(validatestring(x, {'CF', 'CM'})));
     addParameter(ip, 'LandDomain', NaN, ...
-        @(x) isa(x, 'GeoDomain') || ischar(x) || (iscell(x) && length(x) == 2) ...
+        @(x) isa(x, 'ulmo.region.GeoRegion') || ischar(x) || (iscell(x) && length(x) == 2) ...
         || (isnumeric(x) && size(x, 2) == 2) || isnan(x));
     addParameter(ip, 'Truncation', [], ...
         @(x) (isnumeric(x) && isscalar(x)) || isempty(x));
@@ -275,7 +275,7 @@ function outPath = ...
     prodFlag = sprintf("%s%s%d", prod{:});
 
     switch class(ocnDom)
-        case 'GeoDomain'
+        case 'ulmo.region.GeoRegion'
             ocnFlag = ocnDom.Id;
         case 'char'
             ocnFlag = capitalise(ocnDom);
@@ -289,7 +289,7 @@ function outPath = ...
             isscalar(lndDom) && isnan(lndDom))
 
         switch class(lndDom)
-            case 'GeoDomain'
+            case 'ulmo.region.GeoRegion'
                 lndFlag = lndDom.Id;
             case 'char'
                 lndFlag = capitalise(lndDom);

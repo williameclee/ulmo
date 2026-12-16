@@ -35,7 +35,7 @@
 %   at a time, without allocating a point-by-segment distance matrix.
 %
 % See also
-%   DOMAINMASK
+%   ulmo.region.regionmask
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)

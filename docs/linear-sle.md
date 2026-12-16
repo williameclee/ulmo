@@ -8,7 +8,7 @@ coefficients have kernel order, fields are columns, and loads use kg/m².
 
 ```matlab
 L = 96;
-ocean = GeoDomain('alloceans', Buffer=0.5);
+ocean = ulmo.GeoRegion('alloceans', Buffer=0.5);
 oceanKernel = kernelcp_new(L, ocean, BeQuiet=true);
 [earthResponseKernel, forcingKernel, waterDensity] = ...
     prepareslekernels(L, oceanKernel, Frame="CF", ...

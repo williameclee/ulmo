@@ -5,7 +5,7 @@ function plm2avgp_demo2
     pars = 10;
     fprintf("Testing integration of EGM2008 (Lmax=%d) over %s\n", Lmax, dom);
     % Get coordinates
-    XY = GeoDomain(dom, pars).Lonlat;
+    XY = ulmo.GeoRegion(dom, pars).Lonlat;
     % Make sure the coordinates make sense
     XY(:, 1) = XY(:, 1) - 360 * (XY(:, 1) > 360);
     % Use the first Lmax data from EGM2008 as a field of interest

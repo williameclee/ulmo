@@ -10,7 +10,7 @@
 % Input arguments
 %   product - "NASASSHMonthly" or SSHProduct.NASASSHMonthly, prepared by
 %       processSSHMonthlyNasa.
-%   domain - GeoDomain, region name, cell of GeoDomain constructor arguments,
+%   domain - ulmo.GeoRegion, region name, cell of ulmo.GeoRegion constructor arguments,
 %       or a two-column polygon of longitude and latitude in degrees.
 %   L - Nonnegative integer maximum spherical harmonic degree.
 %       The fit includes cells up to 90/L degrees outside the target for
@@ -128,14 +128,14 @@ function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, op
     end
 
     if iscell(domain)
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     elseif ischar(domain) || isstring(domain)
-        domain = GeoDomain(domain);
+        domain = ulmo.GeoRegion(domain);
     end
 
-    assert((isa(domain, 'GeoDomain') && isscalar(domain)) || ...
+    assert((isa(domain, 'ulmo.region.GeoRegion') && isscalar(domain)) || ...
         (isnumeric(domain) && ismatrix(domain) && size(domain, 2) == 2), ...
-        'ULMO:ssh2slept:Domain', 'Supply a GeoDomain, region name, or polygon.');
+        'ULMO:ssh2slept:Domain', 'Supply a ulmo.GeoRegion, region name, or polygon.');
 
     if ~isempty(options.GVN)
         options.ForceNew = true;
@@ -212,10 +212,10 @@ function [path, tmp, cacheHit] = getoutputfile(product, domain, L, J, saveData, 
     tmp = '';
     folder = fullfile(root, 'SSH', 'SlepianExpansions');
 
-    if isa(domain, 'GeoDomain')
+    if isa(domain, 'ulmo.region.GeoRegion')
         domainId = domain.Id;
         % Earlier polar projections selected observations in rotated coordinates.
-        if ismember(domain.Domain, ["arctic", "antarctica"])
+        if ismember(domain.Name, ["arctic", "antarctica"])
             domainId = [domainId, '-rotb'];
         end
 
