@@ -14,6 +14,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         Variables = {'SoilMoi0_10cm_inst', 'SoilMoi10_40cm_inst', ...
             'SoilMoi40_100cm_inst', 'SoilMoi100_200cm_inst', 'CanopInt_inst', 'SWE_inst'}
     end
+
     methods (TestMethodSetup)
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
@@ -51,6 +52,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             end
         end
     end
+
     methods (Test)
         function uniformStorageMatchesAnalyticZonalCoefficient(testCase)
             p = testCase.read(testCase.Epochs);
@@ -61,6 +63,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(testCase.Folder, '*.nc4')), 2);
             testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.nc')));
         end
+
         function unitsUseTheRequestedGravityReference(testCase)
             sd = testCase.read(testCase.Epochs);
             radius = 6371000;
@@ -70,6 +73,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(grav(:, :, 3:4), pot(:, :, 3:4) / radius, AbsTol=1e-20);
             testCase.verifyEqual(grav(:, :, 1:2), sd(:, :, 1:2));
         end
+
         function overlapUsesDaysAndLeapMonth(testCase)
             monthly = testCase.read(testCase.Epochs);
             epoch = [datetime(2004, 1, 16), datetime(2004, 2, 16)];
@@ -77,23 +81,28 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(actual(:, :, 3:4), ...
                 (16 * monthly(1, :, 3:4) + 15 * monthly(2, :, 3:4)) / 31, AbsTol=1e-12);
         end
+
         function missingMonthFailsInsteadOfExtrapolating(testCase)
             testCase.verifyError(@() testCase.read([datetime(2004, 2, 15), datetime(2004, 3, 2)]), ...
                 'ULMO:gldas2plmt:Coverage');
         end
+
         function duplicateRequiredMonthFails(testCase)
             mkdir(fullfile(testCase.Folder, 'duplicate'));
             copyfile(testCase.Files(1), fullfile(testCase.Folder, 'duplicate'));
             testCase.verifyError(@() testCase.read(testCase.Epochs), 'ULMO:gldas2plmt:DuplicateMonth');
         end
+
         function incompatibleUnitsFail(testCase)
             ncwriteatt(testCase.Files(1), 'SWE_inst', 'units', 'm');
             testCase.verifyError(@() testCase.read(testCase.Epochs), 'ULMO:gldas2plmt:Unit');
         end
+
         function changingMissingMaskFails(testCase)
             ncwrite(testCase.Files(2), 'SWE_inst', single(-9999), [1, 1, 1]);
             testCase.verifyError(@() testCase.read(testCase.Epochs), 'ULMO:gldas2plmt:MissingValues');
         end
+
         function nativeMaskHasZeroContribution(testCase)
             original = testCase.read(testCase.Epochs);
             for iMonth = 1:2
@@ -106,6 +115,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyNotEqual(actual, original);
             testCase.verifyEqual(actual(2, :, 3:4), 3 * actual(1, :, 3:4), AbsTol=1e-12);
         end
+
         function missingValueAttributeIsHonoured(testCase)
             for iMonth = 1:2
                 for iVariable = 1:numel(testCase.Variables)
@@ -117,6 +127,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             p = testCase.read(testCase.Epochs);
             testCase.verifyLessThan(max(abs(p(:, :, 3:4)), [], 'all'), 10);
         end
+
         function cosineAndSineOrderingMatchesLongitude(testCase)
             longitude = deg2rad((-179.5:179.5).');
             for iVariable = 1:numel(testCase.Variables)
@@ -133,6 +144,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(p(1, 3, 3), expected, AbsTol=1e-7);
         end
     end
+
     methods
         function p = read(~, epochs)
             p = gldas2plmt(epochs, 2, 'SD', 'ISSM', 6378136.3);
