@@ -1,8 +1,8 @@
-%% RESOLVEEARTHQUAKES - Resolves earthquake names, epicentres and dates.
+%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres and dates.
 %
 % Syntax
-%   [coords, names, times, isCanonical] = resolveearthquakes(events)
-%   [__] = resolveearthquakes(events, eqTimes)
+%   [coords, names, times, isCanonical] = resolveEarthquakeSpecs(events)
+%   [__] = resolveEarthquakeSpecs(events, eqTimes)
 %
 % Input arguments
 %   events - Event names, aliases, [longitude, latitude] pairs in degrees,
@@ -24,7 +24,7 @@
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
-function [coords, names, times, isCanonical] = resolveearthquakes(events, eqTimes, options)
+function [coords, names, times, isCanonical] = resolveEarthquakeSpecs(events, eqTimes, options)
 
 arguments (Input)
     events
@@ -41,7 +41,7 @@ end
 
 if isnumeric(events)
     assert(ismatrix(events) && size(events, 2) == 2, ...
-        'ULMO:resolveearthquakes:InvalidInput', 'Epicentres must have two columns.');
+        'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Epicentres must have two columns.');
     events = num2cell(events, 2);
 elseif ischar(events)
     events = {events};
@@ -50,7 +50,7 @@ elseif isstring(events)
 end
 
 assert(iscell(events) && isvector(events) && ~isempty(events), ...
-    'ULMO:resolveearthquakes:InvalidInput', 'Supply a nonempty event vector.');
+    'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Supply a nonempty event vector.');
 
 [catalog, aliases] = loadEqCatelogue();
 
@@ -79,7 +79,7 @@ isCanonical = ~isnat(catTimes) & times == catTimes;
 
 unresolved = find(isnat(times), 1);
 if options.MustHaveTime && ~isempty(unresolved)
-    error('ULMO:resolveearthquakes:MissingEventTime', ...
+    error('ULMO:resolveEarthquakeSpecs:MissingEventTime', ...
         'Supply a date for event %d at [%g, %g]. No catalogue date is available.', ...
         unresolved, coords(unresolved, 1), coords(unresolved, 2));
 end
@@ -107,22 +107,22 @@ end
 function [coord, name, time] = resolveoneearthquake(event, catalog, aliases)
 if ischar(event)
     assert(isrow(event), ...
-        'ULMO:resolveearthquakes:InvalidInput', 'Each name must be scalar text.');
+        'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Each name must be scalar text.');
     event = string(event);
 end
 
 if isstring(event)
     assert(isscalar(event) && ~ismissing(event), ...
-        'ULMO:resolveearthquakes:InvalidInput', 'Each name must be a nonmissing string scalar.');
+        'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Each name must be a nonmissing string scalar.');
     iCatEvent = find(cellfun(@(list) any(list == normalisename(event)), aliases), 1);
     assert(~isempty(iCatEvent), ...
-        'ULMO:resolveearthquakes:UnknownName', ...
+        'ULMO:resolveEarthquakeSpecs:UnknownName', ...
         'Unknown earthquake "%s". Supply a catalogue name, alias or [longitude, latitude].', ...
         event);
 else
     assert(isnumeric(event) && isreal(event) && isequal(size(event), [1, 2]) && ...
         all(isfinite(event)) && abs(event(2)) <= 90, ...
-        'ULMO:resolveearthquakes:InvalidInput', ...
+        'ULMO:resolveEarthquakeSpecs:InvalidInput', ...
         'Each coordinate entry must be a finite [longitude, latitude] pair with latitude in [-90, 90].');
     coord = double(event);
 

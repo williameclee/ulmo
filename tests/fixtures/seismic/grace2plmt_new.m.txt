@@ -2,6 +2,8 @@ function [plmt, sigma, dates] = grace2plmt_new(product, unit, varargin)
 % Synthetic loader; the real source-window parser, basis and fitter remain active.
     global ULMO_SEISMIC_FIXTURE
     ULMO_SEISMIC_FIXTURE.calls = ULMO_SEISMIC_FIXTURE.calls + 1;
+    % Record option names as character vectors for both MATLAB calling syntaxes.
+    varargin(1:2:end) = cellstr(string(varargin(1:2:end)));
     ULMO_SEISMIC_FIXTURE.arguments = varargin;
     ULMO_SEISMIC_FIXTURE.unit = unit;
     ULMO_SEISMIC_FIXTURE.product = product;

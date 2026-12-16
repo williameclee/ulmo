@@ -21,7 +21,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             mkdir(helpers);
             testCase.CatalogueFile = fullfile(fixture.Folder, 'earthquake_catalogue.csv');
             copyfile(fullfile(fileparts(source), 'earthquake_catalogue.csv'), testCase.CatalogueFile);
-            copyfile(fullfile(source, 'resolveearthquakes.m'), helpers);
+            copyfile(fullfile(source, 'resolveEarthquakeSpecs.m'), helpers);
             copyfile(fullfile(source, 'seismiccapbasis.m'), helpers);
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(helpers));
             old = getenv('IFILES');
@@ -45,23 +45,23 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function aliasesAndMixedCellsResolveInOrder(testCase)
-            [xy, names, dates] = resolveearthquakes({'Maule', [142.373, 38.297], 'Indian Ocean'});
+            [xy, names, dates] = resolveEarthquakeSpecs({'Maule', [142.373, 38.297], 'Indian Ocean'});
             testCase.verifyEqual(xy, [-72.733, -35.909; 142.373, 38.297; 95.982, 3.295]);
             testCase.verifyEqual(names, ["Chile"; "Tohoku"; "Sumatra"]);
             testCase.verifyEqual(dates, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2004, 12, 26)]);
-            [~, names] = resolveearthquakes(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
+            [~, names] = resolveEarthquakeSpecs(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
             testCase.verifyEqual(names, ["Tohoku"; "Sumatra"; "Chile"; "Tohoku"]);
         end
 
         function catalogueDatesAndFlagsFollowEventOrder(testCase)
             % Unmatched coordinates can be resolved without supplying a date.
             events = {'Maule', [142.373, 38.297], [121, 20]};
-            [~, ~, dates, isCanonical] = resolveearthquakes(events);
+            [~, ~, dates, isCanonical] = resolveEarthquakeSpecs(events);
             testCase.verifyEqual(dates(1:2), [datetime(2010, 2, 27); datetime(2011, 3, 11)]);
             testCase.verifyTrue(isnat(dates(3)));
             testCase.verifyEqual(isCanonical, [true; true; false]);
 
-            [~, ~, dates, isCanonical] = resolveearthquakes(events, [NaT, NaT, datetime(2010, 2, 27)]);
+            [~, ~, dates, isCanonical] = resolveEarthquakeSpecs(events, [NaT, NaT, datetime(2010, 2, 27)]);
             testCase.verifyEqual(dates(3), datetime(2010, 2, 27));
             testCase.verifyEqual(isCanonical, [true; true; false]);
         end
@@ -71,7 +71,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             noon = datetime(2004, 12, 26, 12, 0, 0);
             times = [noon - seconds(1), noon, NaT];
             events = ["Sumatra", "Indian Ocean", "Chile"];
-            [~, ~, dates, isCanonical] = resolveearthquakes(events, times);
+            [~, ~, dates, isCanonical] = resolveEarthquakeSpecs(events, times);
             testCase.verifyEqual(dates, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
             testCase.verifyEqual(isCanonical, [true; false; true]);
         end
@@ -79,35 +79,35 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function serialEventDatesAreRejected(testCase)
             % The resolver accepts only datetime values for supplied dates.
             serialDate = datenum(datetime(2010, 2, 27)); %#ok<DATNM>
-            testCase.verifyError(@() resolveearthquakes("Chile", serialDate), ...
+            testCase.verifyError(@() resolveEarthquakeSpecs("Chile", serialDate), ...
                 'MATLAB:validation:UnableToConvert');
         end
 
         function characterVectorsAndStringsResolveIdentically(testCase)
-            [xy, name, time] = resolveearthquakes('mAuLe');
-            [coords, names, times] = resolveearthquakes({"Maule", 'CHILE', xy});
+            [xy, name, time] = resolveEarthquakeSpecs('mAuLe');
+            [coords, names, times] = resolveEarthquakeSpecs({"Maule", 'CHILE', xy});
             testCase.verifyEqual(coords, repmat(xy, 3, 1));
             testCase.verifyEqual(names, repmat(name, 3, 1));
             testCase.verifyEqual(times, repmat(time, 3, 1));
-            testCase.verifyError(@() resolveearthquakes(["Chile", string(missing)]), ...
-                'ULMO:resolveearthquakes:InvalidInput');
-            testCase.verifyError(@() resolveearthquakes(['Chile'; 'Maule']), ...
-                'ULMO:resolveearthquakes:InvalidInput');
+            testCase.verifyError(@() resolveEarthquakeSpecs(["Chile", string(missing)]), ...
+                'ULMO:resolveEarthquakeSpecs:InvalidInput');
+            testCase.verifyError(@() resolveEarthquakeSpecs(['Chile'; 'Maule']), ...
+                'ULMO:resolveEarthquakeSpecs:InvalidInput');
         end
 
         function catalogueEditsApplyOnNextCall(testCase)
             % Replace only the temporary catalogue and check both lookup paths.
-            testCase.verifyError(@() resolveearthquakes("TestEvent"), 'ULMO:resolveearthquakes:UnknownName');
+            testCase.verifyError(@() resolveEarthquakeSpecs("TestEvent"), 'ULMO:resolveEarthquakeSpecs:UnknownName');
             writelines(["name,time,longitude,latitude,aliases"; ...
                 "TestEvent,2020-04-05,12,-34,First/Second Alias"], testCase.CatalogueFile);
-            [xy, names, dates] = resolveearthquakes({"testEVENT", 'fIrSt', "SECOND-ALIAS", [12, -34]});
+            [xy, names, dates] = resolveEarthquakeSpecs({"testEVENT", 'fIrSt', "SECOND-ALIAS", [12, -34]});
             testCase.verifyEqual(xy, repmat([12, -34], 4, 1));
             testCase.verifyEqual(names, repmat("TestEvent", 4, 1));
             testCase.verifyEqual(dates, repmat(datetime(2020, 4, 5), 4, 1));
         end
 
         function wrappedLongitudesAndPolesHaveCanonicalNames(testCase)
-            [xy, names] = resolveearthquakes([287.267, -35.909; 180, 0; -180, 0; 77, 90; -42, 90]);
+            [xy, names] = resolveEarthquakeSpecs([287.267, -35.909; 180, 0; -180, 0; 77, 90; -42, 90]);
             testCase.verifyEqual(names(1), "Chile");
             testCase.verifyEqual(names(2), names(3));
             testCase.verifyEqual(names(4), names(5));
@@ -117,7 +117,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function invalidEntriesAreRejected(testCase)
             cases = {{[]}, {NaN, 'Sumatra'}, {1}, {struct()}, {[0, 91]}, {""}, {missing}};
             for iCase = 1:numel(cases)
-                testCase.verifyError(@() resolveearthquakes(cases{iCase}), ...
+                testCase.verifyError(@() resolveEarthquakeSpecs(cases{iCase}), ...
                     errorid(cases{iCase}));
             end
         end
@@ -229,8 +229,8 @@ end
 
 function id = errorid(input)
 if isequal(input, {""})
-    id = 'ULMO:resolveearthquakes:UnknownName';
+    id = 'ULMO:resolveEarthquakeSpecs:UnknownName';
 else
-    id = 'ULMO:resolveearthquakes:InvalidInput';
+    id = 'ULMO:resolveEarthquakeSpecs:InvalidInput';
 end
 end
