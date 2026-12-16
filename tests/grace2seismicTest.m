@@ -325,9 +325,57 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
         function fallbackRootAndProductNormalisation(testCase)
             setenv('GRACEDATA', '');
-            grace2seismic({'csr', 6, 60}, 'Sumatra', 60, testCase.Events(1), 4, BeQuiet=true);
+            grace2seismic({'csr', "RL06", 60}, 'Sumatra', 60, testCase.Events(1), 4, BeQuiet=true);
             testCase.verifyTrue(isfile(fullfile(testCase.Scratch, 'GRACE', 'Seismic', ...
                 'grace2seismic-CSR0660-Sumatra_60-L4-SD.nc')));
+        end
+        function sharedProductValidation(testCase)
+            % Epoch discovery supports a subset of the loader's products.
+            args = {'Sumatra', 60, testCase.Events(1), testCase.L};
+            for product = {{'CSR', 'RL04', 60}, {'CSR mascon', 'RL05', 720}, {'CSR', 'RL06', 90}}
+                testCase.verifyError(@() grace2seismic(product{1}, args{:}), ...
+                    'ULMO:Epochs:UnsupportedProduct');
+            end
+        end
+        function degreeOneOptionValidation(testCase)
+            % Use the same input forms as the GRACE loader.
+            args = {'Sumatra', 60, testCase.Events(1)};
+            testCase.verifyError(@() testCase.call(args{:}, Deg1Correction=[]), ...
+                'MATLAB:validation:IncompatibleSize');
+            for value = {[], {}, '', "ice6gd", 42}
+                testCase.verifyError(@() testCase.call(args{:}, RecomputeDegree1=value{1}), ...
+                    'ULMO:mustBeGraceRecomputation:InvalidInput');
+            end
+        end
+        function correctionInputsAndProgress(testCase)
+            % Omitted options use the release defaults. Cache hits skip the loader.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            args = {{'csr', 'RL06', 60}, 'Sumatra', 60, testCase.Events(1), testCase.L};
+            saved = evalc('grace2seismic(args{:});');
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.product, testCase.Product);
+            pairs = ULMO_SEISMIC_FIXTURE.arguments;
+            forwarded = cell2struct(pairs(2:2:end), pairs(1:2:end), 2);
+            testCase.verifyTrue(forwarded.Deg1Correction);
+            testCase.verifyEqual(forwarded.C2030Correction, "TN14");
+            testCase.verifyFalse(forwarded.RecomputeDegree1);
+            testCase.verifyEqual(forwarded.CallChain, {'grace2seismic'});
+            loaded = evalc('grace2seismic(args{:});');
+            testCase.verifyTrue(contains(saved, 'Saved'));
+            testCase.verifyTrue(contains(loaded, 'Loaded'));
+            testCase.verifyTrue(contains(loaded, [args{2}, ' correction']));
+            testCase.verifyEmpty(evalc('grace2seismic(args{:}, BeQuiet=true);'));
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
+        end
+        function recomputationModelName(testCase)
+            % Forward the model name unchanged for uncached fits.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), ...
+                RecomputeDegree1='ice6gd'), 'ULMO:grace2seismic:NondefaultCache');
+            testCase.call('Sumatra', 60, testCase.Events(1), RecomputeDegree1='ice6gd', ...
+                ForceNew=true, SaveData=false);
+            pairs = ULMO_SEISMIC_FIXTURE.arguments;
+            forwarded = cell2struct(pairs(2:2:end), pairs(1:2:end), 2);
+            testCase.verifyEqual(forwarded.RecomputeDegree1, 'ice6gd');
         end
         function coefficientDatesMustMatchActualWindows(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>

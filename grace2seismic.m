@@ -10,6 +10,7 @@
 %
 % Input arguments
 %   product - GRACE {centre, release, degree} cell, as in GRACE2PLMT_NEW.
+%       Supported releases are "RL05" and "RL06".
 %   earthquakes - Name, name vector, (nEvents, 2) [longitude, latitude]
 %       matrix, or cell vector mixing scalar names and coordinate pairs.
 %       Names: Sumatra (2004), Tohoku (2011), Chile (2010), and aliases
@@ -43,12 +44,14 @@
 %   LoveNumSource (name-value) - Load Love-number source for GRACE and GLDAS.
 %       Default source: ISSM.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement.
-%       An empty value uses the GRACE loader default for the release.
+%       Omit this option to use the GRACE loader default for the release.
 %   C2030Correction (name-value) - SLR series for both C20 and C30.
 %       Accepts "TN14", "TN11e" or "none". RL06 defaults to "TN14".
 %       RL05 supports only "none".
 %   RecomputeDegree1 (name-value) - GRACE low-degree recomputation options.
-%       Default option: false. Forwarded to GRACE2PLMT_NEW.
+%       Accepts a logical flag, a GIA model name as a character vector
+%       or a nonempty cell array of solver arguments.
+%       Default option: false.
 %   ForceNew (name-value) - Whether to bypass event and processed GRACE caches.
 %       Default flag: false. Does not refresh reusable geometric caches.
 %   SaveData (name-value) - Whether to save event and supported upstream caches.
@@ -86,15 +89,13 @@
 %   slept2seismic, grace2plmt_new, graceepochs, seismiccapbasis, writeshnc, readshnc
 %
 % Created by
-%   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
-%
-% Last modified
-%   2026/12/09, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 
-function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
-        grace2seismic(product, earthquakes, radius, eventDates, L, options)
+function [seisPlmt, seisStdPlmt, dates, eventPlm] = grace2seismic( ...
+        product, earthquakes, radius, eventDates, L, options)
+
     arguments (Input)
-        product (1, 3) cell
+        product {mustBeGraceSHProduct}
         earthquakes
         radius double {mustBeReal, mustBeFinite, mustBePositive, mustBeLessThanOrEqual(radius, 180)}
         eventDates {mustBeA(eventDates, {'datetime', 'numeric'}), mustBeVector, mustBeNonempty}
@@ -109,15 +110,17 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
         options.periods {mustBeA(options.periods, {'numeric', 'duration'})} = years([1, 0.5])
         options.FitRange {mustBeTimeRange} = []
         options.LoveNumSource (1, 1) string = "ISSM"
-        options.Deg1Correction {mustBeScalarOrEmpty, mustBeNumericOrLogical} = []
+        options.Deg1Correction (1, 1) logical
         options.C2030Correction (1, 1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
-        options.RecomputeDegree1 = false
+        options.RecomputeDegree1 {mustBeGraceRecomputation} = false
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
         options.BeQuiet (1, 1) logical = false
     end
-    product = normaliseproduct(product);
+
+    product = resolveGraceSHProduct(product);
     assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
+
     [epicentres, names, expectedDates] = resolveearthquakes(earthquakes);
     nEvents = size(epicentres, 1);
     assert(numel(eventDates) == nEvents && isvector(radius) && ...
@@ -126,68 +129,78 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
     eventDates = convertdates(eventDates(:));
     assert(all(isfinite(eventDates)), 'ULMO:grace2seismic:InvalidDates', 'Event times must be finite.');
     eventDates = dateshift(eventDates + hours(12), 'start', 'day');
-    if isscalar(radius), radius = repmat(radius, nEvents, 1); end
+
+    if isscalar(radius)
+        radius = repmat(radius, nEvents, 1);
+    end
+
     periodYears = options.periods;
-    if isduration(periodYears), periodYears = years(periodYears); end
+
+    if isduration(periodYears)
+        periodYears = years(periodYears);
+    end
+
     assert(isreal(periodYears) && (isempty(periodYears) || isvector(periodYears)) && ...
         all(isfinite(periodYears) & periodYears > 0, 'all'), ...
         'ULMO:grace2seismic:Periods', 'Periods must be finite positive years or durations.');
-    defaultCorrections = gracecorrections(product{2}, struct());
-    if isempty(options.Deg1Correction)
-        options.Deg1Correction = defaultCorrections.Deg1Correction;
-    else
-        assert(ismember(options.Deg1Correction, [0, 1]), ...
-            'ULMO:grace2seismic:Correction', 'Deg1Correction must be [], false or true.');
-        options.Deg1Correction = logical(options.Deg1Correction);
-    end
+
     corrections = gracecorrections(product{2}, options);
+    defaultCorrections = gracecorrections(product{2}, struct());
     nondefault = ~isempty(options.truncation) || options.polynomialDegree ~= 2 || ...
         ~isequal(periodYears(:).', [1, 0.5]) || ~isempty(options.FitRange) || ...
         ~strcmpi(options.LoveNumSource, 'ISSM') || ...
         ~isequal(corrections, defaultCorrections) || ...
-        ~(isempty(options.RecomputeDegree1) || isequal(options.RecomputeDegree1, false));
+        ~isequal(options.RecomputeDegree1, false);
     assert(~nondefault || (options.ForceNew && ~options.SaveData), ...
         'ULMO:grace2seismic:NondefaultCache', ...
-        'Nondefault fit, truncation or correction settings require ForceNew=true and SaveData=false.');
+    'Nondefault fit, truncation or correction settings require ForceNew=true and SaveData=false.');
 
     [epochs, synthetic, equatorRadius] = graceepochs(product);
     epochs = epochs(~synthetic, :);
     dates = mean(epochs, 2);
     assert(all(diff(dates) > seconds(0)) && all(epochs(:, 2) > epochs(:, 1)), ...
-        'ULMO:grace2seismic:InvalidWindows', 'GRACE windows must have unique midpoints and positive duration.');
+        'ULMO:grace2seismic:InvalidWindows', ...
+    'GRACE windows must have unique midpoints and positive duration.');
     [~, ~, ~, template, ~, ~, ~, ~, ~, mapping] = addmon(L);
     [~, degrees] = addmout(L);
     nHarmonics = (L + 1) ^ 2;
     amplitudes = zeros(nEvents, nHarmonics);
     variances = zeros(nEvents, nHarmonics);
     source = [];
+    callChain = {mfilename};
+
     for iEvent = 1:nEvents
         cache = cachepath(product, names(iEvent), radius(iEvent), eventDates(iEvent), ...
-            expectedDates(iEvent), L, options.Unit, options.RemoveGLDAS);
+            expectedDates(iEvent), L, options.Unit, options.RemoveGLDAS, options.SaveData);
         required = {'degree', 'order', 'cs', 'time', 'coefficients', 'uncertainty'};
         complete = false;
+
         if ~options.ForceNew && isfile(cache)
             info = ncinfo(cache);
             complete = all(ismember(required, {info.Variables.Name}));
         end
+
         if complete
             [field, sigma] = readshnc(cache);
             assert(isequal(size(field), [size(template, 1), 4]), ...
                 'ULMO:grace2seismic:CacheShape', 'The cache must contain one degree-L event field.');
+
+            if ~options.BeQuiet
+                fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(callChain), ...
+                    filehref(cache, sprintf('%s correction', names(iEvent))));
+            end
+
         else
+
             if isempty(source)
-                redo = options.RecomputeDegree1;
-                if isempty(redo)
-                    redo = false;
-                elseif isStringScalar(redo)
-                    redo = char(redo);
-                end
                 [plmt, ~, loadedDates] = grace2plmt_new(product, options.Unit, ...
                     'LoveNumSource', options.LoveNumSource, ...
                     'OutputFormat', 'timefirst', 'TimeFormat', 'datetime', ...
                     'Deg1Correction', corrections.Deg1Correction, ...
-                    'C2030Correction', corrections.C2030Correction, 'RecomputeDegree1', redo, ...
-                    'ForceNew', options.ForceNew, 'SaveData', options.SaveData, 'BeQuiet', options.BeQuiet);
+                    'C2030Correction', corrections.C2030Correction, ...
+                    'RecomputeDegree1', options.RecomputeDegree1, ...
+                    'ForceNew', options.ForceNew, 'SaveData', options.SaveData, ...
+                    'BeQuiet', options.BeQuiet, 'CallChain', callChain);
                 [matched, locations] = ismember(dates, loadedDates);
                 assert(all(matched) && numel(loadedDates) == numel(dates), ...
                     'ULMO:grace2seismic:Dates', 'GRACE coefficients must match every actual solution window.');
@@ -196,66 +209,91 @@ function [seisPlmt, seisStdPlmt, dates, eventPlm] = ...
                 plmt = plmt(locations, 1:size(template, 1), :);
                 source = reshape(plmt(:, :, 3:4), numel(dates), []);
                 source = source(:, mapping);
+
                 if options.RemoveGLDAS
                     storage = seismicgldas(epochs, L, options.Unit, options.LoveNumSource, equatorRadius);
                     storage = reshape(storage(:, :, 3:4), numel(dates), []);
                     source = source - storage(:, mapping);
                 end
+
                 source(:, degrees < 2) = 0;
                 assert(all(isfinite(source), 'all'), 'ULMO:grace2seismic:MissingCoefficients', ...
-                    'GRACE degrees 2:L must be finite at every observation.');
+                'GRACE degrees 2:L must be finite at every observation.');
             end
+
             GVN = seismiccapbasis(epicentres(iEvent, :), radius(iEvent), L, ...
                 options.truncation, SaveData = options.SaveData);
             G = GVN{1};
             fitRange = options.FitRange;
-            if isempty(fitRange), fitRange = dates([1, end]).'; else, fitRange = convertdates(fitRange); end
+
+            if isempty(fitRange)
+                fitRange = dates([1, end]).';
+            else
+                fitRange = convertdates(fitRange);
+            end
+
             [step, stepStd] = slept2seismic(source * G, dates, eventDates(iEvent), [], ...
                 polynomialDegree = options.polynomialDegree, periods = options.periods, FitRange = fitRange);
             field = packfield(step * G.', template, mapping);
             sigma = packfield(sqrt(stepStd .^ 2 * (G .^ 2).'), template, mapping);
+
             if options.SaveData
-                if ~isfolder(fileparts(cache)), mkdir(fileparts(cache)); end
                 attributes = {'epicentre', epicentres(iEvent, :), 'radius', radius(iEvent), ...
-                    'retainedModeCount', size(G, 2), 'shannonNumber', GVN{3}, ...
-                    'polynomialDegree', options.polynomialDegree, 'periodsYears', periodYears, ...
-                    'fitStart', char(string(dates(1), 'yyyy-MM-dd HH:mm:ss')), ...
-                    'fitEnd', char(string(dates(end), 'yyyy-MM-dd HH:mm:ss')), ...
-                    'loveNumberSource', char(options.LoveNumSource), ...
-                    'removeGLDAS', double(options.RemoveGLDAS), 'gldasProduct', 'none', ...
-                    'description', 'Static independent event jump; uncertainty is standard deviation'};
+                                  'retainedModeCount', size(G, 2), 'shannonNumber', GVN{3}, ...
+                                  'polynomialDegree', options.polynomialDegree, 'periodsYears', periodYears, ...
+                                  'fitStart', char(string(dates(1), 'yyyy-MM-dd HH:mm:ss')), ...
+                                  'fitEnd', char(string(dates(end), 'yyyy-MM-dd HH:mm:ss')), ...
+                                  'loveNumberSource', char(options.LoveNumSource), ...
+                                  'removeGLDAS', double(options.RemoveGLDAS), 'gldasProduct', 'none', ...
+                                  'description', 'Static independent event jump; uncertainty is standard deviation'};
+
                 if options.RemoveGLDAS
                     attributes{end - 2} = 'GLDAS_NOAH10_M.2.1; four soil layers + canopy + snow; monthly overlap means';
                 end
+
                 writeshnc(cache, field, sigma, eventDates(iEvent), char(options.Unit), Attributes = attributes);
-                if ~options.BeQuiet, fprintf('[ULMO>grace2seismic] Saved %s\n', cache); end
+
+                if ~options.BeQuiet
+                    fprintf('[ULMO>%s] Saved %s.\n', callchaintext(callChain), ...
+                        filehref(cache, sprintf('%s correction', names(iEvent))));
+                end
+
             end
+
         end
+
         coefficients = field(:, 3:4);
         uncertainties = sigma(:, 3:4);
         amplitudes(iEvent, :) = coefficients(mapping);
         variances(iEvent, :) = uncertainties(mapping) .^ 2;
     end
+
     weights = max(0, seconds(epochs(:, 2) - max(epochs(:, 1), eventDates.'))) ./ ...
         seconds(epochs(:, 2) - epochs(:, 1));
     keep = true(numel(dates), 1);
+
     if ~isempty(options.TimeRange)
         range = convertdates(options.TimeRange);
         keep = dates >= range(1) & dates <= range(2);
     end
+
     seisPlmt = packseries(weights(keep, :) * amplitudes, template, mapping);
     seisStdPlmt = packseries(sqrt(weights(keep, :) .^ 2 * variances), template, mapping);
     eventPlm = packseries(amplitudes, template, mapping);
     dates = dates(keep);
+
     if options.OutputFormat == "traditional"
         seisPlmt = permute(seisPlmt, [2, 3, 1]);
         seisStdPlmt = permute(seisStdPlmt, [2, 3, 1]);
         eventPlm = permute(eventPlm, [2, 3, 1]);
     end
+
     if options.TimeFormat == "datenum", dates = datenum(dates); end %#ok<DATNM>
 end
 
+%% Subfunctions
 function dates = convertdates(dates)
+
     if isnumeric(dates)
         mustBeReal(dates);
         dates = datetime(double(dates), 'ConvertFrom', 'datenum');
@@ -263,48 +301,41 @@ function dates = convertdates(dates)
         dates.TimeZone = 'UTC';
         dates.TimeZone = '';
     end
+
 end
 
-function product = normaliseproduct(product)
-    product{1} = validatestring(product{1}, {'CSR', 'GFZ', 'JPL', 'CSR mascon'});
-    if isnumeric(product{2})
-        validateattributes(product{2}, {'numeric'}, {'scalar', 'integer', 'finite'});
-        product{2} = sprintf('RL%02d', product{2});
-    end
-    product{2} = validatestring(product{2}, {'RL05', 'RL06'});
-    validateattributes(product{3}, {'numeric'}, {'scalar', 'integer', 'positive', 'finite'});
-    if strcmp(product{1}, 'CSR mascon')
-        assert(strcmp(product{2}, 'RL06'), 'ULMO:grace2seismic:Product', 'CSR mascons require RL06.');
-        product{3} = 720;
-    elseif strcmp(product{2}, 'RL05')
-        if strcmp(product{1}, 'CSR'), product{3} = 60; else, product{3} = 90; end
-    else
-        assert(ismember(product{3}, [60, 96]), 'ULMO:grace2seismic:Product', 'RL06 GSM supports degree 60 or 96.');
-    end
-end
-
-function path = cachepath(product, name, radius, date, expected, L, unit, gldas)
-    root = getenv('GRACEDATA');
-    if isempty(root), root = fullfile(getenv('IFILES'), 'GRACE'); end
+function path = cachepath(product, name, radius, date, expected, L, unit, gldas, ensureExists)
+    folder = getGraceFolderPath("Seismic", EnsureExists = ensureExists);
     tag = string(replace(product{1}, ' ', '')) + extractAfter(string(product{2}), 2) + product{3};
     stem = "grace2seismic-" + tag + "-" + name + "_" + num2filename(radius);
-    if isnat(expected) || date ~= expected, stem = stem + "-T" + string(date, 'yyyyMMdd'); end
-    if L ~= product{3}, stem = stem + "-L" + L; end
+
+    if isnat(expected) || date ~= expected
+        stem = stem + "-T" + string(date, 'yyyyMMdd');
+    end
+
+    if L ~= product{3}
+        stem = stem + "-L" + L;
+    end
+
     stem = stem + "-" + unit;
-    if gldas, stem = stem + "-GLDAS"; end
-    path = fullfile(root, 'Seismic', stem + ".nc");
+
+    if gldas
+        stem = stem + "-GLDAS";
+    end
+
+    path = fullfile(folder, stem + ".nc");
 end
 
 function field = packfield(values, template, mapping)
-    coefficients = zeros(size(template, 1), 2);
-    coefficients(mapping) = values;
-    field = [template(:, 1:2), coefficients];
+    coeffs = zeros(size(template, 1), 2);
+    coeffs(mapping) = values;
+    field = [template(:, 1:2), coeffs];
 end
 
 function series = packseries(values, template, mapping)
     nRows = size(template, 1);
-    coefficients = zeros(size(values, 1), nRows * 2);
-    coefficients(:, mapping) = values;
+    coeffs = zeros(size(values, 1), nRows * 2);
+    coeffs(:, mapping) = values;
     series = cat(3, repmat(reshape(template(:, 1:2), 1, nRows, 2), size(values, 1), 1, 1), ...
-        reshape(coefficients, size(values, 1), nRows, 2));
+        reshape(coeffs, size(values, 1), nRows, 2));
 end
