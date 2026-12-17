@@ -97,6 +97,24 @@ and existing MAT files restore the saved name and region options.
 | `giaz2plmt` | Reads and converts *VLM* data from different GIA models to spherical harmonic fields. | | | |
 | `gia2slept` | Projects *VLM* data from different GIA models to Slepian functions of a specific domain. | | See `giaz2plmt` | |
 
+### Hydrology
+
+| Function name | Description | Package dependencies | Data dependencies |
+| :--- | :--- | :--- | :--- |
+| `ulmo.hydrology.gldas2lonlatt` | Returns absolute surface load in kg/m² on native or interpolated grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly GLDAS Noah 2.1 files. The default GRACE schedule also uses CSR RL06 degree-60 epochs. |
+
+```matlab
+[gldas, ~, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt();
+soil = ulmo.hydrology.gldas2lonlatt("NOAH21", TimeStep = [], Component = "soil");
+```
+
+Place monthly files directly in `GLDASDATA/NOAH21` or, if `GLDASDATA` is unset, in `IFILES/GLDAS/GLDAS2.1/NOAH21`.
+Use `TimeStep=[]` or `"midmonth"` for available months. The default `"GRACE"` and fixed-step `Interpolation="mean"` weight monthly means by overlap duration.
+An incompletely covered window retains its midpoint and an all-`NaN` grid. The reader skips the cache write if any window lacks coverage.
+
+The cache under `IFILES/GLDAS/NOAH21` holds the full record before time limits and output layout are applied.
+Use `ForceNew=true` after updating the sources. `SaveData=false` allows cache reads and prevents writes.
+
 ### Altimetric/Steric Data Processing
 
 | Function name | Description | Package dependencies | Data dependencies |
@@ -138,6 +156,7 @@ and existing MAT files restore the saved name and region options.
 | :--- | :--- |
 | CMEMS | Copernicus Marine Environment Monitoring Service |
 | GIA | glacial isostatic adjustment |
+| GLDAS | Global Land Data Assimilation System |
 | GMOM | global mean ocean mass |
 | GSW | Gibbs SeaWater |
 | SLE | sea level equation |
