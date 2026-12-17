@@ -52,7 +52,7 @@
 %   time - timestamp of each field.
 %
 % Output file content
-%   IFILES/GLDAS/<product>/SphericalHarmonics/<product>-<component>-<timeConfig>-L<Lmax>.nc
+%   IFILES/GLDAS/<product>/SH/<product>-<component>-<timeConfig>-L<Lmax>.nc
 %   gldas_load - Surface load in kg/m^2 for the full record, including degree zero.
 %       Size: (time, sh_mode) in netCDF, one real coefficient per mode.
 %   sh_mode, sh_degree, sh_order - One-based mode index, degree and signed order.
@@ -68,7 +68,10 @@
 %   epoch retains its time, degree and order labels, and NaN coefficients.
 %
 % See also
-%   ulmo.hydrology.gldas2lonlatt, convertgravity, lovenumber
+%   ulmo.hydrology.gldas2lonlatt, convertgravity
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, time] = gldas2plmt(product, Lmax, timeRange, options)
 

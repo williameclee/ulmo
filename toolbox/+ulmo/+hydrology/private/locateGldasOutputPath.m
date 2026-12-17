@@ -1,6 +1,7 @@
 %% LOCATEGLDASOUTPUTPATH - Builds the path for GLDAS grids or spherical harmonic coefficients.
-% Both representations use the same time configuration. Only grids can be
-% resampled in space. A maximum degree of zero selects a harmonic file.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [path, hasBounds] = locateGldasOutputPath(product, component, timeStep, interpolation, options)
 
@@ -23,11 +24,13 @@ hasBounds = isempty(timeStep) || useMean;
 
 folder = fullfile(getenv('IFILES'), 'GLDAS', char(product));
 stem = sprintf('%s-%s-%s', char(product), component, timeConfig);
+
 if ~isempty(options.Lmax)
-    folder = fullfile(folder, 'SphericalHarmonics');
+    folder = fullfile(folder, 'SH');
     stem = sprintf('%s-L%d', stem, options.Lmax);
 elseif ~isempty(options.MeshSize)
-    stem = sprintf('%s-H%.17gO%.17g', stem, options.MeshSize, options.LonOrigin);
+    stem = sprintf('%s-H%sO%s', stem, num2filename(options.MeshSize), num2filename(options.LonOrigin));
 end
+
 path = fullfile(folder, [stem, '.nc']);
 end
