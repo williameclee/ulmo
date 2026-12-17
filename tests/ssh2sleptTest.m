@@ -544,7 +544,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             folder = fullfile(fileparts(t.Folder), 'SSH', 'SlepianExpansions');
             mkdir(folder);
             path = fullfile(folder, 'ssh2slept-NASASSHMonthly-Arctic-0-1-m.nc');
-            write2nc(path, 'coefficients', [99 99], Dimensions = {'mode', 'time'});
+            ulmo.nc.writeVariable(path, 'coefficients', [99 99], Dimensions = {'mode', 'time'});
             ncwriteatt(path, '/', 'defaultTruncation', 1);
             dates = datetime(2020, [1; 2], 15);
             nccreate(path, 'time', 'Dimensions', {'time', 2});
@@ -570,7 +570,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
                 id = identifiers{iDomain};
                 path = fullfile(root, 'SSH', 'SlepianExpansions', ...
                     sprintf('ssh2slept-NASASSHMonthly-%s-0-1-m.nc', id));
-                write2nc(path, 'coefficients', iDomain * [10 11], Dimensions = {'mode', 'time'});
+                ulmo.nc.writeVariable(path, 'coefficients', iDomain * [10 11], Dimensions = {'mode', 'time'});
                 nccreate(path, 'time', 'Dimensions', {'time', 2});
                 ncwrite(path, 'time', seconds(dates - datetime(2000, 1, 1)));
                 ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
