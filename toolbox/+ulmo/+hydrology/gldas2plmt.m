@@ -1,13 +1,16 @@
 %% GLDAS2PLMT - Computes spherical harmonic coefficients from native GLDAS grids.
 %
 % Syntax
-%   [gldasPlmt, time] = ulmo.hydrology.gldas2plmt(product, Lmax)
-%   [gldasPlmt, time] = ulmo.hydrology.gldas2plmt(product, Lmax, timeRange)
-%   [gldasPlmt, time] = ulmo.hydrology.gldas2plmt(__, "Name", value)
+%   [gldas, time] = ulmo.hydrology.gldas2plmt()
+%   [gldas, time] = ulmo.hydrology.gldas2plmt(product, Lmax)
+%   [gldas, time] = ulmo.hydrology.gldas2plmt(product, Lmax, timeRange)
+%   [gldas, time] = ulmo.hydrology.gldas2plmt(__, "Name", value)
 %
 % Input arguments
-%   product - GLDAS product identifier, "NOAH21" for monthly 1-degree Noah 2.1.
-%   Lmax - Maximum spherical harmonic degree, an integer from 0 to 179.
+%   product (optional) - GLDAS product identifier, "NOAH21" for monthly 1-degree Noah 2.1.
+%       Default product: "NOAH21".
+%   Lmax (optional) - Maximum spherical harmonic degree, an integer from 0 to 179.
+%       Default degree: 60.
 %   timeRange (optional) - Inclusive datetime or datenum limits on output midpoints.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - "GRACE" for CSR RL06 degree-60 epochs including
@@ -18,9 +21,9 @@
 %       Default method: "linear".
 %   Component (name-value) - "soil", "canopy", "snow" or "total" for their sum.
 %       Default component: "total".
-%   Quantity (name-value) - "load" for surface load in kg/m^2, "geoid" for
-%       geoid height in metres or "stokes" for dimensionless Stokes coefficients.
-%       Default quantity: "load".
+%   Quantity (name-value) - "SD" for surface load in kg/m^2, "POT" for
+%       geoid height in metres or "GRAV" for dimensionless Stokes coefficients.
+%       Default quantity: "SD".
 %   RemoveDegreeZero (name-value) - Whether to set the degree-zero coefficients
 %       to zero for covered epochs.
 %       Default flag: true.
@@ -42,31 +45,30 @@
 %       Default chain: {}.
 %
 % Output arguments
-%   gldasPlmt - Degree, order, cosine and sine coefficients for each epoch.
+%   gldas - GLDAS fields.
 %       Size: (nTimes, addmup(Lmax), 4) for "timefirst" or
 %       (addmup(Lmax), 4, nTimes) for "traditional".
-%   time - Column of datetime values returned by ulmo.hydrology.gldas2lonlatt.
+%   time - timestamp of each field.
 %
 % Notes
-%   The grid reader processes time and caches the grids before the transform.
 %   Masked cells and latitudes south of 60°S contribute zero. An all-NaN
 %   epoch retains its time, degree and order labels, and NaN coefficients.
 %
 % See also
 %   ulmo.hydrology.gldas2lonlatt, convertgravity, lovenumber
 
-function [gldasPlmt, time] = gldas2plmt(product, Lmax, timeRange, options)
+function [gldas, time] = gldas2plmt(product, Lmax, timeRange, options)
 
 arguments (Input)
-    product (1, 1) ulmo.hydrology.GLDASProduct
-    Lmax (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeLessThan(Lmax, 180)}
+    product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
+    Lmax (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeLessThan(Lmax, 180)} = 60
     timeRange {mustBeTimeRange} = []
     options.TimeStep {mustBeTimeStep} = "GRACE"
     options.Interpolation (1, 1) string ...
         {mustBeMember(options.Interpolation, ["linear", "mean"])} = "linear"
     options.Component (1, 1) string ...
         {mustBeMember(options.Component, ["total", "soil", "canopy", "snow"])} = "total"
-    options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["load", "geoid", "stokes"])} = "load"
+    options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["GRAV", "POT", "SD"])} = "SD"
     options.RemoveDegreeZero (1, 1) logical = true
     options.LoveNumSource (1, 1) string = "ISSM"
     options.EquatorRadius (1, 1) double {mustBeFinite, mustBePositive} = 6371e3
@@ -79,30 +81,26 @@ arguments (Input)
 end
 
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2plmt'}];
-[gldas, ~, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timeRange, ...
+[gldasGrid, ~, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timeRange, ...
     TimeStep = options.TimeStep, Interpolation = options.Interpolation, ...
     Component = options.Component, OutputFormat = "ndgrid", ...
     ForceNew = options.ForceNew, SaveData = options.SaveData, ...
     BeQuiet = options.BeQuiet, CallChain = callChain);
-gldasPlmt = transformGldas(gldas, lon, lat, Lmax);
+gldas = transformGldas(gldasGrid, lon, lat, Lmax);
 
-covered = ~isnan(gldasPlmt(:, 1, 3));
+covered = ~isnan(gldas(:, 1, 3));
 if options.RemoveDegreeZero
-    gldasPlmt(covered, 1, 3:4) = 0;
+    gldas(covered, 1, 3:4) = 0;
 end
 
-if options.Quantity ~= "load" && any(covered)
-    outQty = "POT";
-    if options.Quantity == "stokes"
-        outQty = "GRAV";
-    end
+if options.Quantity ~= "SD" && any(covered)
     % Use four columns so lovenumber receives a single vector of degrees.
-    shlmcs = convertgravity(reshape(gldasPlmt, [], 4), "SD", outQty, ...
+    shlmcs = convertgravity(reshape(gldas, [], 4), "SD", options.Quantity, ...
         LoveNumSource = options.LoveNumSource, EquatorRadius = options.EquatorRadius);
-    gldasPlmt = reshape(shlmcs, size(gldasPlmt));
+    gldas = reshape(shlmcs, size(gldas));
 end
 
 if options.OutputFormat == "traditional"
-    gldasPlmt = permute(gldasPlmt, [2, 3, 1]);
+    gldas = permute(gldas, [2, 3, 1]);
 end
 end
