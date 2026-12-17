@@ -26,7 +26,7 @@
 %       Default quantity: "SD".
 %   RemoveDegreeZero (name-value) - Whether to set the degree-zero coefficients
 %       to zero for covered epochs.
-%       Default flag: true.
+%       Default flag: false.
 %   LoveNumSource (name-value) - Source of loading Love numbers for conversion.
 %       Default source: "ISSM".
 %   EquatorRadius (name-value) - Reference equatorial radius for Stokes coefficients.
@@ -34,11 +34,12 @@
 %       Default radius: 6371e3.
 %   OutputFormat (name-value) - "timefirst" or "traditional".
 %       Default layout: "timefirst".
-%   ForceNew (name-value) - Whether to recompute the grids.
+%   ForceNew (name-value) - Whether to recompute both grids and coefficients.
 %       Default flag: false.
-%   SaveData (name-value) - Whether to save the processed grids.
+%   SaveData (name-value) - Whether to save grids and coefficients.
+%       Cache reads remain available when saving is disabled.
 %       Default flag: true.
-%   BeQuiet (name-value) - Whether to suppress grid reader messages. Use
+%   BeQuiet (name-value) - Whether to suppress messages. Use
 %       false for all messages, 0.5 for cache reads and writes, or true for none.
 %       Default level: 0.5.
 %   CallChain (name-value) - Calling function names for diagnostic messages.
@@ -49,6 +50,18 @@
 %       Size: (nTimes, addmup(Lmax), 4) for "timefirst" or
 %       (addmup(Lmax), 4, nTimes) for "traditional".
 %   time - timestamp of each field.
+%
+% Output file content
+%   IFILES/GLDAS/<product>/SphericalHarmonics/<product>-<component>-<timeConfig>-L<Lmax>.nc
+%   land_load - Surface load in kg/m^2 for the full record, including degree zero.
+%       Size: (time, sh_mode) in netCDF, one real coefficient per mode.
+%   sh_mode, sh_degree, sh_order - One-based mode index, degree and signed order.
+%       Negative orders identify cosine coefficients and positive orders identify
+%       sine coefficients. Order zero identifies the zonal coefficient.
+%   max_sh_degree - Maximum degree of the expansion.
+%   time, time_bounds - Midpoints and bounds of means, or sample times alone
+%       for linear interpolation, in seconds since 2000-01-01 00:00:00.
+%   creation_date - UTC creation time in seconds since 1970-01-01 00:00:00.
 %
 % Notes
 %   Masked cells and latitudes south of 60°S contribute zero. An all-NaN
@@ -69,7 +82,7 @@ arguments (Input)
     options.Component (1, 1) string ...
         {mustBeMember(options.Component, ["total", "soil", "canopy", "snow"])} = "total"
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["GRAV", "POT", "SD"])} = "SD"
-    options.RemoveDegreeZero (1, 1) logical = true
+    options.RemoveDegreeZero (1, 1) logical = false
     options.LoveNumSource (1, 1) string = "ISSM"
     options.EquatorRadius (1, 1) double {mustBeFinite, mustBePositive} = 6371e3
     options.OutputFormat (1, 1) string ...
@@ -81,12 +94,35 @@ arguments (Input)
 end
 
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2plmt'}];
-[gldasGrid, ~, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timeRange, ...
-    TimeStep = options.TimeStep, Interpolation = options.Interpolation, ...
-    Component = options.Component, OutputFormat = "ndgrid", ...
-    ForceNew = options.ForceNew, SaveData = options.SaveData, ...
-    BeQuiet = options.BeQuiet, CallChain = callChain);
-gldas = transformGldas(gldasGrid, lon, lat, Lmax);
+path = gldasCachePath(product, options.Component, options.TimeStep, options.Interpolation, Lmax = Lmax);
+if ~options.ForceNew && isfile(path) && hasHarmonicVariables(path)
+    if options.BeQuiet <= 0.5
+        fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));
+    end
+    [gldas, time] = readHarmonicCache(path, timeRange);
+else
+    % A saved transform covers the full record, even for a subset request.
+    gridArgs = {'TimeStep', options.TimeStep, 'Interpolation', options.Interpolation, ...
+        'Component', options.Component, 'OutputFormat', 'ndgrid', 'ForceNew', options.ForceNew, ...
+        'SaveData', options.SaveData, 'BeQuiet', options.BeQuiet, 'CallChain', callChain};
+    if options.SaveData
+        [gldasGrid, ~, time, lon, lat, timeBound] = ulmo.hydrology.gldas2lonlatt(product, [], gridArgs{:});
+    else
+        [gldasGrid, ~, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timeRange, gridArgs{:});
+    end
+    gldas = transformGldas(gldasGrid, lon, lat, Lmax);
+
+    if options.SaveData
+        saveGldasCache(path, gldas, time, timeBound, product, options.Component, Lmax = Lmax);
+        if options.BeQuiet <= 0.5
+            fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
+        end
+        if ~isempty(timeRange)
+            [time, idxs] = selectGldasTimes(time, timeRange);
+            gldas = gldas(idxs, :, :);
+        end
+    end
+end
 
 covered = ~isnan(gldas(:, 1, 3));
 if options.RemoveDegreeZero
@@ -103,4 +139,36 @@ end
 if options.OutputFormat == "traditional"
     gldas = permute(gldas, [2, 3, 1]);
 end
+end
+
+%% Subfunctions
+function complete = hasHarmonicVariables(path)
+info = ncinfo(path);
+required = {'time', 'sh_degree', 'sh_order', 'land_load'};
+complete = all(ismember(required, {info.Variables.Name}));
+end
+
+function [landLoadShlmcs, time] = readHarmonicCache(path, timeRange)
+time = datetime(2000, 1, 1) + seconds(ncread(path, 'time'));
+[time, idxs] = selectGldasTimes(time, timeRange);
+shDegree = double(ncread(path, 'sh_degree'));
+shOrder = double(ncread(path, 'sh_order'));
+
+% Nonnegative orders give the [l, m] row labels in degree-major order.
+rows = find(shOrder >= 0);
+landLoadShlmcs = zeros(numel(idxs), numel(rows), 4);
+if isempty(idxs)
+    return
+end
+landLoadShmode = ncread(path, 'land_load', [1, idxs(1)], [numel(shOrder), numel(idxs)]);
+landLoadShlmcs(:, :, 1) = repmat(shDegree(rows).', numel(idxs), 1);
+landLoadShlmcs(:, :, 2) = repmat(shOrder(rows).', numel(idxs), 1);
+
+% Within each degree, cosine and sine modes lie at equal offsets from order zero.
+cosine = rows - 2 * shOrder(rows);
+sine = shOrder(rows) > 0;
+landLoadShlmcs(:, :, 3) = landLoadShmode(cosine, :).';
+landLoadShlmcs(:, sine, 4) = landLoadShmode(rows(sine), :).';
+% Zonal sine coefficients are implicit zeros only for covered epochs.
+landLoadShlmcs(isnan(landLoadShmode(1, :)), :, 4) = NaN;
 end
