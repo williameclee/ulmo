@@ -197,14 +197,16 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(file, 'gldas_load'), packed.');
             created = ncread(file, 'creation_time');
 
-            % Only the coefficient file remains available.
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
+            [~, ~, gridTime] = ulmo.hydrology.gldas2lonlatt(TimeStep = "midmonth", BeQuiet = true);
+            testCase.verifyEqual(gridTime, testCase.Dates);
+            % Only the coefficient file remains available.
             movefile(fullfile(folder, 'NOAH21-total.nc'), fullfile(folder, 'offline.nc'));
             args = {'TimeStep', 'midmonth', 'BeQuiet', true};
             [cached, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, args{:}, ...
                 OutputFormat = "traditional", SaveData = false);
             testCase.verifyEqual(cached, permute(expected, [2, 3, 1]));
-            testCase.verifyEqual(time, dates);
+            testCase.verifyEqual(time, gridTime);
             serialLimits = datenum(limits); %#ok<DATNM>
             [subset, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, serialLimits, ...
                 args{:}, Quantity = "GRAV", RemoveDegreeZero = true);
@@ -239,13 +241,48 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(higher(:, 1, :), means, AbsTol = 1e-12);
         end
 
+        function alignsFixedStepsWithGridMidpoints(testCase)
+            march = fullfile(fileparts(testCase.Files(1)), 'GLDAS_NOAH10_M.A200403.021.nc4');
+            writeMonth(march, testCase.Lon, testCase.Lat, datetime(2004, 3, 1), 5);
+            expectedTime = testCase.Dates(1) + days([0; 31]);
+            limits = expectedTime([2, 2]);
+
+            % The second sample is one day after the February midpoint.
+            % The centred mean covers 29 days in February and two in March.
+            for method = ["linear", "mean"]
+                args = {'Interpolation', method, 'BeQuiet', true};
+                [grid, ~, gridTime] = ulmo.hydrology.gldas2lonlatt(args{:}, TimeStep = 31);
+                [coeffs, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, args{:}, TimeStep = days(31));
+                testCase.verifyEqual(gridTime, expectedTime);
+                testCase.verifyEqual(time, gridTime);
+                if method == "linear"
+                    expectedLoad = 18 + (30 - 18) / 30;
+                else
+                    expectedLoad = (29 * 18 + 2 * 30) / 31;
+                end
+                testCase.verifyEqual(grid(1, 1, 2), expectedLoad, AbsTol = 1e-12);
+                testCase.verifyEqual(coeffs(2, 1, 3), expectedLoad * (1 - sind(-60)) / 2, AbsTol = 5e-10);
+
+                [~, ~, gridTime] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, args{:}, TimeStep = 31);
+                [cached, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, limits, args{:}, TimeStep = 31);
+                testCase.verifyEqual(gridTime, expectedTime(2));
+                testCase.verifyEqual(time, gridTime);
+                testCase.verifyEqual(cached, coeffs(2, :, :));
+            end
+        end
+
         function preservesGraceGapsAndBoundsOnReload(testCase)
             reference = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
             mkdir(reference);
-            % March is outside the two available months.
-            writelines("GRCOF2 0 0 0 0 0 0 20040101.0000 20040201.0000 0", fullfile(reference, 'GSM-2_1_BA01_0600'));
+            % The synthetic February window starts on 30 January. March has no GLDAS data.
+            writelines("GRCOF2 0 0 0 0 0 0 20040101.0000 20040130.0000 0", fullfile(reference, 'GSM-2_1_BA01_0600'));
             writelines("GRCOF2 0 0 0 0 0 0 20040301.0000 20040401.0000 0", fullfile(reference, 'GSM-2_2_BA01_0600'));
-            [~, ~, dates, ~, ~, bounds] = ulmo.hydrology.gldas2lonlatt(BeQuiet = true);
+            [grid, ~, dates, ~, ~, bounds] = ulmo.hydrology.gldas2lonlatt(BeQuiet = true);
+            edges = datetime(2004, [1; 1; 3; 4], [1; 30; 1; 1]);
+            testCase.verifyEqual(bounds, [edges(1:3), edges(2:4)]);
+            testCase.verifyEqual(dates, mean(bounds, 2));
+            testCase.verifyEqual(grid(1, 1, 2), (2 * 6 + 29 * 18) / 31, AbsTol = 1e-12);
+            testCase.verifyTrue(all(isnan(grid(:, :, 3)), 'all'));
             movefile(reference, [reference, '-offline']);
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
             [fresh, time] = ulmo.hydrology.gldas2plmt(BeQuiet = true);
@@ -258,6 +295,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             [cached, time] = ulmo.hydrology.gldas2plmt(TimeStep = "grace", BeQuiet = true);
             testCase.verifyEqual(cached, fresh);
             testCase.verifyEqual(time, dates);
+            testCase.verifyTrue(all(isfinite(cached(2, :, 3:4)), 'all'));
             testCase.verifyTrue(all(isnan(cached(3, :, 3:4)), 'all'));
             testCase.verifyEqual(cached(3, :, 1:2), cached(1, :, 1:2));
             gap = ulmo.hydrology.gldas2plmt("NOAH21", 60, dates([3, 3]), ...
