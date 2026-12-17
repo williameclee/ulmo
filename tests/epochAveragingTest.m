@@ -240,7 +240,11 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             mesh = reshape(1:3, 1, 1, []);
             testCase.verifyError(@() interptemporal(dates, mesh, 'GRACE'), 'MATLAB:validators:mustBeA');
             testCase.verifyError(@() interptemporal(dates, mesh, "midmonth"), 'MATLAB:validators:mustBeA');
-            testCase.verifyError(@() interptemporal(dates, mesh, days(1), 'mean'), 'MATLAB:unrecognizedStringChoice');
+            % Reject averaging on both the native grid and a coarser grid.
+            for step = days([1, 2])
+                testCase.verifyError(@() interptemporal(dates, mesh, step, 'mean'), ...
+                    'MATLAB:unrecognizedStringChoice');
+            end
         end
 
         function testMidmonthProductMeans(testCase)

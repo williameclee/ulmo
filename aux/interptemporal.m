@@ -1,4 +1,4 @@
-%% INTERPTEMPORAL - Interpolate a gridded time series at a fixed time step.
+%% INTERPTEMPORAL - Interpolates a gridded time series at a fixed time step.
 %
 % Syntax
 %   [meshIntp, datesIntp] = INTERPTEMPORAL(dates, mesh, timeStep, intpMthd)
@@ -12,7 +12,10 @@
 %       Size: [nX, nY, nDates]
 %   timeStep - Positive duration or number of days between output samples.
 %       The first output time is anchored to the first native sample.
-%   intpMthd (optional) - Interpolation method to use (passed to INTERP1)
+%   intpMthd (optional) - Interpolation method for INTERP1. Accepts
+%       linear, nearest, next, previous, pchip, spline, makima, cubic
+%       and v5cubic. Names are case-insensitive and may be abbreviated
+%       if the prefix is unambiguous.
 %       For pchip, spline and makima, series with fewer than two defined
 %       samples retain only their native observations at matching output times.
 %       Default method: "linear".
@@ -23,7 +26,7 @@
 %   BeQuiet (name-value) - If true, suppresses progress messages
 %
 % Last modified
-%   2026/11/21, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/17, En-Chi Lee (williameclee@arizona.edu)
 
 function [meshIntp, datesIntp] = interptemporal(dates, mesh, timeStep, intpMthd, options)
 
@@ -42,6 +45,8 @@ function [meshIntp, datesIntp] = interptemporal(dates, mesh, timeStep, intpMthd,
         'The mesh time dimension must match the number of dates.');
     end
 
+    intpMthd = validatestring(intpMthd, ...
+        ["linear", "nearest", "next", "previous", "pchip", "spline", "makima", "cubic", "v5cubic"]);
     callChain = [options.CallChain, {mfilename}];
 
     if ~options.BeQuiet
