@@ -36,13 +36,13 @@
 %       Dimension: [N x 1]
 %
 % See also
-%   GRACEEPOCHS, AVERAGEEPOCHS, SSH2LONLATT, STERIC2LONLATT
+%   GRACEEPOCHS
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/01, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [epochs, synthetic] = fillgraceepochs(epochs, timelim)
 

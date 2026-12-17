@@ -26,13 +26,13 @@
 %       Size: (nTime, 1).
 %
 % See also
-%   normalisetimeconfig, interptemporal, temporalmeanepochs, averageepochs
+%   normalisetimeconfig, interptemporal, temporalmeanepochs, ulmo.time.averageepochs
 %
 % Created by
 %   2026/11/06, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
 
@@ -61,7 +61,8 @@ function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
     for iName = 1:numel(names)
 
         if useMean
-            [data.(names{iName}), outputDates] = averageepochs(dates, data.(names{iName}), epochs);
+            [data.(names{iName}), outputDates] = ulmo.time.averageepochs( ...
+                dates, data.(names{iName}), epochs);
         else
             [data.(names{iName}), outputDates] = interptemporal(dates, data.(names{iName}), ...
                 timestep, mthd, TimeRange = limits, BeQuiet = true);
