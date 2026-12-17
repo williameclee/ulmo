@@ -185,6 +185,42 @@ classdef ncWritersTest < matlab.unittest.TestCase
                 'seconds since 1970-01-01 00:00:00 UTC');
         end
 
+        function checksOnlyRequestedVariables(testCase)
+            path = testCase.File;
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, "time"));
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, "time"));
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
+            ulmo.nc.writeShAxis(path, 2);
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
+        end
+
+        function writesOneColumnPerTime(testCase)
+            path = testCase.File;
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, [1; 2]));
+            ulmo.nc.writeShAxis(path, 2);
+            values = reshape(1:18, 9, 2);
+            values(4, 2) = NaN;
+            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, 'GSM Stokes coefficients', '1');
+            info = ncinfo(path, 'gsm_stokes');
+            testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
+            testCase.verifyEqual(info.Size, [9, 2]);
+            testCase.verifyEqual(info.Datatype, 'double');
+            testCase.verifyEqual(ncread(path, 'gsm_stokes'), values);
+            testCase.verifyEqual(ncreadatt(path, 'gsm_stokes', 'long_name'), 'GSM Stokes coefficients');
+            testCase.verifyEqual(ncreadatt(path, 'gsm_stokes', 'units'), '1');
+            testCase.verifyEqual(ncreadatt(path, 'gsm_stokes', 'coordinates'), 'sh_degree sh_order');
+        end
+
+        function rejectsTransposedCoefficientsBeforeWriting(testCase)
+            path = testCase.File;
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShAxis(path, 2);
+            testCase.verifyError(@() ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', ...
+                zeros(1, 9), 'GSM Stokes coefficients', '1'), 'ULMO:writeShmodeVariable:InvalidSize');
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, "gsm_stokes"));
+        end
+
     end
 
 end
