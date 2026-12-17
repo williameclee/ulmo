@@ -1,4 +1,4 @@
-%% GLDASPRODUCT - Identifies the GLDAS storage product.
+%% GLDASPRODUCT - Identifies the GLDAS product.
 % NOAH21 selects GLDAS Noah 2.1 monthly means on the 1-degree grid.
 
 classdef GLDASProduct < uint8

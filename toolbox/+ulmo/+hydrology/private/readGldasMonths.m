@@ -1,4 +1,4 @@
-%% READGLDASMONTHS - Reads absolute monthly storage from GLDAS Noah 2.1 grids.
+%% READGLDASMONTHS - Reads absolute surface load from monthly GLDAS Noah 2.1 grids.
 %
 % Syntax
 %   [gldas, lon, lat] = readGldasMonths(filePaths, component)
@@ -12,13 +12,13 @@
 % Input file content
 %   lon, lat - Native 1-degree cell centres in degrees east and north.
 %   SoilMoi0_10cm_inst, SoilMoi10_40cm_inst, SoilMoi40_100cm_inst,
-%   SoilMoi100_200cm_inst, CanopInt_inst, SWE_inst - Water storage fields.
+%   SoilMoi100_200cm_inst, CanopInt_inst, SWE_inst - Soil moisture, canopy water and snow water equivalent.
 %       Size: (360, 150, 1) in longitude, latitude, time order.
 %       Unit: kg/m^2.
 %       All six fields must share one missing-data mask across all months.
 %
 % Output arguments
-%   gldas - Surface load with NaN in missing cells.
+%   gldas - Absolute surface load with NaN in missing cells.
 %       Size: (360, 150, nMonths) in longitude, latitude, time order.
 %       Unit: kg/m^2.
 %   lon - Longitude column vector in degrees east.
@@ -67,7 +67,7 @@ for iMonth = 1:numel(filePaths)
     % Validate all six fields even when only one component is requested.
     fields = variables(3:end);
     for iField = 1:numel(fields)
-        values = readStorageField(filePath, fields(iField));
+        values = readField(filePath, fields(iField));
         missing = isnan(values);
         if isempty(missingMask)
             missingMask = missing;
@@ -81,7 +81,7 @@ for iMonth = 1:numel(filePaths)
 end
 end
 
-function values = readStorageField(filePath, field)
+function values = readField(filePath, field)
 name = field.Name;
 assert(isequal({field.Dimensions.Name}, {'lon', 'lat', 'time'}) && ...
     isequal(field.Size, [360, 150, 1]), 'ULMO:readGldasMonths:Dimensions', ...

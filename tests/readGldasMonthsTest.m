@@ -1,4 +1,4 @@
-%% READGLDASMONTHSTEST - Checks native Noah storage and its shared missing-data mask.
+%% READGLDASMONTHSTEST - Checks surface load and the shared missing-data mask on the native Noah grid.
 
 classdef readGldasMonthsTest < matlab.unittest.TestCase
 
@@ -27,7 +27,7 @@ classdef readGldasMonthsTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function selectsAbsoluteStorageInFileOrder(testCase)
+        function selectsAbsoluteSurfaceLoadInFileOrder(testCase)
             testCase.writeMonth();
             feb = replace(testCase.File, "200401", "200402");
             copyfile(testCase.File, feb);
@@ -128,13 +128,13 @@ classdef readGldasMonthsTest < matlab.unittest.TestCase
             testCase.verifyError(@() readGldasMonths([testCase.File; feb]), 'ULMO:readGldasMonths:Mask');
         end
 
-        function rejectsInfiniteStorage(testCase)
+        function rejectsInfiniteValues(testCase)
             testCase.writeMonth();
             ncwrite(testCase.File, 'CanopInt_inst', single(Inf), [1, 1, 1]);
             testCase.verifyError(@() readGldasMonths(testCase.File), 'ULMO:readGldasMonths:InvalidValues');
         end
 
-        function rejectsAllMissingStorage(testCase)
+        function rejectsAllMissingValues(testCase)
             testCase.writeMonth();
             ncwrite(testCase.File, testCase.Fields(1), -9999 * ones(360, 150, 'single'));
             testCase.verifyError(@() readGldasMonths(testCase.File), 'ULMO:readGldasMonths:InvalidValues');
