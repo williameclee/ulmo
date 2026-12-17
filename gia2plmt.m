@@ -95,7 +95,7 @@
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2plmt(varargin)
     %% Initialisation
@@ -495,6 +495,6 @@ function plotgiamap(GIAt, time, deltaYear, model, outputField)
 
     hold on
     contourf(lon, lat, GIAmesh, cLevels, "LineStyle", 'none');
-    plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(coastLonlat, 'k');
     hold off
 end

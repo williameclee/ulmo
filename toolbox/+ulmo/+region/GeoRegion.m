@@ -61,7 +61,7 @@
 %   SPHAREA
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef GeoRegion < matlab.mixin.CustomElementSerialization
 
@@ -522,7 +522,7 @@ function plotlonlat(lonlat, obj, rotateBack)
     set(gcf, 'Name', obj.DisplayName, 'NumberTitle', 'off')
     clf
 
-    plotqdm(lonlat)
+    ulmo.plot.plotqdm(lonlat)
 
     if obj.Buffer == 0
         return

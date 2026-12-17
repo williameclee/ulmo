@@ -69,8 +69,8 @@
 %       Adjustment Models with Laterally Homogeneous, Compressible Earth
 %       Structure (1.0) [Dataset]. Zenodo. doi: 10.5281/zenodo.5560862.
 %
-% Last modified by
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2slept(varargin)
     %% Initialisation
@@ -244,8 +244,8 @@ function plotdispmap(model, plm, slept, dYear, domain, L)
 
     hold on
     contourf(lon, lat, mesh, cLevels, 'LineStyle', 'none')
-    plotqdm(coastLonlat, 'k');
-    plotqdm(domainLonlat, 'k', 'LineWidth', 1);
+    ulmo.plot.plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(domainLonlat, 'k', 'LineWidth', 1);
     hold off
 
     subplot(2, 1, 2)
@@ -256,7 +256,7 @@ function plotdispmap(model, plm, slept, dYear, domain, L)
 
     hold on
     contourf(lon, lat, meshLcl, cLevels, 'LineStyle', 'none')
-    plotqdm(coastLonlat, 'k');
-    plotqdm(domainLonlat, 'k', 'LineWidth', 1);
+    ulmo.plot.plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(domainLonlat, 'k', 'LineWidth', 1);
     hold off
 end
