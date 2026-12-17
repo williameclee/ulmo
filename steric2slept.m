@@ -416,33 +416,33 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
 
     % Save the coefficients and their diagnostics
     for name = names.'
-        write2nc(tmpPath, name, coeffs.(name).', ...
+        ulmo.nc.writeVariable(tmpPath, name, coeffs.(name).', ...
             Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
 
         for diagnostic = string(fits.(name).Properties.VariableNames)
             variable = name + "_" + diagnostic;
-            writeVector(tmpPath, variable, fits.(name).(diagnostic), 'time');
             unit = '1';
 
             if diagnostic == "residualRms"
                 unit = 'm';
             end
 
-            ncwriteatt(tmpPath, variable, 'units', unit);
+            ulmo.nc.writeVariable(tmpPath, variable, double(fits.(name).(diagnostic)), ...
+                Dimensions = {'time'}, Attributes = {'units', unit});
         end
 
     end
 
-    % Save the the GMSL time series
+    % Save the GMSL time series
     for name = string(fieldnames(means)).'
-        writeVector(tmpPath, name, means.(name), 'time');
-        ncwriteatt(tmpPath, name, 'units', 'm');
+        ulmo.nc.writeVariable(tmpPath, name, double(means.(name)), ...
+            Dimensions = {'time'}, Attributes = {'units', 'm'});
     end
 
     % Save the coefficients to construct the constant box car field
-    writeVector(tmpPath, 'constantSlept', const, 'mode');
-    ncwriteatt(tmpPath, 'constantSlept', 'units', '1');
-    ncwriteatt(tmpPath, 'constantSlept', 'definition', 'G(1,:).'' for retained orthonormal 4*pi real harmonic basis; unit C00');
+    ulmo.nc.writeVariable(tmpPath, 'constantSlept', double(const), Dimensions = {'mode'}, ...
+        Attributes = {'units', '1', 'definition', ...
+        'G(1,:).'' for retained orthonormal 4*pi real harmonic basis; unit C00'});
     % Save metadata
     ncwriteatt(tmpPath, '/', 'product', char(product));
     ncwriteatt(tmpPath, '/', 'domainId', domainId);
@@ -457,13 +457,6 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     ulmo.nc.writeCreationTime(tmpPath);
 
     movefile(tmpPath, outPath, 'f');
-end
-
-%% WRITEVECTOR - Writes a variable to a netCDF file as a double vector.
-function writeVector(path, name, vals, dim)
-    nccreate(path, name, 'Dimensions', {dim, numel(vals)}, ...
-        'Datatype', 'double', 'Format', 'netcdf4');
-    ncwrite(path, name, double(vals));
 end
 
 %% LOADCACHE - Loads the data from the cached file.

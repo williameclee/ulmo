@@ -292,7 +292,8 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     % Publish only after every variable is complete.
     cleanup = onCleanup(@() deletefileifpresent(tmpPath));
     % NetCDF dimension order here follows MATLAB; time is the last coefficient axis.
-    write2nc(tmpPath, 'coefficients', coeffs.', Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
+    ulmo.nc.writeVariable(tmpPath, 'coefficients', coeffs.', ...
+        Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
     ulmo.nc.writeTimeAxis(tmpPath, dates);
 
     for name = string(fit.Properties.VariableNames)
@@ -302,7 +303,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
             value = uint8(value);
         end
 
-        writeVector(tmpPath, name, value, 'time');
+        ulmo.nc.writeVariable(tmpPath, name, value, Dimensions = {'time'});
     end
 
     ncwriteatt(tmpPath, 'residualRms', 'units', 'm');
@@ -312,11 +313,6 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     ncwriteatt(tmpPath, '/', 'defaultTruncation', defaultJ);
     ulmo.nc.writeCreationTime(tmpPath);
     movefile(tmpPath, path, 'f');
-end
-
-function writeVector(path, name, vals, dims)
-    nccreate(path, name, 'Dimensions', {dims, numel(vals)}, 'Datatype', class(vals));
-    ncwrite(path, name, vals);
 end
 
 function [coeffs, dates, fit] = readCache(path, timeRange, oucCnt)
