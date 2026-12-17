@@ -2,9 +2,6 @@
 %
 % Last modified
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
-%     - Use the shared netCDF variable writer for the nine steric grids.
-%   2026/02/17, williameclee@arizona.edu (@williameclee)
-%     - Extracted from PROCESSSTERICDATAEN4 for reusability
 
 function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
