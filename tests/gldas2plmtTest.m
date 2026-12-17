@@ -176,7 +176,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(one(1, 1, 3), 0);
 
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
-            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-Tnative-L2.nc');
+            file = fullfile(folder, 'SH', 'NOAH21-total-Tnative-L2.nc');
             info = ncinfo(file, 'gldas_load');
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
             testCase.verifyEqual(info.Size, [9, 2]);
@@ -217,7 +217,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         end
 
         function separatesHarmonicFilesByScheduleComponentAndDegree(testCase)
-            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SphericalHarmonics');
+            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH');
             args = {'TimeStep', 30, 'BeQuiet', true};
             linear = ulmo.hydrology.gldas2plmt("NOAH21", 0, args{:});
             file = fullfile(folder, 'NOAH21-total-T2592000s_linear-L0.nc');
@@ -252,7 +252,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(time, dates);
             testCase.verifySize(fresh, [3, 1891, 4]);
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
-            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-Tgrace-L60.nc');
+            file = fullfile(folder, 'SH', 'NOAH21-total-Tgrace-L60.nc');
             testCase.verifyEqual(ncread(file, 'time_bounds'), seconds(bounds - datetime(2000, 1, 1)).');
             movefile(fullfile(folder, 'NOAH21-total-Tgrace.nc'), fullfile(folder, 'offline.nc'));
             [cached, time] = ulmo.hydrology.gldas2plmt(TimeStep = "grace", BeQuiet = true);
@@ -283,8 +283,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         function rebuildsIncompleteHarmonicCacheFromGrids(testCase)
             args = {'NOAH21', 2, [], 'TimeStep', [], 'BeQuiet', true};
             original = ulmo.hydrology.gldas2plmt(args{:});
-            file = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SphericalHarmonics', ...
-                'NOAH21-total-Tnative-L2.nc');
+            file = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH', 'NOAH21-total-Tnative-L2.nc');
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
             movefile(file, [file, '.original']);
             nccreate(file, 'gldas_load', Format = 'netcdf4');

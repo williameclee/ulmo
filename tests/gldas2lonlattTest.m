@@ -241,12 +241,24 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(grid(1, lat == 0, 1), 85.5);
             testCase.verifyTrue(all(isnan(grid(:, abs(lat) > 45, :)), 'all'));
             testCase.verifyNumElements(dir(fullfile(testCase.Cache, '**', '*.nc')), 2);
+            testCase.verifyTrue(isfile(fullfile(testCase.Cache, 'NOAH21', 'NOAH21-total-Tnative-H1O180.nc')));
 
             movefile(testCase.Source, [testCase.Source, '-offline']);
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, LonOrigin = 180), grid);
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = [1, 180]), grid);
             testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt(args{:}, LonOrigin = 0), ...
                 'ULMO:locateGldasInputPaths:MissingData');
+        end
+
+        function encodesFractionalSpacingAndNegativeLongitude(testCase)
+            args = {'TimeStep', [], 'BeQuiet', true};
+            grid = ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = 2.5, LonOrigin = -30.25);
+            expected = fullfile(testCase.Cache, 'NOAH21', 'NOAH21-total-Tnative-H2p5On30p25.nc');
+            testCase.verifyEqual(testCase.cacheFile(), expected);
+
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            cached = ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = [2.5, -30.25], SaveData = false);
+            testCase.verifyEqual(cached, grid);
         end
 
         function rebuildsIncompleteCacheOnlyWhenSaving(testCase)
