@@ -3,7 +3,7 @@
 % temporal fits and NetCDF I/O. A loader fixture records refresh/save options.
 %
 % Created by
-%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
@@ -25,7 +25,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             fixture = testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
             testCase.Scratch = fixture.Folder;
 
-            for name = ["IFILES", "GRACEDATA", "ORIGINALGRACEDATA"]
+            for name = ["IFILES", "GRACEDATA", "ORIGINALGRACEDATA", "GLDASDATA"]
                 old = getenv(name);
                 testCase.addTeardown(@() setenv(name, old));
             end
@@ -33,6 +33,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             setenv('IFILES', testCase.Scratch);
             setenv('GRACEDATA', fullfile(testCase.Scratch, 'GRACE'));
             setenv('ORIGINALGRACEDATA', fullfile(testCase.Scratch, 'raw'));
+            setenv('GLDASDATA', fullfile(testCase.Scratch, 'noah'));
             mkdir(fullfile(testCase.Scratch, 'DLMB'));
             % Use a different default radius to detect incorrect use of the GRACE reference.
             constants = fullfile(testCase.Scratch, 'EARTHMODELS', 'CONSTANTS');
@@ -185,7 +186,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             mkdir(getenv('GRACEDATA'));
             [p, sigma, dates] = testCase.call('Sumatra', 60, testCase.Events(1), ...
                 Quantity = 'GRAV', Deg1Correction = false, C2030Correction = "none", ...
-                ForceNew = true, SaveData = false, TimeFormat = 'datetime');
+                ForceNew = true, SaveData = false);
             testCase.verifyEqual(dates, testCase.Dates);
             testCase.verifyLessThan(max(abs(p(:, :, 3:4)), [], 'all'), 1e-14);
             testCase.verifyTrue(all(isfinite(sigma), 'all'));
@@ -194,20 +195,15 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function gldasIsSubtractedBeforeFittingAndCachedSeparately(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
-            ULMO_SEISMIC_FIXTURE.storage = ULMO_SEISMIC_FIXTURE.plmt;
-            ULMO_SEISMIC_FIXTURE.storage(:, :, 3:4) = 0.25 * ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4);
-            ULMO_SEISMIC_FIXTURE.storage(:, 1:3, 3:4) = NaN;
-            ULMO_SEISMIC_FIXTURE.gldasCalls = 0;
-            % Private functions take precedence over substitutes on the path.
-            % Install the GLDAS fixture inside a temporary copy of the namespace.
-            source = fullfile(testCase.Root, 'toolbox', '+ulmo', '+seismic');
-            target = fullfile(testCase.Scratch, '+ulmo', '+seismic');
-            mkdir(target);
-            copyfile(source, target);
-            copyfile(fullfile(testCase.Root, 'tests', 'fixtures', 'seismic', ...
-                'seismicgldas.m.txt'), fullfile(target, 'private', 'seismicgldas.m'));
-            rehash
-            testCase.assertEqual(which('ulmo.seismic.grace2seismic'), fullfile(target, 'grace2seismic.m'));
+            monthly = ULMO_SEISMIC_FIXTURE.plmt;
+            monthly(:, :, 3:4) = 0.25 * monthly(:, :, 3:4);
+            monthly(:, 1, 3) = 1;
+            monthly(:, 2:3, 3:4) = NaN;
+            % An unavailable month outside the record cannot affect the fit.
+            monthly(end + 1, :, :) = monthly(end, :, :);
+            monthly(end, :, 3:4) = NaN;
+            bounds = [testCase.Epochs; testCase.Epochs(end, :) + calmonths(1)];
+            gldasPath = testCase.writeGldasCache(bounds, monthly);
             [original, originalStd, ~, originalEvent] = testCase.call('Sumatra', 60, testCase.Events(1));
             [corrected, correctedStd, ~, correctedEvent] = testCase.call('Sumatra', 60, ...
                 testCase.Events(1), RemoveGLDAS = true);
@@ -218,8 +214,57 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.assertTrue(isfile(path));
             testCase.verifyEqual(ncreadatt(path, '/', 'love_number_source'), 'ISSM');
             testCase.verifyTrue(contains(ncreadatt(path, '/', 'gldas_product'), 'GLDAS_NOAH10_M.2.1'));
-            testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true);
-            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.gldasCalls, 1);
+            % A forced refresh must bypass both the event and the GLDAS cache.
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), ...
+                RemoveGLDAS = true, ForceNew = true, SaveData = false), ...
+                'ULMO:locateGldasInputPaths:MissingData');
+            delete(gldasPath);
+            cached = testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true);
+            testCase.verifyEqual(cached, corrected);
+        end
+
+        function gldasUsesProductWindowsAcrossLeapDay(testCase)
+            % The GFZ window contains 2.5 days in February and one day in March.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            iFeb = find(testCase.Epochs(:, 1) == datetime(2004, 2, 1));
+            raw = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06');
+            movefile(fullfile(raw, 'CSR'), fullfile(raw, 'GFZ'));
+            testCase.Product{1} = 'GFZ';
+            path = fullfile(raw, 'GFZ', sprintf('GSM-2_%03d_BA01_0600', iFeb));
+            lines = replace(readlines(path), "20040201.0000 20040301.0000", "20040227.1200 20040302.0000");
+            writelines(lines, path);
+            ULMO_SEISMIC_FIXTURE.dates(iFeb) = datetime(2004, 2, 29, 6, 0, 0);
+
+            monthly = ULMO_SEISMIC_FIXTURE.plmt;
+            monthly(:, :, 3:4) = 0;
+            monthly(iFeb:iFeb + 1, 4, 3) = [1; 8] * 1e-10;
+            testCase.writeGldasCache(testCase.Epochs, monthly);
+            args = {'Sumatra', 60, testCase.Events(1), 'SaveData', false, 'Quantity', "GRAV"};
+            [actual, sigma, dates] = testCase.call(args{:}, RemoveGLDAS = true);
+            testCase.verifyEqual(dates, ULMO_SEISMIC_FIXTURE.dates);
+            % Subtract the hand-computed means directly from the GRACE fixture.
+            ULMO_SEISMIC_FIXTURE.plmt(iFeb:iFeb + 1, 4, 3) = ...
+                ULMO_SEISMIC_FIXTURE.plmt(iFeb:iFeb + 1, 4, 3) - [3; 8] * 1e-10;
+            [expected, expectedSigma] = testCase.call(args{:});
+            testCase.verifyEqual(actual, expected, AbsTol = 1e-23);
+            testCase.verifyEqual(sigma, expectedSigma, AbsTol = 1e-23);
+        end
+
+        function missingGldasMonthRejectsFit(testCase)
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.writeGldasCache(testCase.Epochs(2:end, :), ULMO_SEISMIC_FIXTURE.plmt(2:end, :, :));
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
+                'ULMO:grace2seismic:GldasCoverage');
+            testCase.verifyFalse(isfile(testCase.cache('Sumatra_60-L4-GLDAS_ISSM')));
+        end
+
+        function unavailableGldasCoefficientsRejectFit(testCase)
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            monthly = ULMO_SEISMIC_FIXTURE.plmt;
+            monthly(2, :, 3:4) = NaN;
+            testCase.writeGldasCache(testCase.Epochs, monthly);
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
+                'ULMO:grace2seismic:GldasCoverage');
         end
 
         function mixedEventsAreIndependentAndAdditive(testCase)
@@ -231,7 +276,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(uncertainty(:, :, 3:4) .^ 2, ...
                 firstStd(:, :, 3:4) .^ 2 + secondStd(:, :, 3:4) .^ 2, AbsTol = 1e-13);
             testCase.verifyEqual(events, cat(1, firstEvent, secondEvent));
-            testCase.verifyEqual(dates, datenum(testCase.Dates)); %#ok<DATNM>
+            testCase.verifyEqual(dates, testCase.Dates);
             [reversed, ~, ~, reversedEvents] = ulmo.seismic.grace2seismic(testCase.Product, ...
                 {'Chile', 'Sumatra'}, [70, 60], flip(testCase.Events), testCase.L, BeQuiet = true);
             testCase.verifyEqual(reversed, combined, AbsTol = 1e-13);
@@ -263,7 +308,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             calls = ULMO_SEISMIC_FIXTURE.calls;
             selected = [20, 30];
             [part, partStd, dates, events] = testCase.call('Sumatra', 60, testCase.Events(1), ...
-                TimeRange = testCase.Dates(selected).', OutputFormat = 'traditional', TimeFormat = 'datetime');
+                TimeRange = testCase.Dates(selected).', OutputFormat = 'traditional');
             testCase.verifyEqual(part, permute(all(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(partStd, permute(allStd(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(events, permute(allEvents, [2, 3, 1]));
@@ -279,7 +324,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function namesAliasesAndCoordinatesShareCache(testCase)
             expected = testCase.call('Sumatra', 60, testCase.Events(1));
             actual = testCase.call([95.982, 3.295], 60, testCase.Events(1));
-            alias = testCase.call('Indian Ocean', 60, []);
+            alias = testCase.call('Indian Ocean', 60, NaT(0, 1));
             testCase.verifyEqual(actual, expected);
             testCase.verifyEqual(alias, expected);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
@@ -290,7 +335,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function emptyTimesUseCatalogueForAliasesAndCoordinates(testCase)
             % Catalogue lookup must give the same fits and weights as explicit dates.
             eqs = {'Indian Ocean', [-72.733, -35.909]};
-            [actual, sigma, ~, events] = testCase.call(eqs, 60, [], SaveData = false);
+            [actual, sigma, ~, events] = testCase.call(eqs, 60, NaT(0, 1), SaveData = false);
             [expected, expectedSigma, ~, expectedEvents] = testCase.call( ...
                 ["Sumatra", "Chile"], 60, testCase.Events, SaveData = false);
             testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
@@ -314,7 +359,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function unmatchedEpicentresRequireExplicitTimes(testCase)
             % Fail before loading GRACE when a catalogue date is unavailable.
             xy = [121.48, -30.72];
-            testCase.verifyError(@() testCase.call(xy, 60, []), ...
+            testCase.verifyError(@() testCase.call(xy, 60, NaT(0, 1)), ...
                 'ULMO:resolveEarthquakeSpecs:MissingEventTime');
             testCase.verifyError(@() testCase.call({'Sumatra', xy}, 60, [testCase.Events(1), NaT]), ...
                 'ULMO:resolveEarthquakeSpecs:MissingEventTime');
@@ -397,9 +442,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             bounds = datenum(testCase.Dates([1, end])); %#ok<DATNM>
             testCase.verifyError(@() testCase.call('Sumatra', 60, bounds(1)), ...
                 'MATLAB:validation:UnableToConvert');
-            testCase.verifyError(@() testCase.call('Sumatra', 60, [], TimeRange = bounds), ...
+            testCase.verifyError(@() testCase.call('Sumatra', 60, NaT(0, 1), TimeRange = bounds), ...
                 'MATLAB:validation:UnableToConvert');
-            testCase.verifyError(@() testCase.call('Sumatra', 60, [], FitRange = bounds), ...
+            testCase.verifyError(@() testCase.call('Sumatra', 60, NaT(0, 1), FitRange = bounds), ...
                 'MATLAB:validation:UnableToConvert');
         end
 
@@ -409,7 +454,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             selected = 10:90;
             fitRange = testCase.Dates(selected([1, end]));
             [~, ~, dates, event] = testCase.call([0, 90], 60, testCase.Events(1), ...
-                FitRange = fitRange, Truncation = 2, TimeFormat = "datetime", Quantity = "GRAV", ...
+                FitRange = fitRange, Truncation = 2, Quantity = "GRAV", ...
                 ForceNew = true, SaveData = false);
             testCase.verifyEqual(dates, testCase.Dates);
 
@@ -546,11 +591,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function missingGldasCannotReuseUncorrectedCache(testCase)
             testCase.call('Sumatra', 60, testCase.Events(1));
-            old = getenv('GLDASDATA');
-            testCase.addTeardown(@() setenv('GLDASDATA', old));
-            setenv('GLDASDATA', fullfile(testCase.Scratch, 'missing'));
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
-                'ULMO:seismicgldas:MissingData');
+                'ULMO:locateGldasInputPaths:MissingData');
         end
 
     end
@@ -560,6 +602,20 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function varargout = call(testCase, earthquakes, radius, dates, varargin)
             [varargout{1:nargout}] = ulmo.seismic.grace2seismic(testCase.Product, earthquakes, radius, dates, ...
                 testCase.L, 'BeQuiet', true, varargin{:});
+        end
+
+        function path = writeGldasCache(testCase, bounds, monthly)
+            % Exercise the public reader with native monthly surface load.
+            folder = fullfile(testCase.Scratch, 'GLDAS', 'NOAH21', 'SH');
+            mkdir(folder);
+            path = fullfile(folder, sprintf('NOAH21-total-L%d.nc', testCase.L));
+            ulmo.nc.writeTimeAxis(path, mean(bounds, 2), bounds);
+            ulmo.nc.writeShAxis(path, testCase.L);
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
+            monthly = convertgravity(monthly, 'GRAV', 'SD', EquatorRadius = 6378136.3);
+            values = reshape(monthly(:, :, 3:4), size(bounds, 1), []);
+            nccreate(path, 'gldas_load', Dimensions = {'sh_mode', numel(mapping), 'time', size(bounds, 1)});
+            ncwrite(path, 'gldas_load', values(:, mapping).');
         end
 
         function prepareCapReference(testCase)

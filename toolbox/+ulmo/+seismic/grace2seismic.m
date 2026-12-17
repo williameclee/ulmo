@@ -5,7 +5,7 @@
 %   [seis, seisStd, time, events] = ...
 %       ulmo.seismic.grace2seismic(product, eqs, radius, eqTimes, L)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius)
-%   [__] = ulmo.seismic.grace2seismic(product, eqs, radius, [], L)
+%   [__] = ulmo.seismic.grace2seismic(product, eqs, radius, NaT(0, 1), L)
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
@@ -16,7 +16,7 @@
 %       Unit: degrees.
 %   radius - Positive cap radius, at most 180 degrees; scalar or event vector.
 %   eqTimes (optional) - Datetime vector, one time per event.
-%       Omit eqTimes or pass [] to use all catalogue dates.
+%       Omit eqTimes or pass NaT(0, 1) to use all catalogue dates.
 %       Use NaT for individual catalogue dates.
 %       Supply a date for each epicentre that has no catalogue match.
 %       Times are rounded to the nearest UTC midnight. Noon rounds to the next day.
@@ -31,8 +31,10 @@
 %   TimeRange (name-value) - Inclusive range of GRACE midpoints to return.
 %       Specify two datetimes. The fit is unchanged.
 %       Default range: all available GRACE observations.
-%   RemoveGLDAS (name-value) - Whether to subtract Noah 2.1 monthly storage
-%       before fitting, using overlap averages over actual GRACE windows.
+%   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
+%       before fitting. Monthly means are weighted by their overlap duration
+%       with each actual observation window of the selected GRACE product.
+%       Every window needs complete monthly coverage.
 %       Default flag: false.
 %   Truncation (name-value) - Positive integer number of Slepian modes to retain.
 %       Default count: max(1, round(N)), bounded by the cap basis size.
@@ -55,7 +57,7 @@
 %       Accepts a logical flag, a GIA model name as a character vector
 %       or a nonempty cell array of solver arguments.
 %       Default option: false.
-%   ForceNew (name-value) - Whether to bypass event and processed GRACE caches.
+%   ForceNew (name-value) - Whether to bypass event, GRACE and GLDAS caches.
 %       Default flag: false. Does not refresh reusable geometric caches.
 %   SaveData (name-value) - Whether to save event and supported upstream caches.
 %       Default flag: true.
@@ -80,17 +82,18 @@
 %       retainedModeCount, shannonNumber, background, fit dates and GLDAS.
 %
 % Notes
-%   Supply datetimes in UTC without a time zone.
 %   Specifying Truncation, FitRange or nondefault Periods requires
 %   ForceNew=true and SaveData=false.
-%   Errors assume independent Slepian modes and events; GLDAS is
-%   fixed.
+%   GLDAS includes soil moisture, canopy water and snow water equivalent.
+%   Masked cells contribute zero in each month. The uncertainty calculation
+%   treats GLDAS as fixed and assumes independent Slepian modes and events.
 %
 % See also
-%   ulmo.seismic.slept2seismic, grace2plmt_new, graceepochs, convertgravity
+%   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, grace2plmt_new,
+%   graceepochs, convertgravity
 %
 % Created by
-%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, events] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
@@ -153,7 +156,8 @@ if hasFitRange
     fitArgs = [fitArgs, {'FitRange', options.FitRange}];
 end
 
-[timeBound, ~, earthRadius] = graceepochs(product, "IncludeSynthetic", false);
+[timeBound, synthetic, earthRadius] = graceepochs(product);
+timeBound = timeBound(~synthetic, :);
 time = mean(timeBound, 2);
 
 [~, ~, ~, template, ~, ~, ~, ~, ~, mapping] = addmon(L);
@@ -284,9 +288,26 @@ if isempty(gsm)
     gsm = gsm(:, mapping);
 
     if options.RemoveGLDAS
-        tws = seismicgldas(timeBounds, L, "GRAV", options.LoveNumSource, equatorRadius);
-        tws = reshape(tws(:, :, 3:4), numel(times), []);
-        gsm = gsm - tws(:, mapping);
+        % Use native months because TimeStep = "GRACE" assumes CSR RL06.
+        [monthly, midpoints] = ulmo.hydrology.gldas2plmt("NOAH21", L, [], ...
+            TimeStep = "midmonth", Component = "total", Quantity = "GRAV", ...
+            EquatorRadius = equatorRadius, LoveNumSource = options.LoveNumSource, ...
+            ForceNew = options.ForceNew, SaveData = options.SaveData, ...
+            BeQuiet = options.BeQuiet, CallChain = options.CallChain);
+        monthStart = dateshift(midpoints, 'start', 'month').';
+        monthEnd = monthStart + calmonths(1);
+        overlap = max(0, seconds(min(timeBounds(:, 2), monthEnd) - max(timeBounds(:, 1), monthStart)));
+        lengths = seconds(timeBounds(:, 2) - timeBounds(:, 1));
+        covered = lengths > 0 & abs(sum(overlap, 2) - lengths) < 1e-6;
+        assert(all(diff(monthStart) > seconds(0)) && all(covered), ...
+            'ULMO:grace2seismic:GldasCoverage', 'GLDAS must cover each GRACE window exactly once.');
+        % Sparse weights skip missing coefficients outside the observed windows.
+        weights = sparse(overlap ./ lengths);
+        monthly = reshape(monthly(:, :, 3:4), numel(midpoints), []);
+        gldas = weights * monthly(:, mapping);
+        assert(all(isfinite(gldas(:, shDegree >= 2)), 'all'), 'ULMO:grace2seismic:GldasCoverage', ...
+            'GLDAS degrees 2:L must be finite for every actual GRACE window.');
+        gsm = gsm - gldas;
     end
 
     gsm(:, shDegree < 2) = 0;
