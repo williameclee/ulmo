@@ -35,17 +35,15 @@ arguments (Input)
     options.StandardName (1, 1) string = ""
 end
 
-nccreate(path, name, Dimensions = {char(name), numel(values)}, ...
-    Datatype = 'double', Format = 'netcdf4');
-ncwrite(path, name, values);
-
+attributes = {};
 if longName ~= ""
-    ncwriteatt(path, name, 'long_name', char(longName));
+    attributes = {'long_name', char(longName)};
 end
 if options.StandardName ~= ""
-    ncwriteatt(path, name, 'standard_name', char(options.StandardName));
+    attributes(end + (1:2)) = {'standard_name', char(options.StandardName)};
 end
 if units ~= ""
-    ncwriteatt(path, name, 'units', char(units));
+    attributes(end + (1:2)) = {'units', char(units)};
 end
+ulmo.nc.writeVariable(path, name, values, Dimensions = {name}, Attributes = attributes);
 end

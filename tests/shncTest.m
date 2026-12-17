@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/03, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef shncTest < matlab.unittest.TestCase
 
@@ -55,6 +55,7 @@ classdef shncTest < matlab.unittest.TestCase
                 testCase.verifyEqual(actual, c);
                 testCase.verifyEqual(sigma, c .^ 2);
                 testCase.verifyEqual(actualDates, dates);
+                testCase.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
                 testCase.verifyEqual(labels, testCase.Labels);
                 info = ncinfo(path, 'coefficients');
                 testCase.verifyEqual({info.Dimensions.Name}, {'lm', 'cs', 'time'});

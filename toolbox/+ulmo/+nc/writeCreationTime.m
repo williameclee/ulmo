@@ -18,8 +18,7 @@ arguments (Input)
     path (1, 1) string
 end
 
-nccreate(path, 'creation_time', Datatype = 'double', Format = 'netcdf4');
-ncwrite(path, 'creation_time', posixtime(datetime('now', 'TimeZone', 'UTC')));
-ncwriteatt(path, 'creation_time', 'long_name', 'cache creation time');
-ncwriteatt(path, 'creation_time', 'units', 'seconds since 1970-01-01 00:00:00 UTC');
+creationTime = posixtime(datetime('now', 'TimeZone', 'UTC'));
+ulmo.nc.writeVariable(path, 'creation_time', creationTime, ...
+    Attributes = {'long_name', 'cache creation time', 'units', 'seconds since 1970-01-01 00:00:00 UTC'});
 end

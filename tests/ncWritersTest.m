@@ -1,4 +1,4 @@
-%% NCWRITERSTEST - Checks the shared netCDF coordinate and timestamp writers.
+%% NCWRITERSTEST - Checks the shared netCDF variable and coordinate writers.
 
 classdef ncWritersTest < matlab.unittest.TestCase
 
@@ -18,6 +18,87 @@ classdef ncWritersTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+
+        function distinguishesScalarsFromSingletonAxes(testCase)
+            path = testCase.File;
+            ulmo.nc.writeVariable(path, 'degree', int32(0));
+            ulmo.nc.writeVariable(path, 'flag', uint8(1), Dimensions = {'time'});
+            testCase.verifyEmpty(ncinfo(path, 'degree').Dimensions);
+            testCase.verifyEqual(ncread(path, 'degree'), int32(0));
+            testCase.verifyEqual({ncinfo(path, 'flag').Dimensions.Name}, {'time'});
+            testCase.verifyEqual(ncread(path, 'flag'), uint8(1));
+        end
+
+        function writesVectorsAlongAnExistingDimension(testCase)
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'mode', 1:3);
+            testCase.verifyEmpty(ncinfo(path, 'mode').Attributes);
+            ulmo.nc.writeVariable(path, 'degree', int32([0 1 1]), Dimensions = {'mode'});
+            ulmo.nc.writeVariable(path, 'order', int32([0; -1; 1]), Dimensions = {'mode'});
+            testCase.verifyEqual(ncread(path, 'degree'), int32([0; 1; 1]));
+            testCase.verifyEqual(ncread(path, 'order'), int32([0; -1; 1]));
+            testCase.verifyEqual({ncinfo(path, 'degree').Dimensions.Name}, {'mode'});
+        end
+
+        function preservesSingleEpochGridAndAttributes(testCase)
+            path = testCase.File;
+            values = single([1 2 3; 4 5 NaN]);
+            ulmo.nc.writeVariable(path, 'steric', values, Dimensions = {'lat', "lon", 'time'}, ...
+                Attributes = {'units', 'm', "range", int16([0 5])});
+            info = ncinfo(path, 'steric');
+            testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
+            testCase.verifyEqual(info.Size, [2 3 1]);
+            testCase.verifyEqual(ncread(path, 'steric'), values);
+            testCase.verifyEqual(ncreadatt(path, 'steric', 'units'), 'm');
+            testCase.verifyEqual(ncreadatt(path, 'steric', 'range'), int16([0 5]));
+        end
+
+        function rejectsInvalidInputsBeforeWriting(testCase)
+            path = testCase.File;
+            writeGrid = @(name) ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
+                Dimensions = {'lat', name});
+            testCase.verifyError(@() writeGrid(""), 'MATLAB:validators:mustBeNonzeroLengthText');
+            testCase.verifyError(@() writeGrid(string(missing)), 'MATLAB:validators:mustBeNonmissing');
+            testCase.verifyError(@() writeGrid(["lon", "time"]), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() writeGrid(2), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
+                Dimensions = {'time'}), 'ULMO:writeVariable:InvalidDimensions');
+            testCase.verifyError(@() ulmo.nc.writeVariable(path, 'grid', ones(2, 3, 4), ...
+                Dimensions = {'lat', 'lon'}), 'ULMO:writeVariable:InvalidDimensions');
+            for attributes = {{'units'}, {'units', 'm', 'range', struct()}}
+                testCase.verifyError(@() ulmo.nc.writeVariable(path, 'height', 1, ...
+                    Attributes = attributes{1}), 'ULMO:writeVariable:InvalidAttributes');
+            end
+            testCase.verifyFalse(isfile(path));
+        end
+
+        function rejectsComplexValuesBeforeWriting(testCase)
+            path = testCase.File;
+            writeComplex = @() ulmo.nc.writeVariable(path, 'signal', [1+2i; 3+4i], ...
+                Dimensions = {'time'});
+            testCase.verifyError(writeComplex, 'MATLAB:validators:mustBeReal');
+            testCase.verifyFalse(isfile(path));
+
+            ulmo.nc.writeVariable(path, 'id', 1);
+            info = ncinfo(path);
+            testCase.verifyError(writeComplex, 'MATLAB:validators:mustBeReal');
+            testCase.verifyEqual(ncinfo(path), info);
+            testCase.verifyEqual(ncread(path, 'id'), 1);
+        end
+
+        function rejectsFillValueBeforeWriting(testCase)
+            path = testCase.File;
+            writeHeight = @(name) ulmo.nc.writeVariable(path, 'height', int16([1; -999]), ...
+                Dimensions = {'time'}, Attributes = {'units', 'm', name, int16(-999)});
+            testCase.verifyError(@() writeHeight('_FillValue'), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyFalse(isfile(path));
+
+            ulmo.nc.writeVariable(path, 'id', 1);
+            info = ncinfo(path);
+            testCase.verifyError(@() writeHeight("_FillValue"), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyEqual(ncinfo(path), info);
+            testCase.verifyEqual(ncread(path, 'id'), 1);
+        end
 
         function writesRowAndColumnCoordinates(testCase)
             path = testCase.File;
@@ -46,6 +127,16 @@ classdef ncWritersTest < matlab.unittest.TestCase
             info = ncinfo(path, 'time_bounds');
             testCase.verifyEqual({info.Dimensions.Name}, {'bnds', 'time'});
             testCase.verifyEqual(ncread(path, 'time_bounds'), bounds.');
+        end
+
+        function preservesTimeDimensionForOneEpoch(testCase)
+            path = testCase.File;
+            origin = datetime(2000, 1, 1);
+            ulmo.nc.writeTimeAxis(path, origin + seconds(5), origin + seconds([0 10]));
+            info = ncinfo(path, 'time_bounds');
+            testCase.verifyEqual({info.Dimensions.Name}, {'bnds', 'time'});
+            testCase.verifyEqual(info.Size, [2 1]);
+            testCase.verifyEqual(ncread(path, 'time_bounds'), [0; 10]);
         end
 
         function omitsBoundsForSamplesAndConvertsToUtc(testCase)
@@ -84,6 +175,9 @@ classdef ncWritersTest < matlab.unittest.TestCase
             after = posixtime(datetime('now', 'TimeZone', 'UTC'));
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32(1));
             testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
+            testCase.verifyEqual({ncinfo(path, 'sh_order').Dimensions.Name}, {'sh_mode'});
+            testCase.verifyEmpty(ncinfo(path, 'max_sh_degree').Dimensions);
+            testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
             created = ncread(path, 'creation_time');
             testCase.verifyGreaterThanOrEqual(created, before);
             testCase.verifyLessThanOrEqual(created, after);
