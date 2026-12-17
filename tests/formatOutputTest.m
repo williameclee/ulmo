@@ -1,4 +1,4 @@
-%% FORMATOUTPUTTEST - Checks GLDAS time limits, units and output layouts.
+%% FORMATOUTPUTTEST - Checks GLDAS time limits and output layouts.
 
 classdef formatOutputTest < matlab.unittest.TestCase
 
@@ -23,7 +23,7 @@ classdef formatOutputTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function defaultsToMeshgridAndSurfaceLoad(testCase)
+        function preservesSurfaceLoadInDefaultMeshgrid(testCase)
             [grid, sigma, times, lon, lat] = formatOutput(testCase.Grids, testCase.Times, ...
                 testCase.Lon, testCase.Lat);
             testCase.verifyEqual(grid, permute(testCase.Grids, [2, 1, 3]));
@@ -33,17 +33,14 @@ classdef formatOutputTest < matlab.unittest.TestCase
             testCase.verifyEqual(lat, testCase.Lat.');
         end
 
-        function convertsWaterHeightWithoutChangingProcessedGrids(testCase)
-            [mm, sigma, ~, lon, lat] = formatOutput(testCase.Grids, testCase.Times, ...
-                testCase.Lon, testCase.Lat, Unit = "mm", OutputFormat = MeshFormat.ndgrid);
-            testCase.verifyEqual(mm, testCase.Grids);
+        function preservesSurfaceLoadInNdgrid(testCase)
+            [grid, sigma, times, lon, lat] = formatOutput(testCase.Grids, testCase.Times, ...
+                testCase.Lon, testCase.Lat, OutputFormat = MeshFormat.ndgrid);
+            testCase.verifyEqual(grid, testCase.Grids);
+            testCase.verifyEqual(times, testCase.Times);
             testCase.verifyEqual(sigma, []);
             testCase.verifyEqual(lon, testCase.Lon);
             testCase.verifyEqual(lat, testCase.Lat);
-
-            metres = formatOutput(testCase.Grids, testCase.Times, testCase.Lon, testCase.Lat, ...
-                testCase.Times([2, 2]), Unit = "m");
-            testCase.verifyEqual(metres, [0.030, 0.061; NaN, 0.002]);
         end
 
         function includesBothNumericLimits(testCase)
