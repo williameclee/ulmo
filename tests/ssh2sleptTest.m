@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
 
@@ -347,6 +347,8 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(intersect({info.Attributes.Name}, {'G', 'V', 'N'}));
             t.verifySize(ncread(path, 'coefficients'), [4 4]);
             t.verifyEqual(ncreadatt(path, 'coefficients', 'units'), 'm');
+            t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
+            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             % Cache hits must work with no source cube, including a new unit.
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
             [allC, dates, allFit, b2] = ssh2slept(args{:}, truncation = 4, unit = "m");

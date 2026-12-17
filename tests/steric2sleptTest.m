@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -153,7 +153,9 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(ncread(path, 'stericSlept'), first.');
             t.verifyEqual(ncreadatt(path, 'stericSlept', 'units'), 'm');
             t.verifyEqual(ncreadatt(path, 'constantSlept', 'units'), '1');
-            t.verifyGreaterThan(ncread(path, 'creationDate'), 0);
+            t.verifyEqual(ncread(path, 'mode'), (1:4).');
+            t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
+            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             original = readbinary(path);
             if ~refresh, delete(t.NativePath); end
             [c, dates, basis, h, constant] = steric2slept(args{:}, ...
