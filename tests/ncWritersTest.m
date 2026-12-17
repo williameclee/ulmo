@@ -1,0 +1,96 @@
+%% NCWRITERSTEST - Checks the shared netCDF coordinate and timestamp writers.
+
+classdef ncWritersTest < matlab.unittest.TestCase
+
+    properties
+        File
+    end
+
+    methods (TestMethodSetup)
+
+        function setup(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
+            tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            testCase.File = fullfile(tmp.Folder, 'coordinates.nc');
+        end
+
+    end
+
+    methods (Test)
+
+        function writesRowAndColumnCoordinates(testCase)
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'lon', [0.5, 1.5], 'longitude', 'degrees_east', ...
+                StandardName = 'longitude');
+            ulmo.nc.writeCoordinate(path, 'sample', [1; 2; 3], 'sample index', '1');
+            testCase.verifyEqual(ncread(path, 'lon'), [0.5; 1.5]);
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'standard_name'), 'longitude');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'units'), 'degrees_east');
+            info = ncinfo(path, 'sample');
+            testCase.verifyEqual({info.Dimensions.Name}, {'sample'});
+            testCase.verifyEqual(ncread(path, 'sample'), [1; 2; 3]);
+            testCase.verifyEqual(ncreadatt(path, 'sample', 'long_name'), 'sample index');
+            testCase.verifyFalse(ismember('standard_name', {info.Attributes.Name}));
+        end
+
+        function writesEpochsInSecondsSince2000(testCase)
+            path = testCase.File;
+            origin = datetime(2000, 1, 1);
+            bounds = [0, 10; 10, 30; 30, 60];
+            ulmo.nc.writeTimeAxis(path, origin + seconds([5; 20; 45]), origin + seconds(bounds));
+            testCase.verifyEqual(ncread(path, 'time'), [5; 20; 45]);
+            testCase.verifyEqual(ncreadatt(path, 'time', 'units'), 'seconds since 2000-01-01 00:00:00');
+            testCase.verifyEqual(ncreadatt(path, 'time', 'calendar'), 'proleptic_gregorian');
+            testCase.verifyEqual(ncreadatt(path, 'time', 'bounds'), 'time_bounds');
+            info = ncinfo(path, 'time_bounds');
+            testCase.verifyEqual({info.Dimensions.Name}, {'bnds', 'time'});
+            testCase.verifyEqual(ncread(path, 'time_bounds'), bounds.');
+        end
+
+        function omitsBoundsForSamplesAndConvertsToUtc(testCase)
+            path = testCase.File;
+            time = datetime(2000, 1, 1, 8, 0, 0, 'TimeZone', '+08:00');
+            ulmo.nc.writeTimeAxis(path, time);
+            testCase.verifyEqual(ncread(path, 'time'), 0);
+            info = ncinfo(path);
+            testCase.verifyEqual({info.Variables.Name}, {'time'});
+            testCase.verifyFalse(ismember('bounds', {info.Variables.Attributes.Name}));
+        end
+
+        function rejectsMismatchedBoundsBeforeWriting(testCase)
+            time = datetime(2000, 1, [1; 2; 3]);
+            testCase.verifyError(@() ulmo.nc.writeTimeAxis(testCase.File, time, time(1:2).'), ...
+                'ULMO:writeTimeAxis:InvalidBounds');
+            testCase.verifyFalse(isfile(testCase.File));
+        end
+
+        function writesSignedOrdersInDegreeMajorOrder(testCase)
+            path = testCase.File;
+            ulmo.nc.writeShAxis(path, 2);
+            testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9).'));
+            testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32([0; -1; 0; 1; -2; -1; 0; 1; 2]));
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
+            info = ncinfo(path, 'sh_order');
+            testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode'});
+        end
+
+        function writesDegreeZeroAndCreationTime(testCase)
+            path = testCase.File;
+            ulmo.nc.writeShAxis(path, 0);
+            before = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            ulmo.nc.writeCreationDate(path);
+            after = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            testCase.verifyEqual(ncread(path, 'sh_mode'), int32(1));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
+            created = ncread(path, 'creation_date');
+            testCase.verifyGreaterThanOrEqual(created, before);
+            testCase.verifyLessThanOrEqual(created, after);
+            testCase.verifyEqual(ncreadatt(path, 'creation_date', 'units'), ...
+                'seconds since 1970-01-01 00:00:00 UTC');
+        end
+
+    end
+
+end
