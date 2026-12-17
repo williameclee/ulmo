@@ -1,0 +1,342 @@
+%% GLDAS2LONLATTTEST - Checks public GLDAS grids and processed MAT files.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+
+classdef gldas2lonlattTest < matlab.unittest.TestCase
+
+    properties (Constant)
+        Lon = [-135; -45; 45; 135]
+        Lat = [-45, 0, 45]
+        Dates = datetime(2004, [1; 2; 3], [16; 15; 16], 12, 0, 0)
+    end
+
+    properties
+        Source
+        Cache
+        Reference
+        Months
+        Total
+    end
+
+    methods (TestMethodSetup)
+
+        function setup(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders = true));
+            fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            folder = fixture.Folder;
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder));
+            source = fullfile(folder, 'source');
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('GLDASDATA', source));
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('ORIGINALGRACEDATA', folder));
+            testCase.Source = fullfile(source, 'NOAH21');
+            testCase.Cache = fullfile(folder, 'GLDAS');
+            testCase.Reference = fullfile(folder, 'RL06', 'CSR');
+            mkdir(testCase.Source);
+
+            testCase.Months = fullfile(testCase.Source, "GLDAS_NOAH10_M.A20040" + (1:3) + ".021.nc4");
+            writeMonth(testCase.Months(1), testCase.Lon, testCase.Lat);
+            for iMonth = 1:3
+                file = testCase.Months(iMonth);
+                if iMonth > 1
+                    copyfile(testCase.Months(1), file);
+                end
+                bounds = datetime(2004, [iMonth; iMonth + 1], 1);
+                offsets = days(bounds - datetime(2000, 1, 1));
+                ncwrite(file, 'time', offsets(1));
+                ncwrite(file, 'time_bnds', offsets);
+                ncwrite(file, 'CanopInt_inst', (16 + 30 * (iMonth - 1)) * ones(4, 3));
+            end
+            ncwrite(testCase.Months(2), 'SWE_inst', -9999, [4, 3, 1]);
+            testCase.Total = 63 + (1:4).' + [10, 20, 30] + reshape([0, 30, 60], 1, 1, []);
+            testCase.Total(4, 3, 2) = NaN;
+        end
+
+    end
+
+    methods (Test)
+
+        function readsNativeComponentsAndLayouts(testCase)
+            [grid, sigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt( ...
+                TimeStep = [], SaveData = false);
+            testCase.verifyEqual(grid, permute(testCase.Total, [2, 1, 3]));
+            testCase.verifyEqual(sigma, []);
+            testCase.verifyEqual(dates, testCase.Dates);
+            testCase.verifyEqual(lon, testCase.Lon.');
+            testCase.verifyEqual(lat, testCase.Lat.');
+
+            args = {ulmo.hydrology.GLDASProduct.NOAH21, [], 'TimeStep', 'midmonth', ...
+                'OutputFormat', 'ndgrid', 'SaveData', false};
+            [soil, ~, ~, x, y] = ulmo.hydrology.gldas2lonlatt(args{:}, Component = "soil");
+            canopy = ulmo.hydrology.gldas2lonlatt(args{:}, Component = "canopy");
+            snow = ulmo.hydrology.gldas2lonlatt(args{:}, Component = "snow");
+            testCase.verifyEqual(x, testCase.Lon);
+            testCase.verifyEqual(y, testCase.Lat);
+            testCase.verifyEqual(soil, repmat(15 + (1:4).' + [10, 20, 30], 1, 1, 3));
+            testCase.verifyEqual(canopy, repmat(reshape([16, 46, 76], 1, 1, []), 4, 3));
+            testCase.verifyEqual(soil + canopy + snow, testCase.Total);
+            testCase.verifyFalse(isfolder(testCase.Cache));
+        end
+
+        function cachesInCurrentFolderWhenIFilesIsUnset(testCase)
+            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(getenv('IFILES')));
+            setenv('IFILES', '');
+            args = {'NOAH21', [], 'TimeStep', [], 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            grid = ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(grid, testCase.Total);
+            testCase.verifyFalse(isfolder(testCase.Cache));
+
+            ulmo.hydrology.gldas2lonlatt(args{:});
+            testCase.verifyEqual(fileparts(testCase.cacheFile()), fullfile(testCase.Cache, 'NOAH21'));
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            cached = ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(cached, grid);
+        end
+
+        function readsRelativeMonthlyFilesWhenBothRootsAreUnset(testCase)
+            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(getenv('IFILES')));
+            setenv('GLDASDATA', '');
+            setenv('IFILES', '');
+            folder = fullfile('GLDAS', 'GLDAS2.1');
+            mkdir(folder);
+            movefile(testCase.Source, fullfile(folder, 'NOAH21'));
+            [grid, sigma, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = [], ...
+                OutputFormat = MeshFormat.ndgrid, SaveData = false);
+            testCase.verifyEqual(grid, testCase.Total);
+            testCase.verifyEqual(sigma, []);
+            testCase.verifyEqual(dates, testCase.Dates);
+            testCase.verifyFalse(isfolder(fullfile('GLDAS', 'NOAH21')));
+        end
+
+        function returnsEmptyOutputOutsideRecord(testCase)
+            limits = datetime(2005, 1, [1, 2]);
+            [grid, ~, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                TimeStep = [], SaveData = false);
+            testCase.verifySize(grid, [3, 4, 0]);
+            testCase.verifySize(dates, [0, 1]);
+            testCase.verifyEqual(lon, testCase.Lon.');
+            testCase.verifyEqual(lat, testCase.Lat.');
+        end
+
+        function rejectsReversedLimits(testCase)
+            testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt("NOAH21", ...
+                testCase.Dates([2, 1])), 'ULMO:notValidTimeRange');
+        end
+
+        function cachesFullGraceMeansBeforeTruncation(testCase)
+            % The second window includes 16 days of January and 15 days of February.
+            windows = [datetime(2004, 1, 1), datetime(2004, 1, 16); ...
+                datetime(2004, 1, 16), datetime(2004, 2, 16)];
+            testCase.writeGraceFiles(windows);
+            dates = mean(windows, 2);
+            meanGrid = (16 * testCase.Total(:, :, 1) + 15 * testCase.Total(:, :, 2)) / 31;
+            [one, ~, midpoint] = ulmo.hydrology.gldas2lonlatt("NOAH21", dates([2, 2]), BeQuiet = true);
+            testCase.verifyEqual(midpoint, dates(2));
+            testCase.verifyEqual(one, meanGrid.', AbsTol = 1e-12);
+
+            file = testCase.cacheFile();
+            testCase.verifyEqual(sort(who('-file', file)), {'dates'; 'gldas'; 'lat'; 'lon'});
+            data = load(file);
+            testCase.verifyEqual(data.dates, dates);
+            testCase.verifyEqual(data.gldas, cat(3, testCase.Total(:, :, 1), meanGrid), AbsTol = 1e-12);
+            testCase.verifyEqual(data.lon, testCase.Lon);
+            testCase.verifyEqual(data.lat, testCase.Lat);
+
+            % Neither the monthly files nor the reference schedule is available.
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            movefile(testCase.Reference, [testCase.Reference, '-offline']);
+            [allGrids, ~, allDates] = ulmo.hydrology.gldas2lonlatt(TimeStep = "grace", ...
+                Interpolation = "mean", OutputFormat = "ndgrid", SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(allGrids, data.gldas);
+            testCase.verifyEqual(allDates, dates);
+        end
+
+        function reusesNativeCacheAcrossRangesAndLayouts(testCase)
+            limits = datenum(testCase.Dates(2:3)); %#ok<DATNM>
+            [subset, ~, subsetDates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                TimeStep = [], BeQuiet = true);
+            testCase.verifyEqual(subsetDates, testCase.Dates(2:3));
+            testCase.verifyEqual(subset, permute(testCase.Total(:, :, 2:3), [2, 1, 3]));
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            [fullGrid, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = "midmonth", ...
+                OutputFormat = "ndgrid", BeQuiet = true);
+            testCase.verifyEqual(fullGrid, testCase.Total);
+            testCase.verifyEqual(dates, testCase.Dates);
+        end
+
+        function separatesComponentsAndFixedStepMethods(testCase)
+            args = {'NOAH21', [], 'TimeStep', 31, 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            linear = ulmo.hydrology.gldas2lonlatt(args{:});
+            averaged = ulmo.hydrology.gldas2lonlatt(args{:}, Interpolation = "mean");
+            canopy = ulmo.hydrology.gldas2lonlatt(args{:}, Component = "canopy");
+            testCase.verifyEqual(linear(1, 1, 2), 74 + 31, AbsTol = 1e-12);
+            testCase.verifyEqual(averaged(1, 1, 2), (29 * 104 + 2 * 134) / 31, AbsTol = 1e-12);
+            testCase.verifyEqual(canopy(1, 1, 2), 47, AbsTol = 1e-12);
+            testCase.verifyNumElements(dir(fullfile(testCase.Cache, '**', '*.mat')), 3);
+
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            reread = ulmo.hydrology.gldas2lonlatt(TimeStep = hours(744), ...
+                OutputFormat = "ndgrid", SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(reread, linear);
+
+            midpoint = testCase.Dates(1) + days(31);
+            limits = [midpoint, midpoint];
+            for method = ["linear", "mean"]
+                [subset, ~, dates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                    TimeStep = 31, Interpolation = method, OutputFormat = "ndgrid", BeQuiet = true);
+                testCase.verifyEqual(dates, midpoint);
+                if method == "linear"
+                    testCase.verifyEqual(subset, linear(:, :, 2));
+                else
+                    testCase.verifyEqual(subset, averaged(:, :, 2));
+                end
+            end
+        end
+
+        function sharesOnlyEquivalentSpatialSettings(testCase)
+            args = {'NOAH21', [], 'TimeStep', [], 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            native = ulmo.hydrology.gldas2lonlatt(args{:});
+            [grid, ~, ~, lon, lat] = ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = 1);
+            testCase.verifyEqual(native, testCase.Total);
+            testCase.verifyEqual(lon, (0:360).');
+            testCase.verifyEqual(lat, -90:90);
+            testCase.verifyEqual(grid(1, :, :), grid(end, :, :));
+            testCase.verifyEqual(grid(1, lat == 0, 1), 85.5);
+            testCase.verifyTrue(all(isnan(grid(:, abs(lat) > 45, :)), 'all'));
+            testCase.verifyNumElements(dir(fullfile(testCase.Cache, '**', '*.mat')), 2);
+
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, LonOrigin = 180), grid);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = [1, 180]), grid);
+            testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt(args{:}, LonOrigin = 0), ...
+                'ULMO:locateRawGldasFiles:MissingData');
+        end
+
+        function rebuildsIncompleteCacheOnlyWhenSaving(testCase)
+            args = {'NOAH21', [], 'TimeStep', [], 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            ulmo.hydrology.gldas2lonlatt(args{:});
+            file = testCase.cacheFile();
+            gldas = 0;
+            save(file, 'gldas');
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false), testCase.Total);
+            testCase.verifyEqual(load(file), struct('gldas', 0));
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}), testCase.Total);
+            testCase.verifyEqual(testCase.cacheFile(), file);
+            data = load(file);
+            testCase.verifyEqual(data.gldas, testCase.Total);
+            testCase.verifyEqual(data.dates, testCase.Dates);
+        end
+
+        function respectsRefreshAndSaveOptions(testCase)
+            args = {'NOAH21', [], 'TimeStep', [], 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            original = ulmo.hydrology.gldas2lonlatt(args{:}, ForceNew = true, SaveData = false);
+            testCase.verifyFalse(isfolder(testCase.Cache));
+            ulmo.hydrology.gldas2lonlatt(args{:});
+            ncwrite(testCase.Months(1), 'SWE_inst', 33, [1, 1, 1]);
+            changed = original;
+            changed(1, 1, 1) = changed(1, 1, 1) + 1;
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false), original);
+            fresh = ulmo.hydrology.gldas2lonlatt(args{:}, ForceNew = true, SaveData = false);
+            testCase.verifyEqual(fresh, changed);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}), original);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, ForceNew = true), changed);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false), changed);
+        end
+
+        function cachesIncompleteFixedWindowOutsideLimits(testCase)
+            % The first centred 32-day window starts before the input record.
+            midpoint = testCase.Dates(1) + days(32);
+            [grid, ~, date] = ulmo.hydrology.gldas2lonlatt("NOAH21", [midpoint, midpoint], ...
+                TimeStep = 32, Interpolation = "mean", BeQuiet = true);
+            testCase.verifyEqual(date, midpoint);
+            testCase.verifyEqual(grid(1, 1), (28.5 * 104 + 3.5 * 134) / 32, AbsTol = 1e-12);
+
+            % Load the full record without the monthly files.
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            [cached, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = 32, ...
+                Interpolation = "mean", SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(dates, [testCase.Dates(1); midpoint]);
+            testCase.verifyTrue(all(isnan(cached(:, :, 1)), 'all'));
+            testCase.verifyEqual(cached(:, :, 2), grid);
+        end
+
+        function refreshesCachedGraceWindowWhenCoverageChanges(testCase)
+            testCase.writeGraceFiles([datetime(2004, 1, 1), datetime(2004, 2, 1); ...
+                datetime(2004, 3, 1), datetime(2004, 4, 1)]);
+            original = ulmo.hydrology.gldas2lonlatt();
+            february = fullfile(getenv('IFILES'), 'feb.nc4');
+            movefile(testCase.Months(2), february);
+            [grid, ~, dates] = ulmo.hydrology.gldas2lonlatt(ForceNew = true, BeQuiet = true);
+            testCase.verifyEqual(dates, testCase.Dates);
+            testCase.verifyTrue(all(isnan(grid(:, :, 2)), 'all'));
+            testCase.verifyEqual(grid(:, :, [1, 3]), original(:, :, [1, 3]));
+
+            % Restoring February leaves the cached gap until the next refresh.
+            movefile(february, testCase.Months(2));
+            [cached, ~, cachedDates] = ulmo.hydrology.gldas2lonlatt();
+            testCase.verifyEqual(cachedDates, dates);
+            testCase.verifyEqual(cached, grid);
+            refreshed = ulmo.hydrology.gldas2lonlatt(ForceNew = true, BeQuiet = true);
+            testCase.verifyEqual(refreshed, original);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(BeQuiet = true), original);
+        end
+
+        function cachesCoveredWindowsWithMissingCells(testCase)
+            % Disjoint monthly masks leave no valid cells in the covered mean.
+            for iMonth = 1:2
+                snow = -9999 * ones(4, 3);
+                snow(iMonth, 1) = 32;
+                ncwrite(testCase.Months(iMonth), 'SWE_inst', snow);
+            end
+            testCase.writeGraceFiles([datetime(2004, 1, 16), datetime(2004, 2, 16)]);
+            grid = ulmo.hydrology.gldas2lonlatt(BeQuiet = true);
+            testCase.verifyTrue(all(isnan(grid), 'all'));
+            testCase.verifyTrue(isfile(testCase.cacheFile()));
+        end
+
+    end
+
+    methods (Access = private)
+
+        function file = cacheFile(testCase)
+            files = dir(fullfile(testCase.Cache, '**', '*.mat'));
+            testCase.assertNumElements(files, 1);
+            file = fullfile(files.folder, files.name);
+        end
+
+        function writeGraceFiles(testCase, windows)
+            mkdir(testCase.Reference);
+            for iWindow = 1:size(windows, 1)
+                bounds = string(windows(iWindow, :), 'yyyyMMdd.HHmm');
+                name = "GSM-2_" + iWindow + "_BA01_0600";
+                writelines("GRCOF2 0 0 0 0 0 0 " + join(bounds) + " 0", fullfile(testCase.Reference, name));
+            end
+        end
+
+    end
+
+end
+
+function writeMonth(file, lon, lat)
+nccreate(file, 'lon', Dimensions = {'lon', numel(lon)}, Format = 'netcdf4');
+ncwrite(file, 'lon', lon);
+nccreate(file, 'lat', Dimensions = {'lat', numel(lat)});
+ncwrite(file, 'lat', lat.');
+nccreate(file, 'time', Dimensions = {'time', 1});
+ncwriteatt(file, 'time', 'units', 'days since 2000-01-01 00:00:00');
+ncwriteatt(file, 'time', 'bounds', 'time_bnds');
+nccreate(file, 'time_bnds', Dimensions = {'bnds', 2, 'time', 1});
+
+fields = ["SoilMoi0_10cm_inst", "SoilMoi10_40cm_inst", "SoilMoi40_100cm_inst", ...
+    "SoilMoi100_200cm_inst", "CanopInt_inst", "SWE_inst"];
+for iField = 1:numel(fields)
+    nccreate(file, fields(iField), Dimensions = {'lon', numel(lon), 'lat', numel(lat), 'time', 1}, ...
+        Datatype = 'single', FillValue = single(-9999));
+    values = 2^(iField - 1) * ones(numel(lon), numel(lat));
+    if iField == 1
+        values = values + (1:4).' + [10, 20, 30];
+    end
+    ncwrite(file, fields(iField), values);
+end
+end

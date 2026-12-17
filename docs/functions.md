@@ -97,6 +97,12 @@ and existing MAT files restore the saved name and region options.
 | `giaz2plmt` | Reads and converts *VLM* data from different GIA models to spherical harmonic fields. | | | |
 | `gia2slept` | Projects *VLM* data from different GIA models to Slepian functions of a specific domain. | | See `giaz2plmt` | |
 
+### Hydrology
+
+| Function name | Description | Package dependencies | Data dependencies |
+| :--- | :--- | :--- | :--- |
+| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly GLDAS Noah 2.1 files. The default GRACE schedule also uses CSR RL06 degree-60 epochs. |
+
 ### Altimetric/Steric Data Processing
 
 | Function name | Description | Package dependencies | Data dependencies |
@@ -138,6 +144,7 @@ and existing MAT files restore the saved name and region options.
 | :--- | :--- |
 | CMEMS | Copernicus Marine Environment Monitoring Service |
 | GIA | glacial isostatic adjustment |
+| GLDAS | Global Land Data Assimilation System |
 | GMOM | global mean ocean mass |
 | GSW | Gibbs SeaWater |
 | SLE | sea level equation |
@@ -147,4 +154,4 @@ and existing MAT files restore the saved name and region options.
 
 ---
 
-Last modified: 2026/12/10, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/17, [@williameclee](mailto:williameclee@gmail.com)
