@@ -26,8 +26,9 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             inTimes = testCase.Times(months);
             inGldas = testCase.Grids(:, :, months);
             for step = {[], 'MIDMONTH'}
-                [gldas, times] = processGldasTime(inGldas, inTimes, testCase.Bounds(months, :), ...
+                [gldas, times, hasFullCoverage] = processGldasTime(inGldas, inTimes, testCase.Bounds(months, :), ...
                     TimeStep = step{1}, Interpolation = "mean");
+                testCase.verifyTrue(hasFullCoverage);
                 testCase.verifyEqual(times, inTimes);
                 testCase.verifyEqual(gldas, inGldas);
             end
@@ -37,8 +38,9 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             % A 31-day step puts the second output one day after the February midpoint.
             expected = cat(3, testCase.Grids(:, :, 1), [31, NaN; 63, 2]);
             for step = {31, hours(744)}
-                [gldas, times] = processGldasTime(testCase.Grids, testCase.Times, ...
+                [gldas, times, hasFullCoverage] = processGldasTime(testCase.Grids, testCase.Times, ...
                     testCase.Bounds, TimeStep = step{1});
+                testCase.verifyTrue(hasFullCoverage);
                 testCase.verifyEqual(times, testCase.Times(1) + days([0; 31]));
                 testCase.verifyEqual(gldas, expected, AbsTol = 1e-12);
             end
@@ -49,8 +51,9 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             data = testCase.Grids;
             expected = cat(3, data(:, :, 1), (29 * data(:, :, 2) + 2 * data(:, :, 3)) / 31);
             for step = {31, days(31)}
-                [gldas, times] = processGldasTime(data, testCase.Times, testCase.Bounds, ...
+                [gldas, times, hasFullCoverage] = processGldasTime(data, testCase.Times, testCase.Bounds, ...
                     TimeStep = step{1}, Interpolation = "mean");
+                testCase.verifyTrue(hasFullCoverage);
                 testCase.verifyEqual(times, testCase.Times(1) + days([0; 31]));
                 testCase.verifyEqual(gldas, expected, AbsTol = 1e-12);
             end
@@ -100,9 +103,10 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
         function allowsGapOutsideRequestedWindows(testCase)
             testCase.writeGraceFiles(testCase.Bounds(1, :));
             months = [1, 3];
-            [gldas, times] = processGldasTime(testCase.Grids(:, :, months), ...
+            [gldas, times, hasFullCoverage] = processGldasTime(testCase.Grids(:, :, months), ...
                 testCase.Times(months), testCase.Bounds(months, :));
             testCase.verifyEqual(gldas, testCase.Grids(:, :, 1));
+            testCase.verifyTrue(hasFullCoverage);
             testCase.verifyEqual(times, testCase.Times(1));
         end
 
@@ -120,8 +124,9 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             % The synthetic February window has no GLDAS observations.
             months = [1, 3];
             testCase.writeGraceFiles(testCase.Bounds(months, :));
-            [gldas, times] = processGldasTime(testCase.Grids(:, :, months), ...
+            [gldas, times, hasFullCoverage] = processGldasTime(testCase.Grids(:, :, months), ...
                 testCase.Times(months), testCase.Bounds(months, :));
+            testCase.verifyFalse(hasFullCoverage);
             testCase.verifyEqual(times, testCase.Times);
             expected = testCase.Grids;
             expected(:, :, 2) = NaN;
@@ -146,8 +151,9 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
 
         function returnsNaNOnlyForIncompleteFixedWindow(testCase)
             % The first window starts before January. The second is fully covered.
-            [gldas, times] = processGldasTime(testCase.Grids, testCase.Times, ...
+            [gldas, times, hasFullCoverage] = processGldasTime(testCase.Grids, testCase.Times, ...
                 testCase.Bounds, TimeStep = 32, Interpolation = "mean");
+            testCase.verifyFalse(hasFullCoverage);
             testCase.verifyEqual(times, testCase.Times(1) + days([0; 32]));
             testCase.verifyEqual(gldas(:, :, 1), nan(2, 2));
             expected = (28.5 * testCase.Grids(:, :, 2) + 3.5 * testCase.Grids(:, :, 3)) / 32;

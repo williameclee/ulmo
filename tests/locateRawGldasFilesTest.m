@@ -13,7 +13,6 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             root = fileparts(fileparts(mfilename('fullpath')));
             toolbox = fullfile(root, 'toolbox');
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(toolbox));
-            % Exercise the private helper in its own folder until the grid reader is available.
             folder = fullfile(toolbox, '+ulmo', '+hydrology', 'private');
             testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(folder));
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
