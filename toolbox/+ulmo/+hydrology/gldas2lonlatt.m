@@ -94,10 +94,11 @@ arguments (Input)
 end
 
 [meshSize, lonOrigin] = resolveGridSpatialConfig(options.MeshSize, options.LonOrigin);
-[~, ~, ~, timeConfig] = normalisetimeconfig(options.TimeStep, options.Interpolation);
-if strcmp(timeConfig, 'midmonth')
-    timeConfig = 'native';
+% Noah already supplies monthly means, so both requests share the native cache.
+if strcmpi(options.TimeStep, 'midmonth')
+    options.TimeStep = [];
 end
+[~, ~, ~, timeConfig] = normalisetimeconfig(options.TimeStep, options.Interpolation);
 outPath = getOutputPath(product, options.Component, timeConfig, meshSize, lonOrigin);
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
 
