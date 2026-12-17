@@ -8,9 +8,11 @@
 %   path - Path to a new or existing netCDF-4 file.
 %   name - Variable name.
 %   values - Nonempty array with a netCDF-compatible MATLAB datatype.
+%       Numeric values must be real.
 %   Dimensions (name-value) - Dimension names in MATLAB axis order.
 %       Default dimensions: {} (scalar variable).
 %   Attributes (name-value) - Alternating names and numeric or text values.
+%       The writer rejects the _FillValue attribute.
 %       Default attributes: {}.
 %
 % Created by
@@ -24,6 +26,10 @@ arguments (Input)
     values {mustBeNonempty}
     options.Dimensions (1, :) cell {mustBeNcDimensions} = {}
     options.Attributes (1, :) cell {mustBeNcAttributes} = {}
+end
+
+if isnumeric(values)
+    mustBeReal(values);
 end
 
 % MATLAB omits trailing singleton axes and represents vectors as matrices.
@@ -65,8 +71,13 @@ if mod(numel(attributes), 2) ~= 0
     error('ULMO:writeVariable:InvalidAttributes', 'Supply attribute names and values in pairs.');
 end
 for iAttr = 1:2:numel(attributes)
-    mustBeTextScalar(attributes{iAttr});
-    mustBeNonzeroLengthText(attributes{iAttr});
+    name = attributes{iAttr};
+    mustBeTextScalar(name);
+    mustBeNonzeroLengthText(name);
+    if strcmp(name, '_FillValue')
+        error('ULMO:writeVariable:InvalidAttributes', ...
+            'The writer does not support the _FillValue attribute.');
+    end
     value = attributes{iAttr + 1};
     if ~isvector(value) || ~(ischar(value) || isstring(value) || (isnumeric(value) && isreal(value)))
         error('ULMO:writeVariable:InvalidAttributes', 'Supply a numeric or text vector for each attribute.');
