@@ -51,14 +51,13 @@
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/04, En-Chi Lee (williameclee@arizona.edu)
 
-function [epochs, synthetic, eqRad] = graceepochs(product, timelim, options)
+function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
 
     arguments (Input)
         product (1, 3) cell = {'CSR', 'RL06', 60}
         timelim {mustBeTimeRange} = []
-        options.IncludeSynthetic (1, 1) logical = true
     end
 
     arguments (Output)
@@ -134,9 +133,4 @@ function [epochs, synthetic, eqRad] = graceepochs(product, timelim, options)
     end
 
     [epochs, synthetic] = fillgraceepochs(epochs, timelim);
-
-    if options.IncludeSynthetic
-        epochs = epochs(~synthetic, :);
-        synthetic = synthetic(~synthetic, :);
-    end
 end

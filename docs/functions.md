@@ -4,7 +4,7 @@
 
 The public functions in ULMO are organised into several categories based on their purpose. Each function is documented with its name, a brief description, any package dependencies, and data dependencies.
 
-Shared netCDF writers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
+Shared netCDF helpers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
 
 Many functions have been modified from their original versions in the dependent packages (notably [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) and [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git)).
 The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, e.g. circular caps.
@@ -76,7 +76,7 @@ and existing MAT files restore the saved name and region options.
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 | `ulmo.seismic.slept2seismic` | Fits earthquake steps jointly in a supplied Slepian basis and returns their coefficients and standard errors. | none | none | |
-| `ulmo.seismic.grace2seismic` | Fits each earthquake independently in its own cap and combines the corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE and optional GLDAS Noah 2.1 monthly files | |
+| `ulmo.seismic.grace2seismic` | Fits each earthquake independently in its own cap and combines the corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
@@ -134,7 +134,7 @@ and existing MAT files restore the saved name and region options.
 | `loadbasemap` | Loads an `axesm`-based map of the given geographic domain. | | |
 | `ulmo.plot.plotqdm` | Plots a geographical outline from coordinates, a polygon or a region on Cartesian axes. | | |
 
-### netCDF Writers
+### netCDF Helpers
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
@@ -142,6 +142,8 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description, and CF standard name. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and optional epoch bounds in seconds since 2000-01-01 UTC. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
+| `ulmo.nc.writeShmodeVariable` | Writes one column of real spherical harmonic coefficients per timestamp in signed order. | None | None |
+| `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
 ### Miscellaneous

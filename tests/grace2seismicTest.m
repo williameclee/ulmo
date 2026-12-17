@@ -123,12 +123,17 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [~, ~, ~, field] = addmon(60);
             field(:, 3:4) = 0;
             field(end, 3) = 2;
-            sigma = field;
-            sigma(:, 3:4) = 0;
+            field(end, 4) = -3;
             folder = fullfile(getenv('GRACEDATA'), 'Seismic');
             mkdir(folder);
             path = fullfile(folder, 'grace2seismic-CSR0660-Sumatra_60.nc');
-            writeshnc(path, field, sigma, testCase.Events(1), 'GRAV');
+            ulmo.nc.writeTimeAxis(path, testCase.Events(1));
+            ulmo.nc.writeShAxis(path, 60);
+            % The first and last modes of degree 60 are C60,60 and S60,60.
+            values = zeros(61^2, 1);
+            values([60^2 + 1, end]) = [2; -3];
+            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, 'seismic Stokes coefficients', '1');
+            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', zeros(size(values)), 'standard deviation', '1');
             [p, s, ~, event] = ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, ...
                 testCase.Events(1), 60, Quantity = "GRAV", BeQuiet = true);
             % Omitting both times and degree must reuse the same catalogue cache.
@@ -161,11 +166,13 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [sd, sdStd, ~, sdEvent] = testCase.call(args{:});
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.unit, "GRAV");
             path = testCase.cache('Sumatra_60-L4');
-            testCase.verifyEqual(ncreadatt(path, '/', 'coefficientUnit'), 'GRAV');
-            [field, sigma] = readshnc(path);
+            testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'units'), '1');
             [grav, gravStd, ~, gravEvent] = testCase.call(args{:}, Quantity = "GRAV");
-            testCase.verifyEqual(squeeze(gravEvent), field);
-            testCase.verifyEqual(squeeze(gravStd(end, :, :)), sigma);
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
+            field = squeeze(gravEvent(1, :, 3:4));
+            sigma = squeeze(gravStd(end, :, 3:4));
+            testCase.verifyEqual(field(mapping), ncread(path, 'seismic_stokes'));
+            testCase.verifyEqual(sigma(mapping), ncread(path, 'seismic_stokes_std'));
             [pot, potStd, ~, potEvent] = testCase.call(args{:}, Quantity = "POT");
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
             testCase.verifyNumElements(dir(fullfile(fileparts(path), '*.nc')), 1);
@@ -195,15 +202,15 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function gldasIsSubtractedBeforeFittingAndCachedSeparately(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
-            monthly = ULMO_SEISMIC_FIXTURE.plmt;
-            monthly(:, :, 3:4) = 0.25 * monthly(:, :, 3:4);
-            monthly(:, 1, 3) = 1;
-            monthly(:, 2:3, 3:4) = NaN;
-            % An unavailable month outside the record cannot affect the fit.
-            monthly(end + 1, :, :) = monthly(end, :, :);
-            monthly(end, :, 3:4) = NaN;
-            bounds = [testCase.Epochs; testCase.Epochs(end, :) + calmonths(1)];
-            gldasPath = testCase.writeGldasCache(bounds, monthly);
+            % The CSR schedule includes a synthetic epoch in the gap.
+            [bounds, synthetic] = fillgraceepochs(testCase.Epochs);
+            gldas = repmat(ULMO_SEISMIC_FIXTURE.plmt(1, :, :), size(bounds, 1), 1, 1);
+            gldas(synthetic, :, 3:4) = NaN;
+            gldas(~synthetic, :, :) = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(:, :, 3:4) = 0.25 * gldas(:, :, 3:4);
+            gldas(~synthetic, 1, 3) = 1;
+            gldas(:, 2:3, 3:4) = NaN;
+            gldasPath = testCase.writeGldasCache(bounds, gldas);
             [original, originalStd, ~, originalEvent] = testCase.call('Sumatra', 60, testCase.Events(1));
             [corrected, correctedStd, ~, correctedEvent] = testCase.call('Sumatra', 60, ...
                 testCase.Events(1), RemoveGLDAS = true);
@@ -214,6 +221,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.assertTrue(isfile(path));
             testCase.verifyEqual(ncreadatt(path, '/', 'love_number_source'), 'ISSM');
             testCase.verifyTrue(contains(ncreadatt(path, '/', 'gldas_product'), 'GLDAS_NOAH10_M.2.1'));
+            testCase.verifyTrue(contains(ncreadatt(path, '/', 'gldas_product'), 'CSR RL06 degree-60'));
             % A forced refresh must bypass both the event and the GLDAS cache.
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), ...
                 RemoveGLDAS = true, ForceNew = true, SaveData = false), ...
@@ -223,34 +231,34 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(cached, corrected);
         end
 
-        function gldasUsesProductWindowsAcrossLeapDay(testCase)
-            % The GFZ window contains 2.5 days in February and one day in March.
+        function gldasUsesNearestCsrEpochAndKeepsProductDates(testCase)
+            % Shift a GFZ window by four days across the month boundary.
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             iFeb = find(testCase.Epochs(:, 1) == datetime(2004, 2, 1));
             raw = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06');
             movefile(fullfile(raw, 'CSR'), fullfile(raw, 'GFZ'));
             testCase.Product{1} = 'GFZ';
             path = fullfile(raw, 'GFZ', sprintf('GSM-2_%03d_BA01_0600', iFeb));
-            lines = replace(readlines(path), "20040201.0000 20040301.0000", "20040227.1200 20040302.0000");
+            lines = replace(readlines(path), "20040201.0000 20040301.0000", "20040205.0000 20040305.0000");
             writelines(lines, path);
-            ULMO_SEISMIC_FIXTURE.dates(iFeb) = datetime(2004, 2, 29, 6, 0, 0);
+            ULMO_SEISMIC_FIXTURE.dates(iFeb) = testCase.Dates(iFeb) + days(4);
 
-            monthly = ULMO_SEISMIC_FIXTURE.plmt;
-            monthly(:, :, 3:4) = 0;
-            monthly(iFeb:iFeb + 1, 4, 3) = [1; 8] * 1e-10;
-            testCase.writeGldasCache(testCase.Epochs, monthly);
+            gldas = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(:, :, 3:4) = 0;
+            gldas(iFeb:iFeb + 1, 4, 3) = [1; 8] * 1e-10;
+            testCase.writeGldasCache(testCase.Epochs, gldas);
             args = {'Sumatra', 60, testCase.Events(1), 'SaveData', false, 'Quantity', "GRAV"};
             [actual, sigma, dates] = testCase.call(args{:}, RemoveGLDAS = true);
             testCase.verifyEqual(dates, ULMO_SEISMIC_FIXTURE.dates);
-            % Subtract the hand-computed means directly from the GRACE fixture.
+            % Each observation uses its nearest CSR mean without reaveraging.
             ULMO_SEISMIC_FIXTURE.plmt(iFeb:iFeb + 1, 4, 3) = ...
-                ULMO_SEISMIC_FIXTURE.plmt(iFeb:iFeb + 1, 4, 3) - [3; 8] * 1e-10;
+                ULMO_SEISMIC_FIXTURE.plmt(iFeb:iFeb + 1, 4, 3) - [1; 8] * 1e-10;
             [expected, expectedSigma] = testCase.call(args{:});
             testCase.verifyEqual(actual, expected, AbsTol = 1e-23);
             testCase.verifyEqual(sigma, expectedSigma, AbsTol = 1e-23);
         end
 
-        function missingGldasMonthRejectsFit(testCase)
+        function missingGldasEpochRejectsFit(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.writeGldasCache(testCase.Epochs(2:end, :), ULMO_SEISMIC_FIXTURE.plmt(2:end, :, :));
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
@@ -260,9 +268,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function unavailableGldasCoefficientsRejectFit(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
-            monthly = ULMO_SEISMIC_FIXTURE.plmt;
-            monthly(2, :, 3:4) = NaN;
-            testCase.writeGldasCache(testCase.Epochs, monthly);
+            gldas = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(2, :, 3:4) = NaN;
+            testCase.writeGldasCache(testCase.Epochs, gldas);
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
                 'ULMO:grace2seismic:GldasCoverage');
         end
@@ -288,18 +296,34 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.prepareCapReference();
             GVN = seismiccapbasis([95.982, 3.295], 60, testCase.L, SaveData = false);
             G = GVN{1};
-            [~, ~, ~, template, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(testCase.Dates), []);
             [step, sigma] = ulmo.seismic.slept2seismic(values(:, mapping) * G, testCase.Dates, testCase.Events(1));
             actual = reshape(event(1, :, 3:4), [], 2);
             testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-23);
-            [cached, cachedSigma, date] = readshnc(testCase.cache('Sumatra_60-L4'));
-            s = cachedSigma(:, 3:4);
-            testCase.verifyEqual(s(mapping), sqrt((G .^ 2) * sigma.' .^ 2), AbsTol = 1e-23);
-            testCase.verifyEqual(cached(:, 1:2), template(:, 1:2));
-            testCase.verifyEqual(date, testCase.Events(1));
-            testCase.verifyEqual(ncreadatt(testCase.cache('Sumatra_60-L4'), '/', 'max_slep_mode'), size(G, 2));
+            path = testCase.cache('Sumatra_60-L4');
+            testCase.verifyEqual(ncread(path, 'seismic_stokes'), actual(mapping));
+            testCase.verifyEqual(ncread(path, 'seismic_stokes_std'), sqrt((G .^ 2) * sigma.' .^ 2), AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(size(G, 2)));
+            testCase.verifyEqual(ncread(path, 'shannon_number'), GVN{3});
+            testCase.verifyEmpty(ncinfo(path, 'max_slep_mode').Dimensions);
+            testCase.verifyEmpty(ncinfo(path, 'shannon_number').Dimensions);
+            testCase.verifyEqual(ncreadatt(path, 'max_slep_mode', 'long_name'), 'maximum retained Slepian mode index');
+            testCase.verifyEqual(ncreadatt(path, 'shannon_number', 'long_name'), 'Shannon number');
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(testCase.L));
+            testCase.verifyEqual(ncread(path, 'time'), seconds(testCase.Events(1) - datetime(2000, 1, 1)));
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["creation_time", "sh_mode", "sh_degree", "sh_order"]));
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, "time_bounds"));
+            testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'ancillary_variables'), 'seismic_stokes_std');
+            for name = ["seismic_stokes", "seismic_stokes_std"]
+                info = ncinfo(path, name);
+                testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
+                testCase.verifyEqual(info.Size, [(testCase.L + 1)^2, 1]);
+                testCase.verifyEqual(ncreadatt(path, name, 'coordinates'), 'sh_degree sh_order');
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), '1');
+                testCase.verifyFalse(ismember('cell_methods', {info.Attributes.Name}));
+            end
         end
 
         function outputSelectionAndLayoutsReuseStaticCache(testCase)
@@ -391,15 +415,33 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function incompleteCacheRegeneratesInPlace(testCase)
-            [~, ~, ~, event] = testCase.call('Sumatra', 60, testCase.Events(1), Quantity = "GRAV");
+            mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
             path = testCase.cache('Sumatra_60-L4');
-            writeshnc(path, squeeze(event), [], testCase.Events(1), 'GRAV');
-            testCase.call('Sumatra', 60, testCase.Events(1));
+            ulmo.nc.writeTimeAxis(path, testCase.Events(1));
+            ulmo.nc.writeShAxis(path, testCase.L);
+            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', zeros((testCase.L + 1)^2, 1), ...
+                'seismic Stokes coefficients', '1');
+            contents = readbytes(path);
+            expected = testCase.call('Sumatra', 60, testCase.Events(1), SaveData = false);
+            testCase.verifyEqual(readbytes(path), contents);
+            actual = testCase.call('Sumatra', 60, testCase.Events(1));
+            testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
-            info = ncinfo(path);
-            testCase.verifyTrue(ismember('uncertainty', {info.Variables.Name}));
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["seismic_stokes", "seismic_stokes_std"]));
             testCase.verifyNumElements(dir(fullfile(getenv('GRACEDATA'), 'Seismic', '*.nc')), 1);
+        end
+
+        function legacyCacheIsReplacedAtSamePath(testCase)
+            mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
+            path = testCase.cache('Sumatra_60-L4');
+            [~, ~, ~, field] = addmon(testCase.L);
+            field(:, 3:4) = 0;
+            writeshnc(path, field, field, testCase.Events(1), 'GRAV');
+            testCase.call('Sumatra', 60, testCase.Events(1));
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["seismic_stokes", "seismic_stokes_std"]));
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, "coefficients"));
+            testCase.verifyGreaterThan(norm(ncread(path, 'seismic_stokes')), 0);
         end
 
         function forcedRefreshAndSaveDisabled(testCase)
@@ -604,18 +646,18 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 testCase.L, 'BeQuiet', true, varargin{:});
         end
 
-        function path = writeGldasCache(testCase, bounds, monthly)
-            % Exercise the public reader with native monthly surface load.
+        function path = writeGldasCache(testCase, bounds, gldas)
+            % Exercise the public reader with surface load on the GRACE schedule.
             folder = fullfile(testCase.Scratch, 'GLDAS', 'NOAH21', 'SH');
             mkdir(folder);
-            path = fullfile(folder, sprintf('NOAH21-total-L%d.nc', testCase.L));
+            path = fullfile(folder, sprintf('NOAH21-total-Tgrace-L%d.nc', testCase.L));
             ulmo.nc.writeTimeAxis(path, mean(bounds, 2), bounds);
             ulmo.nc.writeShAxis(path, testCase.L);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
-            monthly = convertgravity(monthly, 'GRAV', 'SD', EquatorRadius = 6378136.3);
-            values = reshape(monthly(:, :, 3:4), size(bounds, 1), []);
-            nccreate(path, 'gldas_load', Dimensions = {'sh_mode', numel(mapping), 'time', size(bounds, 1)});
-            ncwrite(path, 'gldas_load', values(:, mapping).');
+            gldas = convertgravity(gldas, 'GRAV', 'SD', EquatorRadius = 6378136.3);
+            values = reshape(gldas(:, :, 3:4), size(bounds, 1), []);
+            ulmo.nc.writeShmodeVariable(path, 'gldas_load', values(:, mapping).', ...
+                'water mass per unit area over land from GLDAS', 'kg m-2');
         end
 
         function prepareCapReference(testCase)
