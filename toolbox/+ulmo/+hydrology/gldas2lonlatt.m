@@ -69,8 +69,10 @@ arguments (Input)
     product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
     timelim {mustBeTimeRange} = []
     options.TimeStep {mustBeTimeStep} = "GRACE"
-    options.Interpolation (1, 1) string {mustBeMember(options.Interpolation, ["linear", "mean"])} = "linear"
-    options.Component (1, 1) string {mustBeMember(options.Component, ["total", "soil", "canopy", "snow"])} = "total"
+    options.Interpolation (1, 1) string ...
+        {mustBeMember(options.Interpolation, ["linear", "mean"])} = "linear"
+    options.Component (1, 1) string ...
+        {mustBeMember(options.Component, ["total", "soil", "canopy", "snow"])} = "total"
     options.MeshSize = []
     options.LonOrigin = []
     options.OutputFormat (1, 1) MeshFormat = "meshgrid"
@@ -85,25 +87,22 @@ end
 if strcmp(timeConfig, 'midmonth')
     timeConfig = 'native';
 end
-path = gldasFilePath(product, options.Component, timeConfig, meshSize, lonOrigin);
+outPath = getOutputPath(product, options.Component, timeConfig, meshSize, lonOrigin);
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
-variables = {'gldas', 'dates', 'lon', 'lat'};
+vars = {'gldas', 'dates', 'lon', 'lat'};
 
-if ~options.ForceNew && isfile(path) && all(ismember(variables, who('-file', path)))
+if ~options.ForceNew && isfile(outPath) && all(ismember(vars, who('-file', outPath)))
     if options.BeQuiet <= 0.5
-        fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));
+        fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(outPath, char(product)));
     end
-    data = load(path, variables{:});
+    data = load(outPath, vars{:});
     gldas = data.gldas;
     dates = data.dates;
     lon = data.lon;
     lat = data.lat;
 else
-    files = locateRawGldasFiles(product);
-    if options.BeQuiet == 0
-        fprintf('[ULMO>%s] Reading %d monthly %s files.\n', callchaintext(callChain), numel(files), char(product));
-    end
-    [gldas, timeBounds, dates, lon, lat] = readGldas(files, options.Component);
+    inPaths = locateRawGldasFiles(product);
+    [gldas, timeBounds, dates, lon, lat] = readGldas(inPaths, options.Component);
     [gldas, dates] = processGldasTime(gldas, dates, timeBounds, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);
     if ~isempty(meshSize)
@@ -111,17 +110,17 @@ else
     end
 
     if options.SaveData
-        folder = fileparts(path);
+        folder = fileparts(outPath);
         if ~isfolder(folder)
             mkdir(folder);
         end
         % Finish the full record before replacing an existing cache.
         temporary = [tempname(folder), '.mat'];
         cleanup = onCleanup(@() deletefileifpresent(temporary));
-        save(temporary, variables{:}, '-v7.3');
-        movefile(temporary, path, 'f');
+        save(temporary, vars{:}, '-v7.3');
+        movefile(temporary, outPath, 'f');
         if options.BeQuiet <= 0.5
-            fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
+            fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(outPath, char(product)));
         end
     end
 end
@@ -131,15 +130,15 @@ end
 end
 
 %% Subfunctions
-function path = gldasFilePath(product, component, timeConfig, meshSize, lonOrigin)
+function outPath = getOutputPath(product, component, timeConfig, meshSize, lonOrigin)
 root = getenv('IFILES');
 
 spatialConfig = '';
 if ~isempty(meshSize)
     spatialConfig = sprintf('-H%.17gO%.17g', meshSize, lonOrigin);
 end
-name = sprintf('%s-%s-%s%s.mat', char(product), component, timeConfig, spatialConfig);
-path = fullfile(root, 'GLDAS', char(product), name);
+outFile = sprintf('%s-%s-%s%s.mat', char(product), component, timeConfig, spatialConfig);
+outPath = fullfile(root, 'GLDAS', char(product), outFile);
 end
 
 function [gldas, gldasSigma, dates, lon, lat] = formatOutput(gldas, dates, lon, lat, timelim, outputFormat)
