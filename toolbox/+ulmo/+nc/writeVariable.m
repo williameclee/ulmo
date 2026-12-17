@@ -9,19 +9,9 @@
 %   name - Variable name.
 %   values - Nonempty array with a netCDF-compatible MATLAB datatype.
 %   Dimensions (name-value) - Dimension names in MATLAB axis order.
-%       Each name must be a nonempty character vector or string scalar.
-%       Supply one name for a row or column vector. Include names for
-%       trailing singleton dimensions, for example time for a single grid.
 %       Default dimensions: {} (scalar variable).
 %   Attributes (name-value) - Alternating names and numeric or text values.
 %       Default attributes: {}.
-%
-% Output file content
-%   The variable retains the datatype of values. Each named dimension
-%   has the length of its corresponding axis.
-%
-% See also
-%   ulmo.nc.writeCoordinate, ulmo.nc.writeTimeAxis
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -45,17 +35,18 @@ elseif ~isscalar(values) && nDims < ndims(values)
         'Supply a dimension name for each axis of %s.', name);
 end
 
-dimensions = cell(1, 2 * nDims);
+dims = cell(1, 2 * nDims);
 for iDim = 1:nDims
-    dimensions{2 * iDim - 1} = char(options.Dimensions{iDim});
-    dimensions{2 * iDim} = size(values, iDim);
+    dims{2 * iDim - 1} = char(options.Dimensions{iDim});
+    dims{2 * iDim} = size(values, iDim);
 end
 
-nccreate(path, name, Dimensions = dimensions, Datatype = class(values), Format = 'netcdf4');
+nccreate(path, name, Dimensions = dims, Datatype = class(values), ...
+    Format = 'netcdf4');
 ncwrite(path, name, values);
-attributes = options.Attributes;
-for iAttr = 1:2:numel(attributes)
-    ncwriteatt(path, name, attributes{iAttr}, attributes{iAttr + 1});
+
+for iAttr = 1:2:numel(options.Attributes)
+    ncwriteatt(path, name, options.Attributes{iAttr}, options.Attributes{iAttr + 1});
 end
 end
 
