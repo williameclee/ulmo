@@ -176,7 +176,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(one(1, 1, 3), 0);
 
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
-            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-native-L2.nc');
+            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-Tnative-L2.nc');
             info = ncinfo(file, 'land_load');
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
             testCase.verifyEqual(info.Size, [9, 2]);
@@ -199,7 +199,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
 
             % Only the coefficient file remains available.
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
-            movefile(fullfile(folder, 'NOAH21-total-native.nc'), fullfile(folder, 'offline.nc'));
+            movefile(fullfile(folder, 'NOAH21-total-Tnative.nc'), fullfile(folder, 'offline.nc'));
             args = {'TimeStep', 'midmonth', 'BeQuiet', true};
             [cached, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, args{:}, ...
                 OutputFormat = "traditional", SaveData = false);
@@ -220,7 +220,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SphericalHarmonics');
             args = {'TimeStep', 30, 'BeQuiet', true};
             linear = ulmo.hydrology.gldas2plmt("NOAH21", 0, args{:});
-            file = fullfile(folder, 'NOAH21-total-T2592000seconds-linear-L0.nc');
+            file = fullfile(folder, 'NOAH21-total-T2592000s_linear-L0.nc');
             info = ncinfo(file);
             testCase.verifyFalse(ismember('time_bounds', {info.Variables.Name}));
             info = ncinfo(file, 'land_load');
@@ -230,12 +230,12 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
 
             meanArgs = [args, {'Interpolation', 'mean'}];
             means = ulmo.hydrology.gldas2plmt("NOAH21", 0, meanArgs{:});
-            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-total-T2592000seconds-mean-L0.nc')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-total-T2592000s_mean-L0.nc')));
             soil = ulmo.hydrology.gldas2plmt("NOAH21", 0, meanArgs{:}, Component = "soil");
-            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-soil-T2592000seconds-mean-L0.nc')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-soil-T2592000s_mean-L0.nc')));
             testCase.verifyEqual(soil(:, 1, 3), means(:, 1, 3) * 4 / 6, AbsTol = 1e-12);
             higher = ulmo.hydrology.gldas2plmt("NOAH21", 2, meanArgs{:});
-            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-total-T2592000seconds-mean-L2.nc')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-total-T2592000s_mean-L2.nc')));
             testCase.verifyEqual(higher(:, 1, :), means, AbsTol = 1e-12);
         end
 
@@ -252,9 +252,9 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(time, dates);
             testCase.verifySize(fresh, [3, 1891, 4]);
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
-            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-grace-L60.nc');
+            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-Tgrace-L60.nc');
             testCase.verifyEqual(ncread(file, 'time_bounds'), seconds(bounds - datetime(2000, 1, 1)).');
-            movefile(fullfile(folder, 'NOAH21-total-grace.nc'), fullfile(folder, 'offline.nc'));
+            movefile(fullfile(folder, 'NOAH21-total-Tgrace.nc'), fullfile(folder, 'offline.nc'));
             [cached, time] = ulmo.hydrology.gldas2plmt(TimeStep = "grace", BeQuiet = true);
             testCase.verifyEqual(cached, fresh);
             testCase.verifyEqual(time, dates);
@@ -284,7 +284,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             args = {'NOAH21', 2, [], 'TimeStep', [], 'BeQuiet', true};
             original = ulmo.hydrology.gldas2plmt(args{:});
             file = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SphericalHarmonics', ...
-                'NOAH21-total-native-L2.nc');
+                'NOAH21-total-Tnative-L2.nc');
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
             movefile(file, [file, '.original']);
             nccreate(file, 'land_load', Format = 'netcdf4');

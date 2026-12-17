@@ -14,11 +14,12 @@ arguments (Input)
     options.Lmax = []
 end
 
-[~, ~, useMean, timeConfig] = normalisetimeconfig(timeStep, interpolation);
-if strcmp(timeConfig, 'midmonth')
-    timeConfig = 'native';
+% Noah already supplies monthly means, so both readers share the native label.
+if strcmpi(timeStep, 'midmonth')
+    timeStep = [];
 end
-hasBounds = useMean || strcmp(timeConfig, 'native');
+[~, ~, useMean, timeConfig] = normalisetimeconfig(timeStep, interpolation);
+hasBounds = isempty(timeStep) || useMean;
 
 folder = fullfile(getenv('IFILES'), 'GLDAS', char(product));
 stem = sprintf('%s-%s-%s', char(product), component, timeConfig);

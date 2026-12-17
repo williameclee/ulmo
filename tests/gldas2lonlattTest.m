@@ -183,7 +183,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(testCase.cacheFile(), 'time_bounds'), ...
                 seconds(bounds - datetime(2000, 1, 1)));
             movefile(testCase.Source, [testCase.Source, '-offline']);
-            [fullGrid, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = "midmonth", ...
+            [fullGrid, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = "MIDMONTH", ...
                 OutputFormat = "ndgrid", BeQuiet = true);
             [~, ~, ~, ~, ~, cachedBounds] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
                 TimeStep = "midmonth", BeQuiet = true);
@@ -276,7 +276,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             save(oldFile, 'gldas', 'dates', 'lon', 'lat');
             grid = ulmo.hydrology.gldas2lonlatt(TimeStep = [], OutputFormat = "ndgrid", BeQuiet = true);
             testCase.verifyEqual(grid, testCase.Total);
-            testCase.verifyEqual(testCase.cacheFile(), fullfile(folder, 'NOAH21-total-native.nc'));
+            testCase.verifyEqual(testCase.cacheFile(), fullfile(folder, 'NOAH21-total-Tnative.nc'));
             old = load(oldFile);
             testCase.verifyEqual(old.gldas, gldas);
         end
