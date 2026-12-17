@@ -106,11 +106,26 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(times, testCase.Times(1));
         end
 
-        function rejectsGapInsideWindow(testCase)
-            testCase.writeGraceFiles([datetime(2004, 1, 16), datetime(2004, 3, 16)]);
+        function keepsMidpointForPartiallyCoveredGraceWindow(testCase)
+            window = [datetime(2004, 1, 16), datetime(2004, 3, 16)];
+            testCase.writeGraceFiles(window);
             months = [1, 3];
-            testCase.verifyError(@() processGldasTime(testCase.Grids(:, :, months), ...
-                testCase.Times(months), testCase.Bounds(months, :)), 'ULMO:averageGldas:Coverage');
+            [gldas, times] = processGldasTime(testCase.Grids(:, :, months), ...
+                testCase.Times(months), testCase.Bounds(months, :));
+            testCase.verifyEqual(times, mean(window, 2));
+            testCase.verifyEqual(gldas, nan(2, 2));
+        end
+
+        function preservesCoveredMonthsAroundMissingGraceWindow(testCase)
+            % The synthetic February window has no GLDAS observations.
+            months = [1, 3];
+            testCase.writeGraceFiles(testCase.Bounds(months, :));
+            [gldas, times] = processGldasTime(testCase.Grids(:, :, months), ...
+                testCase.Times(months), testCase.Bounds(months, :));
+            testCase.verifyEqual(times, testCase.Times);
+            expected = testCase.Grids;
+            expected(:, :, 2) = NaN;
+            testCase.verifyEqual(gldas, expected);
         end
 
         function rejectsDuplicateContributingMonth(testCase)
@@ -129,10 +144,14 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             end
         end
 
-        function rejectsIncompleteFixedWindow(testCase)
-            % The first centred window starts before the first available month.
-            testCase.verifyError(@() processGldasTime(testCase.Grids, testCase.Times, ...
-                testCase.Bounds, TimeStep = 32, Interpolation = "mean"), 'ULMO:averageGldas:Coverage');
+        function returnsNaNOnlyForIncompleteFixedWindow(testCase)
+            % The first window starts before January. The second is fully covered.
+            [gldas, times] = processGldasTime(testCase.Grids, testCase.Times, ...
+                testCase.Bounds, TimeStep = 32, Interpolation = "mean");
+            testCase.verifyEqual(times, testCase.Times(1) + days([0; 32]));
+            testCase.verifyEqual(gldas(:, :, 1), nan(2, 2));
+            expected = (28.5 * testCase.Grids(:, :, 2) + 3.5 * testCase.Grids(:, :, 3)) / 32;
+            testCase.verifyEqual(gldas(:, :, 2), expected, AbsTol = 1e-12);
         end
 
         function rejectsInvalidTimeSteps(testCase)

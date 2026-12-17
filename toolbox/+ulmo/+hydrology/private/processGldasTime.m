@@ -1,5 +1,5 @@
 %% PROCESSGLDASTIME - Processes the full GLDAS time series.
-% Each mean requires complete coverage of its averaging window.
+% A window with incomplete monthly coverage keeps its midpoint and has an all-NaN grid.
 % Apply output time limits in formatOutput after reading or saving the cache.
 %
 % Syntax
@@ -80,13 +80,12 @@ overlap = max(0, seconds(ends - starts));
 months = inTimeBounds(any(overlap > 0, 1), :);
 assert(all(months(2:end, 1) >= months(1:end-1, 2)), 'ULMO:averageGldas:DuplicateMonth', ...
     'Contributing GLDAS months must not overlap.');
-assert(all(abs(sum(overlap, 2) - lengths) < 1e-6 & any(overlap > 0, 2)), ...
-    'ULMO:averageGldas:Coverage', 'GLDAS does not cover every averaging window.');
+isCovered = abs(sum(overlap, 2) - lengths) < 1e-6 & any(overlap > 0, 2);
 
 times = mean(timeBounds, 2);
 weights = overlap ./ lengths;
-gldas = zeros(size(inGldas, 1), size(inGldas, 2), numel(times));
-for iTime = 1:numel(times)
+gldas = nan(size(inGldas, 1), size(inGldas, 2), numel(times));
+for iTime = find(isCovered).'
     % Exclude zero weights so missing cells in other months have no effect.
     used = weights(iTime, :) > 0;
     w = reshape(weights(iTime, used), 1, 1, []);
