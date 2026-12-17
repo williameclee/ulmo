@@ -24,6 +24,7 @@ hasBounds = isempty(timeStep) || useMean;
 
 folder = fullfile(getenv('IFILES'), 'GLDAS', char(product));
 stem = sprintf('%s-%s-%s', char(product), component, timeConfig);
+stem = replace(stem, '-Tnative', '');
 
 if ~isempty(options.Lmax)
     folder = fullfile(folder, 'SH');
