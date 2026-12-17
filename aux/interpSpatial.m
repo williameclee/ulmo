@@ -18,6 +18,9 @@
 %       Size: (nLon, nLat, nTimes).
 %   lon - Output longitude.
 %   lat - Output latitude.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [grid, lon, lat] = interpSpatial(...
     inLon, inLat, inGrid, meshSize, lonOrigin, method)

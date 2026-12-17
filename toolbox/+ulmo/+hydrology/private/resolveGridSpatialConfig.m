@@ -1,4 +1,4 @@
-%% RESOLVEGRIDSPATIALCONFIG - Resolves GLDAS grid spacing and longitude centre.
+%% RESOLVEGRIDSPATIALCONFIG - Resolves grid spacing and longitude centre.
 % Resolve both options before cache lookup. Two empty outputs request the native grid.
 %
 % Syntax
@@ -14,8 +14,8 @@
 %   meshSize - Grid spacing in degrees or [] for the native grid.
 %   lonOrigin - Longitude centre in degrees east or [] for the native grid.
 %
-% See also
-%   interpSpatial
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [meshSize, lonOrigin] = resolveGridSpatialConfig(meshSize, lonOrigin)
 
@@ -33,7 +33,8 @@ elseif numel(meshSize) == 2 && isempty(lonOrigin)
     meshSize = meshSize(1);
 end
 
-assert(isscalar(meshSize) && meshSize > 0, 'ULMO:resolveGridSpatialConfig:InvalidMeshSize', ...
+assert(isscalar(meshSize) && meshSize > 0, ...
+    'ULMO:resolveGridSpatialConfig:InvalidMeshSize', ...
     'Specify a positive spacing or [spacing, longitudeCentre] with an empty LonOrigin.');
 
 if isempty(lonOrigin)
