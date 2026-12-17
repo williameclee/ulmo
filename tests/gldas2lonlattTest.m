@@ -189,26 +189,42 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false), changed);
         end
 
-        function skipsCacheForIncompleteScheduleEvenOutsideLimits(testCase)
+        function cachesIncompleteFixedWindowOutsideLimits(testCase)
             % The first centred 32-day window starts before the input record.
             midpoint = testCase.Dates(1) + days(32);
             [grid, ~, date] = ulmo.hydrology.gldas2lonlatt("NOAH21", [midpoint, midpoint], ...
                 TimeStep = 32, Interpolation = "mean", BeQuiet = true);
             testCase.verifyEqual(date, midpoint);
             testCase.verifyEqual(grid(1, 1), (28.5 * 104 + 3.5 * 134) / 32, AbsTol = 1e-12);
-            testCase.verifyFalse(isfolder(testCase.Cache));
+
+            % Load the full record without the monthly files.
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            [cached, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = 32, ...
+                Interpolation = "mean", SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(dates, [testCase.Dates(1); midpoint]);
+            testCase.verifyTrue(all(isnan(cached(:, :, 1)), 'all'));
+            testCase.verifyEqual(cached(:, :, 2), grid);
         end
 
-        function preservesCacheWhenRefreshLacksCoverage(testCase)
+        function refreshesCachedGraceWindowWhenCoverageChanges(testCase)
             testCase.writeGraceFiles([datetime(2004, 1, 1), datetime(2004, 2, 1); ...
                 datetime(2004, 3, 1), datetime(2004, 4, 1)]);
             original = ulmo.hydrology.gldas2lonlatt();
-            movefile(testCase.Months(2), fullfile(getenv('IFILES'), 'feb.nc4'));
+            february = fullfile(getenv('IFILES'), 'feb.nc4');
+            movefile(testCase.Months(2), february);
             [grid, ~, dates] = ulmo.hydrology.gldas2lonlatt(ForceNew = true, BeQuiet = true);
             testCase.verifyEqual(dates, testCase.Dates);
             testCase.verifyTrue(all(isnan(grid(:, :, 2)), 'all'));
             testCase.verifyEqual(grid(:, :, [1, 3]), original(:, :, [1, 3]));
-            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(), original);
+
+            % Restoring February leaves the cached gap until the next refresh.
+            movefile(february, testCase.Months(2));
+            [cached, ~, cachedDates] = ulmo.hydrology.gldas2lonlatt();
+            testCase.verifyEqual(cachedDates, dates);
+            testCase.verifyEqual(cached, grid);
+            refreshed = ulmo.hydrology.gldas2lonlatt(ForceNew = true, BeQuiet = true);
+            testCase.verifyEqual(refreshed, original);
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(BeQuiet = true), original);
         end
 
         function cachesCoveredWindowsWithMissingCells(testCase)
