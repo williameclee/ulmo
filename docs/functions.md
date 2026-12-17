@@ -133,11 +133,9 @@ and existing MAT files restore the saved name and region options.
 
 ### netCDF Writers
 
-Each writer adds variables to a new or existing netCDF-4 file. The caller defines the data variables, their dimensions and compression, and the file replacement policy.
-
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description and CF standard name. | None | None |
+| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description, and CF standard name. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and optional epoch bounds in seconds since 2000-01-01 UTC. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
