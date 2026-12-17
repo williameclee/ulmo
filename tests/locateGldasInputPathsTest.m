@@ -1,9 +1,9 @@
-%% LOCATERAWGLDASFILESTEST - Checks GLDAS file discovery without opening files.
+%% LOCATEGLDASINPUTPATHSTEST - Checks GLDAS file discovery without opening files.
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-classdef locateRawGldasFilesTest < matlab.unittest.TestCase
+classdef locateGldasInputPathsTest < matlab.unittest.TestCase
 
     properties
         ProductFolder
@@ -39,19 +39,19 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             dec = monthfile(source, '200312');
             monthfile(testCase.FallbackFolder, '200401');
 
-            paths = locateRawGldasFiles("NOAH21");
+            paths = locateGldasInputPaths("NOAH21");
             testCase.verifyEqual(sort(paths), sort([dec; jan; feb]));
         end
 
         function usesFallbackForOneMonth(testCase)
             setenv('GLDASDATA', '');
             path = monthfile(testCase.FallbackFolder, '200302');
-            testCase.verifyEqual(locateRawGldasFiles(), path);
+            testCase.verifyEqual(locateGldasInputPaths(), path);
         end
 
         function reportsMissingFilesInExplicitProductFolder(testCase)
             monthfile(testCase.FallbackFolder, '200401');
-            testCase.verifyError(@() locateRawGldasFiles(), 'ULMO:locateRawGldasFiles:MissingData');
+            testCase.verifyError(@() locateGldasInputPaths(), 'ULMO:locateGldasInputPaths:MissingData');
         end
 
         function ignoresOtherProductsAndDirectories(testCase)
@@ -59,12 +59,12 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             mkdir(fullfile(source, 'GLDAS_NOAH10_M.A200401.021.nc4'));
             path = monthfile(source, '200402');
             movefile(path, replace(path, 'NOAH10', 'NOAH025'));
-            testCase.verifyError(@() locateRawGldasFiles(), 'ULMO:locateRawGldasFiles:MissingData');
+            testCase.verifyError(@() locateGldasInputPaths(), 'ULMO:locateGldasInputPaths:MissingData');
         end
 
         function rejectsInvalidMonth(testCase)
             monthfile(testCase.ProductFolder, '200413');
-            testCase.verifyError(@() locateRawGldasFiles(), 'ULMO:locateRawGldasFiles:InvalidFilename');
+            testCase.verifyError(@() locateGldasInputPaths(), 'ULMO:locateGldasInputPaths:InvalidFilename');
         end
 
         function readsOnlyDirectChildrenOfProductFolder(testCase)
@@ -73,7 +73,7 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             archive = fullfile(testCase.ProductFolder, 'archive');
             monthfile(archive, '200401');
             monthfile(archive, '200402');
-            testCase.verifyEqual(locateRawGldasFiles(ulmo.hydrology.GLDASProduct.NOAH21), path);
+            testCase.verifyEqual(locateGldasInputPaths(ulmo.hydrology.GLDASProduct.NOAH21), path);
         end
 
     end

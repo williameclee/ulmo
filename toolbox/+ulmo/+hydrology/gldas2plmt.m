@@ -94,7 +94,7 @@ arguments (Input)
 end
 
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2plmt'}];
-path = gldasCachePath(product, options.Component, options.TimeStep, options.Interpolation, Lmax = Lmax);
+path = locateGldasOutputPath(product, options.Component, options.TimeStep, options.Interpolation, Lmax = Lmax);
 if ~options.ForceNew && isfile(path) && hasHarmonicVariables(path)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));

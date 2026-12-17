@@ -1,8 +1,8 @@
-%% GLDASCACHEPATH - Builds the path for GLDAS grids or spherical harmonic coefficients.
+%% LOCATEGLDASOUTPUTPATH - Builds the path for GLDAS grids or spherical harmonic coefficients.
 % Both representations use the same time configuration. Only grids can be
 % resampled in space. A maximum degree of zero selects a harmonic file.
 
-function [path, hasBounds] = gldasCachePath(product, component, timeStep, interpolation, options)
+function [path, hasBounds] = locateGldasOutputPath(product, component, timeStep, interpolation, options)
 
 arguments (Input)
     product (1, 1) ulmo.hydrology.GLDASProduct

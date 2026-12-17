@@ -95,7 +95,7 @@ arguments (Input)
 end
 
 [meshSize, lonOrigin] = resolveGridSpatialConfig(options.MeshSize, options.LonOrigin);
-[outPath, hasBounds] = gldasCachePath(product, options.Component, options.TimeStep, ...
+[outPath, hasBounds] = locateGldasOutputPath(product, options.Component, options.TimeStep, ...
     options.Interpolation, MeshSize = meshSize, LonOrigin = lonOrigin);
 needBounds = nargout >= 6 && hasBounds;
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
@@ -123,7 +123,7 @@ if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath, needBounds)
     end
     latFirst = true;
 else
-    inPaths = locateRawGldasFiles(product);
+    inPaths = locateGldasInputPaths(product);
     [gldas, monthlyTimeBound, time, lon, lat] = readGldas(inPaths, options.Component);
     [gldas, time, timeBound] = processGldasTime(gldas, time, monthlyTimeBound, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);

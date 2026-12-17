@@ -246,7 +246,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, LonOrigin = 180), grid);
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = [1, 180]), grid);
             testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt(args{:}, LonOrigin = 0), ...
-                'ULMO:locateRawGldasFiles:MissingData');
+                'ULMO:locateGldasInputPaths:MissingData');
         end
 
         function rebuildsIncompleteCacheOnlyWhenSaving(testCase)
