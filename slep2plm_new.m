@@ -190,6 +190,6 @@ function plotmesh(lmcosi)
     contourf(lon, lat, mesh, cLevels, "LineStyle", 'none');
     hold off
 
-    formatlonticks
-    formatlatticks
+    ulmo.plot.formatlonticks()
+    ulmo.plot.formatlatticks()
 end

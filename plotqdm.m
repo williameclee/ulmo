@@ -45,8 +45,8 @@ function h = plotqdm(varargin)
     xlim(xLim)
     ylim(yLim)
 
-    formatlonticks
-    formatlatticks
+    ulmo.plot.formatlonticks()
+    ulmo.plot.formatlatticks()
 
     set(gca, 'Box', 'on', 'Layer', 'top')
 

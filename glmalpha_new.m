@@ -468,8 +468,8 @@ function plotvweightmap(G, V, region, beQuiet, callChain)
     axis tight
     grid on
 
-    formatlonticks
-    formatlatticks
+    ulmo.plot.formatlonticks()
+    ulmo.plot.formatlatticks()
 
     colorbar
 
