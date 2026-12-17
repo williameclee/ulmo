@@ -55,11 +55,9 @@ end
 [inLon, order] = sort(mod(inLon, 360));
 inGrid = inGrid(order, :, :);
 
-% Extend both ends for interpolation in necessary
-if min(mod(lon, 360)) < min(inLon) || max(mod(lon, 360)) > max(inLon)
-    inLon = [inLon(end) - 360; inLon; inLon(1) + 360];
-    inGrid = cat(1, inGrid(end, :, :), inGrid, inGrid(1, :, :));
-end
+% Cubic interpolation needs neighbours across 0 degrees even for points inside the grid.
+inLon = [inLon(end) - 360; inLon; inLon(1) + 360];
+inGrid = cat(1, inGrid(end, :, :), inGrid, inGrid(1, :, :));
 
 [lonn, latt] = meshgrid(mod(lon, 360), lat);
 grid = nan(numel(lon), numel(lat), size(inGrid, 3), 'like', inGrid);
