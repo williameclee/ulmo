@@ -211,7 +211,7 @@ required = {'time', 'sh_degree', 'sh_order', 'gldas_load'};
 complete = all(ismember(required, {info.Variables.Name}));
 end
 
-function [landLoadShlmcs, time] = readHarmonicCache(path, timeRange)
+function [gldas, time] = readHarmonicCache(path, timeRange)
 time = datetime(2000, 1, 1) + seconds(ncread(path, 'time'));
 [time, idxs] = selectTimeRange(time, timeRange);
 shDegree = double(ncread(path, 'sh_degree'));
@@ -219,21 +219,21 @@ shOrder = double(ncread(path, 'sh_order'));
 
 % Nonnegative orders give the [l, m] row labels in degree-major order.
 rows = find(shOrder >= 0);
-landLoadShlmcs = zeros(numel(idxs), numel(rows), 4);
+gldas = zeros(numel(idxs), numel(rows), 4);
 if isempty(idxs)
     return
 end
 landLoadShmode = ncread(path, 'gldas_load', [1, idxs(1)], [numel(shOrder), numel(idxs)]);
-landLoadShlmcs(:, :, 1) = repmat(shDegree(rows).', numel(idxs), 1);
-landLoadShlmcs(:, :, 2) = repmat(shOrder(rows).', numel(idxs), 1);
+gldas(:, :, 1) = repmat(shDegree(rows).', numel(idxs), 1);
+gldas(:, :, 2) = repmat(shOrder(rows).', numel(idxs), 1);
 
 % Within each degree, cosine and sine modes lie at equal offsets from order zero.
 cosine = rows - 2 * shOrder(rows);
 sine = shOrder(rows) > 0;
-landLoadShlmcs(:, :, 3) = landLoadShmode(cosine, :).';
-landLoadShlmcs(:, sine, 4) = landLoadShmode(rows(sine), :).';
+gldas(:, :, 3) = landLoadShmode(cosine, :).';
+gldas(:, sine, 4) = landLoadShmode(rows(sine), :).';
 % Zonal sine coefficients are implicit zeros only for covered epochs.
-landLoadShlmcs(isnan(landLoadShmode(1, :)), :, 4) = NaN;
+gldas(isnan(landLoadShmode(1, :)), :, 4) = NaN;
 end
 
 function saveHarmonicCache(path, landLoadShlmcs, time, timeBound, Lmax, product, component)
@@ -256,7 +256,7 @@ landLoadShmode = landLoadShcs(:, indices).';
 nModes = numel(indices);
 nccreate(tmpPath, 'gldas_load', Dimensions = {'sh_mode', nModes, 'time', numel(time)}, ...
     Datatype = 'double', FillValue = NaN, ChunkSize = [nModes, 1], DeflateLevel = 4, Shuffle = true);
-ncwriteatt(tmpPath, 'gldas_load', 'long_name', 'water mass per unit area over land');
+ncwriteatt(tmpPath, 'gldas_load', 'long_name', 'water mass per unit area over land from GLDAS');
 ncwriteatt(tmpPath, 'gldas_load', 'units', 'kg m-2');
 ncwriteatt(tmpPath, 'gldas_load', 'coordinates', 'sh_degree sh_order');
 if ~isempty(timeBound)
