@@ -146,10 +146,11 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
-### Miscellaneous
+### Time Series Processing
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
+| `ulmo.time.averageepochs` | Averages gridded samples over each epoch and returns its midpoint. | none | none | |
 | `fittimeseries` | Fits polynomial, periodic and jump terms to time series sharing a time axis. | | | |
 
 ## Appendices

@@ -1,7 +1,7 @@
 %% EPOCHAVERAGINGTEST - Unit tests for epoch averaging, temporal interpolation, and GRACE epoch utilities.
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef epochAveragingTest < matlab.unittest.TestCase
 
@@ -14,7 +14,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             epochs = [datetime(2020, 1, 1), datetime(2020, 2, 1); ...
                           datetime(2020, 2, 1), datetime(2020, 3, 1); ...
                           datetime(2020, 4, 1), datetime(2020, 5, 1)];
-            [vals, labels] = averageepochs(dates, mesh, epochs);
+            [vals, labels] = ulmo.time.averageepochs(dates, mesh, epochs);
 
             testCase.verifyEqual(squeeze(vals(1, 1, 1:2)), [16; 46]);
             testCase.verifyTrue(isnan(vals(1, 1, 3)));
@@ -29,7 +29,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
                           datetime(2020, 2, 1), datetime(2020, 3, 1); ...
                           datetime(2020, 4, 1), datetime(2020, 5, 1)];
             mesh(1, 1, 1) = NaN;
-            vals = averageepochs(datenum(dates), mesh, datenum(epochs)); %#ok<DATNM>
+            vals = ulmo.time.averageepochs(datenum(dates), mesh, datenum(epochs)); %#ok<DATNM>
 
             testCase.verifyEqual(vals(1, 1, 1), 16.5);
         end
@@ -39,13 +39,23 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, [1, 2]);
             epochs = [dates(1), dates(2) + days(1); dates(2) + days(1), dates(2) + days(2)];
             data = reshape(int16([-2, 1]), 1, 1, []);
-            averages = averageepochs(dates, data, epochs);
+            averages = ulmo.time.averageepochs(dates, data, epochs);
             testCase.verifyClass(averages, 'double');
             testCase.verifyEqual(averages(:), [-0.5; NaN]);
 
-            averages = averageepochs(dates, single(data), epochs);
+            averages = ulmo.time.averageepochs(dates, single(data), epochs);
             testCase.verifyClass(averages, 'single');
             testCase.verifyEqual(averages(:), single([-0.5; NaN]));
+        end
+
+        function testAverageEpochsOverlap(testCase)
+            % Overlapping epochs share the second sample and exclude their end times.
+            dates = datetime(2020, 1, 1:4);
+            epochs = [dates(1), dates(3); dates(2), dates(4)];
+            data = reshape([2, 4, 8, 16; NaN, NaN, 5, 9], 2, 1, []);
+            [values, labels] = ulmo.time.averageepochs(dates, data, epochs);
+            testCase.verifyEqual(values, reshape([3, 6; NaN, 5], 2, 1, []));
+            testCase.verifyEqual(labels, dates(2:3).');
         end
 
         function testMonthlyMeanWindows(testCase)
@@ -60,7 +70,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             % Boundary samples belong to the window on their right.
             dates = datetime(2020, 1, 1) + days(0:8);
             epochs = temporalmeanepochs(dates, days(4), []);
-            [values, labels] = averageepochs(dates, reshape(0:8, 1, 1, []), epochs);
+            [values, labels] = ulmo.time.averageepochs(dates, reshape(0:8, 1, 1, []), epochs);
             testCase.verifyEqual(labels, dates([1, 5, 9])');
             testCase.verifyEqual(values(:), [0.5; 3.5; 7]);
         end

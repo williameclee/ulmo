@@ -5,7 +5,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericRawFieldsTest < matlab.unittest.TestCase
 
@@ -463,7 +463,8 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             [~, ~, dates, ~, ~, halo] = steric2lonlatt('EN4c14', TimeStep = days(10), ...
                 Interpolation = 'mean', BeQuiet = true);
             epochs = temporalmeanepochs(testCase.fixtureData.dates, days(10), []);
-            reference = averageepochs(testCase.fixtureData.dates, reshape(9.75 + (0:59) / 40, 1, 1, []), epochs);
+            reference = ulmo.time.averageepochs(testCase.fixtureData.dates, ...
+                reshape(9.75 + (0:59) / 40, 1, 1, []), epochs);
             testCase.verifyEqual(dates, testCase.fixtureData.dates(1:10:end));
             testCase.verifyEqual(halo, reference(:), AbsTol = 1e-12);
         end

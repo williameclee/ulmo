@@ -175,15 +175,21 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             data.sshs(:) = 999;
             save(fullfile(t.Folder, 'NASASSHMonthly-Tmidmonth-mean-linear.mat'), '-struct', 'data');
             blockers = fullfile(t.Folder, 'blockers');
-            mkdir(blockers);
+            timeFolder = fullfile(blockers, '+ulmo', '+time');
+            mkdir(timeFolder);
 
             for name = ["interptemporal", "temporalmeanepochs", "averageepochs"]
+                folder = blockers;
+                if name == "averageepochs"
+                    folder = timeFolder;
+                end
                 writelines(["function varargout=" + name + "(varargin)"; ...
                                 "error('test:UnexpectedTemporalProcessing','Already monthly.');"; "end"], ...
-                    fullfile(blockers, name + ".m"));
+                    fullfile(folder, name + ".m"));
             end
 
             t.applyFixture(matlab.unittest.fixtures.PathFixture(blockers));
+            t.assertError(@() ulmo.time.averageepochs(), 'test:UnexpectedTemporalProcessing');
             expected = cell(1, 6);
             actual = cell(1, 6);
             [expected{:}] = ssh2lonlatt('NASASSHMonthly', t.Dates([2 4]), ...
