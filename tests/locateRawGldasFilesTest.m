@@ -1,4 +1,4 @@
-%% LOCATERAWGLDASFILESTEST - Checks file discovery and calendar intervals without reading grids.
+%% LOCATERAWGLDASFILESTEST - Checks GLDAS file discovery without opening files.
 
 classdef locateRawGldasFilesTest < matlab.unittest.TestCase
 
@@ -30,28 +30,21 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function sortsProductFilesAndUsesLeapMonthMidpoint(testCase)
+        function prefersProductFolderOverFallback(testCase)
             source = testCase.ProductFolder;
             feb = monthfile(source, '200402');
             jan = monthfile(source, '200401');
             dec = monthfile(source, '200312');
             monthfile(testCase.FallbackFolder, '200401');
 
-            [paths, intervals, dates] = locateRawGldasFiles("NOAH21");
-            edges = datetime(2003, 12, 1) + calmonths((0:3).');
-            testCase.verifyEqual(paths, [dec; jan; feb]);
-            testCase.verifyEqual(intervals, [edges(1:3), edges(2:4)]);
-            testCase.verifyEqual(dates, [datetime(2003, 12, 16, 12, 0, 0); ...
-                datetime(2004, 1, 16, 12, 0, 0); datetime(2004, 2, 15, 12, 0, 0)]);
+            paths = locateRawGldasFiles("NOAH21");
+            testCase.verifyEqual(sort(paths), sort([dec; jan; feb]));
         end
 
         function usesFallbackForOneMonth(testCase)
             setenv('GLDASDATA', '');
             path = monthfile(testCase.FallbackFolder, '200302');
-            [paths, intervals, dates] = locateRawGldasFiles();
-            testCase.verifyEqual(paths, path);
-            testCase.verifyEqual(intervals, [datetime(2003, 2, 1), datetime(2003, 3, 1)]);
-            testCase.verifyEqual(dates, datetime(2003, 2, 15));
+            testCase.verifyEqual(locateRawGldasFiles(), path);
         end
 
         function rejectsMissingRoots(testCase)
@@ -80,18 +73,6 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             monthfile(archive, '200401');
             monthfile(archive, '200402');
             testCase.verifyEqual(locateRawGldasFiles(ulmo.hydrology.GLDASProduct.NOAH21), path);
-        end
-
-        function preservesCalendarIntervalsAcrossGap(testCase)
-            jan = monthfile(testCase.ProductFolder, '200401');
-            mar = monthfile(testCase.ProductFolder, '200403');
-
-            [paths, intervals, dates] = locateRawGldasFiles();
-            testCase.verifyEqual(paths, [jan; mar]);
-            testCase.verifyEqual(intervals, [datetime(2004, 1, 1), datetime(2004, 2, 1); ...
-                datetime(2004, 3, 1), datetime(2004, 4, 1)]);
-            testCase.verifyEqual(dates, [datetime(2004, 1, 16, 12, 0, 0); ...
-                datetime(2004, 3, 16, 12, 0, 0)]);
         end
 
     end

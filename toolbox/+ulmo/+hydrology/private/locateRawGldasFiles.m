@@ -1,26 +1,25 @@
-%% LOCATERAWGLDASFILES - Locates monthly GLDAS files and computes their calendar intervals.
+%% LOCATERAWGLDASFILES - Locates monthly GLDAS files.
 % Searches only the product folder under GLDASDATA or, if unset,
-% IFILES/GLDAS/GLDAS2.1. Missing months leave gaps in the returned dates.
+% IFILES/GLDAS/GLDAS2.1. The reader determines the order from the time bounds.
 %
 % Syntax
-%   [filePaths, timeBounds, times] = locateRawGldasFiles(product)
+%   filePaths = locateRawGldasFiles(product)
 %
 % Input arguments
 %   product (optional) - GLDAS product identifier.
 %       Default product: "NOAH21" (monthly 1-degree Noah 2.1).
 %
 % Output arguments
-%   filePaths - File paths in chronological order.
+%   filePaths - Paths to the matching NetCDF files.
 %       Size: (nMonths, 1).
-%   timeBounds - Calendar month starts and exclusive ends in UTC.
-%       Size: (nMonths, 2).
-%   times - Midpoints of the calendar intervals in UTC.
-%       Size: (nMonths, 1).
+%
+% See also
+%   readGldas
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function [filePaths, timeBounds, times] = locateRawGldasFiles(product)
+function filePaths = locateRawGldasFiles(product)
 
 arguments (Input)
     product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
@@ -28,8 +27,6 @@ end
 
 arguments (Output)
     filePaths (:, 1) string
-    timeBounds (:, 2) datetime
-    times (:, 1) datetime
 end
 
 dataFolder = getenv('GLDASDATA');
@@ -50,22 +47,11 @@ files = files(~[files.isdir]);
 assert(~isempty(files), 'ULMO:locateRawGldasFiles:MissingData', ...
     'No monthly %s files found under %s.', char(product), dataFolder);
 
-stamps = strings(numel(files), 1);
 for iFile = 1:numel(files)
-    token = regexp(files(iFile).name, fnamePattern, 'tokens', 'once');
-    assert(~isempty(token), 'ULMO:locateRawGldasFiles:InvalidFilename', ...
+    assert(~isempty(regexp(files(iFile).name, fnamePattern, 'once')), ...
+        'ULMO:locateRawGldasFiles:InvalidFilename', ...
         'Invalid monthly %s filename %s.', char(product), files(iFile).name);
-    stamps(iFile) = token{1};
 end
 
-% The file time can label the month start instead of the midpoint.
-[timeBoundStarts, order] = sort(datetime(stamps, 'InputFormat', 'yyyyMM'));
-timeBoundEnds = timeBoundStarts + calmonths(1);
-assert(all(timeBoundStarts(2:end) > timeBoundStarts(1:end-1)), ...
-    'ULMO:locateRawGldasFiles:DuplicateMonth', 'Multiple GLDAS files cover the same month.');
-
-files = files(order);
 filePaths = fullfile(string({files.folder}).', string({files.name}).');
-timeBounds = [timeBoundStarts, timeBoundEnds];
-times = timeBoundStarts + (timeBoundEnds - timeBoundStarts) / 2;
 end

@@ -1,4 +1,4 @@
-%% READGLDASTEST - Checks surface load and the shared missing-data mask on the native Noah grid.
+%% READGLDASTEST - Checks monthly epochs, coordinates and surface load on the native Noah grid.
 
 classdef readGldasTest < matlab.unittest.TestCase
 
@@ -27,14 +27,19 @@ classdef readGldasTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function selectsAbsoluteSurfaceLoadInFileOrder(testCase)
+        function sortsEpochsAndComponentsTogether(testCase)
             testCase.writeMonth();
             feb = replace(testCase.File, "200401", "200402");
             copyfile(testCase.File, feb);
+            setMonth(feb, datetime(2004, 2, 1));
             ncwrite(feb, 'SoilMoi0_10cm_inst', single(2^24), [317, 12, 1]);
             files = [feb; testCase.File];
 
-            [total, lon, lat] = readGldas(files);
+            ncwriteatt(feb, 'time', 'calendar', 'standard');
+            [total, bounds, times, lon, lat] = readGldas(files);
+            testCase.verifyEqual(bounds, [datetime(2004, 1, 1), datetime(2004, 2, 1); ...
+                datetime(2004, 2, 1), datetime(2004, 3, 1)]);
+            testCase.verifyEqual(times, [datetime(2004, 1, 16, 12, 0, 0); datetime(2004, 2, 15, 12, 0, 0)]);
             testCase.verifyClass(total, 'double');
             testCase.verifySize(total, [360, 150, 2]);
             testCase.verifyEqual(lon, (-179.5:179.5).');
@@ -42,11 +47,74 @@ classdef readGldasTest < matlab.unittest.TestCase
 
             % The other three soil layers must survive addition to 2^24.
             soil = 15 * ones(360, 150, 2);
-            soil(317, 12, 1) = 2^24 + 14;
+            soil(317, 12, 2) = 2^24 + 14;
             testCase.verifyEqual(readGldas(files, "soil"), soil);
             testCase.verifyEqual(readGldas(files, "canopy"), 16 * ones(size(soil)));
             testCase.verifyEqual(readGldas(files, "snow"), 32 * ones(size(soil)));
             testCase.verifyEqual(total, soil + 48);
+        end
+
+        function preservesCalendarIntervalsAcrossGap(testCase)
+            testCase.writeMonth();
+            mar = replace(testCase.File, "200401", "200403");
+            copyfile(testCase.File, mar);
+            setMonth(mar, datetime(2004, 3, 1));
+
+            [~, bounds, times] = readGldas([mar; testCase.File]);
+            testCase.verifyEqual(bounds, [datetime(2004, 1, 1), datetime(2004, 2, 1); ...
+                datetime(2004, 3, 1), datetime(2004, 4, 1)]);
+            testCase.verifyEqual(times, [datetime(2004, 1, 16, 12, 0, 0); datetime(2004, 3, 16, 12, 0, 0)]);
+        end
+
+        function usesBoundsNamedByTimeCoordinate(testCase)
+            testCase.writeMonth();
+            nccreate(testCase.File, 'epoch', Dimensions = {'bnds', 2, 'time', 1});
+            ncwriteatt(testCase.File, 'time', 'bounds', 'epoch');
+            ncwrite(testCase.File, 'epoch', [1127; 1155]);
+            ncwrite(testCase.File, 'time', 1127);
+            [~, bounds, times] = readGldas(testCase.File);
+            testCase.verifyEqual(bounds, [datetime(2003, 2, 1), datetime(2003, 3, 1)]);
+            testCase.verifyEqual(times, datetime(2003, 2, 15));
+        end
+
+        function rejectsDuplicateEpochsBeforeReadingFields(testCase)
+            testCase.writeMonth("omitSnow");
+            other = replace(testCase.File, "200401", "200402");
+            copyfile(testCase.File, other);
+            testCase.verifyError(@() readGldas([testCase.File; other]), 'ULMO:readGldas:DuplicateMonth');
+        end
+
+        function rejectsPartialMonth(testCase)
+            testCase.writeMonth();
+            ncwrite(testCase.File, 'time_bnds', [1461; 1491]);
+            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeBounds');
+        end
+
+        function rejectsTimeAtExclusiveEnd(testCase)
+            testCase.writeMonth();
+            ncwrite(testCase.File, 'time', 1492);
+            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeBounds');
+        end
+
+        function rejectsUnsupportedTimeUnits(testCase)
+            testCase.writeMonth();
+            ncwriteatt(testCase.File, 'time', 'units', 'hours since 2000-01-01 00:00:00');
+            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeUnits');
+        end
+
+        function rejectsUnsupportedCalendar(testCase)
+            testCase.writeMonth();
+            ncwriteatt(testCase.File, 'time', 'calendar', '360_day');
+            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeUnits');
+        end
+
+        function rejectsChangedCoordinatesInLaterMonth(testCase)
+            testCase.writeMonth();
+            feb = replace(testCase.File, "200401", "200402");
+            copyfile(testCase.File, feb);
+            setMonth(feb, datetime(2004, 2, 1));
+            ncwrite(feb, 'lon', 0.25, 181);
+            testCase.verifyError(@() readGldas([feb; testCase.File]), 'ULMO:readGldas:Grid');
         end
 
         function preservesFillAndMissingValues(testCase)
@@ -122,6 +190,7 @@ classdef readGldasTest < matlab.unittest.TestCase
             testCase.writeMonth();
             feb = replace(testCase.File, "200401", "200402");
             copyfile(testCase.File, feb);
+            setMonth(feb, datetime(2004, 2, 1));
             for name = testCase.Fields
                 ncwrite(feb, name, single(-9999), [5, 7, 1]);
             end
@@ -153,15 +222,18 @@ classdef readGldasTest < matlab.unittest.TestCase
             ncwrite(path, 'lon', (-179.5:179.5).');
             nccreate(path, 'lat', Dimensions = {'lat', 150});
             ncwrite(path, 'lat', (-59.5:89.5).');
+            nTimes = 1 + (variant == "twoTimes");
+            nccreate(path, 'time', Dimensions = {'time', nTimes});
+            ncwriteatt(path, 'time', 'units', 'days since 2000-01-01 00:00:00');
+            ncwriteatt(path, 'time', 'bounds', 'time_bnds');
+            nccreate(path, 'time_bnds', Dimensions = {'bnds', 2, 'time', nTimes});
+            setMonth(path, datetime(2004, 1, 1));
             for iField = 1:numel(testCase.Fields)
                 name = testCase.Fields(iField);
                 if name == "SWE_inst" && variant == "omitSnow"
                     continue
                 end
-                dims = {'lon', 360, 'lat', 150, 'time', 1};
-                if variant == "twoTimes"
-                    dims{6} = 2;
-                end
+                dims = {'lon', 360, 'lat', 150, 'time', nTimes};
                 if name == "SWE_inst" && variant == "swapAxes"
                     dims = {'lat', 150, 'lon', 360, 'time', 1};
                 end
@@ -173,4 +245,10 @@ classdef readGldasTest < matlab.unittest.TestCase
 
     end
 
+end
+
+function setMonth(path, monthStart)
+    offsets = days([monthStart; monthStart + calmonths(1)] - datetime(2000, 1, 1));
+    ncwrite(path, 'time', offsets(1));
+    ncwrite(path, 'time_bnds', offsets);
 end
