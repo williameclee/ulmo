@@ -150,6 +150,13 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(info.Datatype, 'double');
             testCase.verifyEqual(ncreadatt(file, '/', 'product'), 'NOAH21');
             testCase.verifyEqual(ncreadatt(file, '/', 'component'), 'total');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'long_name'), ...
+                'water mass per unit area over land from GLDAS');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'source_variables'), ...
+                ['SoilMoi0_10cm_inst SoilMoi10_40cm_inst SoilMoi40_100cm_inst ', ...
+                'SoilMoi100_200cm_inst CanopInt_inst SWE_inst']);
+            testCase.verifyTrue(contains(ncreadatt(file, 'gldas_load', 'comment'), ...
+                'excludes groundwater and surface water storage'));
             testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'units'), 'kg m-2');
             testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'cell_methods'), 'time: mean');
             testCase.verifyEqual(ncreadatt(file, 'time', 'bounds'), 'time_bounds');

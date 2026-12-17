@@ -218,6 +218,32 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(file, 'creation_time'), created);
         end
 
+        function identifiesNoahSourcesInBothCaches(testCase)
+            % Check the saved attributes independently of the component resolver.
+            soil = "SoilMoi0_10cm_inst SoilMoi10_40cm_inst SoilMoi40_100cm_inst SoilMoi100_200cm_inst";
+            components = ["soil", "canopy", "snow", "total"];
+            sources = [soil, "CanopInt_inst", "SWE_inst", soil + " CanopInt_inst SWE_inst"];
+            comments = ["Sum of soil moisture in the four layers from the surface to 2 m depth.", ...
+                "Water stored in the vegetation canopy.", "Snow water equivalent.", ...
+                "Sum of soil moisture in the upper 2 m, canopy water storage and snow water equivalent. " + ...
+                "This sum excludes groundwater and surface water storage."];
+            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
+            for iComponent = 1:numel(components)
+                component = components(iComponent);
+                ulmo.hydrology.gldas2plmt("NOAH21", 2, TimeStep = [], Component = component, BeQuiet = true);
+                stem = "NOAH21-" + component;
+                for file = [fullfile(folder, stem + ".nc"), fullfile(folder, 'SH', stem + "-L2.nc")]
+                    testCase.verifyEqual(ncreadatt(file, '/', 'product'), 'NOAH21');
+                    testCase.verifyEqual(ncreadatt(file, '/', 'component'), char(component));
+                    testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'long_name'), ...
+                        'water mass per unit area over land from GLDAS');
+                    testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'units'), 'kg m-2');
+                    testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'source_variables'), char(sources(iComponent)));
+                    testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'comment'), char(comments(iComponent)));
+                end
+            end
+        end
+
         function separatesHarmonicFilesByScheduleComponentAndDegree(testCase)
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH');
             args = {'TimeStep', 30, 'BeQuiet', true};
