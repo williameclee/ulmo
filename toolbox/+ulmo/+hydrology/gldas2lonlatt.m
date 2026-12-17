@@ -54,8 +54,8 @@
 %
 % Output file content
 %   MAT files under IFILES/GLDAS contain gldas in kg/m^2 in ndgrid order,
-%   dates, lon and lat for the full record. Skip writes if IFILES is unset
-%   or any averaging window lacks coverage. Use ForceNew after source updates.
+%   dates, lon and lat for the full record, including all-NaN grids for
+%   incomplete windows. Use ForceNew after source updates.
 %
 % See also
 %   ulmo.hydrology.GLDASProduct, graceepochs, interpSpatial
@@ -101,13 +101,13 @@ else
         fprintf('[ULMO>%s] Reading %d monthly %s files.\n', callchaintext(callChain), numel(files), char(product));
     end
     [gldas, timeBounds, dates, lon, lat] = readGldas(files, options.Component);
-    [gldas, dates, hasFullCoverage] = processGldasTime(gldas, dates, timeBounds, ...
+    [gldas, dates] = processGldasTime(gldas, dates, timeBounds, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);
     if ~isempty(meshSize)
         [gldas, lon, lat] = interpSpatial(lon, lat, gldas, meshSize, lonOrigin);
     end
 
-    if options.SaveData && hasFullCoverage && ~isempty(path)
+    if options.SaveData && ~isempty(path)
         folder = fileparts(path);
         if ~isfolder(folder)
             mkdir(folder);
