@@ -529,7 +529,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 file = files(iFile);
                 timeConfig = ncreadatt(fullfile(file.folder, file.name), '/', 'temporalConfiguration');
 
-                if strcmp(timeConfig, 'native')
+                if strcmp(timeConfig, 'Tnative')
                     continue
                 end
 
