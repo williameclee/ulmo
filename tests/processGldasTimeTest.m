@@ -1,4 +1,7 @@
 %% PROCESSGLDASTIMETEST - Checks GLDAS time processing on the full record.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef processGldasTimeTest < matlab.unittest.TestCase
 

@@ -1,4 +1,7 @@
 %% LOCATERAWGLDASFILESTEST - Checks GLDAS file discovery without opening files.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef locateRawGldasFilesTest < matlab.unittest.TestCase
 
@@ -78,10 +81,10 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
 end
 
 function path = monthfile(folder, stamp)
-    if ~isfolder(folder)
-        mkdir(folder);
-    end
-    path = fullfile(folder, "GLDAS_NOAH10_M.A" + stamp + ".021.nc4");
-    % Empty files suffice because discovery only reads filenames.
-    fclose(fopen(path, 'w'));
+if ~isfolder(folder)
+    mkdir(folder);
+end
+path = fullfile(folder, "GLDAS_NOAH10_M.A" + stamp + ".021.nc4");
+% Empty files suffice because discovery only reads filenames.
+fclose(fopen(path, 'w'));
 end

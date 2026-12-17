@@ -1,4 +1,7 @@
 %% GLDAS2LONLATTTEST - Checks public GLDAS grids and processed MAT files.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef gldas2lonlattTest < matlab.unittest.TestCase
 

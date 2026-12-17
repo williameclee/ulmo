@@ -1,4 +1,7 @@
 %% READGLDASTEST - Checks monthly epochs, coordinates and surface load on the native Noah grid.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef readGldasTest < matlab.unittest.TestCase
 
@@ -240,7 +243,7 @@ classdef readGldasTest < matlab.unittest.TestCase
 end
 
 function setMonth(path, monthStart)
-    offsets = days([monthStart; monthStart + calmonths(1)] - datetime(2000, 1, 1));
-    ncwrite(path, 'time', offsets(1));
-    ncwrite(path, 'time_bnds', offsets);
+offsets = days([monthStart; monthStart + calmonths(1)] - datetime(2000, 1, 1));
+ncwrite(path, 'time', offsets(1));
+ncwrite(path, 'time_bnds', offsets);
 end

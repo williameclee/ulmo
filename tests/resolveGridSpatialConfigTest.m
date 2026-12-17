@@ -1,4 +1,7 @@
 %% RESOLVEGRIDSPATIALCONFIGTEST - Checks GLDAS grid spacing and longitude centre.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef resolveGridSpatialConfigTest < matlab.unittest.TestCase
 

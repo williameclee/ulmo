@@ -1,4 +1,7 @@
 %% INTERPSPATIALTEST - Checks spatial interpolation on global longitude grids.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef interpSpatialTest < matlab.unittest.TestCase
 
