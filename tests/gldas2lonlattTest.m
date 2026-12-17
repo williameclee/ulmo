@@ -111,8 +111,9 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
 
         function returnsEmptyOutputOutsideRecord(testCase)
             limits = datetime(2005, 1, [1, 2]);
-            [grid, ~, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+            [grid, ~, dates, lon, lat, bounds] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
                 TimeStep = [], SaveData = false);
+            testCase.verifySize(bounds, [0, 2]);
             testCase.verifySize(grid, [3, 4, 0]);
             testCase.verifySize(dates, [0, 1]);
             testCase.verifyEqual(lon, testCase.Lon.');
@@ -120,8 +121,9 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
 
             % The cached selection has no grid slices to read.
             ulmo.hydrology.gldas2lonlatt(TimeStep = [], BeQuiet = true);
-            [cached, ~, cachedDates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+            [cached, ~, cachedDates, ~, ~, cachedBounds] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
                 TimeStep = [], BeQuiet = true);
+            testCase.verifyEqual(cachedBounds, bounds);
             testCase.verifyEqual(cached, grid);
             testCase.verifyEqual(cachedDates, dates);
         end
@@ -172,23 +174,28 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
 
         function reusesNativeCacheAcrossRangesAndLayouts(testCase)
             limits = datenum(testCase.Dates(2:3)); %#ok<DATNM>
-            [subset, ~, subsetDates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+            [subset, ~, subsetDates, ~, ~, subsetBounds] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
                 TimeStep = [], BeQuiet = true);
             testCase.verifyEqual(subsetDates, testCase.Dates(2:3));
             testCase.verifyEqual(subset, permute(testCase.Total(:, :, 2:3), [2, 1, 3]));
             bounds = [datetime(2004, 1:3, 1); datetime(2004, 2:4, 1)];
+            testCase.verifyEqual(subsetBounds, bounds(:, 2:3).');
             testCase.verifyEqual(ncread(testCase.cacheFile(), 'time_bounds'), ...
                 seconds(bounds - datetime(2000, 1, 1)));
             movefile(testCase.Source, [testCase.Source, '-offline']);
             [fullGrid, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = "midmonth", ...
                 OutputFormat = "ndgrid", BeQuiet = true);
+            [~, ~, ~, ~, ~, cachedBounds] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                TimeStep = "midmonth", BeQuiet = true);
+            testCase.verifyEqual(cachedBounds, subsetBounds);
             testCase.verifyEqual(fullGrid, testCase.Total);
             testCase.verifyEqual(dates, testCase.Dates);
         end
 
         function separatesComponentsAndFixedStepMethods(testCase)
             args = {'NOAH21', [], 'TimeStep', 31, 'OutputFormat', 'ndgrid', 'BeQuiet', true};
-            linear = ulmo.hydrology.gldas2lonlatt(args{:});
+            [linear, ~, ~, ~, ~, bounds] = ulmo.hydrology.gldas2lonlatt(args{:});
+            testCase.verifySize(bounds, [0, 2]);
             % Linearly interpolated samples do not represent averaging windows.
             file = testCase.cacheFile();
             info = ncinfo(file);

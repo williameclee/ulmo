@@ -85,8 +85,8 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             missing = -9999 * ones(180, 150);
             ncwrite(testCase.Files(1), 'CanopInt_inst', missing, [1, 1, 1]);
             ncwrite(testCase.Files(1), 'SWE_inst', missing, [181, 1, 1]);
-            [gldas, time] = ulmo.hydrology.gldas2plmt(testCase.Args{:});
-            retained = ulmo.hydrology.gldas2plmt(testCase.Args{:}, RemoveDegreeZero = false);
+            [gldas, time] = ulmo.hydrology.gldas2plmt(testCase.Args{:}, RemoveDegreeZero = true);
+            retained = ulmo.hydrology.gldas2plmt(testCase.Args{:});
             testCase.verifyEqual(time, testCase.Dates);
             testCase.verifyEqual(gldas(1, :, 1:2), gldas(2, :, 1:2));
             testCase.verifyTrue(all(isnan(gldas(1, :, 3:4)), 'all'));
@@ -130,7 +130,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         function defaultsToNoahDegree60AndSurfaceLoad(testCase)
             gldas = ulmo.hydrology.gldas2plmt(TimeStep = [], SaveData = false);
             expected = ulmo.hydrology.gldas2plmt(ulmo.hydrology.GLDASProduct.NOAH21, 60, ...
-                TimeStep = [], Quantity = "SD", RemoveDegreeZero = true, SaveData = false);
+                TimeStep = [], Quantity = "SD", RemoveDegreeZero = false, SaveData = false);
             testCase.verifySize(gldas, [2, 1891, 4]);
             testCase.verifyEqual(gldas, expected);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'GLDAS')));
@@ -162,6 +162,137 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             ncwrite(testCase.Files(1), 'lon', testCase.Lon + 0.5);
             testCase.verifyError(@() ulmo.hydrology.gldas2plmt(testCase.Args{:}), ...
                 'ULMO:transformGldas:Grid');
+        end
+
+        function cachesAllModesBeforeSelectionAndConversion(testCase)
+            writeGravityReference(getenv('IFILES'));
+            wave = cosd(testCase.Lon) + 2 * sind(testCase.Lon) + cosd(2 * testCase.Lon) - sind(2 * testCase.Lon);
+            ncwrite(testCase.Files(1), 'SWE_inst', repmat(wave, 1, 150));
+            [expected, dates] = ulmo.hydrology.gldas2plmt(testCase.Args{:});
+            limits = dates([2, 2]);
+            [one, date] = ulmo.hydrology.gldas2plmt("NOAH21", 2, limits, TimeStep = [], ...
+                Quantity = "GRAV", RemoveDegreeZero = true, BeQuiet = true);
+            testCase.verifyEqual(date, dates(2));
+            testCase.verifyEqual(one(1, 1, 3), 0);
+
+            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
+            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-native-L2.nc');
+            info = ncinfo(file, 'land_load');
+            testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
+            testCase.verifyEqual(info.Size, [9, 2]);
+            testCase.verifyEqual(info.Datatype, 'double');
+            testCase.verifyEqual(ncreadatt(file, 'land_load', 'coordinates'), 'sh_degree sh_order');
+            testCase.verifyEqual(ncreadatt(file, 'land_load', 'units'), 'kg m-2');
+            testCase.verifyEqual(ncreadatt(file, 'land_load', 'cell_methods'), 'time: mean');
+            testCase.verifyEqual(ncreadatt(file, 'time', 'bounds'), 'time_bounds');
+            bounds = [datetime(2004, 1:2, 1); datetime(2004, 2:3, 1)];
+            testCase.verifyEqual(ncread(file, 'time_bounds'), seconds(bounds - datetime(2000, 1, 1)));
+            testCase.verifyEqual(ncread(file, 'max_sh_degree'), int32(2));
+            testCase.verifyEqual(ncread(file, 'sh_mode'), int32((1:9).'));
+            testCase.verifyEqual(ncread(file, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
+            testCase.verifyEqual(ncread(file, 'sh_order'), int32([0; -1; 0; 1; -2; -1; 0; 1; 2]));
+            % C00, C11, C10, S11, C22, C21, C20, S21, S22.
+            packed = [expected(:, [1, 3, 2], 3), expected(:, 3, 4), ...
+                expected(:, [6, 5, 4], 3), expected(:, [5, 6], 4)];
+            testCase.verifyEqual(ncread(file, 'land_load'), packed.');
+            created = ncread(file, 'creation_date');
+
+            % Only the coefficient file remains available.
+            movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
+            movefile(fullfile(folder, 'NOAH21-total-native.nc'), fullfile(folder, 'offline.nc'));
+            args = {'TimeStep', 'midmonth', 'BeQuiet', true};
+            [cached, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, args{:}, ...
+                OutputFormat = "traditional", SaveData = false);
+            testCase.verifyEqual(cached, permute(expected, [2, 3, 1]));
+            testCase.verifyEqual(time, dates);
+            serialLimits = datenum(limits); %#ok<DATNM>
+            [subset, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, serialLimits, ...
+                args{:}, Quantity = "GRAV", RemoveDegreeZero = true);
+            testCase.verifyEqual(subset, one);
+            testCase.verifyEqual(time, date);
+            [empty, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, datetime(2003, 1, [1, 2]), args{:});
+            testCase.verifySize(empty, [0, 6, 4]);
+            testCase.verifySize(time, [0, 1]);
+            testCase.verifyEqual(ncread(file, 'creation_date'), created);
+        end
+
+        function separatesHarmonicFilesByScheduleComponentAndDegree(testCase)
+            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SphericalHarmonics');
+            args = {'TimeStep', 30, 'BeQuiet', true};
+            linear = ulmo.hydrology.gldas2plmt("NOAH21", 0, args{:});
+            file = fullfile(folder, 'NOAH21-total-T2592000seconds-linear-L0.nc');
+            info = ncinfo(file);
+            testCase.verifyFalse(ismember('time_bounds', {info.Variables.Name}));
+            info = ncinfo(file, 'land_load');
+            testCase.verifyFalse(ismember('cell_methods', {info.Attributes.Name}));
+            testCase.verifyEqual(ulmo.hydrology.gldas2plmt("NOAH21", 0, ...
+                TimeStep = hours(720), BeQuiet = true), linear);
+
+            meanArgs = [args, {'Interpolation', 'mean'}];
+            means = ulmo.hydrology.gldas2plmt("NOAH21", 0, meanArgs{:});
+            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-total-T2592000seconds-mean-L0.nc')));
+            soil = ulmo.hydrology.gldas2plmt("NOAH21", 0, meanArgs{:}, Component = "soil");
+            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-soil-T2592000seconds-mean-L0.nc')));
+            testCase.verifyEqual(soil(:, 1, 3), means(:, 1, 3) * 4 / 6, AbsTol = 1e-12);
+            higher = ulmo.hydrology.gldas2plmt("NOAH21", 2, meanArgs{:});
+            testCase.verifyTrue(isfile(fullfile(folder, 'NOAH21-total-T2592000seconds-mean-L2.nc')));
+            testCase.verifyEqual(higher(:, 1, :), means, AbsTol = 1e-12);
+        end
+
+        function preservesGraceGapsAndBoundsOnReload(testCase)
+            reference = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(reference);
+            % March is outside the two available months.
+            writelines("GRCOF2 0 0 0 0 0 0 20040101.0000 20040201.0000 0", fullfile(reference, 'GSM-2_1_BA01_0600'));
+            writelines("GRCOF2 0 0 0 0 0 0 20040301.0000 20040401.0000 0", fullfile(reference, 'GSM-2_2_BA01_0600'));
+            [~, ~, dates, ~, ~, bounds] = ulmo.hydrology.gldas2lonlatt(BeQuiet = true);
+            movefile(reference, [reference, '-offline']);
+            movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
+            [fresh, time] = ulmo.hydrology.gldas2plmt(BeQuiet = true);
+            testCase.verifyEqual(time, dates);
+            testCase.verifySize(fresh, [3, 1891, 4]);
+            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
+            file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-grace-L60.nc');
+            testCase.verifyEqual(ncread(file, 'time_bounds'), seconds(bounds - datetime(2000, 1, 1)).');
+            movefile(fullfile(folder, 'NOAH21-total-grace.nc'), fullfile(folder, 'offline.nc'));
+            [cached, time] = ulmo.hydrology.gldas2plmt(TimeStep = "grace", BeQuiet = true);
+            testCase.verifyEqual(cached, fresh);
+            testCase.verifyEqual(time, dates);
+            testCase.verifyTrue(all(isnan(cached(3, :, 3:4)), 'all'));
+            testCase.verifyEqual(cached(3, :, 1:2), cached(1, :, 1:2));
+            gap = ulmo.hydrology.gldas2plmt("NOAH21", 60, dates([3, 3]), ...
+                RemoveDegreeZero = true, SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(gap, fresh(3, :, :));
+        end
+
+        function refreshesBothCachesOnlyWhenSaving(testCase)
+            args = {'NOAH21', 2, [], 'TimeStep', [], 'BeQuiet', true};
+            original = ulmo.hydrology.gldas2plmt(args{:});
+            ncwrite(testCase.Files(1), 'SWE_inst', 10 * ones(360, 150));
+            fresh = ulmo.hydrology.gldas2plmt(args{:}, ForceNew = true, SaveData = false);
+            testCase.verifyNotEqual(fresh, original);
+            testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}), original);
+            grid = ulmo.hydrology.gldas2lonlatt(TimeStep = [], BeQuiet = true);
+            testCase.verifyEqual(grid(1), 6);
+            testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}, ForceNew = true), fresh);
+            testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}, SaveData = false), fresh);
+            grid = ulmo.hydrology.gldas2lonlatt(TimeStep = [], BeQuiet = true);
+            testCase.verifyEqual(grid(1), 15);
+        end
+
+        function rebuildsIncompleteHarmonicCacheFromGrids(testCase)
+            args = {'NOAH21', 2, [], 'TimeStep', [], 'BeQuiet', true};
+            original = ulmo.hydrology.gldas2plmt(args{:});
+            file = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SphericalHarmonics', ...
+                'NOAH21-total-native-L2.nc');
+            movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
+            movefile(file, [file, '.original']);
+            nccreate(file, 'land_load', Format = 'netcdf4');
+            ncwrite(file, 'land_load', 0);
+            testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}, SaveData = false), original);
+            testCase.verifyEqual(ncread(file, 'land_load'), 0);
+            testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}), original);
+            testCase.verifySize(ncread(file, 'land_load'), [9, 2]);
         end
 
     end
