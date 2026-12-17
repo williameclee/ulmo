@@ -1,64 +1,66 @@
 %% INTERPSPATIAL - Interpolates a global grid with periodic longitudes.
 %
 % Syntax
-%   [meshIntp, lonIntp, latIntp] = interpSpatial(lon, lat, mesh, meshSize, lonOrigin, method)
+%   [grid, lon, lat] = interpSpatial(inLon, inLat, inMesh, meshSize, lonOrigin, method)
 %
 % Input arguments
-%   lon - Source longitude column vector in degrees east.
-%   lat - Source latitude row vector in degrees north.
-%   mesh - Source grids in longitude, latitude, time order.
-%       Size: (nLon, nLat, nTimes).
-%   meshSize - Output grid spacing in degrees.
-%   lonOrigin - Longitude at the centre of the output grid in degrees east.
+%   inLon - Source longitude.
+%   inLat - Source latitude.
+%   inMesh - Source grids.
+%       Size: (nInLon, nInLat, nTimes).
+%   meshSize - Output grid spacing.
+%   lonOrigin - Longitude at the centre of the output grid.
 %   method (optional) - Spatial interpolation method for interp2.
 %       Default method: "linear".
 %
 % Output arguments
-%   meshIntp - Interpolated grids in longitude, latitude, time order.
-%       Size: (nOutputLon, nOutputLat, nTimes).
-%   lonIntp - Output longitude column vector in degrees east.
-%   latIntp - Output latitude row vector in degrees north.
+%   grid - Interpolated grids.
+%       Size: (nLon, nLat, nTimes).
+%   lon - Output longitude.
+%   lat - Output latitude.
 
-function [meshIntp, lonIntp, latIntp] = interpSpatial(lon, lat, mesh, meshSize, lonOrigin, method)
+function [grid, lon, lat] = interpSpatial(...
+    inLon, inLat, inGrid, meshSize, lonOrigin, method)
 
 arguments (Input)
-    lon (:, 1) double
-    lat (1, :) double
-    mesh (:, :, :) double
+    inLon (:, 1) double
+    inLat (1, :) double
+    inGrid (:, :, :) double
     meshSize (1, 1) double {mustBePositive, mustBeFinite}
     lonOrigin (1, 1) double {mustBeReal, mustBeFinite}
     method (1, 1) string = "linear"
 end
 
-assert(size(mesh, 1) == numel(lon) && size(mesh, 2) == numel(lat), ...
-    'ULMO:Interpolation:DimensionMismatch', 'Grid dimensions must match longitude and latitude.');
+assert(size(inGrid, 1) == numel(inLon) && size(inGrid, 2) == numel(inLat), ...
+    'ULMO:Interpolation:DimensionMismatch', ...
+    'Grid dimensions must match longitude and latitude.');
 
-lonIntp = (-180:meshSize:180).' + lonOrigin;
-latIntp = -90:meshSize:90;
-if isequal(lonIntp, lon) && isequal(latIntp, lat)
-    meshIntp = mesh;
+lon = (-180:meshSize:180).' + lonOrigin;
+lat = -90:meshSize:90;
+if isequal(lon, inLon) && isequal(lat, inLat)
+    grid = inGrid;
     return
 end
 
-% Remove a repeated longitude before sorting into [0, 360).
-if lon(1) ~= 0
-    if lon(end) - lon(1) == 360
-        lon = lon(1:end-1);
-        mesh = mesh(1:end-1, :, :);
-    end
-    [lon, order] = sort(mod(lon, 360));
-    mesh = mesh(order, :, :);
+% Remove the repeated longitude
+if inLon(end) - inLon(1) == 360
+    inLon = inLon(1:end-1);
+    inGrid = inGrid(1:end-1, :, :);
 end
 
-% Extend both ends by one cell for interpolation across the meridian.
-if lon(end) - lon(1) ~= 360
-    lon = [lon(end) - 360; lon; lon(1) + 360];
-    mesh = cat(1, mesh(end, :, :), mesh, mesh(1, :, :));
+% Sort longitudes into [0, 360)
+[inLon, order] = sort(mod(inLon, 360));
+inGrid = inGrid(order, :, :);
+
+% Extend both ends for interpolation in necessary
+if min(mod(lon, 360)) < min(inLon) || max(mod(lon, 360)) > max(inLon)
+    inLon = [inLon(end) - 360; inLon; inLon(1) + 360];
+    inGrid = cat(1, inGrid(end, :, :), inGrid, inGrid(1, :, :));
 end
 
-[lonQuery, latQuery] = meshgrid(mod(lonIntp, 360), latIntp);
-meshIntp = nan(numel(lonIntp), numel(latIntp), size(mesh, 3), 'like', mesh);
-parfor iDate = 1:size(mesh, 3)
-    meshIntp(:, :, iDate) = interp2(lon, lat, mesh(:, :, iDate).', lonQuery, latQuery, method).';
+[lonn, latt] = meshgrid(mod(lon, 360), lat);
+grid = nan(numel(lon), numel(lat), size(inGrid, 3), 'like', inGrid);
+parfor iDate = 1:size(inGrid, 3)
+    grid(:, :, iDate) = interp2(inLon, inLat, inGrid(:, :, iDate).', lonn, latt, method).';
 end
 end
