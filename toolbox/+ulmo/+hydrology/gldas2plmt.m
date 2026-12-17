@@ -61,7 +61,7 @@
 %   max_sh_degree - Maximum degree of the expansion.
 %   time, time_bounds - Midpoints and bounds of means, or sample times alone
 %       for linear interpolation, in seconds since 2000-01-01 00:00:00.
-%   creation_date - UTC creation time in seconds since 1970-01-01 00:00:00.
+%   creation_time - UTC creation time in seconds since 1970-01-01 00:00:00.
 %
 % Notes
 %   Masked cells and latitudes south of 60°S contribute zero. An all-NaN
@@ -201,6 +201,6 @@ if ~isempty(timeBound)
 end
 ncwrite(tmpPath, 'land_load', landLoadShmode);
 
-ulmo.nc.writeCreationDate(tmpPath);
+ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
 end

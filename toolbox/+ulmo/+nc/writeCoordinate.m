@@ -15,6 +15,9 @@
 %
 % Output file content
 %   The coordinate is a double vector with long_name and units attributes.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function writeCoordinate(path, name, values, longName, units, options)
 
@@ -27,8 +30,10 @@ arguments (Input)
     options.StandardName (1, 1) string = ""
 end
 
-nccreate(path, name, Dimensions = {char(name), numel(values)}, Datatype = 'double', Format = 'netcdf4');
+nccreate(path, name, Dimensions = {char(name), numel(values)}, ...
+    Datatype = 'double', Format = 'netcdf4');
 ncwrite(path, name, values);
+
 if longName ~= ""
     ncwriteatt(path, name, 'long_name', char(longName));
 end

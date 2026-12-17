@@ -66,8 +66,7 @@
 %       windows.
 %       Omitted for linearly interpolated samples.
 %       Size: (time, 2).
-%   creation_date - UTC time when the cache was written.
-%       Size: scalar.
+%   creation_time - UTC time when the cache was written.
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
@@ -197,6 +196,6 @@ if ~isempty(timeBound)
 end
 ncwrite(tmpPath, 'land_load', permute(landLoadLonlat, [2, 1, 3]));
 
-ulmo.nc.writeCreationDate(tmpPath);
+ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
 end

@@ -195,7 +195,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             packed = [expected(:, [1, 3, 2], 3), expected(:, 3, 4), ...
                 expected(:, [6, 5, 4], 3), expected(:, [5, 6], 4)];
             testCase.verifyEqual(ncread(file, 'land_load'), packed.');
-            created = ncread(file, 'creation_date');
+            created = ncread(file, 'creation_time');
 
             % Only the coefficient file remains available.
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
@@ -213,7 +213,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             [empty, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, datetime(2003, 1, [1, 2]), args{:});
             testCase.verifySize(empty, [0, 6, 4]);
             testCase.verifySize(time, [0, 1]);
-            testCase.verifyEqual(ncread(file, 'creation_date'), created);
+            testCase.verifyEqual(ncread(file, 'creation_time'), created);
         end
 
         function separatesHarmonicFilesByScheduleComponentAndDegree(testCase)

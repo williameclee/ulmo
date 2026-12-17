@@ -12,12 +12,16 @@
 %       Default bounds: none.
 %
 % Output file content
-%   time - Seconds since 2000-01-01 00:00:00 UTC in the proleptic Gregorian calendar.
+%   time - Time stamp.
+%       Unit: Seconds since 2000-01-01 00:00:00 UTC in the proleptic Gregorian calendar.
 %   time_bounds - Epoch bounds in the same units, omitted for samples.
 %       Size: (time, bnds) in netCDF, (2, nTimes) in MATLAB.
 %
 % See also
 %   ulmo.nc.writeCoordinate
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function writeTimeAxis(path, time, timeBound)
 

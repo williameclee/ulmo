@@ -80,14 +80,14 @@ classdef ncWritersTest < matlab.unittest.TestCase
             path = testCase.File;
             ulmo.nc.writeShAxis(path, 0);
             before = posixtime(datetime('now', 'TimeZone', 'UTC'));
-            ulmo.nc.writeCreationDate(path);
+            ulmo.nc.writeCreationTime(path);
             after = posixtime(datetime('now', 'TimeZone', 'UTC'));
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32(1));
             testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
-            created = ncread(path, 'creation_date');
+            created = ncread(path, 'creation_time');
             testCase.verifyGreaterThanOrEqual(created, before);
             testCase.verifyLessThanOrEqual(created, after);
-            testCase.verifyEqual(ncreadatt(path, 'creation_date', 'units'), ...
+            testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
                 'seconds since 1970-01-01 00:00:00 UTC');
         end
 

@@ -14,8 +14,8 @@
 %       Orders run from -l to l within degree l.
 %   max_sh_degree - Maximum spherical harmonic degree.
 %
-% Notes
-%   The caller sets coordinates="sh_degree sh_order" on the coefficient variable.
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function writeShAxis(path, Lmax)
 
@@ -31,8 +31,10 @@ shOrder = shMode - (shDegree.^2 + shDegree + 1);
 writeModes(path, 'sh_mode', shMode, 'real spherical harmonic mode index');
 writeModes(path, 'sh_degree', shDegree, 'spherical harmonic degree');
 writeModes(path, 'sh_order', shOrder, 'signed spherical harmonic order');
-ncwriteatt(path, 'sh_order', 'comment', ['Negative orders identify cosine coefficients, ', ...
+ncwriteatt(path, 'sh_order', 'comment', ...
+    ['Negative orders identify cosine coefficients, ', ...
     'positive orders identify sine coefficients, and order zero identifies the zonal coefficient.']);
+
 nccreate(path, 'max_sh_degree', Datatype = 'int32');
 ncwrite(path, 'max_sh_degree', int32(Lmax));
 ncwriteatt(path, 'max_sh_degree', 'long_name', 'maximum spherical harmonic degree');
