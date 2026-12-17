@@ -30,8 +30,8 @@
 %   lon - Longitude column vector in degrees east.
 %   lat - Latitude row vector in degrees north.
 %
-% See also
-%   locateRawGldasFiles
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, timeBounds, times, lon, lat] = readGldas(filePaths, component)
 

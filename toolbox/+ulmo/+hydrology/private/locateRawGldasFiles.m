@@ -1,6 +1,6 @@
 %% LOCATERAWGLDASFILES - Locates monthly GLDAS files.
 % Searches only the product folder under GLDASDATA or, if unset,
-% IFILES/GLDAS/GLDAS2.1. The reader determines the order from the time bounds.
+% IFILES/GLDAS/GLDAS2.1.
 %
 % Syntax
 %   filePaths = locateRawGldasFiles(product)
@@ -11,10 +11,6 @@
 %
 % Output arguments
 %   filePaths - Paths to the matching NetCDF files.
-%       Size: (nMonths, 1).
-%
-% See also
-%   readGldas
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
