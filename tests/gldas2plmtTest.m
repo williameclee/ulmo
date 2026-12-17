@@ -161,7 +161,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         function rejectsShiftedCellCentres(testCase)
             ncwrite(testCase.Files(1), 'lon', testCase.Lon + 0.5);
             testCase.verifyError(@() ulmo.hydrology.gldas2plmt(testCase.Args{:}), ...
-                'ULMO:transformGldas:Grid');
+                'ULMO:gldas2plmt:InvalidGrid');
         end
 
         function cachesAllModesBeforeSelectionAndConversion(testCase)

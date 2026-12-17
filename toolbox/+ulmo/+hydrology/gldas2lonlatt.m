@@ -107,7 +107,7 @@ if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath, needBounds)
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
     time = datetime(2000, 1, 1) + seconds(ncread(outPath, 'time'));
-    [time, idxs] = selectGldasTimes(time, timelim);
+    [time, idxs] = selectTimeRange(time, timelim);
     timeBound = NaT(0, 2);
     if needBounds && ~isempty(idxs)
         offsets = ncread(outPath, 'time_bounds', [1, idxs(1)], [2, numel(idxs)]);
@@ -139,7 +139,7 @@ else
     end
 
     if ~isempty(timelim)
-        [time, idxs] = selectGldasTimes(time, timelim);
+        [time, idxs] = selectTimeRange(time, timelim);
         gldas = gldas(:, :, idxs);
         if needBounds
             timeBound = timeBound(idxs, :);

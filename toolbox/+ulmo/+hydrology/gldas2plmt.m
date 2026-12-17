@@ -113,7 +113,7 @@ else
     else
         [gldasGrid, ~, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timeRange, gridArgs{:});
     end
-    gldas = transformGldas(gldasGrid, lon, lat, Lmax);
+    gldas = gldasXyz2plmt(gldasGrid, lon, lat, Lmax);
 
     if options.SaveData
         saveHarmonicCache(path, gldas, time, timeBound, Lmax, product, options.Component);
@@ -121,7 +121,7 @@ else
             fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
         end
         if ~isempty(timeRange)
-            [time, idxs] = selectGldasTimes(time, timeRange);
+            [time, idxs] = selectTimeRange(time, timeRange);
             gldas = gldas(idxs, :, :);
         end
     end
@@ -144,6 +144,59 @@ if options.OutputFormat == "traditional"
 end
 end
 
+%% GLDASXYZ2PLMT - Computes spherical harmonic coefficients of GLDAS surface load.
+function gldasShlmcs = gldasXyz2plmt(gldasGrid, lon, lat, Lmax)
+
+arguments (Input)
+    gldasGrid (:, :, :) double
+    lon (:, 1) double
+    lat (1, :) double
+    Lmax (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeLessThan(Lmax, 180)}
+end
+
+assert(isequal(size(gldasGrid, [1, 2]), [360, 150]) && ...
+    numel(lon) == 360 && numel(lat) == 150 && ...
+    all(abs(lon - (-179.5:179.5).') < 1e-6) && all(abs(lat - (-59.5:89.5)) < 1e-6), ...
+    'ULMO:gldas2plmt:InvalidGrid', 'Expected the native 1-degree GLDAS Noah grid.');
+
+% Keep the degree and order labels even when an epoch has no coverage
+[shOrders, ~, ~, shlmcsTemplate] = addmon(Lmax);
+shlmcsTemplate(:, 3:4) = NaN;
+nTimes = size(gldasGrid, 3);
+gldasShlmcs = repmat(permute(shlmcsTemplate, [3, 1, 2]), nTimes, 1, 1);
+
+% Sample each latitude band at 0.25 degrees for Simpson integration.
+samplePerDegree = 4;
+latSamples = 90:-1 / samplePerDegree:-90;
+cellIdxs = min(floor((0:numel(latSamples) - 1) / samplePerDegree) + 1, 180);
+boundaryRows = 1 + samplePerDegree:samplePerDegree:numel(latSamples) - 1;
+boundaryCells = cellIdxs(boundaryRows);
+
+% Shift the longitude origin to 0.5°E and integrate over each 1-degree cell.
+lonCorrection = exp(-1i * shOrders * deg2rad(0.5)) .* sinc(shOrders / 360);
+for iTime = 1:nTimes
+    gldasGridSlice = gldasGrid(:, :, iTime);
+
+    masked = isnan(gldasGridSlice);
+    if all(masked, 'all')
+        continue
+    end
+    gldasGridSlice(masked) = 0;
+
+    % xyz2plm expects north-to-south rows and a repeated first longitude.
+    nativeCells = gldasGridSlice([181:360, 1:181], end:-1:1).';
+    globalCells = [nativeCells; zeros(30, size(nativeCells, 2))];
+    samples = globalCells(cellIdxs, :);
+    % Average both sides of each shared boundary, including 60°S.
+    samples(boundaryRows, :) = (globalCells(boundaryCells - 1, :) + globalCells(boundaryCells, :)) / 2;
+
+    lmcosi = xyz2plm(samples, Lmax, 'simpson', latSamples);
+    corrected = complex(lmcosi(:, 3), -lmcosi(:, 4)) .* lonCorrection;
+    gldasShlmcs(iTime, :, 3) = real(corrected);
+    gldasShlmcs(iTime, :, 4) = -imag(corrected);
+end
+end
+
 %% Subfunctions
 function complete = hasHarmonicVariables(path)
 info = ncinfo(path);
@@ -153,7 +206,7 @@ end
 
 function [landLoadShlmcs, time] = readHarmonicCache(path, timeRange)
 time = datetime(2000, 1, 1) + seconds(ncread(path, 'time'));
-[time, idxs] = selectGldasTimes(time, timeRange);
+[time, idxs] = selectTimeRange(time, timeRange);
 shDegree = double(ncread(path, 'sh_degree'));
 shOrder = double(ncread(path, 'sh_order'));
 
