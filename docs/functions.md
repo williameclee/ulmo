@@ -4,7 +4,7 @@
 
 The public functions in ULMO are organised into several categories based on their purpose. Each function is documented with its name, a brief description, any package dependencies, and data dependencies.
 
-Shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
+Shared netCDF writers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
 
 Many functions have been modified from their original versions in the dependent packages (notably [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) and [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git)).
 The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, e.g. circular caps.
@@ -129,6 +129,17 @@ and existing MAT files restore the saved name and region options.
 | `eigenwmesh` | Returns a mesh of the eigenvalue-weighted power map of the given Slepian functions. | | |
 | `loadbasemap` | Loads an `axesm`-based map of the given geographic domain. | | |
 | `plotqdm` | Plots a quick-and-dirty map (i.e. on a normal axes object) of the given coordinates. | | |
+
+### netCDF Writers
+
+Each writer adds variables to a new or existing netCDF-4 file. The caller defines the data variables, their dimensions and compression, and the file replacement policy.
+
+| Function name | Description | Package dependencies | Data dependencies |
+| :--- | :--- | :--- | :--- |
+| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with units, a description and an optional CF standard name. | None | None |
+| `ulmo.nc.writeTimeAxis` | Writes timestamps and optional epoch bounds in seconds since 2000-01-01 UTC. | None | None |
+| `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
+| `ulmo.nc.writeCreationDate` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
 ### Miscellaneous
 
