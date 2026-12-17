@@ -17,15 +17,14 @@
 %   SoilMoi100_200cm_inst, CanopInt_inst, SWE_inst - Soil moisture, canopy water and snow water equivalent.
 %       Size: (360, 150, 1) in longitude, latitude, time order.
 %       Unit: kg/m^2.
-%       All six fields must share one missing-data mask across all months.
 %
 % Output arguments
 %   gldas - Absolute surface load in chronological order with NaN in missing cells.
 %       Size: (360, 150, nMonths) in longitude, latitude, time order.
 %       Unit: kg/m^2.
-%   timeBounds - Month starts and exclusive ends in UTC, with gaps preserved.
+%   timeBounds - Month starts and exclusive ends.
 %       Size: (nMonths, 2).
-%   times - Midpoints of the monthly epochs in UTC.
+%   times - Midpoints of the monthly epochs.
 %       Size: (nMonths, 1).
 %   lon - Longitude column vector in degrees east.
 %   lat - Latitude row vector in degrees north.

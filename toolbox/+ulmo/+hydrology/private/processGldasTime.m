@@ -29,8 +29,7 @@
 %       Size: (nTimes, 1).
 %
 % See also
-%   readGldas, formatOutput, normalisetimeconfig, graceepochs,
-%   temporalmeanepochs, interptemporal
+%   normalisetimeconfig, graceepochs, temporalmeanepochs, interptemporal
 
 function [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
 

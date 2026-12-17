@@ -18,9 +18,6 @@
 %       Unit: kg/m^2.
 %   times - Midpoints within the requested time range.
 %       Size: (nOutputTimes, 1).
-%
-% See also
-%   processGldasTime
 
 function [gldas, times] = formatOutput(gldas, times, timelim)
 
