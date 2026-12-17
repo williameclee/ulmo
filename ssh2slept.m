@@ -78,7 +78,7 @@
 %   time - Monthly midpoints in seconds since 2000-01-01 00:00:00.
 %   nObs, areaFraction, condNum, residualRms, partialMonth - One value per
 %       source month, with residualRms in metres and partialMonth stored as uint8.
-%   creationDate - File creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
 %
 % Notes
 %   An empty month has NaN coefficients, condition number and residual RMS.
@@ -91,7 +91,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
@@ -293,9 +293,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     cleanup = onCleanup(@() deletefileifpresent(tmpPath));
     % NetCDF dimension order here follows MATLAB; time is the last coefficient axis.
     write2nc(tmpPath, 'coefficients', coeffs.', Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
-    writeVector(tmpPath, 'time', seconds(dates - datetime(2000, 1, 1)), 'time');
-    ncwriteatt(tmpPath, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
-    ncwriteatt(tmpPath, 'time', 'calendar', 'proleptic_gregorian');
+    ulmo.nc.writeTimeAxis(tmpPath, dates);
 
     for name = string(fit.Properties.VariableNames)
         value = fit.(name);
@@ -312,9 +310,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     ncwriteatt(tmpPath, '/', 'L', L);
     ncwriteatt(tmpPath, '/', 'observationBufferDegrees', buf);
     ncwriteatt(tmpPath, '/', 'defaultTruncation', defaultJ);
-    nccreate(tmpPath, 'creationDate', 'Datatype', 'double');
-    ncwrite(tmpPath, 'creationDate', posixtime(datetime('now', 'TimeZone', 'UTC')));
-    ncwriteatt(tmpPath, 'creationDate', 'units', 'seconds since 1970-01-01 00:00:00 UTC');
+    ulmo.nc.writeCreationTime(tmpPath);
     movefile(tmpPath, path, 'f');
 end
 

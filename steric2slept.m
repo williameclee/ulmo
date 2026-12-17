@@ -110,7 +110,7 @@
 %       Unit: seconds since 2000-01-01 00:00:00, interpreted as UTC.
 %   mode - Retained mode indices, 1:J.
 %       Size: (J, 1).
-%   creationDate - UTC time when the projection cache was written.
+%   creation_time - UTC time when the projection cache was written.
 %       Size: scalar.
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
@@ -130,7 +130,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -408,12 +408,9 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     tmpPath = [tempname(folder), '.nc'];
     cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
-    % Save the time axis
-    writeVector(tmpPath, 'time', seconds(dates - datetime(2000, 1, 1)), 'time');
-    ncwriteatt(tmpPath, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
-    ncwriteatt(tmpPath, 'time', 'calendar', 'proleptic_gregorian');
-    % Save the Slepian mode axis
-    writeVector(tmpPath, 'mode', (1:numel(const)).', 'mode');
+    % Save the time and Slepian mode coordinates
+    ulmo.nc.writeTimeAxis(tmpPath, dates);
+    ulmo.nc.writeCoordinate(tmpPath, 'mode', (1:numel(const)).');
 
     names = string(fieldnames(coeffs));
 
@@ -457,9 +454,7 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     ncwriteatt(tmpPath, '/', 'defaultTruncation', defaultJ);
     ncwriteatt(tmpPath, '/', 'observationBufferDegrees', buf);
     ncwriteatt(tmpPath, '/', 'weighting', wghtMthd);
-    nccreate(tmpPath, 'creationDate', 'Datatype', 'double');
-    ncwrite(tmpPath, 'creationDate', posixtime(datetime('now', 'TimeZone', 'UTC')));
-    ncwriteatt(tmpPath, 'creationDate', 'units', 'seconds since 1970-01-01 00:00:00 UTC');
+    ulmo.nc.writeCreationTime(tmpPath);
 
     movefile(tmpPath, outPath, 'f');
 end
