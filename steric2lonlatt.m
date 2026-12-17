@@ -144,7 +144,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)

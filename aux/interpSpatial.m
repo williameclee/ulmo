@@ -1,12 +1,12 @@
 %% INTERPSPATIAL - Interpolates a global grid with periodic longitudes.
 %
 % Syntax
-%   [grid, lon, lat] = interpSpatial(inLon, inLat, inMesh, meshSize, lonOrigin, method)
+%   [grid, lon, lat] = interpSpatial(inLon, inLat, inGrid, meshSize, lonOrigin, method)
 %
 % Input arguments
 %   inLon - Source longitude.
 %   inLat - Source latitude.
-%   inMesh - Source grids.
+%   inGrid - Source grids.
 %       Size: (nInLon, nInLat, nTimes).
 %   meshSize - Output grid spacing.
 %   lonOrigin - Longitude at the centre of the output grid.
