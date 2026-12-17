@@ -1,5 +1,5 @@
 %% GLDAS2LONLATT - Reads GLDAS surface load on a longitude-latitude grid.
-% %
+%
 % Syntax
 %   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt()
 %   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timelim)
@@ -53,9 +53,20 @@
 %   and cache paths are relative to the current folder. GRACE averaging uses graceepochs.
 %
 % Output file content
-%   MAT files under IFILES/GLDAS contain gldas in kg/m^2 in ndgrid order,
-%   dates, lon and lat for the full record, including all-NaN grids for
-%   incomplete windows. Use ForceNew after source updates.
+%   The netCDF-4 cache under IFILES/GLDAS/<product> holds the full record.
+%   land_load - Absolute surface load for the selected product and component.
+%       Size: (time, lon, lat).
+%       Unit: kg/m^2.
+%   lon, lat - Longitude and latitude.
+%   time - Epoch midpoints or interpolation times.
+%       Unit: seconds since 2000-01-01 00:00:00.
+%   time_bounds - Start and exclusive end of each mean, including incomplete
+%       windows.
+%       Omitted for linearly interpolated samples.
+%       Size: (time, 2).
+%   creation_date - UTC time when the cache was written.
+%       Size: scalar.
+%       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
 %   graceepochs, interpSpatial
@@ -63,7 +74,7 @@
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function [gldas, gldasSigma, dates, lon, lat] = gldas2lonlatt(product, timelim, options)
+function [gldas, gldasSigma, time, lon, lat] = gldas2lonlatt(product, timelim, options)
 
 arguments (Input)
     product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
@@ -89,44 +100,57 @@ if strcmp(timeConfig, 'midmonth')
 end
 outPath = getOutputPath(product, options.Component, timeConfig, meshSize, lonOrigin);
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
-vars = {'gldas', 'dates', 'lon', 'lat'};
 
-if ~options.ForceNew && isfile(outPath) && all(ismember(vars, who('-file', outPath)))
+if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(outPath, char(product)));
     end
-    data = load(outPath, vars{:});
-    gldas = data.gldas;
-    dates = data.dates;
-    lon = data.lon;
-    lat = data.lat;
+    lon = ncread(outPath, 'lon');
+    lat = ncread(outPath, 'lat').';
+    time = datetime(2000, 1, 1) + seconds(ncread(outPath, 'time'));
+    [time, idxs] = selectTimes(time, timelim);
+    % The selected epochs are contiguous in the chronological record.
+    if isempty(idxs)
+        gldas = zeros(numel(lat), numel(lon), 0);
+    else
+        start = [1, 1, idxs(1)];
+        count = [numel(lat), numel(lon), numel(idxs)];
+        gldas = ncread(outPath, 'land_load', start, count);
+    end
+    latFirst = true;
 else
     inPaths = locateRawGldasFiles(product);
-    [gldas, timeBounds, dates, lon, lat] = readGldas(inPaths, options.Component);
-    [gldas, dates] = processGldasTime(gldas, dates, timeBounds, ...
+    [gldas, monthlyTimeBound, time, lon, lat] = readGldas(inPaths, options.Component);
+    [gldas, time, timeBound] = processGldasTime(gldas, time, monthlyTimeBound, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);
     if ~isempty(meshSize)
         [gldas, lon, lat] = interpSpatial(lon, lat, gldas, meshSize, lonOrigin);
     end
 
     if options.SaveData
-        folder = fileparts(outPath);
-        if ~isfolder(folder)
-            mkdir(folder);
-        end
-        % Finish the full record before replacing an existing cache.
-        temporary = [tempname(folder), '.mat'];
-        cleanup = onCleanup(@() deletefileifpresent(temporary));
-        save(temporary, vars{:}, '-v7.3');
-        movefile(temporary, outPath, 'f');
+        saveGridCache(outPath, gldas, time, timeBound, lon, lat, product, options.Component);
         if options.BeQuiet <= 0.5
             fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(outPath, char(product)));
         end
     end
+
+    if ~isempty(timelim)
+        [time, idxs] = selectTimes(time, timelim);
+        gldas = gldas(:, :, idxs);
+    end
+    latFirst = false;
 end
 
-[gldas, gldasSigma, dates, lon, lat] = formatOutput(gldas, dates, lon, lat, timelim, ...
-    options.OutputFormat);
+% The cache already has meshgrid order in MATLAB. Fresh grids have ndgrid order.
+useMeshgrid = options.OutputFormat == MeshFormat.meshgrid;
+if latFirst ~= useMeshgrid
+    gldas = permute(gldas, [2, 1, 3]);
+end
+if useMeshgrid
+    lon = lon.';
+    lat = lat.';
+end
+gldasSigma = [];
 end
 
 %% Subfunctions
@@ -137,24 +161,72 @@ spatialConfig = '';
 if ~isempty(meshSize)
     spatialConfig = sprintf('-H%.17gO%.17g', meshSize, lonOrigin);
 end
-outFile = sprintf('%s-%s-%s%s.mat', char(product), component, timeConfig, spatialConfig);
+outFile = sprintf('%s-%s-%s%s.nc', char(product), component, timeConfig, spatialConfig);
 outPath = fullfile(root, 'GLDAS', char(product), outFile);
 end
 
-function [gldas, gldasSigma, dates, lon, lat] = formatOutput(gldas, dates, lon, lat, timelim, outputFormat)
-if ~isempty(timelim)
-    if isnumeric(timelim)
-        timelim = datetime(timelim, 'ConvertFrom', 'datenum');
+function [time, idxs] = selectTimes(time, timeRange)
+if isempty(timeRange)
+    idxs = (1:numel(time)).';
+else
+    if isnumeric(timeRange)
+        timeRange = datetime(timeRange, 'ConvertFrom', 'datenum');
     end
-    isValidTime = dates >= timelim(1) & dates <= timelim(2);
-    gldas = gldas(:, :, isValidTime);
-    dates = dates(isValidTime, :);
+    idxs = find(time >= timeRange(1) & time <= timeRange(2));
+    time = time(idxs, :);
+end
 end
 
-if outputFormat == MeshFormat.meshgrid
-    gldas = permute(gldas, [2, 1, 3]);
-    lon = lon.';
-    lat = lat.';
+function complete = hasGridVariables(path)
+info = ncinfo(path);
+complete = all(ismember({'land_load', 'time', 'lon', 'lat'}, {info.Variables.Name}));
 end
-gldasSigma = [];
+
+function saveGridCache(path, gldas, dates, timeBound, lon, lat, product, component)
+folder = fileparts(path);
+if ~isfolder(folder)
+    mkdir(folder);
+end
+tmpPath = [tempname(folder), '.nc'];
+cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+
+origin = datetime(2000, 1, 1);
+writeCoordinate(tmpPath, 'lon', lon, 'longitude', 'degrees_east');
+writeCoordinate(tmpPath, 'lat', lat, 'latitude', 'degrees_north');
+writeCoordinate(tmpPath, 'time', seconds(dates - origin), 'time', 'seconds since 2000-01-01 00:00:00');
+ncwriteatt(tmpPath, 'time', 'calendar', 'proleptic_gregorian');
+ncwriteatt(tmpPath, '/', 'product', char(product));
+ncwriteatt(tmpPath, '/', 'component', char(component));
+
+% MATLAB writes (lat, lon, time). Chunk by epoch for time-range reads.
+nLat = numel(lat);
+nLon = numel(lon);
+nTimes = numel(dates);
+nccreate(tmpPath, 'land_load', 'Dimensions', {'lat', nLat, 'lon', nLon, 'time', nTimes}, ...
+    'Datatype', 'double', 'FillValue', NaN, 'ChunkSize', [nLat, nLon, 1], ...
+    'DeflateLevel', 4, 'Shuffle', true);
+ncwriteatt(tmpPath, 'land_load', 'long_name', 'water mass per unit area over land');
+ncwriteatt(tmpPath, 'land_load', 'units', 'kg m-2');
+if ~isempty(timeBound)
+    nccreate(tmpPath, 'time_bounds', 'Dimensions', {'bnds', 2, 'time', nTimes}, 'Datatype', 'double');
+    ncwrite(tmpPath, 'time_bounds', seconds(timeBound - origin).');
+    ncwriteatt(tmpPath, 'time_bounds', 'long_name', 'epoch bounds');
+    ncwriteatt(tmpPath, 'time', 'bounds', 'time_bounds');
+    ncwriteatt(tmpPath, 'land_load', 'cell_methods', 'time: mean');
+end
+ncwrite(tmpPath, 'land_load', permute(gldas, [2, 1, 3]));
+
+nccreate(tmpPath, 'creation_date', 'Datatype', 'double');
+ncwrite(tmpPath, 'creation_date', posixtime(datetime('now', 'TimeZone', 'UTC')));
+ncwriteatt(tmpPath, 'creation_date', 'long_name', 'cache creation time');
+ncwriteatt(tmpPath, 'creation_date', 'units', 'seconds since 1970-01-01 00:00:00 UTC');
+movefile(tmpPath, path, 'f');
+end
+
+function writeCoordinate(path, name, values, longName, units)
+nccreate(path, name, 'Dimensions', {name, numel(values)}, 'Datatype', 'double', 'Format', 'netcdf4');
+ncwrite(path, name, values(:));
+ncwriteatt(path, name, 'long_name', longName);
+ncwriteatt(path, name, 'standard_name', longName);
+ncwriteatt(path, name, 'units', units);
 end

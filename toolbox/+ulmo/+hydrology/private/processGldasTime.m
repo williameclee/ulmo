@@ -1,10 +1,10 @@
 %% PROCESSGLDASTIME - Processes the full GLDAS time series.
 % A window with incomplete monthly coverage keeps its midpoint and has an all-NaN grid.
-% Apply output time limits in formatOutput after reading or saving the cache.
+% The public reader applies output time limits after processing the full record.
 %
 % Syntax
-%   [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds)
-%   [gldas, times] = processGldasTime(__, "Name", value)
+%   [gldas, times, timeBound] = processGldasTime(inGldas, inTimes, inTimeBounds)
+%   [gldas, times, timeBound] = processGldasTime(__, "Name", value)
 %
 % Input arguments
 %   inGldas - Monthly surface load.
@@ -27,6 +27,8 @@
 %       Unit: kg/m^2.
 %   times - Native midpoints, interpolation times or averaging window midpoints.
 %       Size: (nTimes, 1).
+%   timeBound - Start and exclusive end of each mean, including incomplete windows.
+%       Size: (nTimes, 2) for means or (0, 2) for linearly interpolated samples.
 %
 % See also
 %   normalisetimeconfig, graceepochs, temporalmeanepochs, interptemporal
@@ -34,7 +36,7 @@
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
+function [gldas, times, timeBound] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
 
 arguments (Input)
     inGldas (:, :, :) double
@@ -47,6 +49,7 @@ end
 arguments (Output)
     gldas (:, :, :) double
     times (:, 1) datetime
+    timeBound (:, 2) datetime
 end
 
 [timeStep, method, useMean] = normalisetimeconfig(options.TimeStep, options.Interpolation);
@@ -54,16 +57,18 @@ end
 if isempty(timeStep) || strcmpi(timeStep, 'midmonth')
     % Noah already supplies monthly means. Preserve gaps in the record.
     times = inTimes;
+    timeBound = inTimeBounds;
     gldas = inGldas;
 elseif useMean
     if isduration(timeStep)
-        timeBounds = temporalmeanepochs(inTimes, timeStep, []);
+        timeBound = temporalmeanepochs(inTimes, timeStep, []);
     else
         % Passing GLDAS limits to graceepochs can extend the mission record.
-        timeBounds = graceepochs({'CSR', 'RL06', 60});
+        timeBound = graceepochs({'CSR', 'RL06', 60});
     end
-    [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBounds);
+    [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBound);
 else
+    timeBound = NaT(0, 2);
     [gldas, times] = interptemporal(inTimes, inGldas, timeStep, method, BeQuiet = true);
     times = times(:);
 end
