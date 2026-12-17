@@ -1,7 +1,7 @@
-%% READGLDASMONTHS - Reads absolute surface load from monthly GLDAS Noah 2.1 grids.
+%% READGLDAS - Reads absolute surface load from monthly GLDAS Noah 2.1 grids.
 %
 % Syntax
-%   [gldas, lon, lat] = readGldasMonths(filePaths, component)
+%   [gldas, lon, lat] = readGldas(filePaths, component)
 %
 % Input arguments
 %   filePaths - Monthly NetCDF files in the requested order.
@@ -27,7 +27,7 @@
 % See also
 %   locateRawGldasFiles
 
-function [gldas, lon, lat] = readGldasMonths(filePaths, component)
+function [gldas, lon, lat] = readGldas(filePaths, component)
 
 arguments (Input)
     filePaths (:, 1) string {mustBeNonempty}
@@ -54,7 +54,7 @@ for iMonth = 1:numel(filePaths)
     filePath = filePaths(iMonth);
     info = ncinfo(filePath);
     [found, idxs] = ismember(required, string({info.Variables.Name}));
-    assert(all(found), 'ULMO:readGldasMonths:MissingVariable', ...
+    assert(all(found), 'ULMO:readGldas:MissingVariable', ...
         'Missing %s in %s.', strjoin(required(~found), ', '), filePath);
 
     variables = info.Variables(idxs);
@@ -62,7 +62,7 @@ for iMonth = 1:numel(filePaths)
         isequal({variables(2).Dimensions.Name}, {'lat'}) && ...
         isequal(double(ncread(filePath, 'lon')), lon) && ...
         isequal(double(ncread(filePath, 'lat')), lat.'), ...
-        'ULMO:readGldasMonths:Grid', 'Expected the native Noah 1-degree grid in %s.', filePath);
+        'ULMO:readGldas:Grid', 'Expected the native Noah 1-degree grid in %s.', filePath);
 
     % Validate all six fields even when only one component is requested.
     fields = variables(3:end);
@@ -72,7 +72,7 @@ for iMonth = 1:numel(filePaths)
         if isempty(missingMask)
             missingMask = missing;
         end
-        assert(isequal(missing, missingMask), 'ULMO:readGldasMonths:Mask', ...
+        assert(isequal(missing, missingMask), 'ULMO:readGldas:Mask', ...
             'The missing-data mask for %s in %s differs from the first field.', names(iField), filePath);
         if selected(iField)
             gldas(:, :, iMonth) = gldas(:, :, iMonth) + values;
@@ -84,14 +84,14 @@ end
 function values = readField(filePath, field)
 name = field.Name;
 assert(isequal({field.Dimensions.Name}, {'lon', 'lat', 'time'}) && ...
-    isequal(field.Size, [360, 150, 1]), 'ULMO:readGldasMonths:Dimensions', ...
+    isequal(field.Size, [360, 150, 1]), 'ULMO:readGldas:Dimensions', ...
     'Expected %s in %s to have dimensions lon, lat and one monthly time.', name, filePath);
 
 attributes = field.Attributes;
 attrNames = string({attributes.Name});
 units = attributes(attrNames == "units");
 assert(~isempty(units) && ismember(regexprep(string(units.Value), '\s', ''), ...
-    ["kgm-2", "kg/m^2", "kgm^-2"]), 'ULMO:readGldasMonths:Unit', ...
+    ["kgm-2", "kg/m^2", "kgm^-2"]), 'ULMO:readGldas:Unit', ...
     'Expected %s in %s to use kg/m^2.', name, filePath);
 
 % ncread handles _FillValue and unpacks the data. Compare any separate
@@ -108,6 +108,6 @@ if any(attrNames == "missing_value")
     values(ismember(values, marker)) = NaN;
 end
 assert(~any(isinf(values), 'all') && any(isfinite(values), 'all'), ...
-    'ULMO:readGldasMonths:InvalidValues', ...
+    'ULMO:readGldas:InvalidValues', ...
     'The field %s in %s contains infinities or has no valid cells.', name, filePath);
 end
