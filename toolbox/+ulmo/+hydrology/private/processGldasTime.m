@@ -3,8 +3,8 @@
 % Apply output time limits in formatOutput after reading or saving the cache.
 %
 % Syntax
-%   [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds)
-%   [gldas, times] = processGldasTime(__, "Name", value)
+%   [gldas, times, hasFullCoverage] = processGldasTime(inGldas, inTimes, inTimeBounds)
+%   [gldas, times, hasFullCoverage] = processGldasTime(__, "Name", value)
 %
 % Input arguments
 %   inGldas - Monthly surface load.
@@ -27,11 +27,13 @@
 %       Unit: kg/m^2.
 %   times - Native midpoints, interpolation times or averaging window midpoints.
 %       Size: (nTimes, 1).
+%   hasFullCoverage - Whether every averaging window has full monthly coverage.
+%       Always true for native months and linear interpolation.
 %
 % See also
 %   normalisetimeconfig, graceepochs, temporalmeanepochs, interptemporal
 
-function [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
+function [gldas, times, hasFullCoverage] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
 
 arguments (Input)
     inGldas (:, :, :) double
@@ -44,10 +46,12 @@ end
 arguments (Output)
     gldas (:, :, :) double
     times (:, 1) datetime
+    hasFullCoverage (1, 1) logical
 end
 
 [timeStep, method, useMean] = normalisetimeconfig(options.TimeStep, options.Interpolation);
 
+hasFullCoverage = true;
 if isempty(timeStep) || strcmpi(timeStep, 'midmonth')
     % Noah already supplies monthly means. Preserve gaps in the record.
     times = inTimes;
@@ -59,7 +63,7 @@ elseif useMean
         % Passing GLDAS limits to graceepochs can extend the mission record.
         timeBounds = graceepochs({'CSR', 'RL06', 60});
     end
-    [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBounds);
+    [gldas, times, hasFullCoverage] = averageGldas(inGldas, inTimeBounds, timeBounds);
 else
     [gldas, times] = interptemporal(inTimes, inGldas, timeStep, method, BeQuiet = true);
     times = times(:);
@@ -67,7 +71,7 @@ end
 end
 
 %% Subfunctions
-function [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBounds)
+function [gldas, times, hasFullCoverage] = averageGldas(inGldas, inTimeBounds, timeBounds)
 lengths = seconds(timeBounds(:, 2) - timeBounds(:, 1));
 assert(all(isfinite(lengths) & lengths > 0), 'ULMO:averageGldas:InvalidWindows', ...
     'Each averaging window must have finite bounds and positive duration.');
@@ -82,6 +86,7 @@ assert(all(months(2:end, 1) >= months(1:end-1, 2)), ...
     'Contributing GLDAS months must not overlap.');
 isCovered = abs(sum(overlap, 2) - lengths) < 1e-6 & any(overlap > 0, 2);
 
+hasFullCoverage = all(isCovered);
 times = mean(timeBounds, 2);
 weights = sparse(overlap ./ lengths);
 gldas = reshape(inGldas, [], size(inGldas, 3)) * weights.';
