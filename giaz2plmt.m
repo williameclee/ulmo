@@ -53,8 +53,8 @@
 %       land motion model of glacial isostatic adjustment [dataset].
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
-% Last modified by
-%   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2plmt(varargin)
     %% Initialisation
@@ -322,6 +322,6 @@ function plotdispmap(wPlmt, dYear, model)
 
     hold on
     contourf(lon, lat, wXY, cLevels, "LineStyle", 'none');
-    plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(coastLonlat, 'k');
     hold off
 end

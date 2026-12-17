@@ -33,7 +33,7 @@
 %   >>  XY = ulmo.region.earthquakes(3, 10, epicentres);
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function XY = earthquakes(varargin)
     %% Initilisation
@@ -96,7 +96,7 @@ function XY = earthquakes(varargin)
     set(gcf, 'Name', figName, 'NumberTitle', 'off')
     clf
 
-    plotqdm(XY)
+    ulmo.plot.plotqdm(XY)
     hold on
     plot(coastlon, coastlat, 'k')
     plot(XY(:, 1), XY(:, 2), 'b.-')

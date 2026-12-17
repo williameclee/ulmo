@@ -130,7 +130,7 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.plot.formatlatticks` | Formats latitude labels on the y-axis or returns them to the caller. | none | none |
 | `eigenwmesh` | Returns a mesh of the eigenvalue-weighted power map of the given Slepian functions. | | |
 | `loadbasemap` | Loads an `axesm`-based map of the given geographic domain. | | |
-| `plotqdm` | Plots a quick-and-dirty map (i.e. on a normal axes object) of the given coordinates. | | |
+| `ulmo.plot.plotqdm` | Plots a geographical outline from coordinates, a polygon or a region on Cartesian axes. | | |
 
 ### Miscellaneous
 
