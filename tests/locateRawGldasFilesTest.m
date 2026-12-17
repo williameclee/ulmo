@@ -46,10 +46,9 @@ classdef locateRawGldasFilesTest < matlab.unittest.TestCase
             testCase.verifyEqual(locateRawGldasFiles(), path);
         end
 
-        function rejectsMissingRoots(testCase)
-            setenv('GLDASDATA', '');
-            setenv('IFILES', '');
-            testCase.verifyError(@() locateRawGldasFiles(), 'ULMO:locateRawGldasFiles:MissingRoot');
+        function reportsMissingFilesInExplicitProductFolder(testCase)
+            monthfile(testCase.FallbackFolder, '200401');
+            testCase.verifyError(@() locateRawGldasFiles(), 'ULMO:locateRawGldasFiles:MissingData');
         end
 
         function ignoresOtherProductsAndDirectories(testCase)

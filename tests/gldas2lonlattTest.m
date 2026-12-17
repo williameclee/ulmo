@@ -76,12 +76,49 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfolder(testCase.Cache));
         end
 
-        function readsWithoutWritingWhenOnlyGldasDataIsSet(testCase)
+        function cachesInCurrentFolderWhenIFilesIsUnset(testCase)
             testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(getenv('IFILES')));
             setenv('IFILES', '');
-            grid = ulmo.hydrology.gldas2lonlatt(TimeStep = [], OutputFormat = "ndgrid");
+            args = {'NOAH21', [], 'TimeStep', [], 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            grid = ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false);
             testCase.verifyEqual(grid, testCase.Total);
             testCase.verifyFalse(isfolder(testCase.Cache));
+
+            ulmo.hydrology.gldas2lonlatt(args{:});
+            testCase.verifyEqual(fileparts(testCase.cacheFile()), fullfile(testCase.Cache, 'NOAH21'));
+            movefile(testCase.Source, [testCase.Source, '-offline']);
+            cached = ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(cached, grid);
+        end
+
+        function readsRelativeMonthlyFilesWhenBothRootsAreUnset(testCase)
+            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(getenv('IFILES')));
+            setenv('GLDASDATA', '');
+            setenv('IFILES', '');
+            folder = fullfile('GLDAS', 'GLDAS2.1');
+            mkdir(folder);
+            movefile(testCase.Source, fullfile(folder, 'NOAH21'));
+            [grid, sigma, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = [], ...
+                OutputFormat = MeshFormat.ndgrid, SaveData = false);
+            testCase.verifyEqual(grid, testCase.Total);
+            testCase.verifyEqual(sigma, []);
+            testCase.verifyEqual(dates, testCase.Dates);
+            testCase.verifyFalse(isfolder(fullfile('GLDAS', 'NOAH21')));
+        end
+
+        function returnsEmptyOutputOutsideRecord(testCase)
+            limits = datetime(2005, 1, [1, 2]);
+            [grid, ~, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                TimeStep = [], SaveData = false);
+            testCase.verifySize(grid, [3, 4, 0]);
+            testCase.verifySize(dates, [0, 1]);
+            testCase.verifyEqual(lon, testCase.Lon.');
+            testCase.verifyEqual(lat, testCase.Lat.');
+        end
+
+        function rejectsReversedLimits(testCase)
+            testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt("NOAH21", ...
+                testCase.Dates([2, 1])), 'ULMO:notValidTimeRange');
         end
 
         function cachesFullGraceMeansBeforeTruncation(testCase)
@@ -114,7 +151,9 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
 
         function reusesNativeCacheAcrossRangesAndLayouts(testCase)
             limits = datenum(testCase.Dates(2:3)); %#ok<DATNM>
-            subset = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, TimeStep = [], BeQuiet = true);
+            [subset, ~, subsetDates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                TimeStep = [], BeQuiet = true);
+            testCase.verifyEqual(subsetDates, testCase.Dates(2:3));
             testCase.verifyEqual(subset, permute(testCase.Total(:, :, 2:3), [2, 1, 3]));
             movefile(testCase.Source, [testCase.Source, '-offline']);
             [fullGrid, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = "midmonth", ...
@@ -137,6 +176,19 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             reread = ulmo.hydrology.gldas2lonlatt(TimeStep = hours(744), ...
                 OutputFormat = "ndgrid", SaveData = false, BeQuiet = true);
             testCase.verifyEqual(reread, linear);
+
+            midpoint = testCase.Dates(1) + days(31);
+            limits = [midpoint, midpoint];
+            for method = ["linear", "mean"]
+                [subset, ~, dates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
+                    TimeStep = 31, Interpolation = method, OutputFormat = "ndgrid", BeQuiet = true);
+                testCase.verifyEqual(dates, midpoint);
+                if method == "linear"
+                    testCase.verifyEqual(subset, linear(:, :, 2));
+                else
+                    testCase.verifyEqual(subset, averaged(:, :, 2));
+                end
+            end
         end
 
         function sharesOnlyEquivalentSpatialSettings(testCase)
