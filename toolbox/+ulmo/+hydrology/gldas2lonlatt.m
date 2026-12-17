@@ -49,7 +49,8 @@
 %
 % Data sources
 %   Monthly NetCDF files in GLDASDATA/NOAH21 or, when GLDASDATA is unset,
-%   IFILES/GLDAS/GLDAS2.1/NOAH21. GRACE averaging uses graceepochs.
+%   IFILES/GLDAS/GLDAS2.1/NOAH21. If IFILES is unset, both the fallback
+%   and cache paths are relative to the current folder. GRACE averaging uses graceepochs.
 %
 % Output file content
 %   MAT files under IFILES/GLDAS contain gldas in kg/m^2 in ndgrid order,
@@ -88,7 +89,7 @@ path = gldasFilePath(product, options.Component, timeConfig, meshSize, lonOrigin
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
 variables = {'gldas', 'dates', 'lon', 'lat'};
 
-if ~options.ForceNew && ~isempty(path) && isfile(path) && all(ismember(variables, who('-file', path)))
+if ~options.ForceNew && isfile(path) && all(ismember(variables, who('-file', path)))
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));
     end
@@ -109,7 +110,7 @@ else
         [gldas, lon, lat] = interpSpatial(lon, lat, gldas, meshSize, lonOrigin);
     end
 
-    if options.SaveData && ~isempty(path)
+    if options.SaveData
         folder = fileparts(path);
         if ~isfolder(folder)
             mkdir(folder);
@@ -126,16 +127,12 @@ else
 end
 
 [gldas, gldasSigma, dates, lon, lat] = formatOutput(gldas, dates, lon, lat, timelim, ...
-    OutputFormat = options.OutputFormat);
+    options.OutputFormat);
 end
 
 %% Subfunctions
 function path = gldasFilePath(product, component, timeConfig, meshSize, lonOrigin)
 root = getenv('IFILES');
-if isempty(root)
-    path = '';
-    return
-end
 
 spatialConfig = '';
 if ~isempty(meshSize)
@@ -143,4 +140,22 @@ if ~isempty(meshSize)
 end
 name = sprintf('%s-%s-%s%s.mat', char(product), component, timeConfig, spatialConfig);
 path = fullfile(root, 'GLDAS', char(product), name);
+end
+
+function [gldas, gldasSigma, dates, lon, lat] = formatOutput(gldas, dates, lon, lat, timelim, outputFormat)
+if ~isempty(timelim)
+    if isnumeric(timelim)
+        timelim = datetime(timelim, 'ConvertFrom', 'datenum');
+    end
+    isValidTime = dates >= timelim(1) & dates <= timelim(2);
+    gldas = gldas(:, :, isValidTime);
+    dates = dates(isValidTime, :);
+end
+
+if outputFormat == MeshFormat.meshgrid
+    gldas = permute(gldas, [2, 1, 3]);
+    lon = lon.';
+    lat = lat.';
+end
+gldasSigma = [];
 end

@@ -27,10 +27,7 @@ end
 
 dataFolder = getenv('GLDASDATA');
 if isempty(dataFolder)
-    rootFolder = getenv('IFILES');
-    assert(~isempty(rootFolder), 'ULMO:locateRawGldasFiles:MissingRoot', ...
-        'Set GLDASDATA or IFILES to locate the GLDAS files.');
-    dataFolder = fullfile(rootFolder, 'GLDAS', 'GLDAS2.1');
+    dataFolder = fullfile(getenv('IFILES'), 'GLDAS', 'GLDAS2.1');
 end
 
 switch product
