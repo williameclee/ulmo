@@ -101,7 +101,8 @@ and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly GLDAS Noah 2.1 files. The default GRACE schedule also uses CSR RL06 degree-60 epochs. |
+| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
+| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers (ISSM by default). |
 
 ### Altimetric/Steric Data Processing
 
@@ -136,10 +137,10 @@ Each writer adds variables to a new or existing netCDF-4 file. The caller define
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with units, a description and an optional CF standard name. | None | None |
+| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description and CF standard name. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and optional epoch bounds in seconds since 2000-01-01 UTC. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
-| `ulmo.nc.writeCreationDate` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
+| `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
 ### Miscellaneous
 
