@@ -37,7 +37,7 @@ arguments (Input)
     inGldas (:, :, :) double
     inTimes (:, 1) datetime
     inTimeBounds (:, 2) datetime
-    options.TimeStep = "GRACE"
+    options.TimeStep {mustBeTimeStep} = "GRACE"
     options.Interpolation (1, 1) string {mustBeMember(options.Interpolation, ["linear", "mean"])} = "linear"
 end
 
@@ -73,21 +73,18 @@ assert(all(isfinite(lengths) & lengths > 0), 'ULMO:averageGldas:InvalidWindows',
     'Each averaging window must have finite bounds and positive duration.');
 
 % Rows are output windows and columns are input months.
-starts = max(timeBounds(:, 1), inTimeBounds(:, 1).');
-ends = min(timeBounds(:, 2), inTimeBounds(:, 2).');
-overlap = max(0, seconds(ends - starts));
+inBoundStarts = max(timeBounds(:, 1), inTimeBounds(:, 1).');
+inBoundEnds = min(timeBounds(:, 2), inTimeBounds(:, 2).');
+overlap = max(0, seconds(inBoundEnds - inBoundStarts));
 months = inTimeBounds(any(overlap > 0, 1), :);
-assert(all(months(2:end, 1) >= months(1:end-1, 2)), 'ULMO:averageGldas:DuplicateMonth', ...
+assert(all(months(2:end, 1) >= months(1:end-1, 2)), ...
+    'ULMO:averageGldas:DuplicateMonth', ...
     'Contributing GLDAS months must not overlap.');
 isCovered = abs(sum(overlap, 2) - lengths) < 1e-6 & any(overlap > 0, 2);
 
 times = mean(timeBounds, 2);
-weights = overlap ./ lengths;
-gldas = nan(size(inGldas, 1), size(inGldas, 2), numel(times));
-for iTime = find(isCovered).'
-    % Exclude zero weights so missing cells in other months have no effect.
-    used = weights(iTime, :) > 0;
-    w = reshape(weights(iTime, used), 1, 1, []);
-    gldas(:, :, iTime) = sum(inGldas(:, :, used) .* w, 3);
-end
+weights = sparse(overlap ./ lengths);
+gldas = reshape(inGldas, [], size(inGldas, 3)) * weights.';
+gldas(:, ~isCovered) = NaN;
+gldas = reshape(gldas, size(inGldas, 1), size(inGldas, 2), []);
 end
