@@ -1,9 +1,9 @@
 %% GLDAS2LONLATT - Reads GLDAS surface load on a longitude-latitude grid.
 %
 % Syntax
-%   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt()
-%   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timelim)
-%   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt(__, "Name", value)
+%   [gldas, gldasSigma, time, lon, lat] = ulmo.hydrology.gldas2lonlatt()
+%   [gldas, gldasSigma, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timelim)
+%   [gldas, gldasSigma, time, lon, lat, timeBound] = ulmo.hydrology.gldas2lonlatt(__, "Name", value)
 %
 % Input arguments
 %   product (optional) - GLDAS product identifier.
@@ -43,9 +43,12 @@
 %       Size: (nLat, nLon, nTimes) for meshgrid or (nLon, nLat, nTimes) for ndgrid.
 %       Unit: kg/m^2.
 %   gldasSigma - Empty because Noah supplies no uncertainty grids.
-%   dates - Column of epoch midpoints as datetime values.
+%   time - Epoch midpoints or interpolation times as datetime values.
+%       Size: (nTimes, 1).
 %   lon - Longitude in degrees east, a row for meshgrid or a column for ndgrid.
 %   lat - Latitude in degrees north, a column for meshgrid or a row for ndgrid.
+%   timeBound - Start and exclusive end of each selected mean as datetimes.
+%       Size: (nTimes, 2) for means or (0, 2) for linear interpolation.
 %
 % Data sources
 %   Monthly NetCDF files in GLDASDATA/NOAH21 or, when GLDASDATA is unset,
@@ -54,7 +57,7 @@
 %
 % Output file content
 %   The netCDF-4 cache under IFILES/GLDAS/<product> holds the full record.
-%   land_load - Absolute surface load for the selected product and component.
+%   gldas_load - Absolute surface load for the selected product and component.
 %       Size: (time, lon, lat).
 %       Unit: kg/m^2.
 %   lon, lat - Longitude and latitude.
@@ -64,8 +67,7 @@
 %       windows.
 %       Omitted for linearly interpolated samples.
 %       Size: (time, 2).
-%   creation_date - UTC time when the cache was written.
-%       Size: scalar.
+%   creation_time - UTC time when the cache was written.
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
@@ -74,7 +76,7 @@
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function [gldas, gldasSigma, time, lon, lat] = gldas2lonlatt(product, timelim, options)
+function [gldas, gldasSigma, time, lon, lat, timeBound] = gldas2lonlatt(product, timelim, options)
 
 arguments (Input)
     product (1, 1) ulmo.hydrology.GLDASProduct = "NOAH21"
@@ -94,33 +96,35 @@ arguments (Input)
 end
 
 [meshSize, lonOrigin] = resolveGridSpatialConfig(options.MeshSize, options.LonOrigin);
-% Noah already supplies monthly means, so both requests share the native cache.
-if strcmpi(options.TimeStep, 'midmonth')
-    options.TimeStep = [];
-end
-[~, ~, ~, timeConfig] = normalisetimeconfig(options.TimeStep, options.Interpolation);
-outPath = getOutputPath(product, options.Component, timeConfig, meshSize, lonOrigin);
+[outPath, hasBounds] = locateGldasOutputPath(product, options.Component, options.TimeStep, ...
+    options.Interpolation, MeshSize = meshSize, LonOrigin = lonOrigin);
+needBounds = nargout >= 6 && hasBounds;
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
 
-if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath)
+if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath, needBounds)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(outPath, char(product)));
     end
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
     time = datetime(2000, 1, 1) + seconds(ncread(outPath, 'time'));
-    [time, idxs] = selectTimes(time, timelim);
+    [time, idxs] = selectTimeRange(time, timelim);
+    timeBound = NaT(0, 2);
+    if needBounds && ~isempty(idxs)
+        offsets = ncread(outPath, 'time_bounds', [1, idxs(1)], [2, numel(idxs)]);
+        timeBound = datetime(2000, 1, 1) + seconds(offsets.');
+    end
     % The selected epochs are contiguous in the chronological record.
     if isempty(idxs)
         gldas = zeros(numel(lat), numel(lon), 0);
     else
         start = [1, 1, idxs(1)];
         count = [numel(lat), numel(lon), numel(idxs)];
-        gldas = ncread(outPath, 'land_load', start, count);
+        gldas = ncread(outPath, 'gldas_load', start, count);
     end
     latFirst = true;
 else
-    inPaths = locateRawGldasFiles(product);
+    inPaths = locateGldasInputPaths(product);
     [gldas, monthlyTimeBound, time, lon, lat] = readGldas(inPaths, options.Component);
     [gldas, time, timeBound] = processGldasTime(gldas, time, monthlyTimeBound, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);
@@ -136,8 +140,11 @@ else
     end
 
     if ~isempty(timelim)
-        [time, idxs] = selectTimes(time, timelim);
+        [time, idxs] = selectTimeRange(time, timelim);
         gldas = gldas(:, :, idxs);
+        if needBounds
+            timeBound = timeBound(idxs, :);
+        end
     end
     latFirst = false;
 end
@@ -155,35 +162,16 @@ gldasSigma = [];
 end
 
 %% Subfunctions
-function outPath = getOutputPath(product, component, timeConfig, meshSize, lonOrigin)
-root = getenv('IFILES');
-
-spatialConfig = '';
-if ~isempty(meshSize)
-    spatialConfig = sprintf('-H%.17gO%.17g', meshSize, lonOrigin);
-end
-outFile = sprintf('%s-%s-%s%s.nc', char(product), component, timeConfig, spatialConfig);
-outPath = fullfile(root, 'GLDAS', char(product), outFile);
-end
-
-function [time, idxs] = selectTimes(time, timeRange)
-if isempty(timeRange)
-    idxs = (1:numel(time)).';
-else
-    if isnumeric(timeRange)
-        timeRange = datetime(timeRange, 'ConvertFrom', 'datenum');
-    end
-    idxs = find(time >= timeRange(1) & time <= timeRange(2));
-    time = time(idxs, :);
-end
-end
-
-function complete = hasGridVariables(path)
+function complete = hasGridVariables(path, needBounds)
 info = ncinfo(path);
-complete = all(ismember({'land_load', 'time', 'lon', 'lat'}, {info.Variables.Name}));
+required = {'gldas_load', 'time', 'lon', 'lat'};
+if needBounds
+    required{end + 1} = 'time_bounds';
+end
+complete = all(ismember(required, {info.Variables.Name}));
 end
 
-function saveGridCache(path, gldas, dates, timeBound, lon, lat, product, component)
+function saveGridCache(path, gldas, time, timeBound, lon, lat, product, component)
 folder = fileparts(path);
 if ~isfolder(folder)
     mkdir(folder);
@@ -191,43 +179,20 @@ end
 tmpPath = [tempname(folder), '.nc'];
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
-origin = datetime(2000, 1, 1);
-writeCoordinate(tmpPath, 'lon', lon, 'longitude', 'degrees_east');
-writeCoordinate(tmpPath, 'lat', lat, 'latitude', 'degrees_north');
-writeCoordinate(tmpPath, 'time', seconds(dates - origin), 'time', 'seconds since 2000-01-01 00:00:00');
-ncwriteatt(tmpPath, 'time', 'calendar', 'proleptic_gregorian');
+ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
+ulmo.nc.writeCoordinate(tmpPath, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
+ulmo.nc.writeCoordinate(tmpPath, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
 ncwriteatt(tmpPath, '/', 'product', char(product));
 ncwriteatt(tmpPath, '/', 'component', char(component));
 
-% MATLAB writes (lat, lon, time). Chunk by epoch for time-range reads.
+% MATLAB writes (lat, lon, time). Store one grid per chunk.
 nLat = numel(lat);
 nLon = numel(lon);
-nTimes = numel(dates);
-nccreate(tmpPath, 'land_load', 'Dimensions', {'lat', nLat, 'lon', nLon, 'time', nTimes}, ...
-    'Datatype', 'double', 'FillValue', NaN, 'ChunkSize', [nLat, nLon, 1], ...
-    'DeflateLevel', 4, 'Shuffle', true);
-ncwriteatt(tmpPath, 'land_load', 'long_name', 'water mass per unit area over land');
-ncwriteatt(tmpPath, 'land_load', 'units', 'kg m-2');
-if ~isempty(timeBound)
-    nccreate(tmpPath, 'time_bounds', 'Dimensions', {'bnds', 2, 'time', nTimes}, 'Datatype', 'double');
-    ncwrite(tmpPath, 'time_bounds', seconds(timeBound - origin).');
-    ncwriteatt(tmpPath, 'time_bounds', 'long_name', 'epoch bounds');
-    ncwriteatt(tmpPath, 'time', 'bounds', 'time_bounds');
-    ncwriteatt(tmpPath, 'land_load', 'cell_methods', 'time: mean');
-end
-ncwrite(tmpPath, 'land_load', permute(gldas, [2, 1, 3]));
+nccreate(tmpPath, 'gldas_load', Dimensions = {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
+    Datatype = 'double', FillValue = NaN, ChunkSize = [nLat, nLon, 1], DeflateLevel = 4, Shuffle = true);
+writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));
+ncwrite(tmpPath, 'gldas_load', permute(gldas, [2, 1, 3]));
 
-nccreate(tmpPath, 'creation_date', 'Datatype', 'double');
-ncwrite(tmpPath, 'creation_date', posixtime(datetime('now', 'TimeZone', 'UTC')));
-ncwriteatt(tmpPath, 'creation_date', 'long_name', 'cache creation time');
-ncwriteatt(tmpPath, 'creation_date', 'units', 'seconds since 1970-01-01 00:00:00 UTC');
+ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
-end
-
-function writeCoordinate(path, name, values, longName, units)
-nccreate(path, name, 'Dimensions', {name, numel(values)}, 'Datatype', 'double', 'Format', 'netcdf4');
-ncwrite(path, name, values(:));
-ncwriteatt(path, name, 'long_name', longName);
-ncwriteatt(path, name, 'standard_name', longName);
-ncwriteatt(path, name, 'units', units);
 end

@@ -58,13 +58,10 @@ assert(all(diff(timeBounds(:, 1)) > seconds(0)), 'ULMO:readGldas:DuplicateMonth'
 times = mean(timeBounds, 2);
 filePaths = filePaths(order);
 
-% Read the fields directly into chronological order.
-names = ["SoilMoi0_10cm_inst", "SoilMoi10_40cm_inst", "SoilMoi40_100cm_inst", ...
-    "SoilMoi100_200cm_inst", "CanopInt_inst", "SWE_inst"];
-components = ["soil", "soil", "soil", "soil", "canopy", "snow"];
-selected = component == "total" | components == component;
+% Require all six Noah fields, but read only those in the selected component.
+requiredVars = ["lon", "lat", resolveGldasComponent("total")];
+selected = ismember(requiredVars, resolveGldasComponent(component));
 
-requiredVars = ["lon", "lat", names];
 for iMonth = 1:numel(filePaths)
     filePath = filePaths(iMonth);
     info = ncinfo(filePath);
@@ -72,7 +69,6 @@ for iMonth = 1:numel(filePaths)
     assert(all(found), 'ULMO:readGldas:MissingVariable', ...
         'Missing %s in %s.', strjoin(requiredVars(~found), ', '), filePath);
 
-    fileVars = info.Variables(idxs);
     fileLon = double(ncread(filePath, 'lon'));
     fileLat = double(ncread(filePath, 'lat')).';
 
@@ -87,12 +83,8 @@ for iMonth = 1:numel(filePaths)
             filePath, numel(fileLat), numel(fileLon), numel(lat), numel(lon));
     end
 
-    fields = fileVars(3:end);
+    fields = info.Variables(idxs(selected));
     for iField = 1:numel(fields)
-        if ~selected(iField)
-            continue
-        end
-
         gldas(:, :, iMonth) = gldas(:, :, iMonth) + readField(filePath, fields(iField));
     end
 end
