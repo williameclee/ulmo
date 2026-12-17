@@ -9,6 +9,7 @@
 %   name - Variable name.
 %   values - Nonempty array with a netCDF-compatible MATLAB datatype.
 %   Dimensions (name-value) - Dimension names in MATLAB axis order.
+%       Each name must be a nonempty character vector or string scalar.
 %       Supply one name for a row or column vector. Include names for
 %       trailing singleton dimensions, for example time for a single grid.
 %       Default dimensions: {} (scalar variable).
@@ -31,7 +32,7 @@ arguments (Input)
     path (1, 1) string
     name (1, 1) string
     values {mustBeNonempty}
-    options.Dimensions (1, :) cell = {}
+    options.Dimensions (1, :) cell {mustBeNcDimensions} = {}
     options.Attributes (1, :) cell {mustBeNcAttributes} = {}
 end
 
@@ -46,10 +47,7 @@ end
 
 dimensions = cell(1, 2 * nDims);
 for iDim = 1:nDims
-    dimension = options.Dimensions{iDim};
-    mustBeTextScalar(dimension);
-    mustBeNonzeroLengthText(dimension);
-    dimensions{2 * iDim - 1} = char(dimension);
+    dimensions{2 * iDim - 1} = char(options.Dimensions{iDim});
     dimensions{2 * iDim} = size(values, iDim);
 end
 
@@ -62,6 +60,15 @@ end
 end
 
 %% Subfunctions
+function mustBeNcDimensions(dimensions)
+for iDim = 1:numel(dimensions)
+    name = dimensions{iDim};
+    mustBeTextScalar(name);
+    mustBeNonmissing(name);
+    mustBeNonzeroLengthText(name);
+end
+end
+
 function mustBeNcAttributes(attributes)
 if mod(numel(attributes), 2) ~= 0
     error('ULMO:writeVariable:InvalidAttributes', 'Supply attribute names and values in pairs.');
