@@ -346,6 +346,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(intersect({info.Variables.Name}, {'G', 'V', 'N'}));
             t.verifyEmpty(intersect({info.Attributes.Name}, {'G', 'V', 'N'}));
             t.verifySize(ncread(path, 'coefficients'), [4 4]);
+            t.verifyClass(ncread(path, 'partialMonth'), 'uint8');
             t.verifyEqual(ncreadatt(path, 'coefficients', 'units'), 'm');
             t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
             t.verifyGreaterThan(ncread(path, 'creation_time'), 0);

@@ -1,4 +1,4 @@
-%% NCWRITERSTEST - Checks the shared netCDF coordinate and timestamp writers.
+%% NCWRITERSTEST - Checks the shared netCDF variable and coordinate writers.
 
 classdef ncWritersTest < matlab.unittest.TestCase
 
@@ -18,6 +18,52 @@ classdef ncWritersTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+
+        function distinguishesScalarsFromSingletonAxes(testCase)
+            path = testCase.File;
+            ulmo.nc.writeVariable(path, 'degree', int32(0));
+            ulmo.nc.writeVariable(path, 'flag', uint8(1), Dimensions = {'time'});
+            testCase.verifyEmpty(ncinfo(path, 'degree').Dimensions);
+            testCase.verifyEqual(ncread(path, 'degree'), int32(0));
+            testCase.verifyEqual({ncinfo(path, 'flag').Dimensions.Name}, {'time'});
+            testCase.verifyEqual(ncread(path, 'flag'), uint8(1));
+        end
+
+        function writesVectorsAlongAnExistingDimension(testCase)
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'mode', 1:3);
+            ulmo.nc.writeVariable(path, 'degree', int32([0 1 1]), Dimensions = {'mode'});
+            ulmo.nc.writeVariable(path, 'order', int32([0; -1; 1]), Dimensions = {'mode'});
+            testCase.verifyEqual(ncread(path, 'degree'), int32([0; 1; 1]));
+            testCase.verifyEqual(ncread(path, 'order'), int32([0; -1; 1]));
+            testCase.verifyEqual({ncinfo(path, 'degree').Dimensions.Name}, {'mode'});
+        end
+
+        function preservesSingleEpochGridAndAttributes(testCase)
+            path = testCase.File;
+            values = single([1 2 3; 4 5 NaN]);
+            ulmo.nc.writeVariable(path, 'steric', values, Dimensions = {'lat', 'lon', 'time'}, ...
+                Attributes = {'units', 'm', "range", int16([0 5])});
+            info = ncinfo(path, 'steric');
+            testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
+            testCase.verifyEqual(info.Size, [2 3 1]);
+            testCase.verifyEqual(ncread(path, 'steric'), values);
+            testCase.verifyEqual(ncreadatt(path, 'steric', 'units'), 'm');
+            testCase.verifyEqual(ncreadatt(path, 'steric', 'range'), int16([0 5]));
+        end
+
+        function rejectsInvalidInputsBeforeWriting(testCase)
+            path = testCase.File;
+            testCase.verifyError(@() ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
+                Dimensions = {'time'}), 'ULMO:writeVariable:InvalidDimensions');
+            testCase.verifyError(@() ulmo.nc.writeVariable(path, 'grid', ones(2, 3, 4), ...
+                Dimensions = {'lat', 'lon'}), 'ULMO:writeVariable:InvalidDimensions');
+            for attributes = {{'units'}, {'units', 'm', 'range', struct()}}
+                testCase.verifyError(@() ulmo.nc.writeVariable(path, 'height', 1, ...
+                    Attributes = attributes{1}), 'ULMO:writeVariable:InvalidAttributes');
+            end
+            testCase.verifyFalse(isfile(path));
+        end
 
         function writesRowAndColumnCoordinates(testCase)
             path = testCase.File;

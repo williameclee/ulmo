@@ -149,6 +149,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(sort(names(endsWith(names, 'Gmsl'))), ...
                 ["deepHalostericGmsl", "halostericGmsl", "shallowHalostericGmsl"]);
             t.verifyEqual(nnz(endsWith(names, '_nObs')), 15);
+            t.verifyClass(ncread(path, 'stericSlept_nObs'), 'double');
             t.verifyEqual(string({ncinfo(path, 'stericSlept').Dimensions.Name}), ["mode", "time"]);
             t.verifyEqual(ncread(path, 'stericSlept'), first.');
             t.verifyEqual(ncreadatt(path, 'stericSlept', 'units'), 'm');
@@ -379,10 +380,12 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
             original = readbinary(path);
-            folder = fullfile(t.Folder, 'writeFailure'); mkdir(folder);
-            writelines(["function write2nc(varargin)"; ...
+            folder = fullfile(t.Folder, 'writeFailure');
+            package = fullfile(folder, '+ulmo', '+nc');
+            mkdir(package);
+            writelines(["function writeVariable(varargin)"; ...
                             "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
-                fullfile(folder, 'write2nc.m'));
+                fullfile(package, 'writeVariable.m'));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
             t.verifyError(@() steric2slept(args{:}, ForceNew = true, BeQuiet = 1), 'ULMO:test:WriteFailure');
             t.verifyEqual(readbinary(path), original);
