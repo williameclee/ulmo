@@ -1,0 +1,39 @@
+%% WRITECOORDINATE - Writes a one-dimensional netCDF coordinate and its attributes.
+%
+% Syntax
+%   ulmo.nc.writeCoordinate(path, name, values, longName, units)
+%   ulmo.nc.writeCoordinate(__, StandardName = standardName)
+%
+% Input arguments
+%   path - Path to a new or existing netCDF-4 file.
+%   name - Name of the coordinate variable and its dimension.
+%   values - Numeric coordinate vector in the order of the corresponding data axis.
+%   longName - Description of the coordinate.
+%   units - Units of the coordinate.
+%   StandardName (name-value) - CF standard name for the coordinate.
+%       Default name: "" (omit the attribute).
+%
+% Output file content
+%   The coordinate is a double vector with long_name and units attributes.
+
+function writeCoordinate(path, name, values, longName, units, options)
+
+arguments (Input)
+    path (1, 1) string
+    name (1, 1) string
+    values (:, 1) double {mustBeReal, mustBeNonempty}
+    longName (1, 1) string = ""
+    units (1, 1) string = ""
+    options.StandardName (1, 1) string = ""
+end
+
+nccreate(path, name, Dimensions = {char(name), numel(values)}, Datatype = 'double', Format = 'netcdf4');
+ncwrite(path, name, values);
+if longName ~= ""
+    ncwriteatt(path, name, 'long_name', char(longName));
+end
+if options.StandardName ~= ""
+    ncwriteatt(path, name, 'standard_name', char(options.StandardName));
+end
+ncwriteatt(path, name, 'units', char(units));
+end
