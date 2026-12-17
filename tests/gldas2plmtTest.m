@@ -176,7 +176,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(one(1, 1, 3), 0);
 
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
-            file = fullfile(folder, 'SH', 'NOAH21-total-Tnative-L2.nc');
+            file = fullfile(folder, 'SH', 'NOAH21-total-L2.nc');
             info = ncinfo(file, 'gldas_load');
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
             testCase.verifyEqual(info.Size, [9, 2]);
@@ -199,7 +199,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
 
             % Only the coefficient file remains available.
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
-            movefile(fullfile(folder, 'NOAH21-total-Tnative.nc'), fullfile(folder, 'offline.nc'));
+            movefile(fullfile(folder, 'NOAH21-total.nc'), fullfile(folder, 'offline.nc'));
             args = {'TimeStep', 'midmonth', 'BeQuiet', true};
             [cached, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, args{:}, ...
                 OutputFormat = "traditional", SaveData = false);
@@ -283,7 +283,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         function rebuildsIncompleteHarmonicCacheFromGrids(testCase)
             args = {'NOAH21', 2, [], 'TimeStep', [], 'BeQuiet', true};
             original = ulmo.hydrology.gldas2plmt(args{:});
-            file = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH', 'NOAH21-total-Tnative-L2.nc');
+            file = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH', 'NOAH21-total-L2.nc');
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
             movefile(file, [file, '.original']);
             nccreate(file, 'gldas_load', Format = 'netcdf4');
