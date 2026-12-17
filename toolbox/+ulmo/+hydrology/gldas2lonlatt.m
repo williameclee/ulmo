@@ -1,6 +1,5 @@
 %% GLDAS2LONLATT - Reads GLDAS surface load on a longitude-latitude grid.
-% Process the full record before applying inclusive limits to epoch midpoints.
-%
+% %
 % Syntax
 %   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt()
 %   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timelim)
@@ -58,7 +57,10 @@
 %   incomplete windows. Use ForceNew after source updates.
 %
 % See also
-%   ulmo.hydrology.GLDASProduct, graceepochs, interpSpatial
+%   graceepochs, interpSpatial
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, gldasSigma, dates, lon, lat] = gldas2lonlatt(product, timelim, options)
 

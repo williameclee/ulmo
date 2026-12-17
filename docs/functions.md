@@ -101,7 +101,7 @@ and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ulmo.hydrology.gldas2lonlatt` | Returns absolute surface load in kg/m² on native or interpolated grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly GLDAS Noah 2.1 files. The default GRACE schedule also uses CSR RL06 degree-60 epochs. |
+| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly GLDAS Noah 2.1 files. The default GRACE schedule also uses CSR RL06 degree-60 epochs. |
 
 ### Altimetric/Steric Data Processing
 

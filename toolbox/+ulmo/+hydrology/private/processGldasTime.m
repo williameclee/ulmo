@@ -30,6 +30,9 @@
 %
 % See also
 %   normalisetimeconfig, graceepochs, temporalmeanepochs, interptemporal
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
 
