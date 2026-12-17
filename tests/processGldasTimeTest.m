@@ -57,7 +57,8 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
         end
 
         function defaultsToGraceIncludingSyntheticWindows(testCase)
-            testCase.writeGraceFiles();
+            testCase.writeGraceFiles([datetime(2004, 1, 2), datetime(2004, 1, 30); ...
+                datetime(2004, 3, 3), datetime(2004, 4, 1)]);
             % Extend the input beyond the mission and give each month a different value.
             bounds = [datetime(2003, 12, 1), datetime(2004, 1, 1); testCase.Bounds; ...
                 datetime(2004, 4, 1), datetime(2004, 5, 1)];
@@ -68,6 +69,64 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
                 datetime(2004, 3, 3), datetime(2004, 4, 1)];
             testCase.verifyEqual(times, mean(expected, 2));
             testCase.verifyEqual(gldas(:), [10; (2 * 10 + 29 * 20 + 2 * 30) / 33; 30], AbsTol = 1e-12);
+        end
+
+        function weightsUnequalOverlaps(testCase)
+            window = [datetime(2004, 1, 16), datetime(2004, 2, 16)];
+            testCase.writeGraceFiles(window);
+            [gldas, times] = processGldasTime(testCase.Grids, testCase.Times, testCase.Bounds);
+            expected = (16 * testCase.Grids(:, :, 1) + 15 * testCase.Grids(:, :, 2)) / 31;
+            testCase.verifyEqual(gldas, expected, AbsTol = 1e-12);
+            testCase.verifyEqual(times, mean(window, 2));
+        end
+
+        function countsFractionalDays(testCase)
+            testCase.writeGraceFiles([datetime(2004, 1, 31, 18, 0, 0), datetime(2004, 2, 1, 12, 0, 0)]);
+            gldas = processGldasTime(testCase.Grids, testCase.Times, testCase.Bounds);
+            expected = (6 * testCase.Grids(:, :, 1) + 12 * testCase.Grids(:, :, 2)) / 18;
+            testCase.verifyEqual(gldas, expected, AbsTol = 1e-12);
+        end
+
+        function preservesMissingCellsOnlyInContributingMonths(testCase)
+            data = cat(3, [10, NaN], [NaN, 20], [30, 40]);
+            windows = [testCase.Bounds(1:2, :); datetime(2004, 2, 1), datetime(2004, 4, 1)];
+            testCase.writeGraceFiles(windows);
+            [gldas, times] = processGldasTime(data, testCase.Times, testCase.Bounds);
+            expected = cat(3, [10, NaN], [NaN, 20], [NaN, (29 * 20 + 31 * 40) / 60]);
+            testCase.verifyEqual(gldas, expected, AbsTol = 1e-12);
+            testCase.verifyEqual(times, mean(windows, 2));
+        end
+
+        function allowsGapOutsideRequestedWindows(testCase)
+            testCase.writeGraceFiles(testCase.Bounds(1, :));
+            months = [1, 3];
+            [gldas, times] = processGldasTime(testCase.Grids(:, :, months), ...
+                testCase.Times(months), testCase.Bounds(months, :));
+            testCase.verifyEqual(gldas, testCase.Grids(:, :, 1));
+            testCase.verifyEqual(times, testCase.Times(1));
+        end
+
+        function rejectsGapInsideWindow(testCase)
+            testCase.writeGraceFiles([datetime(2004, 1, 16), datetime(2004, 3, 16)]);
+            months = [1, 3];
+            testCase.verifyError(@() processGldasTime(testCase.Grids(:, :, months), ...
+                testCase.Times(months), testCase.Bounds(months, :)), 'ULMO:averageGldas:Coverage');
+        end
+
+        function rejectsDuplicateContributingMonth(testCase)
+            testCase.writeGraceFiles(testCase.Bounds(2, :));
+            months = [1, 2, 2, 3];
+            testCase.verifyError(@() processGldasTime(testCase.Grids(:, :, months), ...
+                testCase.Times(months), testCase.Bounds(months, :)), 'ULMO:averageGldas:DuplicateMonth');
+        end
+
+        function rejectsNonpositiveWindows(testCase)
+            first = datetime(2004, 1, 2);
+            for last = [first, first - days(1)]
+                testCase.writeGraceFiles([first, last]);
+                testCase.verifyError(@() processGldasTime(testCase.Grids, testCase.Times, ...
+                    testCase.Bounds), 'ULMO:averageGldas:InvalidWindows');
+            end
         end
 
         function rejectsIncompleteFixedWindow(testCase)
@@ -87,16 +146,17 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
 
     methods (Access = private)
 
-        function writeGraceFiles(testCase)
+        function writeGraceFiles(testCase, windows)
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
                 'ORIGINALGRACEDATA', fixture.Folder));
             folder = fullfile(fixture.Folder, 'RL06', 'CSR');
             mkdir(folder);
-            writelines("GRCOF2 0 0 0 0 0 0 20040102.0000 20040130.0000 0", ...
-                fullfile(folder, 'GSM-2_jan_BA01_0600'));
-            writelines("GRCOF2 0 0 0 0 0 0 20040303.0000 20040401.0000 0", ...
-                fullfile(folder, 'GSM-2_mar_BA01_0600'));
+            for iWindow = 1:size(windows, 1)
+                bounds = string(windows(iWindow, :), 'yyyyMMdd.HHmm');
+                name = "GSM-2_" + iWindow + "_BA01_0600";
+                writelines("GRCOF2 0 0 0 0 0 0 " + join(bounds) + " 0", fullfile(folder, name));
+            end
         end
 
     end

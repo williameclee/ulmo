@@ -1,4 +1,5 @@
 %% PROCESSGLDASTIME - Processes the full GLDAS time series.
+% Each mean requires complete coverage of its averaging window.
 % Apply output time limits in formatOutput after reading or saving the cache.
 %
 % Syntax
@@ -28,7 +29,7 @@
 %       Size: (nTimes, 1).
 %
 % See also
-%   readGldas, averageGldas, formatOutput, normalisetimeconfig, graceepochs,
+%   readGldas, formatOutput, normalisetimeconfig, graceepochs,
 %   temporalmeanepochs, interptemporal
 
 function [gldas, times] = processGldasTime(inGldas, inTimes, inTimeBounds, options)
@@ -63,5 +64,32 @@ elseif useMean
 else
     [gldas, times] = interptemporal(inTimes, inGldas, timeStep, method, BeQuiet = true);
     times = times(:);
+end
+end
+
+%% Subfunctions
+function [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBounds)
+lengths = seconds(timeBounds(:, 2) - timeBounds(:, 1));
+assert(all(isfinite(lengths) & lengths > 0), 'ULMO:averageGldas:InvalidWindows', ...
+    'Each averaging window must have finite bounds and positive duration.');
+
+% Rows are output windows and columns are input months.
+starts = max(timeBounds(:, 1), inTimeBounds(:, 1).');
+ends = min(timeBounds(:, 2), inTimeBounds(:, 2).');
+overlap = max(0, seconds(ends - starts));
+months = inTimeBounds(any(overlap > 0, 1), :);
+assert(all(months(2:end, 1) >= months(1:end-1, 2)), 'ULMO:averageGldas:DuplicateMonth', ...
+    'Contributing GLDAS months must not overlap.');
+assert(all(abs(sum(overlap, 2) - lengths) < 1e-6 & any(overlap > 0, 2)), ...
+    'ULMO:averageGldas:Coverage', 'GLDAS does not cover every averaging window.');
+
+times = mean(timeBounds, 2);
+weights = overlap ./ lengths;
+gldas = zeros(size(inGldas, 1), size(inGldas, 2), numel(times));
+for iTime = 1:numel(times)
+    % Exclude zero weights so missing cells in other months have no effect.
+    used = weights(iTime, :) > 0;
+    w = reshape(weights(iTime, used), 1, 1, []);
+    gldas(:, :, iTime) = sum(inGldas(:, :, used) .* w, 3);
 end
 end
