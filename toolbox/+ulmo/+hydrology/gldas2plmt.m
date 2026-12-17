@@ -53,7 +53,7 @@
 %
 % Output file content
 %   IFILES/GLDAS/<product>/SphericalHarmonics/<product>-<component>-<timeConfig>-L<Lmax>.nc
-%   land_load - Surface load in kg/m^2 for the full record, including degree zero.
+%   gldas_load - Surface load in kg/m^2 for the full record, including degree zero.
 %       Size: (time, sh_mode) in netCDF, one real coefficient per mode.
 %   sh_mode, sh_degree, sh_order - One-based mode index, degree and signed order.
 %       Negative orders identify cosine coefficients and positive orders identify
@@ -144,7 +144,7 @@ end
 %% Subfunctions
 function complete = hasHarmonicVariables(path)
 info = ncinfo(path);
-required = {'time', 'sh_degree', 'sh_order', 'land_load'};
+required = {'time', 'sh_degree', 'sh_order', 'gldas_load'};
 complete = all(ismember(required, {info.Variables.Name}));
 end
 
@@ -160,7 +160,7 @@ landLoadShlmcs = zeros(numel(idxs), numel(rows), 4);
 if isempty(idxs)
     return
 end
-landLoadShmode = ncread(path, 'land_load', [1, idxs(1)], [numel(shOrder), numel(idxs)]);
+landLoadShmode = ncread(path, 'gldas_load', [1, idxs(1)], [numel(shOrder), numel(idxs)]);
 landLoadShlmcs(:, :, 1) = repmat(shDegree(rows).', numel(idxs), 1);
 landLoadShlmcs(:, :, 2) = repmat(shOrder(rows).', numel(idxs), 1);
 
@@ -191,15 +191,15 @@ ncwriteatt(tmpPath, '/', 'component', char(component));
 landLoadShcs = reshape(landLoadShlmcs(:, :, 3:4), numel(time), []);
 landLoadShmode = landLoadShcs(:, indices).';
 nModes = numel(indices);
-nccreate(tmpPath, 'land_load', Dimensions = {'sh_mode', nModes, 'time', numel(time)}, ...
+nccreate(tmpPath, 'gldas_load', Dimensions = {'sh_mode', nModes, 'time', numel(time)}, ...
     Datatype = 'double', FillValue = NaN, ChunkSize = [nModes, 1], DeflateLevel = 4, Shuffle = true);
-ncwriteatt(tmpPath, 'land_load', 'long_name', 'water mass per unit area over land');
-ncwriteatt(tmpPath, 'land_load', 'units', 'kg m-2');
-ncwriteatt(tmpPath, 'land_load', 'coordinates', 'sh_degree sh_order');
+ncwriteatt(tmpPath, 'gldas_load', 'long_name', 'water mass per unit area over land');
+ncwriteatt(tmpPath, 'gldas_load', 'units', 'kg m-2');
+ncwriteatt(tmpPath, 'gldas_load', 'coordinates', 'sh_degree sh_order');
 if ~isempty(timeBound)
-    ncwriteatt(tmpPath, 'land_load', 'cell_methods', 'time: mean');
+    ncwriteatt(tmpPath, 'gldas_load', 'cell_methods', 'time: mean');
 end
-ncwrite(tmpPath, 'land_load', landLoadShmode);
+ncwrite(tmpPath, 'gldas_load', landLoadShmode);
 
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');

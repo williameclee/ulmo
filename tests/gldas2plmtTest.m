@@ -177,13 +177,13 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
 
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21');
             file = fullfile(folder, 'SphericalHarmonics', 'NOAH21-total-Tnative-L2.nc');
-            info = ncinfo(file, 'land_load');
+            info = ncinfo(file, 'gldas_load');
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
             testCase.verifyEqual(info.Size, [9, 2]);
             testCase.verifyEqual(info.Datatype, 'double');
-            testCase.verifyEqual(ncreadatt(file, 'land_load', 'coordinates'), 'sh_degree sh_order');
-            testCase.verifyEqual(ncreadatt(file, 'land_load', 'units'), 'kg m-2');
-            testCase.verifyEqual(ncreadatt(file, 'land_load', 'cell_methods'), 'time: mean');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'coordinates'), 'sh_degree sh_order');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'units'), 'kg m-2');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'cell_methods'), 'time: mean');
             testCase.verifyEqual(ncreadatt(file, 'time', 'bounds'), 'time_bounds');
             bounds = [datetime(2004, 1:2, 1); datetime(2004, 2:3, 1)];
             testCase.verifyEqual(ncread(file, 'time_bounds'), seconds(bounds - datetime(2000, 1, 1)));
@@ -194,7 +194,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             % C00, C11, C10, S11, C22, C21, C20, S21, S22.
             packed = [expected(:, [1, 3, 2], 3), expected(:, 3, 4), ...
                 expected(:, [6, 5, 4], 3), expected(:, [5, 6], 4)];
-            testCase.verifyEqual(ncread(file, 'land_load'), packed.');
+            testCase.verifyEqual(ncread(file, 'gldas_load'), packed.');
             created = ncread(file, 'creation_time');
 
             % Only the coefficient file remains available.
@@ -223,7 +223,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             file = fullfile(folder, 'NOAH21-total-T2592000s_linear-L0.nc');
             info = ncinfo(file);
             testCase.verifyFalse(ismember('time_bounds', {info.Variables.Name}));
-            info = ncinfo(file, 'land_load');
+            info = ncinfo(file, 'gldas_load');
             testCase.verifyFalse(ismember('cell_methods', {info.Attributes.Name}));
             testCase.verifyEqual(ulmo.hydrology.gldas2plmt("NOAH21", 0, ...
                 TimeStep = hours(720), BeQuiet = true), linear);
@@ -287,12 +287,12 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
                 'NOAH21-total-Tnative-L2.nc');
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
             movefile(file, [file, '.original']);
-            nccreate(file, 'land_load', Format = 'netcdf4');
-            ncwrite(file, 'land_load', 0);
+            nccreate(file, 'gldas_load', Format = 'netcdf4');
+            ncwrite(file, 'gldas_load', 0);
             testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}, SaveData = false), original);
-            testCase.verifyEqual(ncread(file, 'land_load'), 0);
+            testCase.verifyEqual(ncread(file, 'gldas_load'), 0);
             testCase.verifyEqual(ulmo.hydrology.gldas2plmt(args{:}), original);
-            testCase.verifySize(ncread(file, 'land_load'), [9, 2]);
+            testCase.verifySize(ncread(file, 'gldas_load'), [9, 2]);
         end
 
     end

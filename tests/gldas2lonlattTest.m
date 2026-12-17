@@ -145,13 +145,13 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(one, meanGrid.', AbsTol = 1e-12);
 
             file = testCase.cacheFile();
-            info = ncinfo(file, 'land_load');
+            info = ncinfo(file, 'gldas_load');
             testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
             testCase.verifyEqual(info.Datatype, 'double');
             testCase.verifyEqual(ncreadatt(file, '/', 'product'), 'NOAH21');
             testCase.verifyEqual(ncreadatt(file, '/', 'component'), 'total');
-            testCase.verifyEqual(ncreadatt(file, 'land_load', 'units'), 'kg m-2');
-            testCase.verifyEqual(ncreadatt(file, 'land_load', 'cell_methods'), 'time: mean');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'units'), 'kg m-2');
+            testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'cell_methods'), 'time: mean');
             testCase.verifyEqual(ncreadatt(file, 'time', 'bounds'), 'time_bounds');
             testCase.verifyEqual(ncreadatt(file, 'time', 'calendar'), 'proleptic_gregorian');
             testCase.verifyEqual(ncreadatt(file, 'time', 'units'), 'seconds since 2000-01-01 00:00:00');
@@ -161,7 +161,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(file, 'lon'), testCase.Lon);
             testCase.verifyEqual(ncread(file, 'lat'), testCase.Lat.');
             expected = cat(3, testCase.Total(:, :, 1), meanGrid);
-            testCase.verifyEqual(ncread(file, 'land_load'), permute(expected, [2, 1, 3]), AbsTol = 1e-12);
+            testCase.verifyEqual(ncread(file, 'gldas_load'), permute(expected, [2, 1, 3]), AbsTol = 1e-12);
 
             % Neither the monthly files nor the reference schedule is available.
             movefile(testCase.Source, [testCase.Source, '-offline']);
@@ -201,7 +201,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             info = ncinfo(file);
             testCase.verifyFalse(ismember('time_bounds', {info.Variables.Name}));
             timeInfo = ncinfo(file, 'time');
-            loadInfo = ncinfo(file, 'land_load');
+            loadInfo = ncinfo(file, 'gldas_load');
             testCase.verifyFalse(ismember('bounds', {timeInfo.Attributes.Name}));
             testCase.verifyFalse(ismember('cell_methods', {loadInfo.Attributes.Name}));
             averaged = ulmo.hydrology.gldas2lonlatt(args{:}, Interpolation = "mean");
@@ -254,13 +254,13 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             ulmo.hydrology.gldas2lonlatt(args{:});
             file = testCase.cacheFile();
             delete(file);
-            nccreate(file, 'land_load', 'Format', 'netcdf4');
-            ncwrite(file, 'land_load', 0);
+            nccreate(file, 'gldas_load', 'Format', 'netcdf4');
+            ncwrite(file, 'gldas_load', 0);
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false), testCase.Total);
-            testCase.verifyEqual(ncread(file, 'land_load'), 0);
+            testCase.verifyEqual(ncread(file, 'gldas_load'), 0);
             testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}), testCase.Total);
             testCase.verifyEqual(testCase.cacheFile(), file);
-            testCase.verifyEqual(ncread(file, 'land_load'), permute(testCase.Total, [2, 1, 3]));
+            testCase.verifyEqual(ncread(file, 'gldas_load'), permute(testCase.Total, [2, 1, 3]));
             testCase.verifyEqual(ncread(file, 'time'), seconds(testCase.Dates - datetime(2000, 1, 1)));
         end
 

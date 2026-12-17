@@ -56,7 +56,7 @@
 %
 % Output file content
 %   The netCDF-4 cache under IFILES/GLDAS/<product> holds the full record.
-%   land_load - Absolute surface load for the selected product and component.
+%   gldas_load - Absolute surface load for the selected product and component.
 %       Size: (time, lon, lat).
 %       Unit: kg/m^2.
 %   lon, lat - Longitude and latitude.
@@ -119,7 +119,7 @@ if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath, needBounds)
     else
         start = [1, 1, idxs(1)];
         count = [numel(lat), numel(lon), numel(idxs)];
-        gldas = ncread(outPath, 'land_load', start, count);
+        gldas = ncread(outPath, 'gldas_load', start, count);
     end
     latFirst = true;
 else
@@ -163,14 +163,14 @@ end
 %% Subfunctions
 function complete = hasGridVariables(path, needBounds)
 info = ncinfo(path);
-required = {'land_load', 'time', 'lon', 'lat'};
+required = {'gldas_load', 'time', 'lon', 'lat'};
 if needBounds
     required{end + 1} = 'time_bounds';
 end
 complete = all(ismember(required, {info.Variables.Name}));
 end
 
-function saveGridCache(path, landLoadLonlat, time, timeBound, lon, lat, product, component)
+function saveGridCache(path, gldas, time, timeBound, lon, lat, product, component)
 folder = fileparts(path);
 if ~isfolder(folder)
     mkdir(folder);
@@ -187,14 +187,14 @@ ncwriteatt(tmpPath, '/', 'component', char(component));
 % MATLAB writes (lat, lon, time). Store one grid per chunk.
 nLat = numel(lat);
 nLon = numel(lon);
-nccreate(tmpPath, 'land_load', Dimensions = {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
+nccreate(tmpPath, 'gldas_load', Dimensions = {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
     Datatype = 'double', FillValue = NaN, ChunkSize = [nLat, nLon, 1], DeflateLevel = 4, Shuffle = true);
-ncwriteatt(tmpPath, 'land_load', 'long_name', 'water mass per unit area over land');
-ncwriteatt(tmpPath, 'land_load', 'units', 'kg m-2');
+ncwriteatt(tmpPath, 'gldas_load', 'long_name', 'water mass per unit area over land');
+ncwriteatt(tmpPath, 'gldas_load', 'units', 'kg m-2');
 if ~isempty(timeBound)
-    ncwriteatt(tmpPath, 'land_load', 'cell_methods', 'time: mean');
+    ncwriteatt(tmpPath, 'gldas_load', 'cell_methods', 'time: mean');
 end
-ncwrite(tmpPath, 'land_load', permute(landLoadLonlat, [2, 1, 3]));
+ncwrite(tmpPath, 'gldas_load', permute(gldas, [2, 1, 3]));
 
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
