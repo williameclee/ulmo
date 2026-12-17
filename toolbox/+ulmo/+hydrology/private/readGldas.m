@@ -89,10 +89,7 @@ for iMonth = 1:numel(filePaths)
 
     fields = fileVars(3:end);
     for iField = 1:numel(fields)
-
-        if ~ismember(fields(iField).Name, names)
-            continue
-        elseif ~selected(iField)
+        if ~selected(iField)
             continue
         end
 
