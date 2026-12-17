@@ -72,6 +72,34 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfile(path));
         end
 
+        function rejectsComplexValuesBeforeWriting(testCase)
+            path = testCase.File;
+            writeComplex = @() ulmo.nc.writeVariable(path, 'signal', [1+2i; 3+4i], ...
+                Dimensions = {'time'});
+            testCase.verifyError(writeComplex, 'MATLAB:validators:mustBeReal');
+            testCase.verifyFalse(isfile(path));
+
+            ulmo.nc.writeVariable(path, 'id', 1);
+            info = ncinfo(path);
+            testCase.verifyError(writeComplex, 'MATLAB:validators:mustBeReal');
+            testCase.verifyEqual(ncinfo(path), info);
+            testCase.verifyEqual(ncread(path, 'id'), 1);
+        end
+
+        function rejectsFillValueBeforeWriting(testCase)
+            path = testCase.File;
+            writeHeight = @(name) ulmo.nc.writeVariable(path, 'height', int16([1; -999]), ...
+                Dimensions = {'time'}, Attributes = {'units', 'm', name, int16(-999)});
+            testCase.verifyError(@() writeHeight('_FillValue'), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyFalse(isfile(path));
+
+            ulmo.nc.writeVariable(path, 'id', 1);
+            info = ncinfo(path);
+            testCase.verifyError(@() writeHeight("_FillValue"), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyEqual(ncinfo(path), info);
+            testCase.verifyEqual(ncread(path, 'id'), 1);
+        end
+
         function writesRowAndColumnCoordinates(testCase)
             path = testCase.File;
             ulmo.nc.writeCoordinate(path, 'lon', [0.5, 1.5], 'longitude', 'degrees_east', ...
