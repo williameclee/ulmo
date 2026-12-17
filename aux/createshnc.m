@@ -32,6 +32,9 @@
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function createshnc(path, labels, dates, unit, options)
 
@@ -66,10 +69,7 @@ function createshnc(path, labels, dates, unit, options)
     nccreate(path, 'cs', 'Dimensions', {'cs', 2}, 'Datatype', 'uint8');
     ncwrite(path, 'cs', uint8([0; 1]));
     ncwriteatt(path, 'cs', 'description', '0=cosine, 1=sine');
-    nccreate(path, 'time', 'Dimensions', {'time', nTimes}, 'Datatype', 'double');
-    ncwrite(path, 'time', seconds(dates - datetime(2000, 1, 1)));
-    ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
-    ncwriteatt(path, 'time', 'calendar', 'proleptic_gregorian');
+    ulmo.nc.writeTimeAxis(path, dates);
     names = "coefficients";
 
     if options.Uncertainty

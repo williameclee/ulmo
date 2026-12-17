@@ -43,9 +43,8 @@ ncwriteatt(path, 'time', 'calendar', 'proleptic_gregorian');
 
 if ~isempty(timeBound)
     timeBound.TimeZone = 'UTC';
-    nccreate(path, 'time_bounds', Dimensions = {'bnds', 2, 'time', numel(time)}, Datatype = 'double');
-    ncwrite(path, 'time_bounds', seconds(timeBound - origin).');
-    ncwriteatt(path, 'time_bounds', 'long_name', 'epoch bounds');
+    ulmo.nc.writeVariable(path, 'time_bounds', seconds(timeBound - origin).', ...
+        Dimensions = {'bnds', 'time'}, Attributes = {'long_name', 'epoch bounds'});
     ncwriteatt(path, 'time', 'bounds', 'time_bounds');
 end
 end

@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -149,11 +149,14 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(sort(names(endsWith(names, 'Gmsl'))), ...
                 ["deepHalostericGmsl", "halostericGmsl", "shallowHalostericGmsl"]);
             t.verifyEqual(nnz(endsWith(names, '_nObs')), 15);
+            t.verifyClass(ncread(path, 'stericSlept_nObs'), 'double');
             t.verifyEqual(string({ncinfo(path, 'stericSlept').Dimensions.Name}), ["mode", "time"]);
             t.verifyEqual(ncread(path, 'stericSlept'), first.');
             t.verifyEqual(ncreadatt(path, 'stericSlept', 'units'), 'm');
             t.verifyEqual(ncreadatt(path, 'constantSlept', 'units'), '1');
-            t.verifyGreaterThan(ncread(path, 'creationDate'), 0);
+            t.verifyEqual(ncread(path, 'mode'), (1:4).');
+            t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
+            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             original = readbinary(path);
             if ~refresh, delete(t.NativePath); end
             [c, dates, basis, h, constant] = steric2slept(args{:}, ...
@@ -372,15 +375,18 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function failedWritePreservesCompleteCache(t)
-            % Inject a write failure after coordinate creation to exercise cleanup.
+            % Fail at the final timestamp so cleanup must remove a populated file.
             args = {'EN4c14', t.Polygon, 0};
             steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
             original = readbinary(path);
-            folder = fullfile(t.Folder, 'writeFailure'); mkdir(folder);
-            writelines(["function write2nc(varargin)"; ...
-                            "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
-                fullfile(folder, 'write2nc.m'));
+            folder = fullfile(t.Folder, 'writeFailure');
+            package = fullfile(folder, '+ulmo', '+nc');
+            mkdir(package);
+            writelines(["function writeCreationTime(path)"; ...
+                        "ncinfo(path, 'stericSlept');"; ...
+                        "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
+                fullfile(package, 'writeCreationTime.m'));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
             t.verifyError(@() steric2slept(args{:}, ForceNew = true, BeQuiet = 1), 'ULMO:test:WriteFailure');
             t.verifyEqual(readbinary(path), original);

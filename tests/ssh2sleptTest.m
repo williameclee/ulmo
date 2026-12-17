@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
 
@@ -346,7 +346,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(intersect({info.Variables.Name}, {'G', 'V', 'N'}));
             t.verifyEmpty(intersect({info.Attributes.Name}, {'G', 'V', 'N'}));
             t.verifySize(ncread(path, 'coefficients'), [4 4]);
+            t.verifyClass(ncread(path, 'partialMonth'), 'uint8');
             t.verifyEqual(ncreadatt(path, 'coefficients', 'units'), 'm');
+            t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
+            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             % Cache hits must work with no source cube, including a new unit.
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
             [allC, dates, allFit, b2] = ssh2slept(args{:}, truncation = 4, unit = "m");
@@ -541,7 +544,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             folder = fullfile(fileparts(t.Folder), 'SSH', 'SlepianExpansions');
             mkdir(folder);
             path = fullfile(folder, 'ssh2slept-NASASSHMonthly-Arctic-0-1-m.nc');
-            write2nc(path, 'coefficients', [99 99], Dimensions = {'mode', 'time'});
+            ulmo.nc.writeVariable(path, 'coefficients', [99 99], Dimensions = {'mode', 'time'});
             ncwriteatt(path, '/', 'defaultTruncation', 1);
             dates = datetime(2020, [1; 2], 15);
             nccreate(path, 'time', 'Dimensions', {'time', 2});
@@ -567,7 +570,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
                 id = identifiers{iDomain};
                 path = fullfile(root, 'SSH', 'SlepianExpansions', ...
                     sprintf('ssh2slept-NASASSHMonthly-%s-0-1-m.nc', id));
-                write2nc(path, 'coefficients', iDomain * [10 11], Dimensions = {'mode', 'time'});
+                ulmo.nc.writeVariable(path, 'coefficients', iDomain * [10 11], Dimensions = {'mode', 'time'});
                 nccreate(path, 'time', 'Dimensions', {'time', 2});
                 ncwrite(path, 'time', seconds(dates - datetime(2000, 1, 1)));
                 ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
