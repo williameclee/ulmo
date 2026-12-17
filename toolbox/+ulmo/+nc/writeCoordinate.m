@@ -8,8 +8,8 @@
 %   path - Path to a new or existing netCDF-4 file.
 %   name - Name of the coordinate variable and its dimension.
 %   values - Numeric coordinate vector in the order of the corresponding data axis.
-%   longName - Description of the coordinate.
-%   units - Units of the coordinate.
+%   longName (optional) - Description of the coordinate.
+%   units (optional) - Units of the coordinate.
 %   StandardName (name-value) - CF standard name for the coordinate.
 %       Default name: "" (omit the attribute).
 %
@@ -35,5 +35,7 @@ end
 if options.StandardName ~= ""
     ncwriteatt(path, name, 'standard_name', char(options.StandardName));
 end
-ncwriteatt(path, name, 'units', char(units));
+if units ~= ""
+    ncwriteatt(path, name, 'units', char(units));
+end
 end
