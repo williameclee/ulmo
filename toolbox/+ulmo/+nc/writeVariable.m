@@ -32,7 +32,7 @@ arguments (Input)
     name (1, 1) string
     values {mustBeNonempty}
     options.Dimensions (1, :) cell = {}
-    options.Attributes (1, :) cell = {}
+    options.Attributes (1, :) cell {mustBeNcAttributes} = {}
 end
 
 % MATLAB omits trailing singleton axes and represents vectors as matrices.
@@ -53,8 +53,16 @@ for iDim = 1:nDims
     dimensions{2 * iDim} = size(values, iDim);
 end
 
-% Check all pairs before creating the variable.
+nccreate(path, name, Dimensions = dimensions, Datatype = class(values), Format = 'netcdf4');
+ncwrite(path, name, values);
 attributes = options.Attributes;
+for iAttr = 1:2:numel(attributes)
+    ncwriteatt(path, name, attributes{iAttr}, attributes{iAttr + 1});
+end
+end
+
+%% Subfunctions
+function mustBeNcAttributes(attributes)
 if mod(numel(attributes), 2) ~= 0
     error('ULMO:writeVariable:InvalidAttributes', 'Supply attribute names and values in pairs.');
 end
@@ -65,11 +73,5 @@ for iAttr = 1:2:numel(attributes)
     if ~isvector(value) || ~(ischar(value) || isstring(value) || (isnumeric(value) && isreal(value)))
         error('ULMO:writeVariable:InvalidAttributes', 'Supply a numeric or text vector for each attribute.');
     end
-end
-
-nccreate(path, name, Dimensions = dimensions, Datatype = class(values), Format = 'netcdf4');
-ncwrite(path, name, values);
-for iAttr = 1:2:numel(attributes)
-    ncwriteatt(path, name, attributes{iAttr}, attributes{iAttr + 1});
 end
 end
