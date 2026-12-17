@@ -256,12 +256,8 @@ landLoadShmode = landLoadShcs(:, indices).';
 nModes = numel(indices);
 nccreate(tmpPath, 'gldas_load', Dimensions = {'sh_mode', nModes, 'time', numel(time)}, ...
     Datatype = 'double', FillValue = NaN, ChunkSize = [nModes, 1], DeflateLevel = 4, Shuffle = true);
-ncwriteatt(tmpPath, 'gldas_load', 'long_name', 'water mass per unit area over land from GLDAS');
-ncwriteatt(tmpPath, 'gldas_load', 'units', 'kg m-2');
+writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));
 ncwriteatt(tmpPath, 'gldas_load', 'coordinates', 'sh_degree sh_order');
-if ~isempty(timeBound)
-    ncwriteatt(tmpPath, 'gldas_load', 'cell_methods', 'time: mean');
-end
 ncwrite(tmpPath, 'gldas_load', landLoadShmode);
 
 ulmo.nc.writeCreationTime(tmpPath);
