@@ -28,21 +28,15 @@ end
 shMode = (1:(Lmax + 1)^2).';
 shDegree = floor(sqrt(shMode - 1));
 shOrder = shMode - (shDegree.^2 + shDegree + 1);
-writeModes(path, 'sh_mode', shMode, 'real spherical harmonic mode index');
-writeModes(path, 'sh_degree', shDegree, 'spherical harmonic degree');
-writeModes(path, 'sh_order', shOrder, 'signed spherical harmonic order');
-ncwriteatt(path, 'sh_order', 'comment', ...
-    ['Negative orders identify cosine coefficients, ', ...
-    'positive orders identify sine coefficients, and order zero identifies the zonal coefficient.']);
+orderComment = ['Negative orders identify cosine coefficients, ', ...
+    'positive orders identify sine coefficients, and order zero identifies the zonal coefficient.'];
 
-nccreate(path, 'max_sh_degree', Datatype = 'int32');
-ncwrite(path, 'max_sh_degree', int32(Lmax));
-ncwriteatt(path, 'max_sh_degree', 'long_name', 'maximum spherical harmonic degree');
-end
-
-%% Subfunctions
-function writeModes(path, name, values, longName)
-nccreate(path, name, Dimensions = {'sh_mode', numel(values)}, Datatype = 'int32', Format = 'netcdf4');
-ncwrite(path, name, int32(values));
-ncwriteatt(path, name, 'long_name', longName);
+ulmo.nc.writeVariable(path, 'sh_mode', int32(shMode), Dimensions = {'sh_mode'}, ...
+    Attributes = {'long_name', 'real spherical harmonic mode index'});
+ulmo.nc.writeVariable(path, 'sh_degree', int32(shDegree), Dimensions = {'sh_mode'}, ...
+    Attributes = {'long_name', 'spherical harmonic degree'});
+ulmo.nc.writeVariable(path, 'sh_order', int32(shOrder), Dimensions = {'sh_mode'}, ...
+    Attributes = {'long_name', 'signed spherical harmonic order', 'comment', orderComment});
+ulmo.nc.writeVariable(path, 'max_sh_degree', int32(Lmax), ...
+    Attributes = {'long_name', 'maximum spherical harmonic degree'});
 end
