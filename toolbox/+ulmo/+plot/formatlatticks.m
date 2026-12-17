@@ -20,93 +20,93 @@
 % See also
 %   ulmo.plot.formatlonticks
 %
-% Last modified by
-%   2024/10/11, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = formatlatticks(varargin)
 
-    if nargin > 0 && isa(varargin{1}, 'matlab.graphics.axis.Axes')
-        ax = varargin{1};
-        varargin(1) = [];
+if nargin > 0 && isa(varargin{1}, 'matlab.graphics.axis.Axes')
+    ax = varargin{1};
+    varargin(1) = [];
+else
+    ax = nan;
+end
+
+ip = inputParser;
+addOptional(ip, 'lat', [], @(x) isnumeric(x) || iscell(x));
+parse(ip, varargin{:});
+lat = ip.Results.lat;
+
+if iscell(lat)
+    lat = cell2mat(lat);
+elseif isempty(lat)
+
+    if isnumeric(ax) && isnan(ax)
+        lat = yticks;
     else
-        ax = nan;
+        lat = yticks(ax);
     end
 
-    ip = inputParser;
-    addOptional(ip, 'lat', [], @(x) isnumeric(x) || iscell(x));
-    parse(ip, varargin{:});
-    lat = ip.Results.lat;
+end
+
+if isnumeric(ax) && isnan(ax)
+    yticks(lat)
+else
+    yticks(ax, lat)
+end
+
+if isscalar(lat)
+    latL = formatlattick(lat, nan);
+elseif isnumeric(lat) || iscell(lat)
 
     if iscell(lat)
         lat = cell2mat(lat);
-    elseif isempty(lat)
-
-        if isnumeric(ax) && isnan(ax)
-            lat = yticks;
-        else
-            lat = yticks(ax);
-        end
-
     end
 
-    if isnumeric(ax) && isnan(ax)
-        yticks(lat)
+    minDiff = min(diff(lat));
+
+    if minDiff >= 1
+        sigNum = 0;
     else
-        yticks(ax, lat)
+        sigNum = ceil(-log10(minDiff));
     end
 
-    if isscalar(lat)
-        latL = formatlattick(lat, nan);
-    elseif isnumeric(lat) || iscell(lat)
+    latL = arrayfun(@(x) formatlattick(x, sigNum), lat, 'UniformOutput', false);
+else
+    error('Invalid input type %s', class(lat));
+end
 
-        if iscell(lat)
-            lat = cell2mat(lat);
-        end
+if nargout > 0
+    varargout = {latL};
+    return
+end
 
-        minDiff = min(diff(lat));
+clear varargout
 
-        if minDiff >= 1
-            sigNum = 0;
-        else
-            sigNum = ceil(-log10(minDiff));
-        end
-
-        latL = arrayfun(@(x) formatlattick(x, sigNum), lat, 'UniformOutput', false);
-    else
-        error('Invalid input type %s', class(lat));
-    end
-
-    if nargout > 0
-        varargout = {latL};
-        return
-    end
-
-    clear varargout
-
-    if isnumeric(ax) && isnan(ax)
-        yticklabels(latL)
-    else
-        yticklabels(ax, latL)
-    end
+if isnumeric(ax) && isnan(ax)
+    yticklabels(latL)
+else
+    yticklabels(ax, latL)
+end
 
 end
 
 %% Subfunctions
 function latL = formatlattick(lat, sigNum)
-    sgn = sign(lat);
+sgn = sign(lat);
 
-    if ~isnan(sigNum)
-        lat = sprintf(['%0.', num2str(sigNum), 'f'], abs(lat));
-    end
+if ~isnan(sigNum)
+    lat = sprintf(['%0.', num2str(sigNum), 'f'], abs(lat));
+end
 
-    latL = num2str(lat);
+latL = num2str(lat);
 
-    if sgn > 0
-        latL = [latL, '°N'];
-    elseif sgn < 0
-        latL = [latL, '°S'];
-    else
-        latL = '0°';
-    end
+if sgn > 0
+    latL = [latL, '°N'];
+elseif sgn < 0
+    latL = [latL, '°S'];
+else
+    latL = '0°';
+end
 
 end

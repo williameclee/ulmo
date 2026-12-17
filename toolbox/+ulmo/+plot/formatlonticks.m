@@ -20,96 +20,96 @@
 % See also
 %   ulmo.plot.formatlatticks
 %
-% Last modified by
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = formatlonticks(varargin)
 
-    if nargin > 0 && isa(varargin{1}, 'matlab.graphics.axis.Axes')
-        ax = varargin{1};
-        varargin(1) = [];
+if nargin > 0 && isa(varargin{1}, 'matlab.graphics.axis.Axes')
+    ax = varargin{1};
+    varargin(1) = [];
+else
+    ax = nan;
+end
+
+ip = inputParser;
+addOptional(ip, 'lon', [], @(x) isnumeric(x) || iscell(x));
+parse(ip, varargin{:});
+lon = ip.Results.lon;
+
+if iscell(lon)
+    lon = cell2mat(lon);
+elseif isempty(lon)
+
+    if isnumeric(ax) && isnan(ax)
+        lon = xticks;
     else
-        ax = nan;
+        lon = xticks(ax);
     end
 
-    ip = inputParser;
-    addOptional(ip, 'lon', [], @(x) isnumeric(x) || iscell(x));
-    parse(ip, varargin{:});
-    lon = ip.Results.lon;
+end
+
+if isnumeric(ax) && isnan(ax)
+    xticks(lon)
+else
+    xticks(ax, lon)
+end
+
+if isscalar(lon)
+    lonL = formatlontick(lon, nan);
+elseif isnumeric(lon) || iscell(lon)
 
     if iscell(lon)
         lon = cell2mat(lon);
-    elseif isempty(lon)
-
-        if isnumeric(ax) && isnan(ax)
-            lon = xticks;
-        else
-            lon = xticks(ax);
-        end
-
     end
 
-    if isnumeric(ax) && isnan(ax)
-        xticks(lon)
+    minDiff = min(diff(lon));
+
+    if minDiff >= 1
+        sigNum = 0;
     else
-        xticks(ax, lon)
+        sigNum = ceil(-log10(minDiff));
     end
 
-    if isscalar(lon)
-        lonL = formatlontick(lon, nan);
-    elseif isnumeric(lon) || iscell(lon)
+    lonL = arrayfun(@(x) formatlontick(x, sigNum), lon, 'UniformOutput', false);
+else
+    error('Invalid input type %s', class(lon));
+end
 
-        if iscell(lon)
-            lon = cell2mat(lon);
-        end
+if nargout > 0
+    varargout = {lonL};
+    return
+end
 
-        minDiff = min(diff(lon));
+clear varargout
 
-        if minDiff >= 1
-            sigNum = 0;
-        else
-            sigNum = ceil(-log10(minDiff));
-        end
-
-        lonL = arrayfun(@(x) formatlontick(x, sigNum), lon, 'UniformOutput', false);
-    else
-        error('Invalid input type %s', class(lon));
-    end
-
-    if nargout > 0
-        varargout = {lonL};
-        return
-    end
-
-    clear varargout
-
-    if isnumeric(ax) && isnan(ax)
-        xticklabels(lonL)
-    else
-        xticklabels(ax, lonL)
-    end
+if isnumeric(ax) && isnan(ax)
+    xticklabels(lonL)
+else
+    xticklabels(ax, lonL)
+end
 
 end
 
 %% Subfunctions
 function lonL = formatlontick(lon, sigNum)
 
-    lon = mod(lon + 180, 360) - 180;
+lon = mod(lon + 180, 360) - 180;
 
-    if isnan(sigNum)
-        lonL = num2str(abs(lon));
-    else
-        lonL = sprintf(['%0.', num2str(sigNum), 'f'], abs(lon));
-    end
+if isnan(sigNum)
+    lonL = num2str(abs(lon));
+else
+    lonL = sprintf(['%0.', num2str(sigNum), 'f'], abs(lon));
+end
 
-    lonL = num2str(lonL);
+lonL = num2str(lonL);
 
-    if lon > 0
-        lonL = [lonL, '°E'];
-    elseif lon < 0
-        lonL = [lonL, '°W'];
-    else
-        lonL = '0°';
-    end
+if lon > 0
+    lonL = [lonL, '°E'];
+elseif lon < 0
+    lonL = [lonL, '°W'];
+else
+    lonL = '0°';
+end
 
 end
