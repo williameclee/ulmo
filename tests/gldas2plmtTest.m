@@ -1,0 +1,201 @@
+%% GLDAS2PLMTTEST - Checks the spherical harmonic coefficients of native Noah grids.
+% Synthetic monthly fields cover the 1-degree grid from 60°S to the North Pole.
+%
+% Created by
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+
+classdef gldas2plmtTest < matlab.unittest.TestCase
+
+    properties (Constant)
+        Lon = (-179.5:179.5).'
+        Lat = -59.5:89.5
+        Dates = datetime(2004, [1; 2], [16; 15], 12, 0, 0)
+        Args = {'NOAH21', 2, [], 'TimeStep', [], 'SaveData', false}
+    end
+
+    properties
+        Files
+    end
+
+    methods (TestMethodSetup)
+
+        function setup(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders = true));
+            tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', tmp.Folder));
+            source = fullfile(tmp.Folder, 'source');
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('GLDASDATA', source));
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('ORIGINALGRACEDATA', tmp.Folder));
+            folder = fullfile(source, 'NOAH21');
+            mkdir(folder);
+            testCase.Files = fullfile(folder, "GLDAS_NOAH10_M.A20040" + (1:2) + ".021.nc4");
+            % Each of the six fields contributes 1 kg/m^2 in January and 3 in February.
+            writeMonth(testCase.Files(1), testCase.Lon, testCase.Lat, datetime(2004, 1, 1), 1);
+            writeMonth(testCase.Files(2), testCase.Lon, testCase.Lat, datetime(2004, 2, 1), 3);
+        end
+
+    end
+
+    methods (Test)
+
+        function matchesAnalyticZonalCoefficients(testCase)
+            [gldas, time] = ulmo.hydrology.gldas2plmt(testCase.Args{:}, RemoveDegreeZero = false);
+            testCase.verifyEqual(time, testCase.Dates);
+            testCase.verifySize(gldas, [2, 6, 4]);
+            labels = [0, 0; 1, 0; 1, 1; 2, 0; 2, 1; 2, 2];
+            testCase.verifyEqual(gldas(:, :, 1:2), repmat(permute(labels, [3, 1, 2]), 2, 1, 1));
+
+            % Integrate the normalised zonal harmonics from sin(-60°) to 1.
+            south = sind(-60);
+            zonal = [(1 - south) / 2, sqrt(3) * (1 - south^2) / 4, sqrt(5) * (south - south^3) / 4];
+            testCase.verifyEqual(gldas(:, [1, 2, 4], 3), [6; 18] * zonal, AbsTol = 5e-10);
+            testCase.verifyEqual(gldas(:, [3, 5, 6], 3), zeros(2, 3), AbsTol = 1e-12);
+            testCase.verifyEqual(gldas(:, :, 4), zeros(2, 6), AbsTol = 1e-12);
+        end
+
+        function correctsLongitudePhaseAndCellWidth(testCase)
+            wave = cosd(testCase.Lon) + 2 * sind(testCase.Lon);
+            ncwrite(testCase.Files(1), 'SWE_inst', repmat(wave, 1, 150));
+            gldas = ulmo.hydrology.gldas2plmt(testCase.Args{:}, Component = "snow");
+
+            % Integral of cos(latitude)^2 over the native latitude range.
+            south = -pi / 3;
+            integral = pi / 4 - south / 2 - sin(2 * south) / 4;
+            halfWidth = pi / 360;
+            c11 = sqrt(3) * integral / 4 * sin(halfWidth) / halfWidth;
+            testCase.verifyEqual(gldas(1, 3, 3), c11, AbsTol = 1e-8);
+            testCase.verifyEqual(gldas(1, 3, 4), 2 * c11, AbsTol = 1e-8);
+        end
+
+        function givesMaskedCellsZeroContribution(testCase)
+            % Mask the western half of January only, then replace it with zeros.
+            name = 'CanopInt_inst';
+            ncwrite(testCase.Files(1), name, -9999 * ones(180, 150), [1, 1, 1]);
+            args = [testCase.Args, {'Component', 'canopy', 'RemoveDegreeZero', false}];
+            masked = ulmo.hydrology.gldas2plmt(args{:});
+            ncwrite(testCase.Files(1), name, zeros(180, 150), [1, 1, 1]);
+            filled = ulmo.hydrology.gldas2plmt(args{:});
+            testCase.verifyEqual(masked, filled);
+            testCase.verifyEqual(masked(:, 1, 3), [0.5; 3] * (1 - sind(-60)) / 2, AbsTol = 1e-10);
+        end
+
+        function preservesMissingCoefficientsWhenRemovingDegreeZero(testCase)
+            % The two components have no common valid cell in January.
+            missing = -9999 * ones(180, 150);
+            ncwrite(testCase.Files(1), 'CanopInt_inst', missing, [1, 1, 1]);
+            ncwrite(testCase.Files(1), 'SWE_inst', missing, [181, 1, 1]);
+            [gldas, time] = ulmo.hydrology.gldas2plmt(testCase.Args{:});
+            retained = ulmo.hydrology.gldas2plmt(testCase.Args{:}, RemoveDegreeZero = false);
+            testCase.verifyEqual(time, testCase.Dates);
+            testCase.verifyEqual(gldas(1, :, 1:2), gldas(2, :, 1:2));
+            testCase.verifyTrue(all(isnan(gldas(1, :, 3:4)), 'all'));
+            testCase.verifyGreaterThan(retained(2, 1, 3), 0);
+            testCase.verifyEqual(gldas(2, 1, 3:4), zeros(1, 1, 2));
+            retained(2, 1, 3:4) = 0;
+            testCase.verifyEqual(gldas, retained);
+        end
+
+        function convertsLoadWithRequestedLoveNumbersAndRadius(testCase)
+            writeGravityReference(getenv('IFILES'));
+            % Include nonzero sine coefficients in the conversion.
+            ncwrite(testCase.Files(1), 'SWE_inst', repmat(sind(testCase.Lon), 1, 150));
+            args = [testCase.Args, {'RemoveDegreeZero', false}];
+            sd = ulmo.hydrology.gldas2plmt(args{:}, Quantity = "SD");
+            pot = ulmo.hydrology.gldas2plmt(args{:}, Quantity = "POT");
+            radius = 6378136.3;
+            grav = ulmo.hydrology.gldas2plmt(args{:}, Quantity = "GRAV", EquatorRadius = radius);
+            wahr = ulmo.hydrology.gldas2plmt(args{:}, Quantity = "POT", LoveNumSource = "Wahr");
+
+            % Degree one uses the centre-of-figure value. The fixture sets k2 to -0.25.
+            scale = 3 / 5517 * [1, 1.021 / 3, 1.021 / 3, 0.75 / 5, 0.75 / 5, 0.75 / 5];
+            testCase.verifyEqual(pot(:, :, 3:4), sd(:, :, 3:4) .* scale, RelTol = 1e-12);
+            testCase.verifyEqual(grav(:, :, 3:4), pot(:, :, 3:4) / radius, RelTol = 1e-12);
+            testCase.verifyEqual(wahr(:, 4, 3), sd(:, 4, 3) * 3 * (1 - 0.303) / (5517 * 5), RelTol = 1e-12);
+            testCase.verifyEqual(grav(:, :, 1:2), sd(:, :, 1:2));
+            testCase.verifyEqual(pot(:, :, 1:2), sd(:, :, 1:2));
+        end
+
+        function returnsBothLayoutsAndSingletons(testCase)
+            [gldas, time] = ulmo.hydrology.gldas2plmt(testCase.Args{:});
+            [traditional, dates] = ulmo.hydrology.gldas2plmt(testCase.Args{:}, OutputFormat = "traditional");
+            testCase.verifyEqual(traditional, permute(gldas, [2, 3, 1]));
+            testCase.verifyEqual(dates, time);
+            [one, date] = ulmo.hydrology.gldas2plmt("NOAH21", 2, time([2, 2]), ...
+                TimeStep = [], OutputFormat = "traditional", SaveData = false);
+            testCase.verifyEqual(one, traditional(:, :, 2));
+            testCase.verifyEqual(date, time(2));
+        end
+
+        function defaultsToNoahDegree60AndSurfaceLoad(testCase)
+            gldas = ulmo.hydrology.gldas2plmt(TimeStep = [], SaveData = false);
+            expected = ulmo.hydrology.gldas2plmt(ulmo.hydrology.GLDASProduct.NOAH21, 60, ...
+                TimeStep = [], Quantity = "SD", RemoveDegreeZero = true, SaveData = false);
+            testCase.verifySize(gldas, [2, 1891, 4]);
+            testCase.verifyEqual(gldas, expected);
+            testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'GLDAS')));
+        end
+
+        function acceptsDegreeLimits(testCase)
+            limits = testCase.Dates([1, 1]);
+            args = {limits, 'TimeStep', [], 'SaveData', false, 'RemoveDegreeZero', false};
+            low = ulmo.hydrology.gldas2plmt("NOAH21", 0, args{:});
+            high = ulmo.hydrology.gldas2plmt("NOAH21", 179, args{:});
+            testCase.verifySize(low, [1, 1, 4]);
+            testCase.verifySize(high, [1, 16290, 4]);
+            testCase.verifyEqual(high(:, 1, :), low, AbsTol = 1e-12);
+            testCase.verifyTrue(all(isfinite(high), 'all'));
+        end
+
+        function rejectsInvalidDegreesAndQuantities(testCase)
+            read = @ulmo.hydrology.gldas2plmt;
+            testCase.verifyError(@() read("NOAH21", -1), 'MATLAB:validators:mustBeNonnegative');
+            testCase.verifyError(@() read("NOAH21", 1.5), 'MATLAB:validators:mustBeInteger');
+            testCase.verifyError(@() read("NOAH21", 180), 'MATLAB:validators:mustBeLessThan');
+            for quantity = ["load", "geoid", "stokes"]
+                testCase.verifyError(@() read(testCase.Args{:}, Quantity = quantity), ...
+                    'MATLAB:validators:mustBeMember');
+            end
+        end
+
+        function rejectsShiftedCellCentres(testCase)
+            ncwrite(testCase.Files(1), 'lon', testCase.Lon + 0.5);
+            testCase.verifyError(@() ulmo.hydrology.gldas2plmt(testCase.Args{:}), ...
+                'ULMO:transformGldas:Grid');
+        end
+
+    end
+
+end
+
+function writeMonth(file, lon, lat, monthStart, value)
+nccreate(file, 'lon', Dimensions = {'lon', numel(lon)}, Format = 'netcdf4');
+ncwrite(file, 'lon', lon);
+nccreate(file, 'lat', Dimensions = {'lat', numel(lat)});
+ncwrite(file, 'lat', lat.');
+nccreate(file, 'time', Dimensions = {'time', 1});
+ncwriteatt(file, 'time', 'units', 'days since 2000-01-01 00:00:00');
+ncwriteatt(file, 'time', 'bounds', 'time_bnds');
+nccreate(file, 'time_bnds', Dimensions = {'bnds', 2, 'time', 1});
+offsets = days([monthStart; monthStart + calmonths(1)] - datetime(2000, 1, 1));
+ncwrite(file, 'time', offsets(1));
+ncwrite(file, 'time_bnds', offsets);
+fields = ["SoilMoi0_10cm_inst", "SoilMoi10_40cm_inst", "SoilMoi40_100cm_inst", ...
+    "SoilMoi100_200cm_inst", "CanopInt_inst", "SWE_inst"];
+for name = fields
+    nccreate(file, name, Dimensions = {'lon', numel(lon), 'lat', numel(lat), 'time', 1}, ...
+        Datatype = 'single', FillValue = single(-9999));
+    ncwriteatt(file, name, 'units', 'kg m-2');
+    ncwrite(file, name, value * ones(numel(lon), numel(lat), 'single'));
+end
+end
+
+function writeGravityReference(folder)
+constants = fullfile(folder, 'EARTHMODELS', 'CONSTANTS');
+mkdir(constants);
+Earth = struct('GM_EGM96', 3.986004415e14, 'a_EGM96', 6378136.3);
+save(fullfile(constants, 'Earth.mat'), 'Earth');
+mkdir(fullfile(folder, 'LOVENUMS'));
+loadinggravitationalpotential = [0; 0.021; -0.25];
+save(fullfile(folder, 'LOVENUMS', 'lovenumbers-ISSM.mat'), 'loadinggravitationalpotential');
+end
