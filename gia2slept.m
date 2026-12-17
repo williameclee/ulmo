@@ -69,8 +69,8 @@
 % Notes
 %   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
 %
-% Last modified by
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2slept(varargin)
     %% Initialisation
@@ -336,8 +336,8 @@ function plotgiamap(model, plm, slept, deltaYear, domain, L)
 
     hold on
     contourf(lon, lat, mesh, cLevels, 'LineStyle', 'none')
-    plotqdm(coastLonlat, 'k');
-    plotqdm(domainLonlat, 'k', 'LineWidth', 1);
+    ulmo.plot.plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(domainLonlat, 'k', 'LineWidth', 1);
     hold off
 
     subplot(1, 2, 2)
@@ -348,7 +348,7 @@ function plotgiamap(model, plm, slept, deltaYear, domain, L)
 
     hold on
     contourf(lon, lat, meshLcl, cLevels, 'LineStyle', 'none')
-    plotqdm(coastLonlat, 'k');
-    plotqdm(domainLonlat, 'k', 'LineWidth', 1);
+    ulmo.plot.plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(domainLonlat, 'k', 'LineWidth', 1);
     hold off
 end

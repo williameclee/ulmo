@@ -23,20 +23,20 @@ classdef stericFilePathTest < matlab.unittest.TestCase
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
             prefix = fullfile(folder.Folder, 'STERIC', 'EN4c14');
             testCase.verifyEqual(stericfilepath('EN4c14'), fullfile(prefix, 'EN4c14-StericSeaLevel.mat'));
-            fixedPath = fullfile(prefix, 'EN4c14-StericSeaLevel-T864000seconds-linear.mat');
+            fixedPath = fullfile(prefix, 'EN4c14-StericSeaLevel-T864000s_linear.mat');
             testCase.verifyEqual(stericfilepath('EN4c14', days(10)), fixedPath);
             testCase.verifyEqual(stericfilepath('EN4c14', 10, [], [], 'LINEAR'), fixedPath);
             testCase.verifyEqual(stericfilepath('EN4c14', hours(240), [], [], 'linear'), fixedPath);
             testCase.verifyEqual(stericfilepath('EN4c14', 10, [], [], 'nearest'), ...
-                fullfile(prefix, 'EN4c14-StericSeaLevel-T864000seconds-nearest.mat'));
+                fullfile(prefix, 'EN4c14-StericSeaLevel-T864000s_nearest.mat'));
             testCase.verifyEqual(stericfilepath('EN4c14', 10, 1, 180, 'nearest'), ...
-                fullfile(prefix, 'EN4c14-StericSeaLevel-T864000seconds-nearest-H1O180.mat'));
+                fullfile(prefix, 'EN4c14-StericSeaLevel-T864000s_nearest-H1O180.mat'));
             testCase.verifyEqual(stericfilepath('EN4c14', 'GRACE', 1, 180, 'linear'), ...
-                fullfile(prefix, 'EN4c14-StericSeaLevel-grace-H1O180-linear.mat'));
+                fullfile(prefix, 'EN4c14-StericSeaLevel-Tgrace-H1O180-linear.mat'));
             testCase.verifyEqual(stericfilepath('EN4c14', 'midmonth', [], [], 'linear'), ...
-                fullfile(prefix, 'EN4c14-StericSeaLevel-midmonth.mat'));
+                fullfile(prefix, 'EN4c14-StericSeaLevel-Tmidmonth.mat'));
             testCase.verifyEqual(stericfilepath('EN4c14', 'MIDMONTH', [], [], 'nearest'), ...
-                fullfile(prefix, 'EN4c14-StericSeaLevel-midmonth.mat'));
+                fullfile(prefix, 'EN4c14-StericSeaLevel-Tmidmonth.mat'));
             testCase.verifyEqual(stericfilepath('EN4c14', [], 0.5, [], 'nearest'), ...
                 fullfile(prefix, 'EN4c14-StericSeaLevel-H0.5-nearest.mat'));
             testCase.verifyEqual(stericfilepath('EN4c14', duration.empty, 0.5, [], 'nearest'), ...

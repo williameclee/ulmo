@@ -4,7 +4,7 @@
 
 The public functions in ULMO are organised into several categories based on their purpose. Each function is documented with its name, a brief description, any package dependencies, and data dependencies.
 
-Shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
+Shared netCDF writers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
 
 Many functions have been modified from their original versions in the dependent packages (notably [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) and [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git)).
 The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, e.g. circular caps.
@@ -98,6 +98,13 @@ and existing MAT files restore the saved name and region options.
 | `giaz2plmt` | Reads and converts *VLM* data from different GIA models to spherical harmonic fields. | | | |
 | `gia2slept` | Projects *VLM* data from different GIA models to Slepian functions of a specific domain. | | See `giaz2plmt` | |
 
+### Hydrology
+
+| Function name | Description | Package dependencies | Data dependencies |
+| :--- | :--- | :--- | :--- |
+| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
+| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers (ISSM by default). |
+
 ### Altimetric/Steric Data Processing
 
 | Function name | Description | Package dependencies | Data dependencies |
@@ -121,9 +128,20 @@ and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
+| `ulmo.plot.formatlonticks` | Formats longitude labels on the x-axis or returns them to the caller. | none | none |
+| `ulmo.plot.formatlatticks` | Formats latitude labels on the y-axis or returns them to the caller. | none | none |
 | `eigenwmesh` | Returns a mesh of the eigenvalue-weighted power map of the given Slepian functions. | | |
 | `loadbasemap` | Loads an `axesm`-based map of the given geographic domain. | | |
-| `plotqdm` | Plots a quick-and-dirty map (i.e. on a normal axes object) of the given coordinates. | | |
+| `ulmo.plot.plotqdm` | Plots a geographical outline from coordinates, a polygon or a region on Cartesian axes. | | |
+
+### netCDF Writers
+
+| Function name | Description | Package dependencies | Data dependencies |
+| :--- | :--- | :--- | :--- |
+| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description, and CF standard name. | None | None |
+| `ulmo.nc.writeTimeAxis` | Writes timestamps and optional epoch bounds in seconds since 2000-01-01 UTC. | None | None |
+| `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
+| `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
 ### Miscellaneous
 
@@ -139,6 +157,7 @@ and existing MAT files restore the saved name and region options.
 | :--- | :--- |
 | CMEMS | Copernicus Marine Environment Monitoring Service |
 | GIA | glacial isostatic adjustment |
+| GLDAS | Global Land Data Assimilation System |
 | GMOM | global mean ocean mass |
 | GSW | Gibbs SeaWater |
 | SLE | sea level equation |
@@ -148,4 +167,4 @@ and existing MAT files restore the saved name and region options.
 
 ---
 
-Last modified: 2026/12/10, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/17, [@williameclee](mailto:williameclee@gmail.com)

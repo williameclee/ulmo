@@ -144,7 +144,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -579,9 +579,8 @@ function [data, coord] = preparegrid(data, coord, meshsize, lonOrigin, intpMthd,
             callchaintext(callChain), numel(allStericVars), templine);
     end
 
-    [data, lon, lat] = structfun(@(x) interpspatial( ...
-        coord.lon, coord.lat, x, meshsize, lonOrigin, intpMthd, ...
-        BeQuiet = true, CallChain = callChain), data, "UniformOutput", false);
+    [data, lon, lat] = structfun(@(x) interpStericGrid( ...
+        coord.lon, coord.lat, x, meshsize, lonOrigin, intpMthd), data, "UniformOutput", false);
     coord.lon = lon.(allStericVars{1});
     coord.lat = lat.(allStericVars{1});
 
@@ -602,8 +601,8 @@ function steric = selectsteric(data, rasterNames, iComp, iDepth)
 
 end
 
-function [meshIntp, lonIntp, latIntp] = interpspatial( ...
-        lon, lat, mesh, meshSize, lonOrigin, intpMthd, options)
+function [meshIntp, lonIntp, latIntp] = interpStericGrid( ...
+        lon, lat, mesh, meshSize, lonOrigin, intpMthd)
 
     arguments (Input)
         lon (:, :) double
@@ -612,8 +611,6 @@ function [meshIntp, lonIntp, latIntp] = interpspatial( ...
         meshSize double {mustBePositive} = []
         lonOrigin double {mustBeFinite, mustBeReal} = []
         intpMthd (1, :) char = "linear"
-        options.BeQuiet (1, 1) logical = false
-        options.CallChain cell = {mfilename}
     end
 
     if isempty(meshSize)
@@ -624,74 +621,17 @@ function [meshIntp, lonIntp, latIntp] = interpspatial( ...
         lonOrigin = 180;
     end
 
-    lon = lon(:)';
-    lat = lat(:);
-
-    % ogLonOrigin = (min(lon) + max(lon)) / 2;
-    lonIntp = (-180:meshSize:180) + lonOrigin;
-    latIntp = -90:meshSize:90;
-    [lonnIntp, lattIntp] = meshgrid(lonIntp, latIntp);
-
-    if isequal(lonIntp(:), lon(:)) && isequal(latIntp(:), lat(:))
-        meshIntp = mesh;
-        return
+    % Steric products can store either spatial dimension first.
+    latFirst = size(mesh, 1) ~= numel(lon);
+    if latFirst
+        mesh = permute(mesh, [2, 1, 3]);
     end
 
-    if options.BeQuiet == 0
-        t = tic;
-        templine = 'this may take a while...';
-        fprintf('[ULMO>%s] Interpolating spatially, %s\n', ...
-            callchaintext(options.CallChain), templine);
-    end
-
-    isTrans = false;
-
-    if size(mesh, 1) == length(lon)
-        isTrans = true;
-        mesh = permute(mesh, [2, 1, 3]); % (lon, lat, t) -> (lat, lon, t)
-    end
-
-    if lon(1) ~= 0
-
-        if lon(end) - lon(1) == 360
-            lon = lon(1:end - 1);
-            mesh = mesh(:, 1:end - 1, :);
-        end
-
-        [lon, idx] = sort(mod(lon, 360));
-        mesh = mesh(:, idx, :);
-    end
-
-    if lon(end) - lon(1) ~= 360
-        lon = [lon(end) - 360, lon, lon(1) + 360];
-        mesh = cat(2, mesh(:, end, :), mesh, mesh(:, 1, :));
-    end
-
-    [lonn, latt] = meshgrid(lon, lat);
-
-    if size(lonn) ~= size(mesh, 1:2)
-        error('ULMO:Interpolation:DimensionMismatch', ...
-            'Longitude/latitude mesh size (%d,%d) does not match data size (%d,%d).', ...
-            size(lonn), size(mesh, 1:2));
-    end
-
-    meshIntp = nan([length(latIntp), length(lonIntp), size(mesh, 3)], "like", mesh);
-
-    parfor iDate = 1:size(meshIntp, 3)
-        meshIntp(:, :, iDate) = ...
-            interp2(lonn, latt, squeeze(mesh(:, :, iDate)), ...
-            mod(lonnIntp, 360), lattIntp, intpMthd);
-    end
-
-    if isTrans
+    [meshIntp, lonIntp, latIntp] = interpSpatial(lon, lat, mesh, meshSize, lonOrigin, intpMthd);
+    lonIntp = lonIntp.';
+    if latFirst
         meshIntp = permute(meshIntp, [2, 1, 3]);
     end
-
-    if options.BeQuiet == 0
-        fprintf(repmat('\b', 1, length(templine) + 1));
-        fprintf('took %.1f seconds.\n', toc(t));
-    end
-
 end
 
 % Format output

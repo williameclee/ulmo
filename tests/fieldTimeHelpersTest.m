@@ -14,14 +14,16 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
 
         function normalisationKeepsProjectionTokens(t)
             [step, method, useMean, token] = normalisetimeconfig(0.5, 'LINEAR');
-            t.verifyEqual(step, hours(12)); t.verifyEqual(method, 'linear');
-            t.verifyFalse(useMean); t.verifyEqual(token, 'T43200seconds-linear');
+            t.verifyEqual(step, hours(12)); t.verifyEqual(method, "linear");
+            t.verifyFalse(useMean); t.verifyEqual(token, 'T43200s_linear');
             [step, ~, useMean, token] = normalisetimeconfig('GRACE', 'pchip');
-            t.verifyEqual(step, "grace"); t.verifyTrue(useMean); t.verifyEqual(token, 'grace');
+            t.verifyEqual(step, "grace"); t.verifyTrue(useMean); t.verifyEqual(token, 'Tgrace');
             [~, ~, useMean, token] = normalisetimeconfig([], 'mean');
-            t.verifyFalse(useMean); t.verifyEqual(token, 'native');
+            t.verifyFalse(useMean); t.verifyEqual(token, 'Tnative');
             [~, ~, useMean, token] = normalisetimeconfig('MIDMONTH', 'linear');
-            t.verifyTrue(useMean); t.verifyEqual(token, 'midmonth');
+            t.verifyTrue(useMean); t.verifyEqual(token, 'Tmidmonth');
+            [~, ~, ~, token] = normalisetimeconfig(seconds(1.25), "MEAN");
+            t.verifyEqual(token, 'T1p25s_mean');
             [~, ~, ~, a] = normalisetimeconfig(days(1), 'linear');
             [~, ~, ~, b] = normalisetimeconfig(seconds(86400 +1e-7), 'linear');
             t.verifyNotEqual(a, b);

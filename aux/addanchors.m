@@ -20,8 +20,8 @@
 % Notes
 %   This function was originally part of the slepian_ulmo package.
 %
-% Last modified by
-%   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = addanchors(varargin)
     isPoly = false;
@@ -102,7 +102,7 @@ function varargout = addanchors(varargin)
         figure(998)
         set(gcf, 'Name', figName, 'NumberTitle', 'off')
         clf
-        plotqdm(lona, lata)
+        ulmo.plot.plotqdm(lona, lata)
         hold on
         plot(lona, lata, 'k.-')
         hold off
