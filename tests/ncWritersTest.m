@@ -42,7 +42,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function preservesSingleEpochGridAndAttributes(testCase)
             path = testCase.File;
             values = single([1 2 3; 4 5 NaN]);
-            ulmo.nc.writeVariable(path, 'steric', values, Dimensions = {'lat', 'lon', 'time'}, ...
+            ulmo.nc.writeVariable(path, 'steric', values, Dimensions = {'lat', "lon", 'time'}, ...
                 Attributes = {'units', 'm', "range", int16([0 5])});
             info = ncinfo(path, 'steric');
             testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
@@ -54,6 +54,12 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsInvalidInputsBeforeWriting(testCase)
             path = testCase.File;
+            writeGrid = @(name) ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
+                Dimensions = {'lat', name});
+            testCase.verifyError(@() writeGrid(""), 'MATLAB:validators:mustBeNonzeroLengthText');
+            testCase.verifyError(@() writeGrid(string(missing)), 'MATLAB:validators:mustBeNonmissing');
+            testCase.verifyError(@() writeGrid(["lon", "time"]), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() writeGrid(2), 'MATLAB:validators:mustBeTextScalar');
             testCase.verifyError(@() ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
                 Dimensions = {'time'}), 'ULMO:writeVariable:InvalidDimensions');
             testCase.verifyError(@() ulmo.nc.writeVariable(path, 'grid', ones(2, 3, 4), ...
