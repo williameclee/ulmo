@@ -113,7 +113,7 @@ else
     gldas = transformGldas(gldasGrid, lon, lat, Lmax);
 
     if options.SaveData
-        saveGldasCache(path, gldas, time, timeBound, product, options.Component, Lmax = Lmax);
+        saveHarmonicCache(path, gldas, time, timeBound, Lmax, product, options.Component);
         if options.BeQuiet <= 0.5
             fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
         end
@@ -171,4 +171,36 @@ landLoadShlmcs(:, :, 3) = landLoadShmode(cosine, :).';
 landLoadShlmcs(:, sine, 4) = landLoadShmode(rows(sine), :).';
 % Zonal sine coefficients are implicit zeros only for covered epochs.
 landLoadShlmcs(isnan(landLoadShmode(1, :)), :, 4) = NaN;
+end
+
+function saveHarmonicCache(path, landLoadShlmcs, time, timeBound, Lmax, product, component)
+folder = fileparts(path);
+if ~isfolder(folder)
+    mkdir(folder);
+end
+tmpPath = [tempname(folder), '.nc'];
+cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+
+ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
+ulmo.nc.writeShAxis(tmpPath, Lmax);
+ncwriteatt(tmpPath, '/', 'product', char(product));
+ncwriteatt(tmpPath, '/', 'component', char(component));
+
+% Pack [C, S] in Slepian basis row order, omitting the zonal sine coefficients.
+[~, ~, ~, ~, ~, ~, ~, ~, ~, indices] = addmon(Lmax);
+landLoadShcs = reshape(landLoadShlmcs(:, :, 3:4), numel(time), []);
+landLoadShmode = landLoadShcs(:, indices).';
+nModes = numel(indices);
+nccreate(tmpPath, 'land_load', Dimensions = {'sh_mode', nModes, 'time', numel(time)}, ...
+    Datatype = 'double', FillValue = NaN, ChunkSize = [nModes, 1], DeflateLevel = 4, Shuffle = true);
+ncwriteatt(tmpPath, 'land_load', 'long_name', 'water mass per unit area over land');
+ncwriteatt(tmpPath, 'land_load', 'units', 'kg m-2');
+ncwriteatt(tmpPath, 'land_load', 'coordinates', 'sh_degree sh_order');
+if ~isempty(timeBound)
+    ncwriteatt(tmpPath, 'land_load', 'cell_methods', 'time: mean');
+end
+ncwrite(tmpPath, 'land_load', landLoadShmode);
+
+ulmo.nc.writeCreationDate(tmpPath);
+movefile(tmpPath, path, 'f');
 end

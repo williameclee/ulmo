@@ -133,7 +133,7 @@ else
     end
 
     if options.SaveData
-        saveGldasCache(outPath, gldas, time, timeBound, product, options.Component, Lon = lon, Lat = lat);
+        saveGridCache(outPath, gldas, time, timeBound, lon, lat, product, options.Component);
         if options.BeQuiet <= 0.5
             fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(outPath, char(product)));
         end
@@ -169,4 +169,34 @@ if needBounds
     required{end + 1} = 'time_bounds';
 end
 complete = all(ismember(required, {info.Variables.Name}));
+end
+
+function saveGridCache(path, landLoadLonlat, time, timeBound, lon, lat, product, component)
+folder = fileparts(path);
+if ~isfolder(folder)
+    mkdir(folder);
+end
+tmpPath = [tempname(folder), '.nc'];
+cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+
+ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
+ulmo.nc.writeCoordinate(tmpPath, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
+ulmo.nc.writeCoordinate(tmpPath, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
+ncwriteatt(tmpPath, '/', 'product', char(product));
+ncwriteatt(tmpPath, '/', 'component', char(component));
+
+% MATLAB writes (lat, lon, time). Store one grid per chunk.
+nLat = numel(lat);
+nLon = numel(lon);
+nccreate(tmpPath, 'land_load', Dimensions = {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
+    Datatype = 'double', FillValue = NaN, ChunkSize = [nLat, nLon, 1], DeflateLevel = 4, Shuffle = true);
+ncwriteatt(tmpPath, 'land_load', 'long_name', 'water mass per unit area over land');
+ncwriteatt(tmpPath, 'land_load', 'units', 'kg m-2');
+if ~isempty(timeBound)
+    ncwriteatt(tmpPath, 'land_load', 'cell_methods', 'time: mean');
+end
+ncwrite(tmpPath, 'land_load', permute(landLoadLonlat, [2, 1, 3]));
+
+ulmo.nc.writeCreationDate(tmpPath);
+movefile(tmpPath, path, 'f');
 end
