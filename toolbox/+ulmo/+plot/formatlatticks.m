@@ -1,26 +1,24 @@
-%% FORMATLATTICKS - Format latitude tick labels for a plot. 
-% The tick labels will always have the same number of significant digits.
+%% FORMATLATTICKS - Formats latitude tick labels on the y-axis.
 %
 % Syntax
-%   formatlatticks
-%       Formats the y-axis tick labels of the current plot as latitude
-%       ticks.
-%   formatlatticks(lat)
-%       Formats the y-axis tick labels of the current plot as latitude
-%       ticks with the specified values.
-%   formatlatticks(ax)
-%       Formats the y-axis tick labels of the specified axes as latitude
-%       ticks.
-%   latL = formatlatticks(__)
-%       Returns the formatted latitude tick labels as a cell array of
-%       character vectors.
+%   ulmo.plot.formatlatticks()
+%   ulmo.plot.formatlatticks(lat)
+%   ulmo.plot.formatlatticks(ax)
+%   ulmo.plot.formatlatticks(ax, lat)
+%   labels = ulmo.plot.formatlatticks(__)
 %
 % Input arguments
-%   lat - Latitude ticks in degrees
-%   ax - Axes object to format
+%   ax (optional) - Target axes. Defaults to the current axes.
+%   lat (optional) - Latitude tick positions in degrees, supplied as a numeric
+%       vector or cell array. Defaults to the existing y-axis ticks.
 %
 % Output arguments
-%   latL - Formatted latitude tick labels
+%   labels - Character vector for one tick or cell array of character
+%       vectors for multiple ticks. Requesting this output sets the tick
+%       positions and returns the labels without applying them.
+%
+% See also
+%   ulmo.plot.formatlonticks
 %
 % Last modified by
 %   2024/10/11, williameclee@arizona.edu (@williameclee)

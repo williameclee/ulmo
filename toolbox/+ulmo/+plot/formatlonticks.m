@@ -1,25 +1,24 @@
-%% FORMATLONTICKS - Format longitude tick labels for a plot
+%% FORMATLONTICKS - Formats longitude tick labels on the x-axis.
 %
 % Syntax
-%   formatlonticks
-%       Formats the x-axis tick labels of the current plot as longitude
-%       ticks.
-%   formatlonticks(lon)
-%       Formats the x-axis tick labels of the current plot as longitude
-%       ticks with the specified values.
-%   formatlonticks(ax)
-%       Formats the x-axis tick labels of the specified axes as longitude
-%       ticks.
-%   lonL = formatlonticks(__)
-%       Returns the formatted longitude tick labels as a cell array of
-%       character vectors.
+%   ulmo.plot.formatlonticks()
+%   ulmo.plot.formatlonticks(lon)
+%   ulmo.plot.formatlonticks(ax)
+%   ulmo.plot.formatlonticks(ax, lon)
+%   labels = ulmo.plot.formatlonticks(__)
 %
 % Input arguments
-%   lon - Longitude ticks in degrees
-%   ax - Axes object to format
+%   ax (optional) - Target axes. Defaults to the current axes.
+%   lon (optional) - Longitude tick positions in degrees, supplied as a numeric
+%       vector or cell array. Defaults to the existing x-axis ticks.
 %
 % Output arguments
-%   lonL - Formatted longitude tick labels
+%   labels - Character vector for one tick or cell array of character
+%       vectors for multiple ticks. Requesting this output sets the tick
+%       positions and returns the labels without applying them.
+%
+% See also
+%   ulmo.plot.formatlatticks
 %
 % Last modified by
 %   2026/09/25, williameclee@arizona.edu (@williameclee)
