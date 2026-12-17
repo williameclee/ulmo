@@ -46,13 +46,20 @@
 %       Default chain: {}.
 %
 % Output arguments
-%   gldas - GLDAS fields.
+%   gldas - Spherical harmonic coefficients for the requested quantity.
+%       At each time, the columns [l, m, C, S] give the degree, order,
+%       cosine coefficient and sine coefficient, respectively.
 %       Size: (nTimes, addmup(Lmax), 4) for "timefirst" or
 %       (addmup(Lmax), 4, nTimes) for "traditional".
-%   time - timestamp of each field.
+%       Units of C and S: kg/m^2 for surface load, m for geoid height or
+%       dimensionless for Stokes coefficients.
+%   time - Epoch midpoints or interpolation times as datetime values.
+%       Size: (nTimes, 1).
 %
 % Output file content
-%   IFILES/GLDAS/<product>/SH/<product>-<component>-<timeConfig>-L<Lmax>.nc
+%   IFILES/GLDAS/<product>/SH/<product>-<component>[-<timeConfig>]-L<Lmax>.nc
+%   The filename omits -<timeConfig> for native monthly means
+%   (TimeStep = [] or TimeStep = "midmonth").
 %   gldas_load - Surface load in kg/m^2 for the full record, including degree zero.
 %       Size: (time, sh_mode) in netCDF, one real coefficient per mode.
 %   sh_mode, sh_degree, sh_order - One-based mode index, degree and signed order.

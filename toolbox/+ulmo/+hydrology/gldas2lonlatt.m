@@ -1,9 +1,9 @@
 %% GLDAS2LONLATT - Reads GLDAS surface load on a longitude-latitude grid.
 %
 % Syntax
-%   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt()
-%   [gldas, gldasSigma, dates, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timelim)
-%   [gldas, gldasSigma, dates, lon, lat, timeBound] = ulmo.hydrology.gldas2lonlatt(__, "Name", value)
+%   [gldas, gldasSigma, time, lon, lat] = ulmo.hydrology.gldas2lonlatt()
+%   [gldas, gldasSigma, time, lon, lat] = ulmo.hydrology.gldas2lonlatt(product, timelim)
+%   [gldas, gldasSigma, time, lon, lat, timeBound] = ulmo.hydrology.gldas2lonlatt(__, "Name", value)
 %
 % Input arguments
 %   product (optional) - GLDAS product identifier.
@@ -43,7 +43,8 @@
 %       Size: (nLat, nLon, nTimes) for meshgrid or (nLon, nLat, nTimes) for ndgrid.
 %       Unit: kg/m^2.
 %   gldasSigma - Empty because Noah supplies no uncertainty grids.
-%   dates - Column of epoch midpoints as datetime values.
+%   time - Epoch midpoints or interpolation times as datetime values.
+%       Size: (nTimes, 1).
 %   lon - Longitude in degrees east, a row for meshgrid or a column for ndgrid.
 %   lat - Latitude in degrees north, a column for meshgrid or a row for ndgrid.
 %   timeBound - Start and exclusive end of each selected mean as datetimes.
