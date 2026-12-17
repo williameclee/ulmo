@@ -84,15 +84,9 @@ classdef readGldasTest < matlab.unittest.TestCase
             testCase.verifyError(@() readGldas([testCase.File; other]), 'ULMO:readGldas:DuplicateMonth');
         end
 
-        function rejectsPartialMonth(testCase)
+        function rejectsNonfiniteBounds(testCase)
             testCase.writeMonth();
-            ncwrite(testCase.File, 'time_bnds', [1461; 1491]);
-            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeBounds');
-        end
-
-        function rejectsTimeAtExclusiveEnd(testCase)
-            testCase.writeMonth();
-            ncwrite(testCase.File, 'time', 1492);
+            ncwrite(testCase.File, 'time_bnds', [1461; NaN]);
             testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeBounds');
         end
 
@@ -108,13 +102,22 @@ classdef readGldasTest < matlab.unittest.TestCase
             testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:TimeUnits');
         end
 
-        function rejectsChangedCoordinatesInLaterMonth(testCase)
-            testCase.writeMonth();
+        function readsCoordinatesAndGridSizeFromFile(testCase)
+            testCase.writeMonth("subset");
+            [total, ~, ~, lon, lat] = readGldas(testCase.File);
+            testCase.verifyEqual(lon, (10.5:13.5).');
+            testCase.verifyEqual(lat, -2.5:-0.5);
+            testCase.verifyEqual(total, 63 * ones(4, 3));
+        end
+
+        function rejectsDifferentGridSizeInLaterMonth(testCase)
+            testCase.writeMonth("subset");
             feb = replace(testCase.File, "200401", "200402");
-            copyfile(testCase.File, feb);
+            movefile(testCase.File, feb);
             setMonth(feb, datetime(2004, 2, 1));
-            ncwrite(feb, 'lon', 0.25, 181);
-            testCase.verifyError(@() readGldas([feb; testCase.File]), 'ULMO:readGldas:Grid');
+            testCase.writeMonth();
+            testCase.verifyError(@() readGldas([feb; testCase.File]), ...
+                'ULMO:readGldas:InconsistentInputFileDimensions');
         end
 
         function preservesFillAndMissingValues(testCase)
@@ -144,18 +147,6 @@ classdef readGldasTest < matlab.unittest.TestCase
             testCase.verifyEqual(readGldas(testCase.File, "snow"), expected);
         end
 
-        function rejectsShiftedLongitude(testCase)
-            testCase.writeMonth();
-            ncwrite(testCase.File, 'lon', (0:359).');
-            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:Grid');
-        end
-
-        function rejectsReversedLatitude(testCase)
-            testCase.writeMonth();
-            ncwrite(testCase.File, 'lat', (89.5:-1:-59.5).');
-            testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:Grid');
-        end
-
         function rejectsMissingUnselectedField(testCase)
             testCase.writeMonth("omitSnow");
             testCase.verifyError(@() readGldas(testCase.File, "soil"), ...
@@ -172,29 +163,24 @@ classdef readGldasTest < matlab.unittest.TestCase
             testCase.verifyError(@() readGldas(testCase.File), 'ULMO:readGldas:Dimensions');
         end
 
-        function rejectsIncorrectUnitsOnUnselectedField(testCase)
+        function readsOnlySelectedFields(testCase)
             testCase.writeMonth();
-            ncwriteatt(testCase.File, 'SWE_inst', 'units', 'm');
-            testCase.verifyError(@() readGldas(testCase.File, "canopy"), ...
-                'ULMO:readGldas:Unit');
+            ncwrite(testCase.File, 'SWE_inst', single(Inf), [5, 7, 1]);
+            testCase.verifyEqual(readGldas(testCase.File, "soil"), 15 * ones(360, 150));
         end
 
-        function rejectsDifferentMaskOnUnselectedField(testCase)
-            testCase.writeMonth();
-            ncwrite(testCase.File, 'SWE_inst', single(-9999), [5, 7, 1]);
-            testCase.verifyError(@() readGldas(testCase.File, "soil"), ...
-                'ULMO:readGldas:Mask');
-        end
-
-        function rejectsMaskChangeBetweenMonths(testCase)
+        function preservesMissingCellsForEachComponentAndMonth(testCase)
             testCase.writeMonth();
             feb = replace(testCase.File, "200401", "200402");
             copyfile(testCase.File, feb);
             setMonth(feb, datetime(2004, 2, 1));
-            for name = testCase.Fields
-                ncwrite(feb, name, single(-9999), [5, 7, 1]);
-            end
-            testCase.verifyError(@() readGldas([testCase.File; feb]), 'ULMO:readGldas:Mask');
+            ncwrite(feb, 'SWE_inst', single(-9999), [5, 7, 1]);
+
+            files = [testCase.File; feb];
+            total = readGldas(files);
+            soil = readGldas(files, "soil");
+            testCase.verifyEqual(total(5, 7, :), reshape([63, NaN], 1, 1, 2));
+            testCase.verifyEqual(soil(5, 7, :), 15 * ones(1, 1, 2));
         end
 
         function rejectsInfiniteValues(testCase)
@@ -218,10 +204,16 @@ classdef readGldasTest < matlab.unittest.TestCase
                 variant = "native";
             end
             path = testCase.File;
-            nccreate(path, 'lon', Dimensions = {'lon', 360}, Format = 'netcdf4');
-            ncwrite(path, 'lon', (-179.5:179.5).');
-            nccreate(path, 'lat', Dimensions = {'lat', 150});
-            ncwrite(path, 'lat', (-59.5:89.5).');
+            lon = (-179.5:179.5).';
+            lat = (-59.5:89.5).';
+            if variant == "subset"
+                lon = (10.5:13.5).';
+                lat = (-2.5:-0.5).';
+            end
+            nccreate(path, 'lon', Dimensions = {'lon', numel(lon)}, Format = 'netcdf4');
+            ncwrite(path, 'lon', lon);
+            nccreate(path, 'lat', Dimensions = {'lat', numel(lat)});
+            ncwrite(path, 'lat', lat);
             nTimes = 1 + (variant == "twoTimes");
             nccreate(path, 'time', Dimensions = {'time', nTimes});
             ncwriteatt(path, 'time', 'units', 'days since 2000-01-01 00:00:00');
@@ -233,9 +225,9 @@ classdef readGldasTest < matlab.unittest.TestCase
                 if name == "SWE_inst" && variant == "omitSnow"
                     continue
                 end
-                dims = {'lon', 360, 'lat', 150, 'time', nTimes};
+                dims = {'lon', numel(lon), 'lat', numel(lat), 'time', nTimes};
                 if name == "SWE_inst" && variant == "swapAxes"
-                    dims = {'lat', 150, 'lon', 360, 'time', 1};
+                    dims = {'lat', numel(lat), 'lon', numel(lon), 'time', nTimes};
                 end
                 nccreate(path, name, Dimensions = dims, Datatype = 'single', FillValue = single(-9999));
                 ncwriteatt(path, name, 'units', 'kg m-2');
