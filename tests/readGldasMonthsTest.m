@@ -63,15 +63,16 @@ classdef readGldasMonthsTest < matlab.unittest.TestCase
             testCase.verifyEqual(isnan(readGldasMonths(testCase.File, "snow")), isnan(expected));
         end
 
-        function masksRawValuesBeforeUnpacking(testCase)
+        function preservesBothMissingMarkersInPackedData(testCase)
             testCase.writeMonth();
             for name = testCase.Fields
-                ncwrite(testCase.File, name, single(-9999), [2, 3, 1]);
+                ncwriteatt(testCase.File, name, 'missing_value', single(-7777));
+                ncwrite(testCase.File, name, single([-9999; -7777]), [2, 3, 1]);
             end
             ncwriteatt(testCase.File, 'SWE_inst', 'scale_factor', 0.5);
             ncwriteatt(testCase.File, 'SWE_inst', 'add_offset', 4);
             expected = 20 * ones(360, 150);
-            expected(2, 3) = NaN;
+            expected(2:3, 3) = NaN;
             testCase.verifyEqual(readGldasMonths(testCase.File, "snow"), expected);
         end
 
