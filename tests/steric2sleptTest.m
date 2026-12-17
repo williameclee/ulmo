@@ -375,7 +375,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function failedWritePreservesCompleteCache(t)
-            % Inject a write failure after coordinate creation to exercise cleanup.
+            % Fail at the final timestamp so cleanup must remove a populated file.
             args = {'EN4c14', t.Polygon, 0};
             steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
@@ -383,9 +383,10 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             folder = fullfile(t.Folder, 'writeFailure');
             package = fullfile(folder, '+ulmo', '+nc');
             mkdir(package);
-            writelines(["function writeVariable(varargin)"; ...
-                            "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
-                fullfile(package, 'writeVariable.m'));
+            writelines(["function writeCreationTime(path)"; ...
+                        "ncinfo(path, 'stericSlept');"; ...
+                        "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
+                fullfile(package, 'writeCreationTime.m'));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
             t.verifyError(@() steric2slept(args{:}, ForceNew = true, BeQuiet = 1), 'ULMO:test:WriteFailure');
             t.verifyEqual(readbinary(path), original);

@@ -32,6 +32,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function writesVectorsAlongAnExistingDimension(testCase)
             path = testCase.File;
             ulmo.nc.writeCoordinate(path, 'mode', 1:3);
+            testCase.verifyEmpty(ncinfo(path, 'mode').Attributes);
             ulmo.nc.writeVariable(path, 'degree', int32([0 1 1]), Dimensions = {'mode'});
             ulmo.nc.writeVariable(path, 'order', int32([0; -1; 1]), Dimensions = {'mode'});
             testCase.verifyEqual(ncread(path, 'degree'), int32([0; 1; 1]));
@@ -100,6 +101,16 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'time_bounds'), bounds.');
         end
 
+        function preservesTimeDimensionForOneEpoch(testCase)
+            path = testCase.File;
+            origin = datetime(2000, 1, 1);
+            ulmo.nc.writeTimeAxis(path, origin + seconds(5), origin + seconds([0 10]));
+            info = ncinfo(path, 'time_bounds');
+            testCase.verifyEqual({info.Dimensions.Name}, {'bnds', 'time'});
+            testCase.verifyEqual(info.Size, [2 1]);
+            testCase.verifyEqual(ncread(path, 'time_bounds'), [0; 10]);
+        end
+
         function omitsBoundsForSamplesAndConvertsToUtc(testCase)
             path = testCase.File;
             time = datetime(2000, 1, 1, 8, 0, 0, 'TimeZone', '+08:00');
@@ -136,6 +147,9 @@ classdef ncWritersTest < matlab.unittest.TestCase
             after = posixtime(datetime('now', 'TimeZone', 'UTC'));
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32(1));
             testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
+            testCase.verifyEqual({ncinfo(path, 'sh_order').Dimensions.Name}, {'sh_mode'});
+            testCase.verifyEmpty(ncinfo(path, 'max_sh_degree').Dimensions);
+            testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
             created = ncread(path, 'creation_time');
             testCase.verifyGreaterThanOrEqual(created, before);
             testCase.verifyLessThanOrEqual(created, after);
