@@ -13,9 +13,10 @@
 %   mthd - Interpolation method or 'mean' for fixed-step averaging.
 %       Named steps always use epoch means. Native sampling returns all
 %       fields and dates directly, regardless of the method or limits.
-%   limits (optional) - Inclusive datetime limits for output dates.
-%       For means, limits select window centres. Each selected window
-%       uses all its available native samples.
+%   limits (optional) - Inclusive time limits for temporal processing.
+%       Monthly and GRACE means select epochs by midpoint. Fixed-step
+%       means start at the lower limit and include epoch starts up to
+%       the upper limit. Each epoch uses all its available native samples.
 %       Size: two-element vector or empty.
 %       Default range: [] (full native date range).
 %
@@ -26,7 +27,7 @@
 %       Size: (nTime, 1).
 %
 % See also
-%   normalisetimeconfig, interptemporal, temporalmeanepochs, ulmo.time.averageepochs
+%   normalisetimeconfig, interptemporal, ulmo.time.buildEpochBounds, ulmo.time.averageepochs
 %
 % Created by
 %   2026/11/06, En-Chi Lee (williameclee@gmail.com)
@@ -55,7 +56,7 @@ function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
     assert(~isempty(names), 'ULMO:processfieldtime:EmptyFields', 'Supply at least one field.');
 
     if useMean
-        epochs = temporalmeanepochs(dates, timestep, limits);
+        epochs = ulmo.time.buildEpochBounds(dates, timestep, limits);
     end
 
     for iName = 1:numel(names)
