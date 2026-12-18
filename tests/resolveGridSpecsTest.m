@@ -41,7 +41,7 @@ classdef resolveGridSpecsTest < matlab.unittest.TestCase
         end
 
         function rejectsInvalidSpacingAndDuplicateCentre(testCase)
-            id = 'ULMO:resolveGridSpecs:InvalidMeshSize';
+            id = 'ULMO:resolveGridSpecs:InvalidGridSize';
             testCase.verifyError(@() ulmo.grid.resolveGridSpecs([], 0), id);
             testCase.verifyError(@() ulmo.grid.resolveGridSpecs(0, []), id);
             testCase.verifyError(@() ulmo.grid.resolveGridSpecs([-1, 0], []), id);
