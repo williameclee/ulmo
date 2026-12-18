@@ -58,8 +58,12 @@ timeRange(unbounded) = inRange(unbounded);
 
 if strcmpi(timeStep, 'GRACE')
     timeRange = [max(inRange(1), timeRange(1)), min(inRange(2), timeRange(2))];
-    % A single sample needs a nonzero range for graceepochs.
-    if inRange(1) == inRange(2)
+    if timeRange(1) > timeRange(2)
+        % If requested time range and the range of input data don't overlap, there are no valid epochs to be constructed
+        timeBound = NaT(0,2);
+        return
+    elseif inRange(1) == inRange(2)
+        % A single sample needs a nonzero range for graceepochs
         monthStart = dateshift(inRange(1), 'start', 'month');
         inRange = [monthStart, monthStart + calmonths(1)];
     end
