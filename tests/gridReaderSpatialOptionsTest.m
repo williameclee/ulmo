@@ -1,0 +1,85 @@
+%% GRIDREADERSPATIALOPTIONSTEST - Checks SSH and steric grid options and cache filenames.
+%
+% Created by
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+
+classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
+
+    properties (TestParameter)
+        Reader = struct('SSH', @ssh2lonlatt, 'Steric', @steric2lonlatt)
+    end
+
+    methods (TestMethodSetup)
+
+        function createNativeGrids(testCase)
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
+            mkdir(fullfile(folder.Folder, 'SSH'));
+            mkdir(fullfile(folder.Folder, 'STERIC', 'EN4c14'));
+
+            dates = datetime(2020, 1, 15);
+            lon = (0:90:270).';
+            lat = [-90; 0; 90];
+            sshs = cosd(lon) + sind(lat.');
+            save(fullfile(folder.Folder, 'SSH', 'MEaSUREs.mat'), 'sshs', 'dates', 'lon', 'lat');
+            stericSl = sshs.';
+            save(stericfilepath('EN4c14'), 'stericSl', 'dates', 'lon', 'lat');
+        end
+
+    end
+
+    methods (Test)
+
+        function usesReaderSpacingWithCentreOnly(testCase, Reader)
+            [prefix, spacing] = gridInfo(Reader);
+            [grid, ~, ~, lon, lat] = Reader(LonOrigin = 0, BeQuiet = true);
+            testCase.verifyEqual(lon, -180:spacing:180);
+            testCase.verifyEqual(lat, (-90:spacing:90).');
+            testCase.assertTrue(isfile([prefix, '-O0-linear.mat']));
+
+            % A missing spacing in a pair also leaves the centre in effect.
+            movefile([prefix, '.mat'], [prefix, '.offline']);
+            cached = testCase.verifyWarning(@() Reader(MeshSize = [NaN, 0], BeQuiet = true), ...
+                'ULMO:InvalidMeshSize');
+            testCase.verifyEqual(cached, grid);
+        end
+
+        function keepsSpacingAndCentreSuffixesDistinct(testCase, Reader)
+            prefix = gridInfo(Reader);
+            [grid, ~, ~, lon] = Reader(MeshSize = 90, BeQuiet = true);
+            testCase.verifyEqual(lon, 0:90:360);
+            testCase.assertTrue(isfile([prefix, '-H90-linear.mat']));
+
+            [shifted, ~, ~, lon] = Reader(MeshSize = [90, -90], BeQuiet = true);
+            testCase.verifyEqual(lon, -270:90:90);
+            testCase.assertTrue(isfile([prefix, '-H90O-90-linear.mat']));
+
+            movefile([prefix, '.mat'], [prefix, '.offline']);
+            testCase.verifyEqual(Reader(MeshSize = 90, BeQuiet = true), grid);
+            testCase.verifyEqual(Reader(MeshSize = 90, LonOrigin = -90, BeQuiet = true), shifted);
+        end
+
+        function ignoresNaNSpacingOnNativeGrid(testCase, Reader)
+            grid = testCase.verifyWarning(@() Reader(MeshSize = NaN, SaveData = false, BeQuiet = true), ...
+                'ULMO:InvalidMeshSize');
+            testCase.verifyEqual(grid, cosd(0:90:270) + sind((-90:90:90).'));
+        end
+
+        function rejectsDuplicateCentre(testCase, Reader)
+            testCase.verifyError(@() Reader(MeshSize = [90, 0], LonOrigin = 180), ...
+                'ULMO:resolveGridSpecs:InvalidGridSize');
+        end
+
+    end
+
+end
+
+function [prefix, spacing] = gridInfo(reader)
+if isequal(reader, @ssh2lonlatt)
+    prefix = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs');
+    spacing = 1/6;
+else
+    prefix = fullfile(getenv('IFILES'), 'STERIC', 'EN4c14', 'EN4c14-StericSeaLevel');
+    spacing = 0.5;
+end
+end
