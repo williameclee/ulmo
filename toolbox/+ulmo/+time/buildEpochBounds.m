@@ -52,6 +52,10 @@ elseif isnumeric(timeRange)
     timeRange = datetime(timeRange, "ConvertFrom", "datenum");
 end
 
+% Clip infinite time ranges
+unbounded = ~isfinite(timeRange);
+timeRange(unbounded) = inRange(unbounded);
+
 if strcmpi(timeStep, 'GRACE')
     timeRange = [max(inRange(1), timeRange(1)), min(inRange(2), timeRange(2))];
     % A single sample needs a nonzero range for graceepochs.
