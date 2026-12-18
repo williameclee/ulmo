@@ -97,7 +97,7 @@ function [grid, time] = interptemporal(inTime, inGrid, timeStep, intpMthd, optio
     else
         inGridFlat = reshape(inGrid, [], numel(inTime)).';
 
-        if ismember(intpMthd, ["pchip", "spline", "makima", "pch", "spl", "mak"])
+        if ismember(intpMthd, ["pchip", "spline", "makima"])
             % These methods discard NaNs and error on series with fewer than
             % two remaining samples. Such series have no values to interpolate.
             canInterpolate = sum(~isnan(inGridFlat), 1) >= 2;
