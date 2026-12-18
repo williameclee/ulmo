@@ -28,8 +28,8 @@
 %       Dimension: [N x 1]
 %
 % See also
-%   GRACEEPOCHS, FILLGRACEEPOCHS, SSH2LONLATT, STERIC2LONLATT,
-%   INTERPTEMPORAL
+%   ulmo.time.buildEpochBounds, GRACEEPOCHS, FILLGRACEEPOCHS,
+%   SSH2LONLATT, STERIC2LONLATT, INTERPTEMPORAL
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)

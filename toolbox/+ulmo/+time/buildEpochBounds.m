@@ -1,21 +1,21 @@
-%% BUILDEPOCHBOUNDS - Builds the start and exclusive end of each averaging epoch.
+%% BUILDEPOCHBOUNDS - Builds the time bounds of epochs.
+% Monthly and GRACE epochs are selected by midpoint. Fixed-step epochs
+% are selected by start time. The time limits never clip an epoch.
 %
 % Syntax
-%   timeBound = ulmo.time.buildEpochBounds(time, timeStep, timeRange)
+%   timeBound = ulmo.time.buildEpochBounds(inTime, timeStep, timeRange)
 %
 % Input arguments
-%   time - Native sample times.
+%   inTime - Native sample times.
 %       Data type: DATETIME | DOUBLE (datenum)
 %       Dimension: [M x 1] | [1 x M]
-%   timeStep - Epoch spacing and duration.
+%   timeStep - Averaging step size or epoch splitting method.
 %       "midmonth" uses calendar months.
-%       "GRACE" uses CSR RL06 degree-60 epochs, including gaps filled by graceepochs.
-%       A positive duration or number of days centres the first epoch
-%       on the earliest sample and spaces subsequent centres by timeStep.
-%   timeRange - Inclusive limits for epoch midpoints.
-%       Use [] for the full native time span.
-%       Data type: DATETIME | []
-%       Dimension: [1 x 2] | [2 x 1] | []
+%       "GRACE" uses CSR RL06 degree-60 epochs, including gaps filled
+%       by graceepochs.
+%   timeRange - Inclusive time limits.
+%       Use [] for the interval from the earliest to the latest sample.
+%       The first fixed-step epoch starts at the lower limit.
 %
 % Output arguments
 %   timeBound - One row per epoch with bounds [start, end).
