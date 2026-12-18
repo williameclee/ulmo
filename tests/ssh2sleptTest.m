@@ -178,10 +178,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             timeFolder = fullfile(blockers, '+ulmo', '+time');
             mkdir(timeFolder);
 
-            for name = ["interptemporal", "temporalmeanepochs", "averageepochs"]
-                folder = blockers;
-                if name == "averageepochs"
-                    folder = timeFolder;
+            for name = ["interptemporal", "buildEpochBounds", "averageepochs"]
+                folder = timeFolder;
+                if name == "interptemporal"
+                    folder = blockers;
                 end
                 writelines(["function varargout=" + name + "(varargin)"; ...
                                 "error('test:UnexpectedTemporalProcessing','Already monthly.');"; "end"], ...
@@ -189,6 +189,8 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             end
 
             t.applyFixture(matlab.unittest.fixtures.PathFixture(blockers));
+            t.assertError(@() ulmo.time.buildEpochBounds(t.Dates, 'midmonth', []), ...
+                'test:UnexpectedTemporalProcessing');
             t.assertError(@() ulmo.time.averageepochs(), 'test:UnexpectedTemporalProcessing');
             expected = cell(1, 6);
             actual = cell(1, 6);

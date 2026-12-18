@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 classdef gldas2lonlattTest < matlab.unittest.TestCase
 
@@ -214,7 +217,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             averaged = ulmo.hydrology.gldas2lonlatt(args{:}, Interpolation = "mean");
             canopy = ulmo.hydrology.gldas2lonlatt(args{:}, Component = "canopy");
             testCase.verifyEqual(linear(1, 1, 2), 74 + 31, AbsTol = 1e-12);
-            testCase.verifyEqual(averaged(1, 1, 2), (29 * 104 + 2 * 134) / 31, AbsTol = 1e-12);
+            testCase.verifyEqual(averaged(1, 1, 2), (13.5 * 104 + 17.5 * 134) / 31, AbsTol = 1e-12);
             testCase.verifyEqual(canopy(1, 1, 2), 47, AbsTol = 1e-12);
             testCase.verifyNumElements(dir(fullfile(testCase.Cache, '**', '*.nc')), 3);
 
@@ -223,17 +226,19 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
                 OutputFormat = "ndgrid", SaveData = false, BeQuiet = true);
             testCase.verifyEqual(reread, linear);
 
-            midpoint = testCase.Dates(1) + days(31);
-            limits = [midpoint, midpoint];
             for method = ["linear", "mean"]
+                if method == "linear"
+                    expectedTime = testCase.Dates(1) + days(31);
+                    expectedGrid = linear(:, :, 2);
+                else
+                    expectedTime = testCase.Dates(1) + days(46.5);
+                    expectedGrid = averaged(:, :, 2);
+                end
+                limits = [expectedTime, expectedTime];
                 [subset, ~, dates] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, ...
                     TimeStep = 31, Interpolation = method, OutputFormat = "ndgrid", BeQuiet = true);
-                testCase.verifyEqual(dates, midpoint);
-                if method == "linear"
-                    testCase.verifyEqual(subset, linear(:, :, 2));
-                else
-                    testCase.verifyEqual(subset, averaged(:, :, 2));
-                end
+                testCase.verifyEqual(dates, expectedTime);
+                testCase.verifyEqual(subset, expectedGrid);
             end
         end
 
@@ -317,24 +322,24 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
         end
 
         function cachesIncompleteFixedWindowOutsideLimits(testCase)
-            % The first centred 32-day window starts before the input record.
-            midpoint = testCase.Dates(1) + days(32);
-            [grid, ~, date] = ulmo.hydrology.gldas2lonlatt("NOAH21", [midpoint, midpoint], ...
-                TimeStep = 32, Interpolation = "mean", BeQuiet = true);
-            testCase.verifyEqual(date, midpoint);
-            testCase.verifyEqual(grid(1, 1), (28.5 * 104 + 3.5 * 134) / 32, AbsTol = 1e-12);
-            centres = [testCase.Dates(1), midpoint];
-            bounds = [centres - days(16); centres + days(16)];
+            % Select the first epoch. The second extends beyond March.
+            centres = testCase.Dates(1) + days([22.5; 67.5]);
+            bounds = testCase.Dates(1) + days([0 45; 45 90]);
+            [grid, ~, date] = ulmo.hydrology.gldas2lonlatt("NOAH21", centres([1 1]), ...
+                TimeStep = 45, Interpolation = "mean", BeQuiet = true);
+            testCase.verifyEqual(date, centres(1));
+            expected = (15.5 * 74 + 29 * 104 + 0.5 * 134) / 45;
+            testCase.verifyEqual(grid(1, 1), expected, AbsTol = 1e-12);
             testCase.verifyEqual(ncread(testCase.cacheFile(), 'time_bounds'), ...
                 seconds(bounds - datetime(2000, 1, 1)));
 
             % Load the full record without the monthly files.
             movefile(testCase.Source, [testCase.Source, '-offline']);
-            [cached, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = 32, ...
+            [cached, ~, dates] = ulmo.hydrology.gldas2lonlatt(TimeStep = 45, ...
                 Interpolation = "mean", SaveData = false, BeQuiet = true);
-            testCase.verifyEqual(dates, [testCase.Dates(1); midpoint]);
-            testCase.verifyTrue(all(isnan(cached(:, :, 1)), 'all'));
-            testCase.verifyEqual(cached(:, :, 2), grid);
+            testCase.verifyEqual(dates, centres);
+            testCase.verifyEqual(cached(:, :, 1), grid);
+            testCase.verifyEqual(cached(:, :, 2), nan(size(grid)));
         end
 
         function refreshesCachedGraceWindowWhenCoverageChanges(testCase)

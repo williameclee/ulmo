@@ -31,7 +31,7 @@
 %       Size: (nTimes, 2) for means or (0, 2) for linearly interpolated samples.
 %
 % See also
-%   normalisetimeconfig, graceepochs, temporalmeanepochs, interptemporal
+%   normalisetimeconfig, graceepochs, ulmo.time.buildEpochBounds, interptemporal
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -61,7 +61,7 @@ if isempty(timeStep) || strcmpi(timeStep, 'midmonth')
     gldas = inGldas;
 elseif useMean
     if isduration(timeStep)
-        timeBound = temporalmeanepochs(inTimes, timeStep, []);
+        timeBound = ulmo.time.buildEpochBounds(inTimes, timeStep, []);
     else
         % Passing GLDAS limits to graceepochs can extend the mission record.
         timeBound = graceepochs({'CSR', 'RL06', 60});
