@@ -8,10 +8,6 @@
 
 classdef resolveGridSpecsTest < matlab.unittest.TestCase
 
-    properties (TestParameter)
-        DefaultMeshSize = struct('SSH', 1/6, 'Steric', 0.5, 'GLDAS', 1)
-    end
-
     methods (TestMethodSetup)
 
         function setup(testCase)
@@ -23,49 +19,42 @@ classdef resolveGridSpecsTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function keepsNativeGridWhenBothOptionsAreEmpty(testCase, DefaultMeshSize)
-            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs([], [], DefaultMeshSize);
+        function keepsNativeGridWhenBothOptionsAreEmpty(testCase)
+            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs([], []);
             testCase.verifyEqual(meshSize, []);
             testCase.verifyEqual(lonOrigin, []);
         end
 
-        function usesReaderSpacingWithLongitudeCentreOnly(testCase, DefaultMeshSize)
-            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs([], 0, DefaultMeshSize);
-            testCase.verifyEqual(meshSize, DefaultMeshSize);
-            testCase.verifyEqual(lonOrigin, 0);
-        end
-
-        function centresOn180DegreesWithSpacingOnly(testCase, DefaultMeshSize)
-            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(0.5, [], DefaultMeshSize);
+        function centresOn180DegreesWithSpacingOnly(testCase)
+            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(0.5, []);
             testCase.verifyEqual(meshSize, 0.5);
             testCase.verifyEqual(lonOrigin, 180);
         end
 
-        function resolvesPairedAndSeparateOptionsIdentically(testCase, DefaultMeshSize)
-            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs([5, -90], [], DefaultMeshSize);
+        function resolvesPairedAndSeparateOptionsIdentically(testCase)
+            [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs([5, -90], []);
             testCase.verifyEqual(meshSize, 5);
             testCase.verifyEqual(lonOrigin, -90);
-            [spacing, centre] = ulmo.grid.resolveGridSpecs(5, -90, DefaultMeshSize);
+            [spacing, centre] = ulmo.grid.resolveGridSpecs(5, -90);
             testCase.verifyEqual(spacing, meshSize);
             testCase.verifyEqual(centre, lonOrigin);
         end
 
         function rejectsInvalidSpacingAndDuplicateCentre(testCase)
             id = 'ULMO:resolveGridSpecs:InvalidMeshSize';
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(0, [], 1), id);
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([-1, 0], [], 1), id);
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([1, 0, 2], [], 1), id);
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([1, 0], 180, 1), id);
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([], 0), id);
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(0, []), id);
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([-1, 0], []), id);
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([1, 0, 2], []), id);
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([1, 0], 180), id);
         end
 
         function rejectsInvalidGridInputs(testCase)
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(NaN, [], 1), ...
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(NaN, []), ...
                 'MATLAB:validators:mustBeFinite');
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(1, [0, 180], 1), ...
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(1, [0, 180]), ...
                 'MATLAB:validators:mustBeScalarOrEmpty');
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([], 0, 0), ...
-                'MATLAB:validators:mustBePositive');
-            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([], 0, Inf), ...
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(1, Inf), ...
                 'MATLAB:validators:mustBeFinite');
         end
 
