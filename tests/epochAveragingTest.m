@@ -1,7 +1,7 @@
 %% EPOCHAVERAGINGTEST - Unit tests for epoch averaging, temporal interpolation, and GRACE epoch utilities.
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 classdef epochAveragingTest < matlab.unittest.TestCase
 
@@ -240,7 +240,14 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             mesh = reshape(1:3, 1, 1, []);
             testCase.verifyError(@() interptemporal(dates, mesh, 'GRACE'), 'MATLAB:validators:mustBeA');
             testCase.verifyError(@() interptemporal(dates, mesh, "midmonth"), 'MATLAB:validators:mustBeA');
-            testCase.verifyError(@() interptemporal(dates, mesh, days(1), 'mean'), 'MATLAB:unrecognizedStringChoice');
+            % Reject averaging on native, coarser and empty output grids.
+            limits = datetime(2020, 2, 1:2);
+            for step = days([1, 2])
+                testCase.verifyError(@() interptemporal(dates, mesh, step, 'mean'), ...
+                    'ULMO:interpTemporal:InvalidMethod');
+            end
+            testCase.verifyError(@() interptemporal(dates, mesh, days(1), 'mean', ...
+                TimeRange = limits), 'ULMO:interpTemporal:InvalidMethod');
         end
 
         function testMidmonthProductMeans(testCase)
