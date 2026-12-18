@@ -89,7 +89,7 @@ arguments (Input)
         {mustBeMember(options.Interpolation, ["linear", "mean"])} = "linear"
     options.Component (1, 1) string ...
         {mustBeMember(options.Component, ["total", "soil", "canopy", "snow"])} = "total"
-    options.MeshSize = []
+    options.MeshSize {mustBeFinite} = []
     options.LonOrigin = []
     options.OutputFormat (1, 1) MeshFormat = "meshgrid"
     options.ForceNew (1, 1) logical = false
@@ -98,14 +98,15 @@ arguments (Input)
     options.CallChain cell = {}
 end
 
-meshSize = options.MeshSize;
-lonOrigin = options.LonOrigin;
-if isempty(meshSize) && ~isempty(lonOrigin)
-    meshSize = 1;
+% Equivalent spatial requests use the same GLDAS cache.
+[gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
+if isempty(gridSize) && ~isempty(lonOrigin)
+    gridSize = 1;
+elseif ~isempty(gridSize) && isempty(lonOrigin)
+    lonOrigin = 180;
 end
-[meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(meshSize, lonOrigin);
 [outPath, hasBounds] = locateGldasOutputPath(product, options.Component, options.TimeStep, ...
-    options.Interpolation, MeshSize = meshSize, LonOrigin = lonOrigin);
+    options.Interpolation, MeshSize = gridSize, LonOrigin = lonOrigin);
 needBounds = nargout >= 6 && hasBounds;
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
 
@@ -136,8 +137,8 @@ else
     [gldas, monthlyTimeBound, time, lon, lat] = readGldas(inPaths, options.Component);
     [gldas, time, timeBound] = processGldasTime(gldas, time, monthlyTimeBound, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);
-    if ~isempty(meshSize)
-        [gldas, lon, lat] = interpSpatial(lon, lat, gldas, meshSize, lonOrigin);
+    if ~isempty(gridSize)
+        [gldas, lon, lat] = interpSpatial(lon, lat, gldas, gridSize, lonOrigin);
     end
 
     if options.SaveData

@@ -196,13 +196,11 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     saveData = options.SaveData;
     callChain = [options.CallChain, {mfilename}];
 
-    % Cache filenames include only the spatial options supplied by the caller.
-    [cacheGridSize, cacheLonOrigin] = gridCacheOptions(options.MeshSize, options.LonOrigin);
-    gridSize = cacheGridSize;
-    if isempty(gridSize) && ~isempty(cacheLonOrigin)
-        gridSize = 0.5;
+    [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
+    if isnan(gridSize)
+        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
+        gridSize = [];
     end
-    [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(gridSize, cacheLonOrigin);
 
     if ~isempty(timelim) && isnumeric(timelim)
         timelim = datetime(timelim, 'ConvertFrom', 'datenum');
@@ -231,10 +229,10 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         spatialIntpMthd = "linear";
     end
 
-    outPath = stericfilepath(product, timestep, cacheGridSize, cacheLonOrigin, intpMthd);
+    outPath = stericfilepath(product, timestep, gridSize, lonOrigin, intpMthd);
     nativePath = stericfilepath(product);
     isDerived = ~strcmp(outPath, nativePath);
-    regrid = ~isempty(gridSize);
+    regrid = ~isempty(gridSize) || ~isempty(lonOrigin);
     coordVars = {'lon', 'lat', 'dates'};
     needMeans = nargout >= 6 || options.ForceNew;
     halostericGmsl = zeros(0, 1);
@@ -318,6 +316,12 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     if ~cacheHit && isDerived
 
         if regrid
+            % The cache filename includes only explicitly supplied spatial options.
+            if isempty(gridSize)
+                gridSize = 0.5;
+            elseif isempty(lonOrigin)
+                lonOrigin = 180;
+            end
 
             if ~useMean
                 [data, coord.dates] = processfieldtime(data, coord.dates, timestep, intpMthd, []);

@@ -130,13 +130,11 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     saveData = logical(options.SaveData);
     callChain = [options.CallChain, {mfilename}];
 
-    % Cache filenames include only the spatial options supplied by the caller.
-    [cacheGridSize, cacheLonOrigin] = gridCacheOptions(options.MeshSize, options.LonOrigin);
-    gridSize = cacheGridSize;
-    if isempty(gridSize) && ~isempty(cacheLonOrigin)
-        gridSize = 1/6;
+    [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
+    if isnan(gridSize)
+        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
+        gridSize = [];
     end
-    [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(gridSize, cacheLonOrigin);
 
     % The prepared monthly product already contains calendar-month means.
     if product == SSHProduct.NASASSHMonthly && (ischar(timestep) || isstring(timestep)) && ...
@@ -165,7 +163,7 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
 
     vars = {'sshs', 'dates', 'lon', 'lat'};
     nativeMonthly = product == SSHProduct.NASASSHMonthly && isempty(timestep) && ...
-        isempty(gridSize);
+        isempty(gridSize) && isempty(lonOrigin);
     partialMonths = false(0, 1);
     inPath = outputpath(product);
     readPartialMonths = nativeMonthly && nargout >= 6;
@@ -173,7 +171,7 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     if readPartialMonths
         vars{end+1} = 'partialMonths';
     else
-        intpOutPath = outputpath(product, intpMthd, timestep, cacheGridSize, cacheLonOrigin);
+        intpOutPath = outputpath(product, intpMthd, timestep, gridSize, lonOrigin);
         cacheExists = isfile(intpOutPath);
         if ~forceNew && cacheExists && all(ismember(vars, who('-file', intpOutPath)))
             inPath = intpOutPath;
@@ -205,6 +203,13 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     end
 
     if processSource
+        % The cache filename includes only explicitly supplied spatial options.
+        if isempty(gridSize) && ~isempty(lonOrigin)
+            gridSize = 1/6;
+        elseif ~isempty(gridSize) && isempty(lonOrigin)
+            lonOrigin = 180;
+        end
+
         nativeDates = data.dates;
         if isnumeric(nativeDates), nativeDates = datetime(nativeDates, 'ConvertFrom', 'datenum'); end
 
