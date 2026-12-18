@@ -13,26 +13,22 @@
 %   inTime - Sample timestamps as datetime values or serial date numbers.
 %       Size: (nTime, 1) or (1, nTime).
 %   inTimeBound - Input epoch bounds in place of sample timestamps.
-%       Use the same format as timeBound. Contributing epochs must not overlap.
+%       Use the same format as timeBound.
 %       Size: (nTime, 2).
-%       A row of two times represents two timestamps for two grids and
-%       one pair of bounds for one grid.
 %   inValues - Gridded samples or epoch means with time along the third dimension.
 %       Size: (nX, nY, nTime).
 %   timeBound - Finite start and exclusive end of each target epoch.
-%       Use datetime values or serial date numbers. Each end must follow its start.
 %       Size: (nEpochs, 2).
 %
 % Output arguments
 %   values - Mean grid for each target epoch.
-%       Integer data produces double averages. Floating-point data keeps its precision.
+%       Integer data produces double averages; floating-point data keeps its precision.
 %       Size: (nX, nY, nEpochs).
 %   time - Midpoint of each target epoch as a datetime.
 %       Size: (nEpochs, 1).
 %
 % See also
-%   ulmo.time.buildEpochBounds, GRACEEPOCHS, FILLGRACEEPOCHS,
-%   SSH2LONLATT, STERIC2LONLATT, INTERPTEMPORAL
+%   ulmo.time.buildEpochBounds, SSH2LONLATT, STERIC2LONLATT, INTERPTEMPORAL
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
@@ -53,7 +49,7 @@ arguments (Output)
     time (:, 1) datetime
 end
 
-% A 1-by-2 row is a pair of bounds only when there is a single grid.
+% A 1-by-2 row is a pair of bounds only when there is a single grid
 nTime = size(inValues, 3);
 isTimeBound = isequal(size(inTime), [nTime, 2]);
 isTimestamp = isvector(inTime) && numel(inTime) == nTime;
