@@ -24,7 +24,7 @@
 function [meshSize, lonOrigin] = resolveGridSpecs(meshSize, lonOrigin)
 
 arguments (Input)
-    meshSize double {mustBeReal, mustBeFinite}
+    meshSize double {mustBeReal, mustBeFinite, mustBePositive}
     lonOrigin double {mustBeReal, mustBeFinite, mustBeScalarOrEmpty}
 end
 
@@ -35,7 +35,7 @@ elseif numel(meshSize) == 2 && isempty(lonOrigin)
     meshSize = meshSize(1);
 end
 
-assert(isscalar(meshSize) && meshSize > 0, ...
+assert(isscalar(meshSize), ...
     'ULMO:resolveGridSpecs:InvalidMeshSize', ...
     'Specify a positive spacing or [spacing, longitudeCentre] with an empty LonOrigin.');
 
