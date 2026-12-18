@@ -1,17 +1,23 @@
-%% AVERAGETEMPORAL - Averages gridded samples within each epoch [start, end).
-% Overlapping epochs share samples. Each grid cell uses the mean of its
-% nonmissing samples. Cells without samples return NaN.
+%% AVERAGETEMPORAL - Averages gridded samples or epoch means over target epochs.
+% Target epochs [start, end) can overlap. Timestamps give equal weight to
+% nonmissing samples in each cell. A cell without samples returns NaN.
+% For input epoch means, the weight is the overlap duration divided by the
+% target duration. A missing cell propagates only from contributing epochs.
+% Incomplete coverage gives an all-NaN grid and retains the target midpoint.
 %
 % Syntax
 %   [values, time] = ulmo.time.averageTemporal(inTime, inValues, timeBound)
+%   [values, time] = ulmo.time.averageTemporal(inTimeBound, inValues, timeBound)
 %
 % Input arguments
-%   inTime - Sample timestamps.
+%   inTime - Sample timestamps as datetime values or serial date numbers.
 %       Size: (nTime, 1) or (1, nTime).
-%       A row of two times represents two samples for two grids and
-%       one pair of epoch bounds for one grid. Averaging input epoch
-%       means is not yet supported.
-%   inValues - Gridded samples with time along the third dimension.
+%   inTimeBound - Input epoch bounds in place of sample timestamps.
+%       Use the same format as timeBound. Contributing epochs must not overlap.
+%       Size: (nTime, 2).
+%       A row of two times represents two timestamps for two grids and
+%       one pair of bounds for one grid.
+%   inValues - Gridded samples or epoch means with time along the third dimension.
 %       Size: (nX, nY, nTime).
 %   timeBound - Finite start and exclusive end of each target epoch.
 %       Use datetime values or serial date numbers. Each end must follow its start.
@@ -38,7 +44,7 @@ function [values, time] = averageTemporal(inTime, inValues, timeBound)
 
 arguments (Input)
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
-    inValues (:, :, :) {mustBeNumeric}
+    inValues {mustBeNumeric}
     timeBound {mustBeA(timeBound, {'datetime', 'numeric'}), mustBeTimeBounds}
 end
 
@@ -51,6 +57,10 @@ end
 nTime = size(inValues, 3);
 isTimeBound = isequal(size(inTime), [nTime, 2]);
 isTimestamp = isvector(inTime) && numel(inTime) == nTime;
+if ndims(inValues) > 3
+    error('ULMO:Epochs:DimensionMismatch', ...
+        'Gridded values must have at most two spatial dimensions and one time dimension.');
+end
 if ~isTimeBound && ~isTimestamp
     error('ULMO:Epochs:DimensionMismatch', ...
         'Supply one timestamp or one pair of bounds for each grid along dimension three.');
@@ -65,6 +75,9 @@ end
 
 if isTimeBound
     mustBeTimeBounds(inTime);
+    values = averageEpochMeans(inTime, inValues, timeBound);
+    time = mean(timeBound, 2);
+    return
 end
 
 inTime = inTime(:);
@@ -86,6 +99,32 @@ end
 end
 
 %% Subfunctions
+function values = averageEpochMeans(inTimeBound, inValues, timeBound)
+% Rows correspond to target epochs and columns to input epochs.
+epochDuration = seconds(timeBound(:, 2) - timeBound(:, 1));
+overlapStart = max(timeBound(:, 1), inTimeBound(:, 1).');
+overlapEnd = min(timeBound(:, 2), inTimeBound(:, 2).');
+overlap = max(0, seconds(overlapEnd - overlapStart));
+
+% Sort only for the overlap check. Keep the weights aligned with the grids.
+contributing = sortrows(inTimeBound(any(overlap > 0, 1), :), 1);
+if any(contributing(2:end, 1) < contributing(1:end-1, 2))
+    error('ULMO:averageTemporal:OverlappingEpochs', ...
+        'Contributing input epochs must not overlap.');
+end
+isCovered = any(overlap > 0, 2) & abs(sum(overlap, 2) - epochDuration) < 1e-6;
+
+% Sparse multiplication excludes missing cells in noncontributing grids.
+weights = sparse(overlap ./ epochDuration);
+if isinteger(inValues)
+    inValues = double(inValues);
+end
+[nX, nY, nTime] = size(inValues);
+values = reshape(inValues, nX * nY, nTime) * weights.';
+values(:, ~isCovered) = NaN;
+values = reshape(values, nX, nY, size(timeBound, 1));
+end
+
 function mustBeTimeBounds(bounds)
 if ~ismatrix(bounds) || size(bounds, 2) ~= 2
     error('ULMO:Epochs:InvalidTimeBound', ...
