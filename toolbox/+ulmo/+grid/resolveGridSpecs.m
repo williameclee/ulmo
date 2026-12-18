@@ -24,7 +24,7 @@
 function [gridSize, lonOrigin] = resolveGridSpecs(gridSize, lonOrigin)
 
 arguments (Input)
-    gridSize double {mustBeReal, mustBeFinite, mustBePositive}
+    gridSize double {mustBeReal, mustBeFinite}
     lonOrigin double {mustBeReal, mustBeFinite, mustBeScalarOrEmpty}
 end
 
@@ -35,7 +35,7 @@ elseif numel(gridSize) == 2 && isempty(lonOrigin)
     gridSize = gridSize(1);
 end
 
-assert(isscalar(gridSize), ...
+assert(isscalar(gridSize) && gridSize > 0, ...
     'ULMO:resolveGridSpecs:InvalidGridSize', ...
     'Specify a positive spacing or [spacing, longitudeCentre] with an empty LonOrigin.');
 
