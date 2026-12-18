@@ -1,4 +1,6 @@
 %% INTERPSPATIAL - Interpolates a global grid with periodic longitudes.
+% Keep the source coordinate precision. It affects how interp2 recognises
+% uniformly spaced grids for cubic interpolation.
 %
 % Syntax
 %   [grid, lon, lat] = interpSpatial(inLon, inLat, inGrid, meshSize, lonOrigin, method)
@@ -6,7 +8,7 @@
 % Input arguments
 %   inLon - Source longitude.
 %   inLat - Source latitude.
-%   inGrid - Source grids.
+%   inGrid - Source grids in single or double precision.
 %       Size: (nInLon, nInLat, nTimes).
 %   meshSize - Output grid spacing.
 %   lonOrigin - Longitude at the centre of the output grid.
@@ -14,21 +16,25 @@
 %       Default method: "linear".
 %
 % Output arguments
-%   grid - Interpolated grids.
+%   grid - Interpolated grids with the same precision as inGrid.
+%       Returns inGrid unchanged when the coordinates match.
 %       Size: (nLon, nLat, nTimes).
 %   lon - Output longitude.
 %   lat - Output latitude.
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 function [grid, lon, lat] = interpSpatial(...
     inLon, inLat, inGrid, meshSize, lonOrigin, method)
 
 arguments (Input)
-    inLon (:, 1) double
-    inLat (1, :) double
-    inGrid (:, :, :) double
+    inLon (:, 1) {mustBeA(inLon, {'single', 'double'})}
+    inLat (1, :) {mustBeA(inLat, {'single', 'double'})}
+    inGrid (:, :, :) {mustBeA(inGrid, {'single', 'double'})}
     meshSize (1, 1) double {mustBePositive, mustBeFinite}
     lonOrigin (1, 1) double {mustBeReal, mustBeFinite}
     method (1, 1) string = "linear"
