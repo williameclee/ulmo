@@ -71,10 +71,13 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
-%   graceepochs, interpSpatial
+%   graceepochs, interpSpatial, ulmo.grid.resolveGridSpecs
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, gldasSigma, time, lon, lat, timeBound] = gldas2lonlatt(product, timelim, options)
 
@@ -95,7 +98,7 @@ arguments (Input)
     options.CallChain cell = {}
 end
 
-[meshSize, lonOrigin] = resolveGridSpatialConfig(options.MeshSize, options.LonOrigin);
+[meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin, 1);
 [outPath, hasBounds] = locateGldasOutputPath(product, options.Component, options.TimeStep, ...
     options.Interpolation, MeshSize = meshSize, LonOrigin = lonOrigin);
 needBounds = nargout >= 6 && hasBounds;
