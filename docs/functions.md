@@ -150,7 +150,7 @@ and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `ulmo.time.averageTemporal` | Averages gridded samples with equal weights or epoch means by overlap duration and returns each target midpoint. | none | none | |
+| `ulmo.time.averageTemporal` | Averages gridded samples with equal weights or epoch means by overlap duration. | none | none | |
 | `ulmo.time.buildEpochBounds` | Builds the time bounds of epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | CSR RL06 degree-60 solutions for GRACE epochs | Selects monthly and GRACE epochs by midpoint and fixed-step epochs by start time. |
 | `fittimeseries` | Fits polynomial, periodic and jump terms to time series sharing a time axis. | | | |
 
