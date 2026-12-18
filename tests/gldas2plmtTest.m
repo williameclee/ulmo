@@ -3,6 +3,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 classdef gldas2plmtTest < matlab.unittest.TestCase
 
@@ -270,25 +273,25 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
         function alignsFixedStepsWithGridMidpoints(testCase)
             march = fullfile(fileparts(testCase.Files(1)), 'GLDAS_NOAH10_M.A200403.021.nc4');
             writeMonth(march, testCase.Lon, testCase.Lat, datetime(2004, 3, 1), 5);
-            expectedTime = testCase.Dates(1) + days([0; 31]);
-            limits = expectedTime([2, 2]);
-
-            % The second sample is one day after the February midpoint.
-            % The centred mean covers 29 days in February and two in March.
             for method = ["linear", "mean"]
+                if method == "linear"
+                    % The second sample is one day after the February midpoint.
+                    expectedTime = testCase.Dates(1) + days([0; 31]);
+                    expectedLoad = 18 + (30 - 18) / 30;
+                else
+                    % The second epoch starts at noon on 16 February.
+                    expectedTime = testCase.Dates(1) + days([15.5; 46.5]);
+                    expectedLoad = (13.5 * 18 + 17.5 * 30) / 31;
+                end
                 args = {'Interpolation', method, 'BeQuiet', true};
                 [grid, ~, gridTime] = ulmo.hydrology.gldas2lonlatt(args{:}, TimeStep = 31);
                 [coeffs, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, args{:}, TimeStep = days(31));
                 testCase.verifyEqual(gridTime, expectedTime);
                 testCase.verifyEqual(time, gridTime);
-                if method == "linear"
-                    expectedLoad = 18 + (30 - 18) / 30;
-                else
-                    expectedLoad = (29 * 18 + 2 * 30) / 31;
-                end
                 testCase.verifyEqual(grid(1, 1, 2), expectedLoad, AbsTol = 1e-12);
                 testCase.verifyEqual(coeffs(2, 1, 3), expectedLoad * (1 - sind(-60)) / 2, AbsTol = 5e-10);
 
+                limits = expectedTime([2, 2]);
                 [~, ~, gridTime] = ulmo.hydrology.gldas2lonlatt("NOAH21", limits, args{:}, TimeStep = 31);
                 [cached, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, limits, args{:}, TimeStep = 31);
                 testCase.verifyEqual(gridTime, expectedTime(2));

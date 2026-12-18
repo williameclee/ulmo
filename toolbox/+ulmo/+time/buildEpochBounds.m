@@ -54,7 +54,6 @@ end
 
 if strcmpi(timeStep, 'GRACE')
     timeRange = [max(inRange(1), timeRange(1)), min(inRange(2), timeRange(2))];
-
     % A single sample needs a nonzero range for graceepochs.
     if inRange(1) == inRange(2)
         monthStart = dateshift(inRange(1), 'start', 'month');
