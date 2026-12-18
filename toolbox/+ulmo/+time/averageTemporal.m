@@ -120,7 +120,8 @@ if isinteger(inValues)
     inValues = double(inValues);
 end
 [nX, nY, nTime] = size(inValues);
-values = reshape(inValues, nX * nY, nTime) * weights.';
+% A scalar grid or weight can give a sparse result, which cannot be reshaped to 3-D.
+values = full(reshape(inValues, nX * nY, nTime) * weights.');
 values(:, ~isCovered) = NaN;
 values = reshape(values, nX, nY, size(timeBound, 1));
 time = mean(timeBound, 2);
