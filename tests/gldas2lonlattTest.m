@@ -242,6 +242,13 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             end
         end
 
+        function rejectsNaNSpacing(testCase)
+            testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt(MeshSize = NaN), ...
+                'MATLAB:validators:mustBeFinite');
+            testCase.verifyError(@() ulmo.hydrology.gldas2lonlatt(MeshSize = [NaN, 0]), ...
+                'MATLAB:validators:mustBeFinite');
+        end
+
         function usesOneDegreeWithLongitudeCentreOnly(testCase)
             [~, ~, ~, lon, lat] = ulmo.hydrology.gldas2lonlatt(TimeStep = [], ...
                 LonOrigin = 0, OutputFormat = "ndgrid", SaveData = false);

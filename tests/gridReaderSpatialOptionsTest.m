@@ -44,6 +44,18 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyEqual(cached, grid);
         end
 
+        function centreOnlyResamplesMonthlySSH(testCase)
+            % Only native monthly grids carry partial-month flags.
+            folder = fullfile(getenv('IFILES'), 'SSH');
+            data = load(fullfile(folder, 'MEaSUREs.mat'));
+            data.partialMonths = true;
+            save(fullfile(folder, 'NASASSHMonthly.mat'), '-struct', 'data');
+            [~, ~, ~, lon, ~, partial] = ssh2lonlatt('NASASSHMonthly', ...
+                LonOrigin = 0, SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(lon, -180:1/6:180);
+            testCase.verifyEmpty(partial);
+        end
+
         function keepsSpacingAndCentreSuffixesDistinct(testCase, Reader)
             prefix = gridInfo(Reader);
             [grid, ~, ~, lon] = Reader(MeshSize = 90, BeQuiet = true);
