@@ -19,7 +19,6 @@
 %       Default schedule: "GRACE".
 %   Interpolation (name-value) - "linear" or "mean" for fixed time steps.
 %       GRACE and fixed-step means use the duration of each monthly overlap.
-%       The first fixed-step averaging window starts at the first monthly midpoint.
 %       Default method: "linear".
 %
 % Output arguments
