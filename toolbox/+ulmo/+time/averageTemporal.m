@@ -74,12 +74,15 @@ if isnumeric(timeBound)
 end
 
 if isTimeBound
-    mustBeTimeBounds(inTime);
-    values = averageEpochMeans(inTime, inValues, timeBound);
-    time = mean(timeBound, 2);
-    return
+    [values, time] = averageDurationWeighted(inTime, inValues, timeBound);
+else
+    [values, time] = averageUnweighted(inTime, inValues, timeBound);
 end
 
+end
+
+%% Subfunctions
+function [values, time] = averageUnweighted(inTime, inValues, timeBound)
 inTime = inTime(:);
 time = timeBound(:, 1) + (timeBound(:, 2) - timeBound(:, 1)) / 2;
 outputSize = [size(inValues, 1), size(inValues, 2), numel(time)];
@@ -98,8 +101,9 @@ end
 
 end
 
-%% Subfunctions
-function values = averageEpochMeans(inTimeBound, inValues, timeBound)
+function [values, time] = averageDurationWeighted(inTimeBound, inValues, timeBound)
+mustBeTimeBounds(inTimeBound);
+
 % Rows correspond to target epochs and columns to input epochs.
 epochDuration = seconds(timeBound(:, 2) - timeBound(:, 1));
 overlapStart = max(timeBound(:, 1), inTimeBound(:, 1).');
@@ -123,6 +127,7 @@ end
 values = reshape(inValues, nX * nY, nTime) * weights.';
 values(:, ~isCovered) = NaN;
 values = reshape(values, nX, nY, size(timeBound, 1));
+time = mean(timeBound, 2);
 end
 
 function mustBeTimeBounds(bounds)
