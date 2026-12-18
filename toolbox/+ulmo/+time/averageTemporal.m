@@ -6,7 +6,7 @@
 %   [values, time] = ulmo.time.averageTemporal(inTime, inValues, timeBound)
 %
 % Input arguments
-%   inTime - Sample timestamps as datetime values or serial date numbers.
+%   inTime - Sample timestamps.
 %       Size: (nTime, 1) or (1, nTime).
 %       A row of two times represents two samples for two grids and
 %       one pair of epoch bounds for one grid. Averaging input epoch
@@ -38,24 +38,20 @@ function [values, time] = averageTemporal(inTime, inValues, timeBound)
 
 arguments (Input)
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
-    inValues {mustBeNumeric}
-    timeBound {mustBeA(timeBound, {'datetime', 'numeric'})}
+    inValues (:, :, :) {mustBeNumeric}
+    timeBound {mustBeA(timeBound, {'datetime', 'numeric'}), mustBeTimeBounds}
 end
 
 arguments (Output)
-    values {mustBeNumeric}
+    values (:, :, :) {mustBeNumeric}
     time (:, 1) datetime
 end
 
 % A 1-by-2 row is a pair of bounds only when there is a single grid.
 nTime = size(inValues, 3);
-hasBounds = isequal(size(inTime), [nTime, 2]);
-hasTimestamps = isvector(inTime) && numel(inTime) == nTime;
-if ndims(inValues) > 3
-    error('ULMO:Epochs:DimensionMismatch', ...
-        'Gridded values must have at most two spatial dimensions and one time dimension.');
-end
-if ~hasBounds && ~hasTimestamps
+isTimeBound = isequal(size(inTime), [nTime, 2]);
+isTimestamp = isvector(inTime) && numel(inTime) == nTime;
+if ~isTimeBound && ~isTimestamp
     error('ULMO:Epochs:DimensionMismatch', ...
         'Supply one timestamp or one pair of bounds for each grid along dimension three.');
 end
@@ -67,16 +63,13 @@ if isnumeric(timeBound)
     timeBound = datetime(timeBound, 'ConvertFrom', 'datenum');
 end
 
-validateBounds(timeBound, 'Target');
-if hasBounds
-    validateBounds(inTime, 'Input');
-    error('ULMO:averageTemporal:UnsupportedInputBounds', ...
-        'Averaging input epoch means is not yet supported.');
+if isTimeBound
+    mustBeTimeBounds(inTime);
 end
 
 inTime = inTime(:);
 time = timeBound(:, 1) + (timeBound(:, 2) - timeBound(:, 1)) / 2;
-outputSize = [size(inValues, 1), size(inValues, 2), size(timeBound, 1)];
+outputSize = [size(inValues, 1), size(inValues, 2), numel(time)];
 if isinteger(inValues)
     values = nan(outputSize);
 else
@@ -93,10 +86,12 @@ end
 end
 
 %% Subfunctions
-function validateBounds(bounds, kind)
-if ~ismatrix(bounds) || size(bounds, 2) ~= 2 || any(~isfinite(bounds), 'all') || ...
-        any(bounds(:, 2) <= bounds(:, 1))
-    error('ULMO:Epochs:InvalidWindows', ...
-        '%s epochs must have two finite bounds per row with end > start.', kind);
+function mustBeTimeBounds(bounds)
+if ~ismatrix(bounds) || size(bounds, 2) ~= 2
+    error('ULMO:Epochs:InvalidTimeBound', ...
+        'Epoch time bounds must be specified as an N-by-2 array.');
+elseif any(~isfinite(bounds), 'all') || any(bounds(:, 2) <= bounds(:, 1))
+    error('ULMO:Epochs:InvalidTimeBound', ...
+        'Epochs must have two finite bounds with end > start.');
 end
 end
