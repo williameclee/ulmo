@@ -1,10 +1,10 @@
-%% AVERAGEEPOCHS - Averages gridded samples within each epoch [start, end).
+%% AVERAGETEMPORAL - Averages gridded samples within each epoch [start, end).
 % Overlapping epochs share samples. Each grid cell uses the mean of its
 % nonmissing samples. Cells without samples return NaN.
 %
 % Syntax
-%   avgs = ulmo.time.averageepochs(nativeDates, data, epochs)
-%   [avgs, dates] = ulmo.time.averageepochs(nativeDates, data, epochs)
+%   avgs = ulmo.time.averageTemporal(nativeDates, data, epochs)
+%   [avgs, dates] = ulmo.time.averageTemporal(nativeDates, data, epochs)
 %
 % Input arguments
 %   nativeDates - Timestamps corresponding to the time dimension of data
@@ -37,7 +37,7 @@
 % Last modified
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function [avgs, dates] = averageepochs(nativeDates, data, epochs)
+function [avgs, dates] = averageTemporal(nativeDates, data, epochs)
 
 arguments (Input)
     nativeDates {mustBeA(nativeDates, {'datetime', 'numeric'}), mustBeVector}

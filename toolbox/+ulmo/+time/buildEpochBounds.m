@@ -23,7 +23,7 @@
 %       Dimension: [N x 2]
 %
 % See also
-%   ulmo.time.averageepochs, graceepochs
+%   ulmo.time.averageTemporal, graceepochs
 %
 % Created by
 %   2026/11/01, En-Chi Lee (williameclee@arizona.edu)
