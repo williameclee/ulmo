@@ -25,7 +25,8 @@
 %       'midmonth' uses the native epochs and the same grid cache as [],
 %       including when spatial interpolation is requested.
 %       Default interval: [] (native epochs)
-%   MeshSize (name-value) - Angular grid spacing, or [spacing, longitude origin].
+%   MeshSize (name-value) - Angular grid spacing, or [spacing, longitudeCentre].
+%       Supply the pair only when LonOrigin is empty.
 %       With LonOrigin alone, the spacing is 1/6 degree.
 %       Unit: degrees.
 %       Default spacing: [] (native grid unless LonOrigin is supplied)
@@ -84,13 +85,13 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   PROCESSSSHDATANASA, PROCESSSSHMONTHLYNASA, PROCESSFIELDTIME, SSH2SLEPT
+%   PROCESSSSHDATANASA, PROCESSSSHMONTHLYNASA, PROCESSFIELDTIME, SSH2SLEPT, ulmo.grid.resolveGridSpecs
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, timelim, options)
 
@@ -120,8 +121,6 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     end
 
     timestep = options.TimeStep;
-    meshsize = options.MeshSize;
-    lonOrigin = options.LonOrigin;
     intpMthd = options.Interpolation;
     timeFmt = char(options.TimeFormat);
     outputFmt = char(options.OutputFormat);
@@ -131,23 +130,13 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     saveData = logical(options.SaveData);
     callChain = [options.CallChain, {mfilename}];
 
-    if numel(meshsize) == 2 && isempty(lonOrigin)
-        lonOrigin = meshsize(2);
-        meshsize = meshsize(1);
-    elseif numel(meshsize) > 2
-        error('ULMO:InvalidInput', ...
-            'meshsize must be a scalar or a 2-element vector of (h, lonOrigin), got %d elements.', ...
-            numel(meshsize));
+    % Cache filenames include only the spatial options supplied by the caller.
+    [cacheGridSize, cacheLonOrigin] = gridCacheOptions(options.MeshSize, options.LonOrigin);
+    gridSize = cacheGridSize;
+    if isempty(gridSize) && ~isempty(cacheLonOrigin)
+        gridSize = 1/6;
     end
-
-    if meshsize < 0
-        error('ULMO:InvalidMeshSize', ...
-            'Mesh size must be a positive real scalar, got %f.', meshsize);
-    elseif isnan(meshsize)
-        warning('ULMO:InvalidMeshSize', ...
-        'Mesh size is NaN, argument ignored.');
-        meshsize = [];
-    end
+    [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(gridSize, cacheLonOrigin);
 
     % The prepared monthly product already contains calendar-month means.
     if product == SSHProduct.NASASSHMonthly && (ischar(timestep) || isstring(timestep)) && ...
@@ -176,7 +165,7 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
 
     vars = {'sshs', 'dates', 'lon', 'lat'};
     nativeMonthly = product == SSHProduct.NASASSHMonthly && isempty(timestep) && ...
-        isempty(meshsize) && isempty(lonOrigin);
+        isempty(gridSize);
     partialMonths = false(0, 1);
     inPath = outputpath(product);
     readPartialMonths = nativeMonthly && nargout >= 6;
@@ -184,7 +173,7 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     if readPartialMonths
         vars{end+1} = 'partialMonths';
     else
-        intpOutPath = outputpath(product, intpMthd, timestep, meshsize, lonOrigin);
+        intpOutPath = outputpath(product, intpMthd, timestep, cacheGridSize, cacheLonOrigin);
         cacheExists = isfile(intpOutPath);
         if ~forceNew && cacheExists && all(ismember(vars, who('-file', intpOutPath)))
             inPath = intpOutPath;
@@ -220,7 +209,7 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
         if isnumeric(nativeDates), nativeDates = datetime(nativeDates, 'ConvertFrom', 'datenum'); end
 
         if useMean
-            data = preparegrid(data, meshsize, lonOrigin, spatialIntpMthd, beQuiet, callChain);
+            data = preparegrid(data, gridSize, lonOrigin, spatialIntpMthd, beQuiet, callChain);
 
             % The cached epochs span the product. Apply timelim only to the output.
             fields = struct('height', data.sshs);
@@ -240,7 +229,7 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
                 if ~isempty(data.sshErrors), data.sshErrors = fields.error; end
             end
 
-            data = preparegrid(data, meshsize, lonOrigin, spatialIntpMthd, beQuiet, callChain);
+            data = preparegrid(data, gridSize, lonOrigin, spatialIntpMthd, beQuiet, callChain);
         end
 
         if saveData
@@ -278,26 +267,17 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
 end
 
 %% Subfunctions
-function data = preparegrid(data, meshsize, lonOrigin, intpMthd, beQuiet, callChain)
+function data = preparegrid(data, gridSize, lonOrigin, intpMthd, beQuiet, callChain)
 
-    if ~isempty(meshsize) || ~isempty(lonOrigin)
-
-        if isempty(meshsize)
-            meshsize = 1/6;
-        end
-
-        if isempty(lonOrigin)
-            lonOrigin = 180;
-        end
-
+    if ~isempty(gridSize)
         nativeLon = data.lon;
         nativeLat = data.lat;
         [data.sshs, data.lon, data.lat] = interpspatial( ...
-            data.lon, data.lat, data.sshs, meshsize, lonOrigin, intpMthd, beQuiet, callChain);
+            data.lon, data.lat, data.sshs, gridSize, lonOrigin, intpMthd, beQuiet, callChain);
 
         if ~isempty(data.sshErrors)
             data.sshErrors = interpspatial( ...
-                nativeLon, nativeLat, data.sshErrors, meshsize, lonOrigin, intpMthd, beQuiet, callChain);
+                nativeLon, nativeLat, data.sshErrors, gridSize, lonOrigin, intpMthd, beQuiet, callChain);
         end
 
     end
