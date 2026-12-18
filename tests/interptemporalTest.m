@@ -4,7 +4,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 classdef interptemporalTest < matlab.unittest.TestCase
 
@@ -14,23 +14,17 @@ classdef interptemporalTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function rejectsInvalidMethodForEmptyRange(testCase)
+        function skipsUnusedInterpolationMethod(testCase)
+            % Only INTERP1 needs to recognise the interpolation method.
             dates = datetime(2020, 1, 1:3);
             mesh = reshape(1:3, 1, 1, []);
-            limits = datetime(2020, 2, 1:2);
-            testCase.verifyError(@() interptemporal(dates, mesh, days(1), "invalid", ...
-                TimeRange = limits), 'MATLAB:unrecognizedStringChoice');
-            % Both nearest and next start with this prefix.
-            testCase.verifyError(@() interptemporal(dates, mesh, days(1), "ne", ...
-                TimeRange = limits), 'MATLAB:ambiguousStringChoice');
-        end
+            values = interptemporal(dates, mesh, days(1), "unused-method", BeQuiet = true);
+            testCase.verifyEqual(values, mesh);
 
-        function normalisesMethodBeforeHandlingSparseSeries(testCase)
-            % A mixed-case prefix must select the same sparse handling as pchip.
-            dates = datetime(2020, 1, [1; 3; 5]);
-            mesh = reshape([8; NaN; NaN], 1, 1, []);
-            values = interptemporal(dates, mesh, days(3), "PcH", BeQuiet = true);
-            testCase.verifyEqual(reshape(values, 1, []), [8, NaN]);
+            limits = datetime(2020, 2, 1:2);
+            values = interptemporal(dates, mesh, days(1), "unused-method", ...
+                TimeRange = limits, BeQuiet = true);
+            testCase.verifyEqual(values, mesh(:, :, []));
         end
 
         function nonlinearInterpolationPreservesSparseSeries(testCase, Method)

@@ -1,52 +1,50 @@
 %% INTERPTEMPORAL - Interpolates a gridded time series at a fixed time step.
 %
 % Syntax
-%   [meshIntp, datesIntp] = INTERPTEMPORAL(dates, mesh, timeStep, intpMthd)
-%   [meshIntp, datesIntp] = INTERPTEMPORAL(__, "Name", value)
+%   [grid, time] = INTERPTEMPORAL(inTime, inGrid, timeStep, intpMthd)
+%   [grid, time] = INTERPTEMPORAL(__, "Name", value)
 %
 % Input arguments
-%   dates - Vector of DATETIME or DATENUM values corresponding to the time
-%       dimension of the input mesh
-%   mesh - 3D numeric array with the first two dimensions corresponding to
+%   inTime - Time stamps of the input grid
+%   inGrid - 3D numeric array with the first two dimensions corresponding to
 %       spatial dimensions and the third dimension corresponding to time
-%       Size: [nX, nY, nDates]
-%   timeStep - Positive duration or number of days between output samples.
+%       Size: (nX, nY, nTime)
+%   timeStep - Step size of the output time.
 %       The first output time is anchored to the first native sample.
-%   intpMthd (optional) - Interpolation method for INTERP1. Accepts
-%       linear, nearest, next, previous, pchip, spline, makima, cubic
-%       and v5cubic. Names are case-insensitive and may be abbreviated
-%       if the prefix is unambiguous.
+%   intpMthd (optional) - Interpolation method passed to INTERP1.
 %       For pchip, spline and makima, series with fewer than two defined
 %       samples retain only their native observations at matching output times.
 %       Default method: "linear".
-%   TimeRange (name-value) - Two-element vector of DATETIME or DATENUM
-%       values specifying the time range to interpolate to
-%       If left empty, will interpolate to the full range of input dates.
-%       Default is empty.
-%   BeQuiet (name-value) - If true, suppresses progress messages
+%   TimeRange (name-value) - Time range to interpolate to.
+%       If left empty, will interpolate to the full range of input time.
+%       Default range: none.
+%   BeQuiet (name-value) - Whether to suppress progress messages
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/18, En-Chi Lee (williameclee@arizona.edu)
 
-function [meshIntp, datesIntp] = interptemporal(dates, mesh, timeStep, intpMthd, options)
+function [grid, time] = interptemporal(inTime, inGrid, timeStep, intpMthd, options)
 
     arguments (Input)
-        dates {mustBeA(dates, {'datetime', 'numeric'}), mustBeVector}
-        mesh {mustBeNumeric}
+        inTime (:, 1) {mustBeA(inTime, {'datetime', 'numeric'}), mustBeNonempty}
+        inGrid (:, :, :) {mustBeNumeric}
         timeStep {mustBeTimeStep, mustBeNonempty, mustBeA(timeStep, {'numeric', 'duration'})}
         intpMthd (1, 1) string = "linear"
-        options.TimeRange = []
+        options.TimeRange {mustBeTimeRange} = []
         options.BeQuiet (1, 1) logical = false
         options.CallChain (1, :) cell = {}
     end
 
-    if size(mesh, 3) ~= numel(dates)
+    if size(inGrid, 3) ~= numel(inTime)
         error('ULMO:interpTemporal:DimensionMismatch', ...
-        'The mesh time dimension must match the number of dates.');
+        'The grid''s time dimension must match the number of time stamps.');
     end
 
-    intpMthd = validatestring(intpMthd, ...
-        ["linear", "nearest", "next", "previous", "pchip", "spline", "makima", "cubic", "v5cubic"]);
+    if intpMthd == "mean"
+        error('ULMO:interpTemporal:InvalidMethod', ...
+            'Specify ''mean'' in the product reader for temporal averaging.');
+    end
+
     callChain = [options.CallChain, {mfilename}];
 
     if ~options.BeQuiet
@@ -58,7 +56,7 @@ function [meshIntp, datesIntp] = interptemporal(dates, mesh, timeStep, intpMthd,
 
     limits = options.TimeRange;
 
-    if isdatetime(dates)
+    if isdatetime(inTime)
 
         if isnumeric(timeStep)
             timeStep = days(timeStep);
@@ -80,43 +78,43 @@ function [meshIntp, datesIntp] = interptemporal(dates, mesh, timeStep, intpMthd,
 
     end
 
-    if mean(diff(dates)) > timeStep
+    if mean(diff(inTime)) > timeStep
         warning('ULMO:interpTemporal:InterpolationStepTooSmall', ...
             'The interpolation time step (%s) is smaller than the mean data resolution (%s)', ...
-            string(timeStep), string(mean(diff(dates))));
+            string(timeStep), string(mean(diff(inTime))));
     end
 
-    datesIntp = dates(1):timeStep:dates(end);
+    time = inTime(1):timeStep:inTime(end);
 
     if ~isempty(limits)
-        datesIntp = datesIntp(datesIntp >= limits(1) & datesIntp <= limits(2));
+        time = time(time >= limits(1) & time <= limits(2));
     end
 
-    if isempty(datesIntp)
-        meshIntp = mesh(:, :, []);
-    elseif isequal(dates(:), datesIntp(:))
-        meshIntp = mesh;
+    if isempty(time)
+        grid = inGrid(:, :, []);
+    elseif isequal(inTime(:), time(:))
+        grid = inGrid;
     else
-        meshFlat = reshape(mesh, [], numel(dates)).';
+        inGridFlat = reshape(inGrid, [], numel(inTime)).';
 
-        if ismember(intpMthd, ["pchip", "spline", "makima"])
+        if ismember(intpMthd, ["pchip", "spline", "makima", "pch", "spl", "mak"])
             % These methods discard NaNs and error on series with fewer than
             % two remaining samples. Such series have no values to interpolate.
-            canInterpolate = sum(~isnan(meshFlat), 1) >= 2;
-            values = nan(numel(datesIntp), size(meshFlat, 2), 'like', meshFlat);
+            canInterpolate = sum(~isnan(inGridFlat), 1) >= 2;
+            grid = nan(numel(time), size(inGridFlat, 2), 'like', inGridFlat);
 
             if any(canInterpolate)
-                interpolated = interp1(dates, meshFlat(:, canInterpolate), datesIntp, intpMthd);
-                values(:, canInterpolate) = reshape(interpolated, numel(datesIntp), []);
+                interpolated = interp1(inTime, inGridFlat(:, canInterpolate), time, intpMthd);
+                grid(:, canInterpolate) = reshape(interpolated, numel(time), []);
             end
 
-            [onNative, nativeRows] = ismember(datesIntp, dates);
-            values(onNative, ~canInterpolate) = meshFlat(nativeRows(onNative), ~canInterpolate);
+            [onNative, nativeRows] = ismember(time, inTime);
+            grid(onNative, ~canInterpolate) = inGridFlat(nativeRows(onNative), ~canInterpolate);
         else
-            values = interp1(dates, meshFlat, datesIntp, intpMthd);
+            grid = interp1(inTime, inGridFlat, time, intpMthd);
         end
 
-        meshIntp = reshape(values.', [size(mesh, 1:2), numel(datesIntp)]);
+        grid = reshape(grid.', [size(inGrid, 1:2), numel(time)]);
     end
 
     if ~options.BeQuiet
