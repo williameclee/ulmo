@@ -47,14 +47,16 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             end
         end
 
-        function weightsAllCentredWindows(testCase)
-            % The second window includes two days of March even though the March midpoint lies outside it.
+        function weightsFixedWindowsFromFirstMidpoint(testCase)
+            % The first 31 days span equal parts of January and February.
             data = testCase.Grids;
-            expected = cat(3, data(:, :, 1), (29 * data(:, :, 2) + 2 * data(:, :, 3)) / 31);
+            expected = cat(3, (data(:, :, 1) + data(:, :, 2)) / 2, ...
+                (13.5 * data(:, :, 2) + 17.5 * data(:, :, 3)) / 31);
             for step = {31, days(31)}
-                [gldas, times] = processGldasTime(data, testCase.Times, testCase.Bounds, ...
+                [gldas, times, bounds] = processGldasTime(data, testCase.Times, testCase.Bounds, ...
                     TimeStep = step{1}, Interpolation = "mean");
-                testCase.verifyEqual(times, testCase.Times(1) + days([0; 31]));
+                testCase.verifyEqual(bounds, testCase.Times(1) + days([0 31; 31 62]));
+                testCase.verifyEqual(times, testCase.Times(1) + days([15.5; 46.5]));
                 testCase.verifyEqual(gldas, expected, AbsTol = 1e-12);
             end
         end
@@ -148,13 +150,14 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
         end
 
         function returnsNaNOnlyForIncompleteFixedWindow(testCase)
-            % The first window starts before January. The second is fully covered.
+            % The first window spans three months. The second extends beyond March.
             [gldas, times] = processGldasTime(testCase.Grids, testCase.Times, ...
-                testCase.Bounds, TimeStep = 32, Interpolation = "mean");
-            testCase.verifyEqual(times, testCase.Times(1) + days([0; 32]));
-            testCase.verifyEqual(gldas(:, :, 1), nan(2, 2));
-            expected = (28.5 * testCase.Grids(:, :, 2) + 3.5 * testCase.Grids(:, :, 3)) / 32;
-            testCase.verifyEqual(gldas(:, :, 2), expected, AbsTol = 1e-12);
+                testCase.Bounds, TimeStep = 45, Interpolation = "mean");
+            testCase.verifyEqual(times, testCase.Times(1) + days([22.5; 67.5]));
+            data = testCase.Grids;
+            expected = (15.5 * data(:, :, 1) + 29 * data(:, :, 2) + 0.5 * data(:, :, 3)) / 45;
+            testCase.verifyEqual(gldas(:, :, 1), expected, AbsTol = 1e-12);
+            testCase.verifyEqual(gldas(:, :, 2), nan(2, 2));
         end
 
         function rejectsInvalidTimeSteps(testCase)

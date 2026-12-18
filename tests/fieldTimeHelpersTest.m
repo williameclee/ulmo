@@ -70,8 +70,13 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, (1:5).');
             input.a = reshape(1:5, 1, 1, []);
             [actual, when] = processfieldtime(input, dates, days(2), 'mean', []);
-            t.verifyEqual(when, dates([1 3 5]));
-            t.verifyEqual(actual.a(:), [1; 2.5; 4.5]);
+            t.verifyEqual(when, datetime(2020, 1, [2; 4; 6]));
+            t.verifyEqual(actual.a(:), [1.5; 3.5; 5]);
+
+            % The upper limit selects the last start without clipping its samples.
+            [actual, when] = processfieldtime(input, dates, 2, 'mean', dates([2 4]));
+            t.verifyEqual(when, dates([3 5]));
+            t.verifyEqual(actual.a(:), [2.5; 4.5]);
         end
 
     end
