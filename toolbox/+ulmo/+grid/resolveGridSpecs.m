@@ -2,14 +2,14 @@
 % Resolve both options before cache lookup. Two empty outputs request the native grid.
 %
 % Syntax
-%   [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(meshSize, lonOrigin, defaultMeshSize)
+%   [meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(meshSize, lonOrigin)
 %
 % Input arguments
 %   meshSize - Grid spacing in degrees or [spacing, longitudeCentre] when lonOrigin is empty.
-%       Use [] for native sampling or defaultMeshSize when only lonOrigin is given.
+%       Leave both inputs empty for native sampling. When only a longitude centre
+%       is requested, the caller supplies its grid spacing here.
 %   lonOrigin - Longitude at the centre of the grid in degrees east.
 %       Use [] for the native grid or 180 degrees when only spacing is given.
-%   defaultMeshSize - Positive grid spacing in degrees when only lonOrigin is given.
 %
 % Output arguments
 %   meshSize - Grid spacing in degrees or [] for the native grid.
@@ -21,18 +21,15 @@
 % Last modified
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
-function [meshSize, lonOrigin] = resolveGridSpecs(meshSize, lonOrigin, defaultMeshSize)
+function [meshSize, lonOrigin] = resolveGridSpecs(meshSize, lonOrigin)
 
 arguments (Input)
     meshSize double {mustBeReal, mustBeFinite}
     lonOrigin double {mustBeReal, mustBeFinite, mustBeScalarOrEmpty}
-    defaultMeshSize (1, 1) double {mustBeReal, mustBeFinite, mustBePositive}
 end
 
 if isempty(meshSize) && isempty(lonOrigin)
     return
-elseif isempty(meshSize)
-    meshSize = defaultMeshSize;
 elseif numel(meshSize) == 2 && isempty(lonOrigin)
     lonOrigin = meshSize(2);
     meshSize = meshSize(1);

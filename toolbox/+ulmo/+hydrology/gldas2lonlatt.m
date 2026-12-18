@@ -98,7 +98,12 @@ arguments (Input)
     options.CallChain cell = {}
 end
 
-[meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin, 1);
+meshSize = options.MeshSize;
+lonOrigin = options.LonOrigin;
+if isempty(meshSize) && ~isempty(lonOrigin)
+    meshSize = 1;
+end
+[meshSize, lonOrigin] = ulmo.grid.resolveGridSpecs(meshSize, lonOrigin);
 [outPath, hasBounds] = locateGldasOutputPath(product, options.Component, options.TimeStep, ...
     options.Interpolation, MeshSize = meshSize, LonOrigin = lonOrigin);
 needBounds = nargout >= 6 && hasBounds;
