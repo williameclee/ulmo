@@ -29,6 +29,61 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             testCase.verifyEqual(time, mean(targets, 2));
         end
 
+        function preservesOneGridWithOneWeight(testCase)
+            % A single overlap weight must still return a full spatial grid.
+            bounds = datetime(2020, 1, [1, 3]);
+            grid = [1, NaN; 3, 4];
+            [values, time] = ulmo.time.averageTemporal(bounds, grid, bounds);
+            testCase.verifyFalse(issparse(values));
+            testCase.verifyEqual(values, grid);
+            testCase.verifyEqual(time, datetime(2020, 1, 2));
+        end
+
+        function sharesSamplesAcrossHalfOpenTargets(testCase)
+            % Both targets include the second sample. Each cell omits its own NaNs.
+            start = datetime(2020, 1, 1);
+            dates = start + hours([0, 3, 12, 18]);
+            targets = start + hours([0, 12; 3, 18]);
+            grids = single(cat(3, [2, NaN], [6, 4], [NaN, 8], [20, 30]));
+            [values, time] = ulmo.time.averageTemporal(dates, grids, targets);
+            testCase.verifyEqual(values, single(cat(3, [4, 4], [6, 6])));
+            testCase.verifyEqual(time, start + hours([6; 10.5]));
+        end
+
+        function distinguishesSerialDatesFromBounds(testCase)
+            % The same row describes two samples or one epoch, depending on grid count.
+            start = datetime(2020, 1, 1);
+            pair = datenum(start) + [0, 1]; %#ok<DATNM>
+            targets = pair(1) + [0, 0.5; 0.5, 1; 1, 1.5];
+            [samples, sampleTime] = ulmo.time.averageTemporal(pair, reshape([2, 8], 1, 1, 2), targets);
+            [means, meanTime] = ulmo.time.averageTemporal(pair, 5, targets);
+            testCase.verifyEqual(samples(:), [2; NaN; 8]);
+            testCase.verifyEqual(means(:), [5; 5; NaN]);
+            testCase.verifyEqual(sampleTime, start + hours([6; 18; 30]));
+            testCase.verifyEqual(meanTime, sampleTime);
+        end
+
+        function keepsMidpointsAcrossGaps(testCase)
+            % Neither an internal gap nor a wholly missing epoch permits a mean.
+            start = datetime(2020, 1, 1);
+            bounds = start + days([0, 1; 2, 3]);
+            targets = start + days([0, 1; 0, 3; 1, 2; 2, 3]);
+            grids = cat(3, [2; 4], [6; 8]);
+            [values, time] = ulmo.time.averageTemporal(bounds, grids, targets);
+            testCase.verifyEqual(values, cat(3, [2; 4], nan(2, 1, 2), [6; 8]));
+            testCase.verifyEqual(time, start + days([0.5; 1.5; 1.5; 2.5]));
+        end
+
+        function keepsWeightsAlignedWithInputGrids(testCase)
+            % The first grid covers three quarters of the target and comes later in time.
+            start = datetime(2020, 1, 1);
+            bounds = start + hours([6, 24; 0, 6]);
+            target = start + hours([0, 24]);
+            grids = reshape(int16([3, 1]), 1, 1, 2);
+            testCase.verifyEqual(ulmo.time.averageTemporal(bounds, grids, target), 2.5);
+            testCase.verifyEqual(ulmo.time.averageTemporal(bounds, single(grids), target), single(2.5));
+        end
+
         function weightsContributingEpochs(testCase)
             % The first grid contributes six hours and the second contributes twelve.
             start = datetime(2020, 1, 1);
@@ -96,10 +151,13 @@ classdef averageTemporalTest < matlab.unittest.TestCase
 
         function acceptsEmptyTargetSchedule(testCase)
             % Epoch selection can return no rows.
-            [values, time] = ulmo.time.averageTemporal(datetime(2020, 1, 1), single(3), NaT(0, 2));
-            testCase.verifySize(values, [1, 1, 0]);
-            testCase.verifyClass(values, 'single');
-            testCase.verifySize(time, [0, 1]);
+            start = datetime(2020, 1, 1);
+            for coordinates = {start, [start, start + days(1)]}
+                [values, time] = ulmo.time.averageTemporal(coordinates{1}, single(3), NaT(0, 2));
+                testCase.verifySize(values, [1, 1, 0]);
+                testCase.verifyClass(values, 'single');
+                testCase.verifySize(time, [0, 1]);
+            end
         end
 
     end
