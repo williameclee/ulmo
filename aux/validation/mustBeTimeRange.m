@@ -8,7 +8,7 @@
 %       date numbers in nondecreasing order. Infinite bounds are permitted.
 %
 % See also
-%   ssh2slept, ssh2lonlatt, readshnc
+%   ssh2slept, ssh2lonlatt
 %
 % Created by
 %   2025/10/01, En-Chi Lee (williameclee@gmail.com)

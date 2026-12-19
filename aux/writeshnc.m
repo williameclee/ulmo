@@ -25,7 +25,7 @@
 %   on success.
 %
 % See also
-%   CREATESHNC, READSHNC
+%   CREATESHNC
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)

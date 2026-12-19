@@ -29,7 +29,7 @@
 %   Additional global attributes are taken from Attributes.
 %
 % See also
-%   READSHNC
+%   WRITESHNC
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
