@@ -28,21 +28,21 @@
 %   Additional global attributes are taken from Attributes.
 %
 % See also
-%   READSHNC, ulmo.nc.readTimeAxis, PREPAREESM
+%   READSHNC
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function createshnc(path, labels, dates, unit, options)
 
     arguments (Input)
-        path {mustBeTextScalar}
+        path (1, 1) string
         labels (:, 2) double {mustBeInteger, mustBeNonnegative, mustBeFinite}
         dates (:, 1) datetime
-        unit {mustBeTextScalar, mustBeMember(unit, ["GRAV", "POT", "SD"])}
+        unit (1, 1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])}
         options.Uncertainty (1, 1) logical = false
         options.Attributes (1, :) cell {mustBeAttributes} = {}
     end
