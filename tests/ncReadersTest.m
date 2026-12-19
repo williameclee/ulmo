@@ -113,11 +113,11 @@ classdef ncReadersTest < matlab.unittest.TestCase
             read = @() ulmo.nc.readTimeAxis(testCase.File);
             for offsets = [0 1 0 0; 0 0 NaN Inf]
                 ncwrite(testCase.File, 'time', offsets);
-                testCase.verifyError(read, 'ULMO:readshnc:InvalidTime');
+                testCase.verifyError(read, 'ULMO:readTimeAxis:InvalidTime');
             end
             ncwrite(testCase.File, 'time', [0; 1]);
             ncwriteatt(testCase.File, 'time', 'units', 'days since 2000-01-01 00:00:00');
-            testCase.verifyError(read, 'ULMO:readshnc:InvalidTime');
+            testCase.verifyError(read, 'ULMO:readTimeAxis:InvalidTime');
         end
 
     end
