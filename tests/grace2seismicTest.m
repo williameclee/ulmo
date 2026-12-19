@@ -4,6 +4,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
@@ -398,6 +401,35 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyTrue(isfile(testCase.cache('Sumatra_20-L4')));
             testCase.call('Sumatra', 20, datetime(2004, 12, 26, 12, 0, 0));
             testCase.verifyTrue(isfile(testCase.cache('Sumatra_20-T20041227-L4')));
+        end
+
+        function combinesCachedCosineAndSineJumpsForOneEpoch(testCase)
+            % Rows 5 and 9 are C22 and S22. Each column is one earthquake.
+            mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
+            paths = [testCase.cache('Sumatra_60-L4'), testCase.cache('Chile_60-L4')];
+            jumps = [3, -7; -2, 5];
+            errors = [1, 4; 3, 2];
+            for iEvent = 1:2
+                path = paths(iEvent);
+                ulmo.nc.writeTimeAxis(path, testCase.Events(iEvent));
+                ulmo.nc.writeShAxis(path, testCase.L);
+                values = zeros((testCase.L + 1)^2, 1);
+                values([5, 9]) = jumps(:, iEvent);
+                ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, 'seismic Stokes coefficients', '1');
+                values([5, 9]) = errors(:, iEvent);
+                ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', values, ...
+                    'seismic Stokes coefficients standard deviation', '1');
+            end
+
+            % The February 2010 solution contains the last two days after the Chile jump.
+            midpoint = datetime(2010, 2, 15);
+            [seis, seisStd, time, events] = testCase.call({'Sumatra', 'Chile'}, 60, testCase.Events, ...
+                Quantity = "GRAV", TimeRange = [midpoint, midpoint], SaveData = false);
+            testCase.verifyEqual(time, midpoint);
+            testCase.verifyEqual(squeeze(events(:, 6, 3:4)), jumps.');
+            testCase.verifyEqual(squeeze(seis(1, 6, 3:4)), jumps(:, 1) + (2/28) * jumps(:, 2), AbsTol = 1e-14);
+            testCase.verifyEqual(squeeze(seisStd(1, 6, 3:4)), ...
+                hypot(errors(:, 1), (2/28) * errors(:, 2)), AbsTol = 1e-14);
         end
 
         function intervalWeightsIncludeExactBoundaries(testCase)
