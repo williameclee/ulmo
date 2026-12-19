@@ -1,4 +1,4 @@
-%% ESM2PLMT - Loads native or temporally resampled ESAESM2 fields.
+%% ESM2PLMT - Loads ESAESM2 fields.
 %
 % Syntax
 %   [esm, time] = ulmo.esm.esm2plmt(comp)
