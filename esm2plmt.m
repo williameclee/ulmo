@@ -69,9 +69,6 @@
 %   PREPAREESM, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal, CONVERTGRAVITY
 %
 % Created by
-%   2026/10/31, En-Chi Lee (williameclee@gmail.com)
-%
-% Last modified
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [esm, time] = esm2plmt(comp, timeRange, timeStep, options)

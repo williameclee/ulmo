@@ -37,17 +37,13 @@
 %   ESM2PLMT
 %
 % Created by
-%   2026/10/31, En-Chi Lee (williameclee@gmail.com)
-%
-% Last modified
-%   2026/11/03, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = prepareesm(inFolder, comp, options)
 
     arguments (Input)
-        inFolder {mustBeTextScalar, mustBeFolder}
-        comp ...
-            {mustBeTextScalar, mustBeMember(comp, ["A", "O", "H", "I", "S", "AOHIS"])}
+        inFolder (1, 1) string {mustBeFolder}
+        comp (1, 1) string {mustBeMember(comp, ["A", "O", "H", "I", "S", "AOHIS"])}
         options.ForceNew (1, 1) logical = false
         options.BeQuiet (1, 1) logical = false
     end
