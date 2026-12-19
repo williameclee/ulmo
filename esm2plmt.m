@@ -56,8 +56,10 @@
 %
 % Notes
 %   Conversion is in memory; no unit-specific raw copies are saved.
-%   Monthly means use available samples in [month start, next month start).
-%   Months without samples retain their midpoint and NaN coefficients.
+%   A month is included when its midpoint falls between the first and last
+%   native timestamps, inclusive. Each mean uses the available samples in
+%   [month start, next month start). Empty months retain NaN coefficients.
+%   If the record spans no monthly midpoint, no monthly cache is written.
 %   No WGS84 subtraction, demeaning, low-degree replacement, de-aliasing,
 %   GIA correction or filtering is applied. C00 and degree 1 are preserved.
 %
@@ -65,7 +67,7 @@
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   PREPAREESM, CALENDARMONTHEPOCHS, ulmo.time.averageTemporal, CONVERTGRAVITY
+%   PREPAREESM, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal, CONVERTGRAVITY
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
@@ -152,11 +154,11 @@ function [esmPlmt, esmStdPlmt, dates] = loadesm(comp, timelim, timestep, options
 
     % On a cache miss, average the entire record at native degree so later
     % requests can reuse the cache regardless of their time or degree limits.
-    nativeDates = ulmo.nc.readTimeAxis(inPath);
-    epochs = averagingepochs(timestep, nativeDates);
-    [coeffs, dates, labels] = averagefile(inPath, epochs, options.Unit);
+    inTime = ulmo.nc.readTimeAxis(inPath);
+    timeBound = ulmo.time.buildEpochBounds(inTime, timestep, []);
+    [coeffs, dates, labels] = averagefile(inPath, timeBound, options.Unit);
 
-    if options.SaveData
+    if options.SaveData && ~isempty(dates)
         writeshnc(outPath, coeffs, [], dates, options.Unit, 'Labels', labels);
         reportcache('Saved', outPath, options.BeQuiet);
     end
@@ -205,18 +207,6 @@ function [coeffs, dates, labels, uncs] = readnative(path, timelim, degree, unit,
         if nargout == 4
             uncs = uncs .* abs(factors(:, 3:4));
         end
-    end
-
-end
-
-% Keep calendar-window generation separate from the averaging calculation.
-function epochs = averagingepochs(timestep, nativeDates)
-
-    switch string(timestep)
-        case "midmonth"
-            epochs = calendarmonthepochs(nativeDates([1, end]));
-        otherwise
-            error('ULMO:esm2plmt:InvalidTimeStep', 'Unsupported averaging step: %s.', timestep);
     end
 
 end

@@ -163,8 +163,9 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
         function rebuildsMonthlyCacheMissingCoefficients(testCase)
             % A time coordinate alone cannot supply a cached mean.
+            testCase.Start = datetime(2003, 1, 16);
             testCase.fixture(0, 1);
-            testCase.fixture(2, 5);
+            testCase.fixture(3, 5);
             testCase.prepare();
             ulmo.nc.writeTimeAxis(testCase.cachepath(), testCase.Start);
             args = {'H', [], 'midmonth', 'Unit', 'GRAV'};
@@ -247,7 +248,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function monthlyMeansUseAvailableSamplesAndKeepEmptyMonths(testCase)
-            % January has a gap, February is empty and March has one sample.
+            % Both endpoint midpoints are included. February has no samples.
+            testCase.Start = datetime(2003, 1, 16, 12, 0, 0);
             testCase.fixture(0, 1);
             testCase.fixture(2, 5);
             testCase.fixture(59 * 4, 7);
@@ -263,6 +265,31 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(cached, p);
             testCase.verifyEqual(cachedStd, s);
             testCase.verifyEqual(cachedTime, time);
+        end
+
+        function excludesMonthsWithMidpointsOutsideNativeRecord(testCase)
+            % The record touches three months but spans only the February midpoint.
+            testCase.Start = datetime(2004, 1, 31, 18, 0, 0);
+            testCase.fixture(0, 10);
+            testCase.fixture(1, 2);
+            testCase.fixture(29 * 4, 6);
+            testCase.fixture(29 * 4 + 1, 20);
+            testCase.prepare();
+            [p, ~, time] = esm2plmt('H', [], 'midmonth', 'Unit', 'GRAV');
+            testCase.verifyEqual(time, datetime(2004, 2, 15, 12, 0, 0));
+            testCase.verifyEqual(p(1, 1, 3), 4e-10, 'RelTol', 1e-14);
+            testCase.verifyEqual(ulmo.nc.readTimeAxis(testCase.cachepath()), time);
+        end
+
+        function noMonthlyMidpointReturnsEmptyWithoutWritingCache(testCase)
+            % A single sample at the start of the month spans no midpoint.
+            testCase.fixture(0, 1);
+            testCase.prepare();
+            [p, s, time] = esm2plmt('H', [], 'midmonth', 'Unit', 'GRAV', 'Loutput', 1);
+            testCase.verifySize(p, [0, 3, 4]);
+            testCase.verifySize(s, [0, 3, 4]);
+            testCase.verifySize(time, [0, 1]);
+            testCase.verifyFalse(isfile(testCase.cachepath()));
         end
 
         function emptySelectionRetainsShape(testCase)

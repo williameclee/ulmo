@@ -144,10 +144,12 @@ output timestamps inclusively; empty returns all dates. Raw mode allows gaps
 and reads the time coordinate first, identifies the inclusive selection,
 then reads only the corresponding coefficient/uncertainty slab and requested
 harmonic rows. Empty selections do not read either coefficient variable.
-`'midmonth'` averages the available samples in each calendar month, including
-partial months at the ends of the record. Each coefficient uses its own
-nonmissing samples. A month with no samples keeps its midpoint and has NaN
-coefficients. Calendar months can differ from GRACE reporting epochs.
+`'midmonth'` selects calendar months whose midpoints fall between the first
+and last native timestamps, inclusive. Each coefficient uses all nonmissing
+samples in the selected month, even when `timelim` covers only part of it.
+An empty interior month keeps its midpoint and has NaN coefficients.
+If the record spans no monthly midpoint, the loader returns empty arrays
+and skips the cache write.
 
 ### Averaged caches
 
@@ -172,7 +174,7 @@ Files live in `$IFILES/ESM/ESAESM2/`. Examples:
 
 Monthly caches store the same compact coefficient layout as prepared inputs.
 They omit `uncertainty`. The reader ignores estimates stored in older monthly
-caches. Use `ForceNew=true` to recompute previously rejected partial months.
+caches. Use `ForceNew=true` to rebuild an existing cache with midpoint selection.
 A cache hit works even when the prepared input is temporarily unavailable.
 
 `prepareesm(..., "ForceNew", true)` replaces the prepared input and invalidates
@@ -189,8 +191,8 @@ invalidates derived NetCDF caches for the component it replaces.
 
 ### Epoch averaging
 
-`calendarmonthepochs([firstDate, lastDate])` includes every month touched by
-the input record. The loader reads one month at a time. Both the loader and
+`ulmo.time.buildEpochBounds(inTime, "midmonth", [])` builds the monthly
+epochs for the full record. The loader reads one month at a time. Both the loader and
 the demo call `[values, time] = ulmo.time.averageTemporal(inTime, inValues, timeBound)`
 with time along the third dimension. Each epoch includes its start and excludes
 its end. The demo uses the reporting interval from the supplied GRACE file.
@@ -269,8 +271,8 @@ resumable annual downloads, local corruption detection, and component selection.
 Run the MATLAB regression tests with:
 
 ```matlab
-assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/calendarmonthepochsTest.m", ...
-    "tests/shncTest.m"]));
+assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/epochAveragingTest.m", ...
+    "tests/averageTemporalTest.m", "tests/shncTest.m"]));
 ```
 
 They exercise inclusive time selection, calendar boundaries and leap years,
