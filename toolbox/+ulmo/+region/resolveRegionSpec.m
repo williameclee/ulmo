@@ -1,4 +1,4 @@
-%% ulmo.region.resolveRegionSpec - Resolves a region specification.
+%% RESOLVEREGIONSPEC - Resolves a region specification.
 %
 % Input arguments
 %   regionSpec - Boundary-function name, cell of constructor arguments,
@@ -20,23 +20,28 @@
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
 function region = resolveRegionSpec(regionSpec, constructorArgs, options)
+
     arguments (Input)
         regionSpec
     end
+
     arguments (Repeating)
         constructorArgs
     end
+
     arguments (Input)
         options.DefaultUpscale = []
     end
 
     if iscell(regionSpec)
         name = regionSpec{1};
+
         if numel(regionSpec) == 2
             constructorArgs = [{'Buffer', regionSpec{2}}, constructorArgs];
         else
             constructorArgs = [reshape(regionSpec(2:end), 1, []), constructorArgs];
         end
+
     elseif ischar(regionSpec) || isstring(regionSpec)
         name = regionSpec;
     else
@@ -50,5 +55,6 @@ function region = resolveRegionSpec(regionSpec, constructorArgs, options)
             ischar(constructorArgs{1}) || isStringScalar(constructorArgs{1}))
         constructorArgs = [{options.DefaultUpscale}, constructorArgs];
     end
+
     region = ulmo.GeoRegion(name, constructorArgs{:});
 end

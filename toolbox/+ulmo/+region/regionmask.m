@@ -1,12 +1,12 @@
-%% ulmo.region.regionmask - Computes a geographical region mask on a longitude-latitude grid.
+%% REGIONMASK - Computes a geographical region mask on a longitude-latitude grid.
 %
 % Syntax
-%   [mask, lonn, latt] = ulmo.region.regionmask(regionSpec, lon, lat)
-%   [mask, lonn, latt] = ulmo.region.regionmask(regionSpec, [], [], lonlim, latlim, meshsize)
+%   [mask, lonn, latt] = ulmo.region.regionmask(region, lon, lat)
+%   [mask, lonn, latt] = ulmo.region.regionmask(region, [], [], lonlim, latlim, meshsize)
 %   [mask, lonn, latt] = ulmo.region.regionmask(__, "Name", value)
 %
 % Input arguments
-%   regionSpec - Geographical region specification to compute the mask for.
+%   region - Geographical region specification to compute the mask for.
 %       Accepts a ulmo.GeoRegion object, a boundary-function name, a polyshape
 %       object, or an N-by-2 numeric outline with columns [longitude, latitude].
 %       A cell {name, arg1, arg2} calls the named boundary function with
@@ -62,25 +62,25 @@
 %       Unit: degrees north.
 %
 % See also
-%   ulmo.GeoRegion, BUFFERGRIDMASK, SSH2LONLATT, STERIC2LONLATT
+%   ulmo.GeoRegion, BUFFERGRIDMASK
 %
 % Created by
 %   2025/07/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
 
-function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, meshsize, options)
+function [mask, lonn, latt] = regionmask(region, lon, lat, lonlim, latlim, meshsize, options)
 
     arguments (Input)
-        regionSpec {ulmo.region.mustBeRegionSpec(regionSpec, ...
-            AcceptLonLat=1, AcceptPolyshape=1, AcceptBoundaryCell=1)}
+        region {ulmo.region.mustBeRegionSpec(region, ...
+                    AcceptLonLat = 1, AcceptPolyshape = 1, AcceptBoundaryCell = 1)}
         lon (:, :) double {mustBeFinite}
         lat (:, :) double {mustBeFinite}
         lonlim (1, 2) double {mustBeNumeric} = nan
         latlim (1, 2) double {mustBeNumeric} = nan
         meshsize (1, 1) double {mustBeNumeric} = nan
-        options.Format (1, :) char {mustBeMember(options.Format, {'meshgrid', 'ndgrid'})} = 'meshgrid'
+        options.Format (1, 1) string {mustBeMember(options.Format, ["meshgrid", "ndgrid"])} = "meshgrid"
         options.exteriorBuffer (1, 1) double ...
             {mustBeFinite, mustBeNonnegative, mustBeLessThanOrEqual(options.exteriorBuffer, 90)} = 0
         options.Forcenew (1, 1) logical = false
@@ -95,23 +95,19 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
         latt {mustBeFinite, mustBeMatrix}
     end
 
-    fmt = lower(options.Format);
-    forceNew = options.Forcenew;
-    beQuiet = options.BeQuiet;
-    saveData = options.SaveData;
     callChain = [options.CallChain, {mfilename}];
 
-    if (ischar(regionSpec) || isstring(regionSpec)) && ...
-            ismember(lower(string(regionSpec)), ["arctic", "antarctica"])
-        regionSpec = ulmo.GeoRegion(regionSpec);
+    if (ischar(region) || isstring(region)) && ...
+            ismember(lower(string(region)), ["arctic", "antarctica"])
+        region = ulmo.GeoRegion(region);
     end
 
-    if iscell(regionSpec)
-        boundary = ulmo.region.regionFuncName(regionSpec{1});
+    if iscell(region)
+        boundary = ulmo.region.regionFuncName(region{1});
         rotateBack = ismember(lower(boundary), ["ulmo.region.arctic", "antarctica"]);
     else
-        rotateBack = isa(regionSpec, 'ulmo.region.GeoRegion') && ...
-            ismember(regionSpec.Name, ["arctic", "antarctica"]);
+        rotateBack = isa(region, 'ulmo.region.GeoRegion') && ...
+            ismember(region.Name, ["arctic", "antarctica"]);
     end
 
     if ~isnan(meshsize)
@@ -151,17 +147,17 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
     end
 
     %% Check for existing data
-    dataPath = datapath(regionSpec, meshsize, lonlim, latlim, options.exteriorBuffer, rotateBack);
-    extBuf = options.exteriorBuffer;
+    dataPath = datapath(region, meshsize, lonlim, latlim, options.exteriorBuffer, rotateBack);
+    exteriorBuffer = options.exteriorBuffer;
     cacheVars = {'mask'};
 
-    if extBuf > 0
-        cacheVars{end + 1} = 'extBuf';
+    if exteriorBuffer > 0
+        cacheVars{end + 1} = 'exteriorBuffer';
     end
 
     vars = [cacheVars, {'lon', 'lat'}];
 
-    if ~forceNew && ~(isscalar(dataPath) && isnan(dataPath)) && ...
+    if ~options.Forcenew && ~(isscalar(dataPath) && isnan(dataPath)) && ...
             exist(dataPath, 'file')
         data = load(dataPath, cacheVars{:});
     else
@@ -169,9 +165,9 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
     end
 
     % Different exact widths can share the same num2str filename.
-    if ~isempty(data) && (extBuf == 0 || data.extBuf == extBuf)
+    if ~isempty(data) && (exteriorBuffer == 0 || data.exteriorBuffer == exteriorBuffer)
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'region mask'));
         end
@@ -180,7 +176,7 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
 
         if nargout > 0
 
-            if strcmpi(fmt, 'ndgrid')
+            if options.Format == "ndgrid"
                 mask = mask';
                 lonn = lonn';
                 latt = latt';
@@ -194,28 +190,30 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
     end
 
     %% Main
-    if isa(regionSpec, 'ulmo.region.GeoRegion')
+    if isa(region, 'ulmo.region.GeoRegion')
         % Native grids require geographic coordinates for rotated polar regions.
         regionPoly = ...
-            regionSpec.Lonlat(180, ...
+            region.Lonlat(180, ...
             "RotateBack", rotateBack, "OutputFormat", 'polyshape');
-    elseif ismatrix(regionSpec) && isnumeric(regionSpec) && size(regionSpec, 2) == 2
-        regionPoly = polyshape(regionSpec);
-    elseif ischar(regionSpec) || isstring(regionSpec)
-        regionPoly = polyshape(feval(ulmo.region.regionFuncName(regionSpec)));
-    elseif iscell(regionSpec)
+    elseif ismatrix(region) && isnumeric(region) && size(region, 2) == 2
+        regionPoly = polyshape(region);
+    elseif ischar(region) || isstring(region)
+        regionPoly = polyshape(feval(ulmo.region.regionFuncName(region)));
+    elseif iscell(region)
+
         if rotateBack
-            outline = feval(boundary, regionSpec{2:end}, "RotateBack", true);
+            outline = feval(boundary, region{2:end}, "RotateBack", true);
             % Split the geographic outline at the same meridian as GeoRegion.Lonlat.
             [latitudes, longitudes] = flatearthpoly(outline(:, 2), outline(:, 1), 180);
             regionPoly = polyshape(longitudes, latitudes);
         else
-            regionPoly = polyshape(feval(boundary, regionSpec{2:end}));
+            regionPoly = polyshape(feval(boundary, region{2:end}));
         end
-    elseif isa(regionSpec, 'polyshape')
-        regionPoly = regionSpec;
+
+    elseif isa(region, 'polyshape')
+        regionPoly = region;
     else
-        error('Unsupported region specification type: %s', class(regionSpec));
+        error('Unsupported region specification type: %s', class(region));
     end
 
     regionPoly = wrapPolygon(regionPoly);
@@ -227,7 +225,7 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
         mask = reshape(mask, size(lonn));
     else
         % For large grids, use arrayfyn (can be parallelised)
-        if ~beQuiet
+        if ~options.BeQuiet
             t = tic;
             msg = 'this may take a while ... ';
             fprintf('[ULMO>%s] Computing region mask in parts, %s\n', ...
@@ -239,7 +237,7 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
             "UniformOutput", false);
         mask = reshape(cell2mat(mask), size(lonn));
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf(repmat('\b', 1, length(msg) + 1));
             fprintf('took %.1f seconds.\n', toc(t));
         end
@@ -253,11 +251,11 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
         mask(seam) = mask(seam) | isinterior(regionPoly, 360 * ones(nnz(seam), 1), latt(seam));
     end
 
-    if extBuf > 0
-        mask = buffergridmask(regionPoly, queryLonn, latt, mask, extBuf);
+    if exteriorBuffer > 0
+        mask = buffergridmask(regionPoly, queryLonn, latt, mask, exteriorBuffer);
     end
 
-    if ischar(dataPath) && saveData
+    if ischar(dataPath) && options.SaveData
         folder = fileparts(dataPath);
 
         if ~isfolder(folder)
@@ -270,7 +268,7 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
         save(tmp, vars{:}, 'creationDate', '-v7.3');
         movefile(tmp, dataPath, 'f');
 
-        if ~beQuiet
+        if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'region mask'));
         end
@@ -279,7 +277,7 @@ function [mask, lonn, latt] = regionmask(regionSpec, lon, lat, lonlim, latlim, m
 
     if nargout > 0
 
-        if strcmpi(fmt, 'ndgrid')
+        if options.Format == "ndgrid"
             mask = mask';
             lonn = lonn';
             latt = latt';
@@ -321,7 +319,7 @@ function wrapped = wrapPolygon(polygon)
 
 end
 
-function dataPath = datapath(regionSpec, meshSize, lonLim, latLim, extBuf, rotateBack)
+function dataPath = datapath(regionSpec, meshSize, lonLim, latLim, exteriorBuffer, rotateBack)
 
     if isnan(meshSize)
         % Data cannot be saved if irregular
@@ -329,7 +327,7 @@ function dataPath = datapath(regionSpec, meshSize, lonLim, latLim, extBuf, rotat
         return
     end
 
-    dataFolder = fullfile(getenv('IFILES'), 'DOMAINMASK');
+    dataFolder = fullfile(getenv('IFILES'), 'REGIONMASK');
 
     if isa(regionSpec, 'ulmo.region.GeoRegion')
         regionId = regionSpec.Id;
@@ -337,7 +335,7 @@ function dataPath = datapath(regionSpec, meshSize, lonLim, latLim, extBuf, rotat
         regionId = strjoin(string(regionSpec(:)), '_');
     elseif ischar(regionSpec) || isstring(regionSpec)
         regionId = char(regionSpec);
-    elseif isnumeric(regionSpec) && extBuf > 0
+    elseif isnumeric(regionSpec) && exteriorBuffer > 0
         regionId = hash(regionSpec, 'sha1');
     else
         dataPath = nan;
@@ -347,11 +345,12 @@ function dataPath = datapath(regionSpec, meshSize, lonLim, latLim, extBuf, rotat
     if rotateBack
         regionId = sprintf('%s-rotb', regionId);
     end
-    if extBuf > 0
-        regionId = sprintf('%s-E%s', regionId, num2str(extBuf));
+
+    if exteriorBuffer > 0
+        regionId = sprintf('%s-E%s', regionId, num2str(exteriorBuffer));
     end
 
-    dataFile = sprintf('DOMAINMASK-%s-H%s-Box%s_%s_%s_%s.mat', ...
+    dataFile = sprintf('REGIONMASK-%s-H%s-Box%s_%s_%s_%s.mat', ...
         regionId, num2str(meshSize), ...
         num2str(lonLim(1)), num2str(lonLim(2)), num2str(latLim(1)), num2str(latLim(2)));
     dataPath = fullfile(dataFolder, dataFile);

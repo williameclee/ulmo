@@ -1,7 +1,7 @@
-%% ulmo.region.mustBeRegionSpec - Validates a geographical region specification.
+%% MUSTBEREGIONSPEC - Validates a geographical region specification.
 %
 % Input arguments
-%   regionSpec - Boundary-function name or ulmo.GeoRegion object.
+%   region - Boundary-function name or ulmo.GeoRegion object.
 %   AcceptLonLat (name-value) - Whether to accept an N-by-2 numeric
 %       outline with columns [longitude, latitude] in degrees.
 %   AcceptPolyshape (name-value) - Whether to accept a polyshape object.
@@ -20,9 +20,10 @@
 % Created by
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
-function mustBeRegionSpec(regionSpec, options)
+function mustBeRegionSpec(region, options)
+
     arguments (Input)
-        regionSpec
+        region
         options.AcceptLonLat (1, 1) logical = false
         options.AcceptPolyshape (1, 1) logical = false
         options.AcceptCapRadius (1, 1) logical = false
@@ -30,30 +31,39 @@ function mustBeRegionSpec(regionSpec, options)
         options.AcceptBoundaryCell (1, 1) logical = false
     end
 
-    if isa(regionSpec, 'ulmo.region.GeoRegion') || ...
-            (options.AcceptPolyshape && isa(regionSpec, 'polyshape'))
+    % GeoRegion object and polyshape don't need additional checks
+    if isa(region, 'ulmo.region.GeoRegion')
+        return
+    elseif options.AcceptPolyshape && isa(region, 'polyshape')
         return
     end
 
-    if isnumeric(regionSpec) && ...
-            ((options.AcceptLonLat && ismatrix(regionSpec) && size(regionSpec, 2) == 2) || ...
-            (options.AcceptCapRadius && isscalar(regionSpec)))
+    % If input is numeric, it could be: longitude-latitude coordinate matrix or a scalar cap
+    if isnumeric(region) && ...
+            ((options.AcceptLonLat && ismatrix(region) && size(region, 2) == 2) || ...
+            (options.AcceptCapRadius && isscalar(region)))
         return
     end
 
-    if iscell(regionSpec) && ~isempty(regionSpec)
+    if iscell(region) && ~isempty(region)
+
         if options.AcceptConstructorCell || (options.AcceptBoundaryCell && ...
-                numel(regionSpec) <= 3 && all(cellfun(@isnumeric, regionSpec(2:end))))
-            regionSpec = regionSpec{1};
+                numel(region) <= 3 && all(cellfun(@isnumeric, region(2:end))))
+            region = region{1};
         end
+
     end
-    if (ischar(regionSpec) && isrow(regionSpec)) || isStringScalar(regionSpec)
-        if ~ismissing(string(regionSpec)) && ulmo.region.isRegion(regionSpec)
+
+    if (ischar(region) && isrow(region)) || isStringScalar(region)
+
+        if ~ismissing(string(region)) && ulmo.region.isRegion(region)
             return
         end
+
         error('ULMO:mustBeRegionSpec:UnknownRegion', ...
-            'Cannot find a region boundary function named "%s".', string(regionSpec));
+            'Cannot find a region boundary function named "%s".', string(region));
     end
+
     error('ULMO:mustBeRegionSpec:InvalidRegionSpec', ...
-        'Specify a region in a form supported by this function.');
+    'Specify a region in a form supported by this function.');
 end

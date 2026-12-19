@@ -1,4 +1,4 @@
-%% ulmo.region.region2geopoly - Converts a geographical region to a polygon geoshape.
+%% REGION2GEOPOLY - Converts a geographical region to a polygon geoshape.
 %
 % Syntax
 %   [p, lon, lat] = ulmo.region.region2geopoly(regionSpec)
@@ -11,7 +11,8 @@
 %       longitude and latitude inputs must be column vectors in degrees.
 %   tolerance (optional) - Angular tolerance for boundary reduction, in degrees.
 %       Default tolerance: 0.5.
-%   LonOrigin (name-value) - Central meridian in degrees. Default meridian: 180.
+%   LonOrigin (name-value) - Central meridian in degrees.
+%       Default meridian: 180.
 %   Inverse (name-value) - Whether to return the complement of the region.
 %       Defaults to true when only coordinates or a region specification are
 %       supplied, and false when any optional argument is supplied.
@@ -26,9 +27,11 @@ function [p, lon, lat] = region2geopoly(varargin)
             lonlat = regionSpec.Lonlat;
         case 'cell'
             regionSpec = varargin{1};
+
             if ~isa(regionSpec{1}, 'function_handle')
                 regionSpec{1} = ulmo.region.regionFuncName(regionSpec{1});
             end
+
             lonlat = feval(regionSpec{:});
         case {'char', 'string'}
 

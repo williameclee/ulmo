@@ -1,4 +1,4 @@
-%% ulmo.region.regionname - Returns the display name of a geographical region.
+%% REGIONNAME - Returns the display name of a geographical region.
 %
 % Syntax
 %   name = ulmo.region.regionname(region)
@@ -39,13 +39,16 @@ function displayName = regionname(region, format)
     if iscell(region) && ~isempty(region)
         region = region{1};
     end
+
     if ischar(region)
         region = convertCharsToStrings(region);
     end
+
     if ~isStringScalar(region)
         error('ULMO:regionname:InvalidRegion', ...
-            'Supply a scalar region name or a cell with the name first.');
+        'Supply a scalar region name or a cell with the name first.');
     end
+
     region = lower(region);
 
     if format == "abbr"
