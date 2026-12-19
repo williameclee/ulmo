@@ -32,6 +32,21 @@ classdef shncTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function signedOrderReadRequestsOnlyTheSelectedSlab(testCase)
+            path = fullfile(testCase.Folder, 'modes.nc');
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:3).'));
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', ones(9, 3), ...
+                LongName = 'GSM Stokes coefficients', Units = '1');
+            testCase.recordReads();
+            ulmo.nc.readShmodeVariable(path, 'gsm_stokes', TimeSlice = [1, 0]);
+            testCase.verifyEmpty(readLog());
+            ulmo.nc.readShmodeVariable(path, 'gsm_stokes', TimeSlice = [2, 1], Lmax = 1);
+            calls = readLog();
+            testCase.assertNumElements(calls, 1);
+            testCase.verifyEqual(calls{1}(3:4), {[1, 2], [4, 1]});
+        end
+
         function nativeReadsTimeFirstAndOnlyRequestedSlab(testCase)
             dates = datetime(2003, 1, 1) + hours((0:9)' * 6);
             path = fullfile(testCase.Folder, 'ESAESM2_O.nc');
@@ -124,8 +139,7 @@ classdef shncTest < matlab.unittest.TestCase
             testCase.verifySize(plmt, [6, 4, 0]);
             testCase.verifySize(sigma, [6, 4, 0]);
             testCase.verifyEmpty(dates);
-            global ULMO_NC_READ_LOG
-            names = cellfun(@(args) string(args{2}), ULMO_NC_READ_LOG);
+            names = cellfun(@(args) string(args{2}), readLog());
             testCase.verifyFalse(any(ismember(names, ["coefficients", "uncertainty"])));
         end
 
@@ -297,10 +311,10 @@ classdef shncTest < matlab.unittest.TestCase
         end
 
         function verifySlab(testCase, variable, start, count)
-            global ULMO_NC_READ_LOG
-            names = cellfun(@(args) string(args{2}), ULMO_NC_READ_LOG);
+            calls = readLog();
+            names = cellfun(@(args) string(args{2}), calls);
             testCase.verifyEqual(names(1), "time");
-            calls = ULMO_NC_READ_LOG(names == string(variable));
+            calls = calls(names == string(variable));
             testCase.assertNumElements(calls, 1);
             testCase.verifyEqual(calls{1}{3}, start);
             testCase.verifyEqual(calls{1}{4}, count);
@@ -308,6 +322,11 @@ classdef shncTest < matlab.unittest.TestCase
 
     end
 
+end
+
+function calls = readLog()
+    global ULMO_NC_READ_LOG
+    calls = ULMO_NC_READ_LOG;
 end
 
 function clearReadLog()

@@ -5,7 +5,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef gldas2plmtTest < matlab.unittest.TestCase
 
@@ -184,6 +184,10 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
             testCase.verifyEqual(info.Size, [9, 2]);
             testCase.verifyEqual(info.Datatype, 'double');
+            testCase.verifyEqual(info.ChunkSize, [9, 1]);
+            testCase.verifyEqual(info.DeflateLevel, 4);
+            testCase.verifyTrue(info.Shuffle);
+            testCase.verifyTrue(isnan(info.FillValue));
             testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'coordinates'), 'sh_degree sh_order');
             testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'units'), 'kg m-2');
             testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'cell_methods'), 'time: mean');
@@ -219,6 +223,34 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             testCase.verifySize(empty, [0, 6, 4]);
             testCase.verifySize(time, [0, 1]);
             testCase.verifyEqual(ncread(file, 'creation_time'), created);
+        end
+
+        function preservesAvailableModesWhenDegreeZeroIsMissing(testCase)
+            % Reading a complete triangle requires only the timestamps and load.
+            folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH');
+            mkdir(folder);
+            file = fullfile(folder, 'NOAH21-total-L2.nc');
+            ulmo.nc.writeTimeAxis(file, testCase.Dates);
+            nccreate(file, 'gldas_load', Dimensions = {'sh_mode', 9, 'time', 2});
+            ncwrite(file, 'gldas_load', [nan(9, 1), [NaN; (2:9).']]);
+            movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
+
+            [gldas, time] = ulmo.hydrology.gldas2plmt(testCase.Args{:}, BeQuiet = true);
+            testCase.verifyEqual(time, testCase.Dates);
+            testCase.verifyTrue(all(isnan(gldas(1, :, 3:4)), 'all'));
+            testCase.verifyEqual(gldas(1, :, 1:2), gldas(2, :, 1:2));
+            testCase.verifyEqual(gldas(2, :, 3), [NaN, 3, 2, 7, 6, 5]);
+            testCase.verifyEqual(gldas(2, :, 4), [0, 0, 4, 0, 8, 9]);
+
+            % Missing C00 must not leave the other modes in surface load units.
+            writeGravityReference(getenv('IFILES'));
+            radius = 6378136.3;
+            stokes = ulmo.hydrology.gldas2plmt(testCase.Args{:}, Quantity = "GRAV", ...
+                EquatorRadius = radius, BeQuiet = true);
+            testCase.verifyTrue(all(isnan(stokes(1, :, 3:4)), 'all'));
+            testCase.verifyTrue(isnan(stokes(2, 1, 3)));
+            scale = 3 * (1 - 0.25) / (5517 * 5 * radius);
+            testCase.verifyEqual(stokes(2, 6, 4), 9 * scale, RelTol = 1e-12);
         end
 
         function identifiesNoahSourcesInBothCaches(testCase)

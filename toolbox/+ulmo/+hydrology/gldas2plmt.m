@@ -108,7 +108,7 @@ end
 
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2plmt'}];
 path = locateGldasOutputPath(product, options.Component, options.TimeStep, options.Interpolation, Lmax = Lmax);
-required = ["time", "sh_degree", "sh_order", "gldas_load"];
+required = ["time", "gldas_load"];
 if ~options.ForceNew && ulmo.nc.hasVariables(path, required)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));
@@ -138,12 +138,13 @@ else
     end
 end
 
-covered = ~isnan(gldas(:, 1, 3));
 if options.RemoveDegreeZero
+    covered = ~isnan(gldas(:, 1, 3));
     gldas(covered, 1, 3:4) = 0;
 end
 
-if options.Quantity ~= "SD" && any(covered)
+% Other modes can remain available even if C00 is missing throughout the selection.
+if options.Quantity ~= "SD" && any(~isnan(gldas(:, :, 3:4)), 'all')
     % Use four columns so lovenumber receives a single vector of degrees.
     shlmcs = convertgravity(reshape(gldas, [], 4), "SD", options.Quantity, ...
         LoveNumSource = options.LoveNumSource, EquatorRadius = options.EquatorRadius);
@@ -209,32 +210,20 @@ end
 end
 
 %% Subfunctions
-function [gldas, time] = readHarmonicCache(path, timeRange)
+function [gldasShlmcs, time] = readHarmonicCache(path, timeRange)
 time = ulmo.nc.readTimeAxis(path);
 [time, idxs] = selectTimeRange(time, timeRange);
-shDegree = double(ncread(path, 'sh_degree'));
-shOrder = double(ncread(path, 'sh_order'));
 
-% Nonnegative orders give the [l, m] row labels in degree-major order.
-rows = find(shOrder >= 0);
-gldas = zeros(numel(idxs), numel(rows), 4);
 if isempty(idxs)
-    return
+    timeSlice = [1, 0];
+else
+    timeSlice = [idxs(1), numel(idxs)];
 end
-landLoadShmode = ncread(path, 'gldas_load', [1, idxs(1)], [numel(shOrder), numel(idxs)]);
-gldas(:, :, 1) = repmat(shDegree(rows).', numel(idxs), 1);
-gldas(:, :, 2) = repmat(shOrder(rows).', numel(idxs), 1);
-
-% Within each degree, cosine and sine modes lie at equal offsets from order zero.
-cosine = rows - 2 * shOrder(rows);
-sine = shOrder(rows) > 0;
-gldas(:, :, 3) = landLoadShmode(cosine, :).';
-gldas(:, sine, 4) = landLoadShmode(rows(sine), :).';
-% Zonal sine coefficients are implicit zeros only for covered epochs.
-gldas(isnan(landLoadShmode(1, :)), :, 4) = NaN;
+gldasShlmcs = ulmo.nc.readShmodeVariable(path, 'gldas_load', TimeSlice = timeSlice, ...
+    ShFormat = "lmcs", DimensionOrder = "timefirst");
 end
 
-function saveHarmonicCache(path, landLoadShlmcs, time, timeBound, Lmax, product, component)
+function saveHarmonicCache(path, gldasShlmcs, time, timeBound, Lmax, product, component)
 folder = fileparts(path);
 if ~isfolder(folder)
     mkdir(folder);
@@ -247,16 +236,10 @@ ulmo.nc.writeShAxis(tmpPath, Lmax);
 ncwriteatt(tmpPath, '/', 'product', char(product));
 ncwriteatt(tmpPath, '/', 'component', char(component));
 
-% Pack [C, S] in Slepian basis row order, omitting the zonal sine coefficients.
-[~, ~, ~, ~, ~, ~, ~, ~, ~, indices] = addmon(Lmax);
-landLoadShcs = reshape(landLoadShlmcs(:, :, 3:4), numel(time), []);
-landLoadShmode = landLoadShcs(:, indices).';
-nModes = numel(indices);
-nccreate(tmpPath, 'gldas_load', Dimensions = {'sh_mode', nModes, 'time', numel(time)}, ...
-    Datatype = 'double', FillValue = NaN, ChunkSize = [nModes, 1], DeflateLevel = 4, Shuffle = true);
+gldasShmode = ulmo.sh.shlmcs2shmode(gldasShlmcs, DimensionOrder = "timefirst");
+ulmo.nc.writeShmodeVariable(tmpPath, 'gldas_load', gldasShmode, ...
+    ChunkSize = [size(gldasShmode, 1), 1], DeflateLevel = 4, Shuffle = true);
 writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));
-ncwriteatt(tmpPath, 'gldas_load', 'coordinates', 'sh_degree sh_order');
-ncwrite(tmpPath, 'gldas_load', landLoadShmode);
 
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');

@@ -53,6 +53,8 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `glmalpha_new` | Computes a Slepian basis for a polar cap or geographical concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | Replacement for `glmalpha` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
+| `ulmo.sh.shlmcs2shmode` | Converts degree-major `[l, m, C, S]` rows to one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
+| `ulmo.sh.shmode2shlmcs` | Restores `[l, m, C, S]` rows from one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.slepian.rotateGp` | Rotates the spherical harmonic coefficients of each Slepian mode. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `integratebasis_new` | Integrates Slepian modes over a specified integration region. | [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) | none | Replacement for `integratebasis` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `ulmo.GeoRegion` objects. |
 | `kernelcp_new` | Computes the localisation kernel for a patch, named concentration region or longitude–latitude outline. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `kernelcp` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
@@ -76,7 +78,7 @@ and existing MAT files restore the saved name and region options.
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 | `ulmo.seismic.slept2seismic` | Fits earthquake steps jointly in a supplied Slepian basis and returns their coefficients and standard errors. | none | none | |
-| `ulmo.seismic.grace2seismic` | Fits each earthquake independently in its own cap and combines the corrections and uncertainties in spherical harmonics. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
+| `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the event jumps and independent variances. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
 
 ### ESM Data Processing
 
@@ -151,7 +153,9 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.nc.readTimeBound` | Reads epoch bounds. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and epoch bounds. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
-| `ulmo.nc.writeShmodeVariable` | Writes one column of real spherical harmonic coefficients per timestamp in signed order. | None | None |
+| `ulmo.nc.createShmodeVariable` | Defines a signed-order variable on existing harmonic and time axes. | None | None |
+| `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
+| `ulmo.nc.readShmodeVariable` | Reads a SH coefficient variable. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for `"lmcs"` | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
