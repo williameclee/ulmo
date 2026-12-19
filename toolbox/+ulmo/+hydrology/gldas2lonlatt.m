@@ -193,6 +193,8 @@ nLat = numel(lat);
 nLon = numel(lon);
 nccreate(tmpPath, 'gldas_load', Dimensions = {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
     Datatype = 'double', FillValue = NaN, ChunkSize = [nLat, nLon, 1], DeflateLevel = 4, Shuffle = true);
+ncwriteatt(tmpPath, 'gldas_load', 'long_name', 'water mass per unit area over land from GLDAS');
+ncwriteatt(tmpPath, 'gldas_load', 'units', 'kg m-2');
 writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));
 ncwrite(tmpPath, 'gldas_load', permute(gldas, [2, 1, 3]));
 
