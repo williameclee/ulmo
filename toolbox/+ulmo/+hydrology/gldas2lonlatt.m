@@ -71,13 +71,13 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
-%   graceepochs, interpSpatial, ulmo.grid.resolveGridSpecs
+%   graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, gldasSigma, time, lon, lat, timeBound] = gldas2lonlatt(product, timelim, options)
 
@@ -138,7 +138,7 @@ else
     [gldas, time, timeBound] = processGldasTime(gldas, time, monthlyTimeBound, ...
         TimeStep = options.TimeStep, Interpolation = options.Interpolation);
     if ~isempty(gridSize)
-        [gldas, lon, lat] = interpSpatial(lon, lat, gldas, gridSize, lonOrigin);
+        [gldas, lon, lat] = ulmo.grid.interpSpatial(lon, lat, gldas, gridSize, lonOrigin);
     end
 
     if options.SaveData

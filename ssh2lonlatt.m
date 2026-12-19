@@ -85,7 +85,7 @@
 %
 % See also
 %   PROCESSSSHDATANASA, PROCESSSSHMONTHLYNASA, PROCESSFIELDTIME, SSH2SLEPT,
-%   ulmo.grid.resolveGridSpecs, interpSpatial
+%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
@@ -297,7 +297,7 @@ function data = preparegrid(data, gridSize, lonOrigin, intpMthd, beQuiet, callCh
                 callchaintext(callChain), templine);
         end
 
-        [data.(field), lon, lat] = interpSpatial(nativeLon, nativeLat, data.(field), ...
+        [data.(field), lon, lat] = ulmo.grid.interpSpatial(nativeLon, nativeLat, data.(field), ...
             gridSize, lonOrigin, intpMthd, OutputPrecision = "single");
 
         if report

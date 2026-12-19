@@ -138,13 +138,13 @@
 %   Full-depth means of split components are sums of the processed layer means.
 %
 % See also
-%   steric2gmsl, ulmo.grid.resolveGridSpecs
+%   steric2gmsl, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -607,7 +607,8 @@ function [meshIntp, lonIntp, latIntp] = interpStericGrid( ...
         mesh = permute(mesh, [2, 1, 3]);
     end
 
-    [meshIntp, lonIntp, latIntp] = interpSpatial(lon, lat, mesh, meshSize, lonOrigin, intpMthd);
+    [meshIntp, lonIntp, latIntp] = ulmo.grid.interpSpatial( ...
+        lon, lat, mesh, meshSize, lonOrigin, intpMthd);
     lonIntp = lonIntp.';
     if latFirst
         meshIntp = permute(meshIntp, [2, 1, 3]);

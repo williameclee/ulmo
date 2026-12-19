@@ -31,7 +31,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
 
         function rejectsIntegerGrids(testCase)
             data = zeros(numel(testCase.Lon), numel(testCase.Lat), 'int16');
-            testCase.verifyError(@() interpSpatial(testCase.Lon, testCase.Lat, data, 1, 0), ...
+            testCase.verifyError(@() ulmo.grid.interpSpatial(testCase.Lon, testCase.Lat, data, 1, 0), ...
                 'MATLAB:validators:mustBeA');
         end
 
@@ -40,13 +40,14 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             lon = (0:90:270).';
             lat = -90:90:90;
             data = repmat([1 + 2^-25; -1; 0; 0], 1, 3);
-            grid = interpSpatial(lon, lat, data, 45, 180, "linear", OutputPrecision = "single");
+            grid = ulmo.grid.interpSpatial(lon, lat, data, 45, 180, "linear", ...
+                OutputPrecision = "single");
             testCase.verifyEqual(grid(2, 3), single(2^-26));
         end
 
         function wrapsLongitudeWithoutExtrapolatingLatitude(testCase, Precision)
             data = cast(abs(testCase.Lon) + 2 * testCase.Lat, Precision);
-            [grid, lon, lat] = interpSpatial(testCase.Lon, testCase.Lat, data, 1, 0);
+            [grid, lon, lat] = ulmo.grid.interpSpatial(testCase.Lon, testCase.Lat, data, 1, 0);
             testCase.verifyEqual(lon, (-180:180).');
             testCase.verifyEqual(lat, -90:90);
             expected = min(max(abs(lon), 0.5), 179.5) + 2 * lat;
@@ -60,7 +61,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             inLon = (1:360).';
             inLat = -89:89;
             data = cast(cosd(2 * inLon) + sind(inLat), Precision);
-            [grid, lon, lat] = interpSpatial(inLon, inLat, data, 2, 180.5, "cubic");
+            [grid, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, data, 2, 180.5, "cubic");
 
             testCase.verifyClass(grid, Precision);
             tolerance = max(1e-12, eps(Precision));
@@ -74,7 +75,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             inLon = single((0.5:2159.5).' / 6);
             inLat = single((-29.5:29.5) / 6);
             data = cosd(5 * inLon) + sind(19 * inLon + 3 * inLat);
-            [grid, lon, lat] = interpSpatial(inLon, inLat, data, 1, 180.37, Method);
+            [grid, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, data, 1, 180.37, Method);
 
             % Use the SSH reader's full coordinate matrices on both sides of 0 degrees.
             [x, y] = meshgrid([inLon(end) - 360; inLon; inLon(1) + 360], inLat);
@@ -94,7 +95,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             inLat = -90:90:90;
             data = cast(abs(inLon) + inLat, Precision);
             data(end, :) = NaN;
-            [grid, lon, lat] = interpSpatial(inLon, inLat, data, 45, 0);
+            [grid, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, data, 45, 0);
             testCase.verifyEqual(grid, cast(abs(lon) + lat, Precision));
         end
 
@@ -104,7 +105,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             lat = -90:90:90;
             data = cast(lon + lat + reshape([0, 1], 1, 1, []), Precision);
             data(2, 2, 1) = NaN;
-            [grid, x, y] = interpSpatial(lon, lat, data, 90, 180);
+            [grid, x, y] = ulmo.grid.interpSpatial(lon, lat, data, 90, 180);
             testCase.verifyEqual(grid, data);
             testCase.verifyEqual(x, lon);
             testCase.verifyEqual(y, lat);
@@ -114,7 +115,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             data = cast(abs(testCase.Lon) + 2 * testCase.Lat, Precision);
             grids = cat(3, data, data + 1, nan(size(data), 'like', data));
             grids(180, 60, 1) = NaN;
-            [grid, lon, lat] = interpSpatial(testCase.Lon, testCase.Lat, grids, 2, 180);
+            [grid, lon, lat] = ulmo.grid.interpSpatial(testCase.Lon, testCase.Lat, grids, 2, 180);
             testCase.verifyEqual(lon, (0:2:360).');
             testCase.verifyEqual(lat, -90:2:90);
             testCase.verifyEqual(grid(1, :, :), grid(end, :, :));
@@ -126,7 +127,7 @@ classdef interpSpatialTest < matlab.unittest.TestCase
 
         function wrapsLongitudesWestOf180Degrees(testCase, Precision)
             data = cast(abs(testCase.Lon) + 2 * testCase.Lat, Precision);
-            [grid, lon, lat] = interpSpatial(testCase.Lon, testCase.Lat, data, 5, -90);
+            [grid, lon, lat] = ulmo.grid.interpSpatial(testCase.Lon, testCase.Lat, data, 5, -90);
             testCase.verifyEqual(lon, (-270:5:90).');
             testCase.verifyEqual(lat, -90:5:90);
             testCase.verifyEqual(grid(lon == -200, lat == 5), cast(170, Precision));

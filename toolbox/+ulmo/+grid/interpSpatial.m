@@ -3,8 +3,8 @@
 % uniformly spaced grids for cubic interpolation.
 %
 % Syntax
-%   [grid, lon, lat] = interpSpatial(inLon, inLat, inGrid, meshSize, lonOrigin, method)
-%   [grid, lon, lat] = interpSpatial(__, OutputPrecision = "single")
+%   [grid, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, inGrid, meshSize, lonOrigin, method)
+%   [grid, lon, lat] = ulmo.grid.interpSpatial(__, OutputPrecision = "single")
 %
 % Input arguments
 %   inLon - Source longitude.
