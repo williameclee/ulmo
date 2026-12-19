@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef shncTest < matlab.unittest.TestCase
 
@@ -28,6 +28,18 @@ classdef shncTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+
+        function readsOnlyRequestedTimeCoordinates(testCase)
+            path = fullfile(testCase.Folder, 'epochs.nc');
+            dates = datetime(2003, 1, 1) + days((0:2)');
+            bounds = [dates - hours(12), dates + hours(12)];
+            ulmo.nc.writeTimeAxis(path, dates, bounds);
+            ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
+            testCase.recordReads();
+            testCase.verifyEqual(readshnctime(path), dates);
+            testCase.verifyEqual(ulmo.nc.readTimeBounds(path, 2, 1), bounds(2, :));
+            testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
+        end
 
         function compactReadSelectsCoefficientAndUncertaintySlabs(testCase)
             dates = datetime(2003, 1, 1) + days((0:2)');

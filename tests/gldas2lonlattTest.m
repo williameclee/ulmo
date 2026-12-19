@@ -4,7 +4,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef gldas2lonlattTest < matlab.unittest.TestCase
 
@@ -271,6 +271,28 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             movefile(testCase.Source, [testCase.Source, '-offline']);
             cached = ulmo.hydrology.gldas2lonlatt(args{:}, MeshSize = [2.5, -30.25], SaveData = false);
             testCase.verifyEqual(cached, grid);
+        end
+
+        function requiresBoundsOnlyForRequestedMeanBounds(testCase)
+            args = {'NOAH21', [], 'TimeStep', [], 'OutputFormat', 'ndgrid', 'BeQuiet', true};
+            ulmo.hydrology.gldas2lonlatt(args{:});
+            file = testCase.cacheFile();
+            % Simulate an otherwise complete cache without epoch bounds.
+            delete(file);
+            ulmo.nc.writeTimeAxis(file, testCase.Dates);
+            ulmo.nc.writeCoordinate(file, 'lon', testCase.Lon);
+            ulmo.nc.writeCoordinate(file, 'lat', testCase.Lat);
+            cached = zeros(size(testCase.Total));
+            ulmo.nc.writeVariable(file, 'gldas_load', permute(cached, [2, 1, 3]), ...
+                Dimensions = {'lat', 'lon', 'time'});
+            testCase.verifyEqual(ulmo.hydrology.gldas2lonlatt(args{:}), cached);
+            [grid, ~, ~, ~, ~, bounds] = ulmo.hydrology.gldas2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(grid, testCase.Total);
+            testCase.verifyEqual(bounds, datetime(2004, [(1:3)' (2:4)'], 1));
+            testCase.verifyFalse(ulmo.nc.hasVariables(file, "time_bounds"));
+            [~, ~, ~, ~, ~, saved] = ulmo.hydrology.gldas2lonlatt(args{:});
+            testCase.verifyEqual(saved, bounds);
+            testCase.verifyTrue(ulmo.nc.hasVariables(file, "time_bounds"));
         end
 
         function rebuildsIncompleteCacheOnlyWhenSaving(testCase)
