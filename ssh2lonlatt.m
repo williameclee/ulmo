@@ -68,6 +68,7 @@
 % Output arguments
 %   ssh - Gridded sea surface height anomalies in the requested unit.
 %       Size: (nLat, nLon, nTime) for 'meshgrid', (nLon, nLat, nTime) for 'ndgrid'.
+%       Spatial resampling returns single precision. Matching grids keep their precision.
 %   sshSigma - SSH uncertainties in the same units and grid order as ssh.
 %       Temporal means use the root mean square of the contributing uncertainties.
 %       Empty for NASA-SSH products.
@@ -85,13 +86,14 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   PROCESSSSHDATANASA, PROCESSSSHMONTHLYNASA, PROCESSFIELDTIME, SSH2SLEPT, ulmo.grid.resolveGridSpecs
+%   PROCESSSSHDATANASA, PROCESSSSHMONTHLYNASA, PROCESSFIELDTIME, SSH2SLEPT,
+%   ulmo.grid.resolveGridSpecs, interpSpatial
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, timelim, options)
 
@@ -274,80 +276,41 @@ end
 %% Subfunctions
 function data = preparegrid(data, gridSize, lonOrigin, intpMthd, beQuiet, callChain)
 
-    if ~isempty(gridSize)
-        nativeLon = data.lon;
-        nativeLat = data.lat;
-        [data.sshs, data.lon, data.lat] = interpspatial( ...
-            data.lon, data.lat, data.sshs, gridSize, lonOrigin, intpMthd, beQuiet, callChain);
-
-        if ~isempty(data.sshErrors)
-            data.sshErrors = interpspatial( ...
-                nativeLon, nativeLat, data.sshErrors, gridSize, lonOrigin, intpMthd, beQuiet, callChain);
-        end
-
-    end
-
-end
-
-% Interpolation
-function [meshIntp, lonIntp, latIntp] = interpspatial( ...
-        lon, lat, mesh, meshSize, lonOrigin, intpMthd, beQuiet, callChain)
-
-    lonIntp = (-180:meshSize:180) + lonOrigin;
-    latIntp = -90:meshSize:90;
-    [lonnIntp, lattIntp] = meshgrid(lonIntp, latIntp);
-
-    if isequal(lonIntp(:), lon(:)) && isequal(latIntp(:), lat(:))
-        meshIntp = mesh;
+    if isempty(gridSize)
         return
     end
 
-    if beQuiet == 0
-        t = tic;
-        templine = 'this may take a while...';
-        fprintf('[ULMO>%s] Interpolating spatially, %s\n', ...
-            callchaintext(callChain), templine);
+    % Use the native coordinates for both fields, including the uncertainties.
+    nativeLon = data.lon;
+    nativeLat = data.lat;
+    fields = "sshs";
+    if ~isempty(data.sshErrors)
+        fields(end + 1) = "sshErrors";
     end
 
-    % lonnIntp(lonnIntp < ogLonOrigin - 180) = lonnIntp(lonnIntp < ogLonOrigin - 180) + 360;
-    % lonnIntp(lonnIntp > ogLonOrigin + 180) = lonnIntp(lonnIntp > ogLonOrigin + 180) - 360;
-
-    lon = lon - 360 * floor(lon(1) / 360);
-
-    if lon(1) ~= 0
-
-        if lon(end) - lon(1) == 360
-            lon = lon(1:end - 1);
-            mesh = mesh(1:end - 1, :, :);
+    % Matching grids pass through without an interpolation message.
+    report = beQuiet == 0 && ~(isequal(nativeLon(:).', (-180:gridSize:180) + lonOrigin) && ...
+        isequal(nativeLat(:).', -90:gridSize:90));
+    for field = fields
+        if report
+            t = tic;
+            templine = 'this may take a while...';
+            fprintf('[ULMO>%s] Interpolating spatially, %s\n', ...
+                callchaintext(callChain), templine);
         end
 
-        [lon, idx] = sort(mod(lon, 360));
-        mesh = mesh(idx, :, :);
+        [data.(field), lon, lat] = interpSpatial(nativeLon, nativeLat, data.(field), ...
+            gridSize, lonOrigin, intpMthd, OutputPrecision = "single");
+
+        if report
+            fprintf(repmat('\b', 1, length(templine) + 1));
+            fprintf('took %.1f seconds.\n', toc(t));
+        end
     end
 
-    if lon(end) - lon(1) ~= 360
-        lon = [lon(end) - 360; lon; lon(1) + 360];
-        mesh = cat(1, mesh(end, :, :), mesh, mesh(1, :, :));
-    end
-
-    [lonn, latt] = meshgrid(lon, lat);
-    mesh = permute(mesh, [2, 1, 3]);
-
-    meshIntp = nan([length(latIntp), length(lonIntp), size(mesh, 3)], 'single');
-
-    for iDate = 1:size(meshIntp, 3)
-        meshIntp(:, :, iDate) = ...
-            interp2(lonn, latt, squeeze(mesh(:, :, iDate)), ...
-            mod(lonnIntp, 360), lattIntp, intpMthd);
-    end
-
-    meshIntp = permute(meshIntp, [2, 1, 3]);
-
-    if beQuiet == 0
-        fprintf(repmat('\b', 1, length(templine) + 1));
-        fprintf('took %.1f seconds.\n', toc(t));
-    end
-
+    % SSH caches store both coordinate vectors as rows.
+    data.lon = lon.';
+    data.lat = lat;
 end
 
 % Format the output
