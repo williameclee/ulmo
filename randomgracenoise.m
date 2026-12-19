@@ -27,10 +27,14 @@
 %       Size: (time, 1). Gaps in the record are preserved.
 %
 % See also
-%   PROCESSGFZNORMALEQUATIONS, READSHNCTIME
+%   PROCESSGFZNORMALEQUATIONS, ulmo.nc.readTimeAxis
 %
 % Created by
 %   2026/11/10
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+
 function [noise, dates] = randomgracenoise(product, timelim, Loutput, options)
     arguments (Input)
         product (1, 3) cell
@@ -43,7 +47,7 @@ function [noise, dates] = randomgracenoise(product, timelim, Loutput, options)
     assert(isequal(product{3}, 96) && strcmpi(product{1}, 'GFZ') && strcmpi(product{2}, 'RL06'), ...
         'ULMO:randomgracenoise:UnsupportedProduct', 'Expected the native product {''GFZ'', ''RL06'', 96}.');
     [path, storedDegree] = resolveFactorFile(Loutput);
-    dates = readshnctime(path);
+    dates = ulmo.nc.readTimeAxis(path);
     selected = true(size(dates));
     if ~isempty(timelim)
         if isnumeric(timelim)
