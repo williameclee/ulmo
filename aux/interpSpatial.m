@@ -9,7 +9,7 @@
 % Input arguments
 %   inLon - Source longitude.
 %   inLat - Source latitude.
-%   inGrid - Source grids in single or double precision.
+%   inGrid - Source grids.
 %       Size: (nInLon, nInLat, nTimes).
 %   meshSize - Output grid spacing.
 %   lonOrigin - Longitude at the centre of the output grid.

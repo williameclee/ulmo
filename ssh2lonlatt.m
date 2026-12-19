@@ -26,13 +26,11 @@
 %       including when spatial interpolation is requested.
 %       Default interval: [] (native epochs)
 %   MeshSize (name-value) - Angular grid spacing, or [spacing, longitudeCentre].
-%       Supply the pair only when LonOrigin is empty.
-%       With LonOrigin alone, the spacing is 1/6 degree.
 %       Unit: degrees.
 %       Default spacing: [] (native grid unless LonOrigin is supplied)
 %   LonOrigin (name-value) - Longitude at the centre of the output grid.
 %       Unit: degrees.
-%       Default origin: [] (180 degrees when a spacing is supplied)
+%       Default origin: [] (180 degrees when a spacing is supplied).
 %   Interpolation (name-value) - Spatial and fixed-step interpolation method.
 %       Use 'mean' for fixed-step means over half-open windows centred on
 %       the output dates. Spatial interpolation then uses 'linear'.
