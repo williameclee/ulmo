@@ -31,7 +31,7 @@
 %       Size: (nTimes, 2) for means or (0, 2) for linearly interpolated samples.
 %
 % See also
-%   normalisetimeconfig, graceepochs, ulmo.time.buildEpochBounds, interptemporal
+%   normalisetimeconfig, graceepochs, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal, interptemporal
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -66,33 +66,10 @@ elseif useMean
         % Passing GLDAS limits to graceepochs can extend the mission record.
         timeBound = graceepochs({'CSR', 'RL06', 60});
     end
-    [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBound);
+    [gldas, times] = ulmo.time.averageTemporal(inTimeBounds, inGldas, timeBound);
 else
     timeBound = NaT(0, 2);
     [gldas, times] = interptemporal(inTimes, inGldas, timeStep, method, BeQuiet = true);
     times = times(:);
 end
-end
-
-%% Subfunctions
-function [gldas, times] = averageGldas(inGldas, inTimeBounds, timeBounds)
-lengths = seconds(timeBounds(:, 2) - timeBounds(:, 1));
-assert(all(isfinite(lengths) & lengths > 0), 'ULMO:averageGldas:InvalidWindows', ...
-    'Each averaging window must have finite bounds and positive duration.');
-
-% Rows are output windows and columns are input months.
-inBoundStarts = max(timeBounds(:, 1), inTimeBounds(:, 1).');
-inBoundEnds = min(timeBounds(:, 2), inTimeBounds(:, 2).');
-overlap = max(0, seconds(inBoundEnds - inBoundStarts));
-months = inTimeBounds(any(overlap > 0, 1), :);
-assert(all(months(2:end, 1) >= months(1:end-1, 2)), ...
-    'ULMO:averageGldas:DuplicateMonth', ...
-    'Contributing GLDAS months must not overlap.');
-isCovered = abs(sum(overlap, 2) - lengths) < 1e-6 & any(overlap > 0, 2);
-
-times = mean(timeBounds, 2);
-weights = sparse(overlap ./ lengths);
-gldas = reshape(inGldas, [], size(inGldas, 3)) * weights.';
-gldas(:, ~isCovered) = NaN;
-gldas = reshape(gldas, size(inGldas, 1), size(inGldas, 2), []);
 end
