@@ -36,7 +36,7 @@ classdef shncTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, dates, bounds);
             ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
             testCase.recordReads();
-            testCase.verifyEqual(readshnctime(path), dates);
+            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
             testCase.verifyEqual(ulmo.nc.readTimeBound(path, 2, 1), bounds(2, :));
             testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
         end
