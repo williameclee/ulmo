@@ -8,15 +8,10 @@ classdef grace2sleptTest < matlab.unittest.TestCase
 
     methods (Test)
         function projectsSelectedField(testCase, domainName, buffer)
-            import matlab.unittest.fixtures.TemporaryFolderFixture
-            import matlab.unittest.fixtures.EnvironmentVariableFixture
-            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
-            for name = ["GRACE", "GRACEDATA", "IFILES", "ORIGINALGRACEDATA"]
-                testCase.applyFixture(EnvironmentVariableFixture(name, folder));
-            end
+            [folder, source, dates] = prepareStokesField(testCase);
 
             % Only C20 and C21 contribute to these two orthonormal modes.
-            domain = GeoDomain(domainName, 'Buffer', buffer);
+            domain = ulmo.GeoRegion(domainName, 'Buffer', buffer);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, ronm] = addmon(2);
             G = zeros(9, 2);
             G(ronm == 4, :) = [3, 4] / 5;
@@ -26,19 +21,6 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             save(fullfile(folder, 'GLMALPHA', sprintf('glmalpha-%s-2-2.mat', domain.Id)), ...
                 'G', 'V', 'N', 'EL', 'EM');
 
-            inputFolder = fullfile(folder, 'RL06', 'CSR');
-            mkdir(inputFolder);
-            testCase.assertTrue(java.io.File(inputFolder).setLastModified(946684800000));
-            [~, ~, ~, lmcosi] = addmon(60);
-            gracePlmt = repmat(permute(lmcosi, [3, 1, 2]), 2, 1, 1);
-            graceStdPlmt = gracePlmt;
-            gracePlmt(:, [4, 5], 3) = [1, 2; 3, 4];
-            graceStdPlmt(:, [4, 5], 3) = [2, 1; 4, 3];
-            dates = datetime(2020, [1; 2], 15);
-            gravityParam = 3.986004415e14;
-            equatorRadius = 6378136.3;
-            source = fullfile(folder, 'CSR0660-TN13_TN11e.mat');
-            save(source, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
             args = {{'CSR', 'RL06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
                 'C2030Correction', 'TN11e', 'BeQuiet', true};
             [values, sigma, midpoints] = grace2slept_new(args{:});
@@ -54,5 +36,79 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             testCase.verifyEqual(cached, values);
             testCase.verifyEqual(cachedStd, sigma);
         end
+
+        function projectsBandPassOutline(t)
+            % Project two synthetic Stokes epochs onto the leading regional mode.
+            [~, source, dates] = prepareStokesField(t);
+            outline = [10 0; 20 0; 20 10; 10 10; 10 0];
+            args = {{'CSR', 'RL06', 60}, outline, [1 4], 'Unit', 'GRAV', ...
+                'C2030Correction', 'TN11e', 'Truncation', 'N', 'BeQuiet', true};
+            [values, sigma, midpoints, ~, G, ~, V, N] = grace2slept_new(args{:});
+            t.assertSize(G, [25, 1]);
+
+            K = kernelcp_new(4, outline, SaveData=false, BeQuiet=true);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis, ronm] = addmon(4);
+            K = K(toBasis, toBasis);
+            bandK = K(2:end, 2:end);
+            t.verifyEqual(V, max(eig(bandK)), AbsTol=1e-12);
+            t.verifyEqual(bandK * G(2:end), V * G(2:end), AbsTol=1e-12);
+            t.verifyEqual(N, trace(bandK), AbsTol=1e-12);
+
+            % The source contains only C20 and C21 with formal uncertainties.
+            weights = [G(ronm == 4); G(ronm == 5)];
+            t.verifyEqual(values, [1 2; 3 4] * weights, AbsTol=1e-14);
+            t.verifyEqual(sigma, sqrt([2 1; 4 3].^2 * weights.^2), AbsTol=1e-14);
+            t.verifyEqual(midpoints, dates);
+
+            delete(source);
+            [cached, cachedSigma] = grace2slept_new(args{:});
+            t.verifyEqual(cached, values);
+            t.verifyEqual(cachedSigma, sigma);
+        end
+
+        function truncatesPolarCapAtShannonNumber(testCase)
+            % A 60-degree cap retains six of the 24 modes at degrees 1 to 4.
+            [~, source] = prepareStokesField(testCase);
+            args = {{'CSR', 'RL06', 60}, 60, [1 4], 'Unit', 'GRAV', ...
+                'C2030Correction', 'TN11e', 'BeQuiet', true};
+            [fullValues, fullSigma, ~, ~, fullG, fullCC, fullV] = ...
+                grace2slept_new(args{:}, SaveData=false);
+            [values, sigma, ~, ~, G, CC, V, N] = grace2slept_new(args{:}, Truncation="N");
+            modes = 1:6;
+            testCase.verifyEqual(N, 6, 'AbsTol', 1e-12);
+            testCase.verifyEqual(V, maxk(fullV, 6));
+            testCase.verifyEqual(G, fullG(:, modes));
+            testCase.verifyEqual(CC, fullCC(modes));
+            testCase.verifyEqual(values, fullValues(:, modes), 'AbsTol', 1e-14);
+            testCase.verifyEqual(sigma, fullSigma(:, modes), 'AbsTol', 1e-14);
+
+            delete(source);
+            [cached, cachedSigma] = grace2slept_new(args{:}, Truncation="N");
+            testCase.verifyEqual(cached, values);
+            testCase.verifyEqual(cachedSigma, sigma);
+        end
     end
+end
+
+function [folder, source, dates] = prepareStokesField(testCase)
+    import matlab.unittest.fixtures.TemporaryFolderFixture
+    import matlab.unittest.fixtures.EnvironmentVariableFixture
+    folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+    for name = ["GRACE", "GRACEDATA", "IFILES", "ORIGINALGRACEDATA"]
+        testCase.applyFixture(EnvironmentVariableFixture(name, folder));
+    end
+
+    inputFolder = fullfile(folder, 'RL06', 'CSR');
+    mkdir(inputFolder);
+    testCase.assertTrue(java.io.File(inputFolder).setLastModified(946684800000));
+    [~, ~, ~, lmcosi] = addmon(60);
+    gracePlmt = repmat(permute(lmcosi, [3, 1, 2]), 2, 1, 1);
+    graceStdPlmt = gracePlmt;
+    gracePlmt(:, [4, 5], 3) = [1, 2; 3, 4];
+    graceStdPlmt(:, [4, 5], 3) = [2, 1; 4, 3];
+    dates = datetime(2020, [1; 2], 15);
+    gravityParam = 3.986004415e14;
+    equatorRadius = 6378136.3;
+    source = fullfile(folder, 'CSR0660-TN13_TN11e.mat');
+    save(source, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
 end

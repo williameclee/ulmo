@@ -22,8 +22,8 @@
 %   2024/09/06, williameclee@arizona.edu (@williameclee)
 
 function [latLim, lonLim] = defaultlatlonlim(domain)
-    if isa(domain, 'GeoDomain')
-        domain = domain.Domain;
+    if isa(domain, 'ulmo.region.GeoRegion')
+        domain = domain.Name;
     end
 
     switch domain

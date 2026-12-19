@@ -1,0 +1,196 @@
+%% GRACEDEG1 - Reads and formats the degree-1 spherical harmonic correction from GRACE TN-13.
+%
+% Syntax
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1()
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1(Pcenter)
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1(Pcenter, Rlevel)
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1({Pcenter, Rlevel, ...})
+%   [deg1Plmt, deg1StdPlmt, dates] = ulmo.grace.gracedeg1(__, Name=Value)
+%
+% Input arguments
+%   Pcenter (optional) - GRACE data centre ('CSR', 'GFZ' or 'JPL').
+%       A source cell supplies the centre and release in its first two elements.
+%       Default centre: 'CSR'.
+%   Rlevel (optional) - Release label ('RL04', 'RL05' or 'RL06') or a
+%       numeric release from 4 up to but excluding 7. Numeric releases use
+%       their integer part, e.g. 6.3 selects 'RL06'.
+%       Only RL06 is guaranteed.
+%       Default release: 'RL06'.
+%   TimeFormat (name-value) - Format of the epoch midpoints.
+%       Supported formats: 'datetime' and 'datenum'.
+%       Default time format: 'datetime'.
+%   OutputFormat (name-value) - Axis order of the coefficient arrays.
+%       Supported formats: 'timefirst' and 'traditional'.
+%       Default output format: 'timefirst'.
+%   ForceNew (name-value) - Whether to force refetching and processing data.
+%       false reuses a complete cache, 0.5 checks file timestamps and true
+%       refreshes the RL06 source and reprocesses it. Older releases use local files.
+%       Default refresh mode: 0.5.
+%   SaveData (name-value) - Whether to save the processed coefficients and dates.
+%       Default setting: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default setting: false.
+%
+% Output arguments
+%   deg1Plmt - Degree-1 Stokes coefficients.
+%       Size: (nEpochs, 2, 4) for 'timefirst' or (2, 4, nEpochs) for 'traditional'.
+%   deg1StdPlmt - Standard deviation of degree-1 Stokes coefficients.
+%   dates - Epoch midpoints.
+%       Size: (nEpochs, 1).
+%
+% Output file content
+%   deg1Plmt - Degree-1 coefficients in (epoch, order, field) order.
+%   deg1StdPlmt - Standard deviations in the same layout as deg1Plmt.
+%   dates - Epoch midpoints.
+%
+% See also
+%   ulmo.grace.gracedeg2, GRACE2PLMT_NEW, SOLVEDEGREE1
+%
+% Data sources
+%   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
+%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_CSR_RL0603.txt
+%   For GFZ RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
+%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_GFZ_RL0603.txt
+%   For JPL RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at
+%       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0603.txt
+%
+% Last modified
+%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
+%   2021/11/18, Chris Harig (charig@arizona.edu)
+
+function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
+
+    arguments (Input)
+        Pcenter {mustBeA(Pcenter, {'char', 'string', 'cell'})} = 'CSR'
+        Rlevel {mustBeA(Rlevel, {'char', 'string', 'numeric'})} = 'RL06'
+        options.TimeFormat (1, 1) string {mustBeMember(options.TimeFormat, ["datetime", "datenum"])} = "datetime"
+        options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
+        options.ForceNew (1, 1) {mustBeNumericOrLogical, mustBeMember(options.ForceNew, [0, 0.5, 1])} = 0.5
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) logical = false
+        options.CallChain (1, :) string {mustBeNonmissing} = strings(1, 0)
+    end
+
+    arguments (Output)
+        deg1Plmt (:, :, :) double
+        deg1StdPlmt (:, :, :) double
+        dates (:, 1) {mustBeA(dates, {'datetime', 'double'})}
+    end
+
+    if iscell(Pcenter)
+
+        if nargin > 1 || numel(Pcenter) < 2
+            error('ULMO:gracedeg1:InvalidSource', ...
+            'Supply the centre and release together in the source cell or as separate arguments.');
+        end
+
+        Rlevel = Pcenter{2};
+        Pcenter = Pcenter{1};
+    end
+
+    Pcenter = validatestring(Pcenter, {'CSR', 'GFZ', 'JPL'});
+    Rlevel = normaliseGraceRelease(Rlevel);
+    forceNew = uint8(double(options.ForceNew) * 2);
+    callChain = [options.CallChain, "ulmo.grace." + mfilename];
+
+    inPath = getInputFile(Pcenter, Rlevel);
+    outPath = regexprep(inPath, '\.txt$', '.mat');
+
+    % Check if the output file already exists and is newer than the input
+    vars = {'deg1Plmt', 'deg1StdPlmt', 'dates'};
+
+    if exist(outPath, 'file') && ...
+            (forceNew == 0 || ...
+            (forceNew == 1 && isolder(inPath, outPath, false))) && ...
+            all(ismember(vars, who('-file', outPath)))
+        data = load(outPath, vars{:});
+
+        if ~options.BeQuiet
+            fprintf('[ULMO>%s] Loaded %s.\n', ...
+                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
+        end
+
+        [deg1Plmt, deg1StdPlmt, dates] = formatoutput( ...
+            data.deg1Plmt, data.deg1StdPlmt, data.dates, options.TimeFormat, options.OutputFormat);
+
+        return
+    end
+
+    %% Reading the data
+    if Rlevel == "RL06"
+
+        if ~isfile(inPath) || forceNew == 2
+
+            try
+                inPath = downloadGraceTN13(Pcenter, BeQuiet = options.BeQuiet, CallChain = callChain);
+            catch exception
+                % A failed refresh can still use the previous local file.
+                if ~isfile(inPath)
+                    rethrow(exception)
+                end
+
+            end
+
+            outPath = regexprep(inPath, '\.txt$', '.mat');
+        end
+
+    elseif ~isfile(inPath)
+        error('GRACEDEG1:RemoteDataNotAvailable', ...
+            'Remote data for %s are unavailable. Expected local file %s.', ...
+            Rlevel, inPath);
+    end
+
+    [deg1Plmt, deg1StdPlmt, dates] = readGraceTN13(inPath);
+
+    % Create a save file
+    if options.SaveData
+        save(outPath, 'deg1Plmt', 'deg1StdPlmt', 'dates')
+
+        if ~options.BeQuiet
+            fprintf('[ULMO>%s] Saved %s.\n', ...
+                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
+        end
+
+    end
+
+    % Collect output
+    [deg1Plmt, deg1StdPlmt, dates] = formatoutput( ...
+        deg1Plmt, deg1StdPlmt, dates, options.TimeFormat, options.OutputFormat);
+end
+
+%% Subfunctions
+function inPath = getInputFile(pcentre, rlevel)
+
+    arguments (Input)
+        pcentre (1, 1) string {mustBeMember(pcentre, ["CSR", "GFZ", "JPL"])}
+        rlevel (1, 1) string {mustBeMember(rlevel, ["RL04", "RL05", "RL06"])}
+    end
+
+    arguments (Output)
+        inPath (1, 1) string
+    end
+
+    folder = getGraceFolderPath('Degree1');
+
+    if rlevel ~= "RL06"
+        inPath = fullfile(folder, sprintf('deg1_%s_NH.txt', rlevel));
+        return
+    end
+
+    inPath = fullfile(folder, sprintf('TN-13_GEOC_%s_RL0603.txt', pcentre));
+end
+
+% Format outputs
+function [deg1Plmt, deg1StdPlmt, dates] = ...
+        formatoutput(deg1Plmt, deg1StdPlmt, dates, timeFmt, outputFmt)
+
+    if strcmp(timeFmt, 'datenum')
+        dates = datenum(dates); %#ok<DATNM>
+    end
+
+    if strcmp(outputFmt, 'traditional')
+        deg1Plmt = permute(deg1Plmt, [2, 3, 1]);
+        deg1StdPlmt = permute(deg1StdPlmt, [2, 3, 1]);
+    end
+
+end

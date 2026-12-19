@@ -14,14 +14,16 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
 
         function normalisationKeepsProjectionTokens(t)
             [step, method, useMean, token] = normalisetimeconfig(0.5, 'LINEAR');
-            t.verifyEqual(step, hours(12)); t.verifyEqual(method, 'linear');
-            t.verifyFalse(useMean); t.verifyEqual(token, 'T43200seconds-linear');
+            t.verifyEqual(step, hours(12)); t.verifyEqual(method, "linear");
+            t.verifyFalse(useMean); t.verifyEqual(token, 'T43200s_linear');
             [step, ~, useMean, token] = normalisetimeconfig('GRACE', 'pchip');
-            t.verifyEqual(step, "grace"); t.verifyTrue(useMean); t.verifyEqual(token, 'grace');
+            t.verifyEqual(step, "grace"); t.verifyTrue(useMean); t.verifyEqual(token, 'Tgrace');
             [~, ~, useMean, token] = normalisetimeconfig([], 'mean');
-            t.verifyFalse(useMean); t.verifyEqual(token, 'native');
+            t.verifyFalse(useMean); t.verifyEqual(token, 'Tnative');
             [~, ~, useMean, token] = normalisetimeconfig('MIDMONTH', 'linear');
-            t.verifyTrue(useMean); t.verifyEqual(token, 'midmonth');
+            t.verifyTrue(useMean); t.verifyEqual(token, 'Tmidmonth');
+            [~, ~, ~, token] = normalisetimeconfig(seconds(1.25), "MEAN");
+            t.verifyEqual(token, 'T1p25s_mean');
             [~, ~, ~, a] = normalisetimeconfig(days(1), 'linear');
             [~, ~, ~, b] = normalisetimeconfig(seconds(86400 +1e-7), 'linear');
             t.verifyNotEqual(a, b);
@@ -68,8 +70,19 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, (1:5).');
             input.a = reshape(1:5, 1, 1, []);
             [actual, when] = processfieldtime(input, dates, days(2), 'mean', []);
-            t.verifyEqual(when, dates([1 3 5]));
-            t.verifyEqual(actual.a(:), [1; 2.5; 4.5]);
+            t.verifyEqual(when, datetime(2020, 1, [2; 4; 6]));
+            t.verifyEqual(actual.a(:), [1.5; 3.5; 5]);
+
+            % An open lower limit starts at the first sample. The last epoch uses day four.
+            limits = [-Inf, datenum(dates(3))]; %#ok<DATNM>
+            [actual, when] = processfieldtime(input, dates, days(2), 'mean', limits);
+            t.verifyEqual(when, dates([2, 4]));
+            t.verifyEqual(actual.a(:), [1.5; 3.5]);
+
+            % The upper limit selects the last start without clipping its samples.
+            [actual, when] = processfieldtime(input, dates, 2, 'mean', dates([2 4]));
+            t.verifyEqual(when, dates([3 5]));
+            t.verifyEqual(actual.a(:), [2.5; 4.5]);
         end
 
     end

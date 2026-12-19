@@ -22,6 +22,7 @@
 %   degree, order - uint16 labels on dimension lm.
 %   cs - uint8 coordinate: 0 cosine, 1 sine.
 %   time - Double seconds since 2000-01-01 00:00:00 UTC.
+%   creation_time - Creation time of the file.
 %   coefficients, uncertainty (optional) - Double arrays, size (M, 2, N).
 %       Missing values: NaN. Use NCWRITE to fill time slabs after creation.
 %   coefficientUnit (global attribute) - Coefficient unit supplied by unit.
@@ -32,14 +33,17 @@
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function createshnc(path, labels, dates, unit, options)
 
     arguments (Input)
-        path {mustBeTextScalar}
+        path (1, 1) string
         labels (:, 2) double {mustBeInteger, mustBeNonnegative, mustBeFinite}
         dates (:, 1) datetime
-        unit {mustBeTextScalar, mustBeMember(unit, ["GRAV", "POT", "SD"])}
+        unit (1, 1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])}
         options.Uncertainty (1, 1) logical = false
         options.Attributes (1, :) cell {mustBeAttributes} = {}
     end
@@ -66,10 +70,7 @@ function createshnc(path, labels, dates, unit, options)
     nccreate(path, 'cs', 'Dimensions', {'cs', 2}, 'Datatype', 'uint8');
     ncwrite(path, 'cs', uint8([0; 1]));
     ncwriteatt(path, 'cs', 'description', '0=cosine, 1=sine');
-    nccreate(path, 'time', 'Dimensions', {'time', nTimes}, 'Datatype', 'double');
-    ncwrite(path, 'time', seconds(dates - datetime(2000, 1, 1)));
-    ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
-    ncwriteatt(path, 'time', 'calendar', 'proleptic_gregorian');
+    ulmo.nc.writeTimeAxis(path, dates);
     names = "coefficients";
 
     if options.Uncertainty
@@ -90,6 +91,7 @@ function createshnc(path, labels, dates, unit, options)
     for iAttr = 1:2:numel(options.Attributes)
         ncwriteatt(path, '/', options.Attributes{iAttr}, options.Attributes{iAttr + 1});
     end
+    ulmo.nc.writeCreationTime(path);
 
 end
 

@@ -48,16 +48,16 @@
 %   esmPlmt - Degree, order, cosine, sine coefficient columns.
 %       Size: (N, M, 4), or (M, 4, N) for 'traditional'.
 %       M = (Loutput + 1) * (Loutput + 2) / 2.
-%   esmStdPlmt - Uncertainties in the same units/layout, with valid labels.
-%       Raw errors are NaN unless supplied. Means propagate independent formal
-%       errors when all are known; otherwise use std(samples)/sqrt(n), with
-%       sample normalisation n-1. Fewer than two samples give NaN for this
-%       empirical estimate. No temporal correlation correction is applied.
+%   esmStdPlmt - Uncertainties with the same layout and labels as esmPlmt.
+%       Native fields return supplied formal errors when available.
+%       ESAESM2 has no formal errors. Monthly means always return NaN
+%       in the uncertainty columns.
 %   dates - Sample timestamps or epoch midpoints, size (N, 1), in TimeFormat.
 %
 % Notes
 %   Conversion is in memory; no unit-specific raw copies are saved.
-%   A missing six-hour sample invalidates the month with NaNs and a warning.
+%   Monthly means use available samples in [month start, next month start).
+%   Months without samples retain their midpoint and NaN coefficients.
 %   No WGS84 subtraction, demeaning, low-degree replacement, de-aliasing,
 %   GIA correction or filtering is applied. C00 and degree 1 are preserved.
 %
@@ -65,7 +65,7 @@
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   PREPAREESM, CALENDARMONTHEPOCHS, AVERAGEEPOCHS, CONVERTGRAVITY
+%   PREPAREESM, CALENDARMONTHEPOCHS, ulmo.time.averageTemporal, CONVERTGRAVITY
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
@@ -127,11 +127,11 @@ function [esmPlmt, esmStdPlmt, dates] = loadesm(comp, timelim, timestep, options
     if strlength(timestep) > 0
         outPath = getoutputpath(dataFolder, comp, options.Unit, timestep);
 
-        if ~options.ForceNew && isfile(outPath)
-            [coeffs, uncs, dates, labels] = readshnc(outPath, timelim, options.Loutput, ...
+        if ~options.ForceNew && ulmo.nc.hasVariables(outPath, ["time", "degree", "order", "coefficients"])
+            [coeffs, ~, dates, labels] = readshnc(outPath, timelim, options.Loutput, ...
                 'OutputFormat', 'compact');
             reportcache('Loaded', outPath, options.BeQuiet);
-            [esmPlmt, esmStdPlmt, dates] = formatoutput(coeffs, uncs, labels, ...
+            [esmPlmt, esmStdPlmt, dates] = formatoutput(coeffs, [], labels, ...
                 dates, options.Loutput, options.OutputFormat, options.TimeFormat);
             return
         end
@@ -143,7 +143,7 @@ function [esmPlmt, esmStdPlmt, dates] = loadesm(comp, timelim, timestep, options
 
     % Native requests convert only the requested six-hour samples and degree rows.
     if strlength(timestep) == 0
-        [coeffs, uncs, dates, labels] = readnative(inPath, timelim, ...
+        [coeffs, dates, labels, uncs] = readnative(inPath, timelim, ...
             options.Loutput, options.Unit, false);
         [esmPlmt, esmStdPlmt, dates] = formatoutput(coeffs, uncs, labels, dates, ...
             options.Loutput, options.OutputFormat, options.TimeFormat);
@@ -154,11 +154,10 @@ function [esmPlmt, esmStdPlmt, dates] = loadesm(comp, timelim, timestep, options
     % requests can reuse the cache regardless of their time or degree limits.
     nativeDates = ulmo.nc.readTimeAxis(inPath);
     epochs = averagingepochs(timestep, nativeDates);
-    [coeffs, uncs, dates, labels] = averagefile(inPath, epochs, ...
-        options.Unit);
+    [coeffs, dates, labels] = averagefile(inPath, epochs, options.Unit);
 
     if options.SaveData
-        writeshnc(outPath, coeffs, uncs, dates, options.Unit, 'Labels', labels);
+        writeshnc(outPath, coeffs, [], dates, options.Unit, 'Labels', labels);
         reportcache('Saved', outPath, options.BeQuiet);
     end
 
@@ -166,41 +165,30 @@ function [esmPlmt, esmStdPlmt, dates] = loadesm(comp, timelim, timestep, options
     if ~isempty(timelim)
         keep = dates >= timelim(1) & dates <= timelim(2);
         coeffs = coeffs(:, :, keep);
-        uncs = uncs(:, :, keep);
         dates = dates(keep);
     end
 
-    [esmPlmt, esmStdPlmt, dates] = formatoutput(coeffs, uncs, labels, dates, ...
+    [esmPlmt, esmStdPlmt, dates] = formatoutput(coeffs, [], labels, dates, ...
         options.Loutput, options.OutputFormat, options.TimeFormat);
 end
 
-% Average one window at a time to bound the memory used by native samples.
-function [coeffs, uncs, dates, labels] = averagefile(path, epochs, unit)
+% Read one half-open window at a time to bound memory use.
+function [coeffs, dates, labels] = averagefile(path, timeBound, unit)
     labels = [double(ncread(path, 'degree')), double(ncread(path, 'order'))];
-    dates = epochs(:, 1) + (epochs(:, 2) - epochs(:, 1)) / 2;
-    coeffs = nan(size(labels, 1), 2, size(epochs, 1));
-    uncs = coeffs;
+    dates = mean(timeBound, 2);
+    coeffs = nan(size(labels, 1), 2, size(timeBound, 1));
 
-    % Read all harmonic rows but only this half-open time window.
-    for k = 1:size(epochs, 1)
-        [raw, rawStd, rawDates] = readnative(path, epochs(k, :), [], unit, true);
-
-        if isempty(rawDates)
-            warning('ULMO:averageepochs:IncompleteEpoch', 'No samples in epoch starting %s.', string(epochs(k, 1)));
-            continue
+    for iEpoch = 1:size(timeBound, 1)
+        bounds = timeBound(iEpoch, :);
+        [raw, rawTime] = readnative(path, bounds, [], unit, true);
+        if ~isempty(rawTime)
+            coeffs(:, :, iEpoch) = ulmo.time.averageTemporal(rawTime, raw, bounds);
         end
-
-        % Require the complete six-hour grid; missing samples invalidate the mean.
-        % Formal errors are propagated when known, otherwise sample variability is used.
-        [coeffs(:, :, k), ~, uncs(:, :, k)] = averageepochs(rawDates, ...
-            raw, epochs(k, :), hours(6), 'CheckCompleteness', true, ...
-            'SamplingOrigin', datetime(2000, 1, 1), 'SampleStd', rawStd);
     end
-
 end
 
 % Read compact native Stokes coefficients and validate the ESAESM2 cadence.
-function [coeffs, uncs, dates, labels] = readnative(path, timelim, degree, unit, exclusive)
+function [coeffs, dates, labels, uncs] = readnative(path, timelim, degree, unit, exclusive)
     [coeffs, uncs, dates, labels] = readshnc(path, timelim, degree, ...
         'OutputFormat', 'compact', 'EndExclusive', exclusive);
     assert(all(mod(hours(dates - datetime(2000, 1, 1)), 6) == 0), ...
@@ -214,7 +202,9 @@ function [coeffs, uncs, dates, labels] = readnative(path, timelim, degree, unit,
         factors = convertgravity([labels, ones(size(labels))], 'GRAV', unit, ...
             'EquatorRadius', radius, 'LoveNumSource', 'ISSM');
         coeffs = coeffs .* factors(:, 3:4);
-        uncs = uncs .* abs(factors(:, 3:4));
+        if nargout == 4
+            uncs = uncs .* abs(factors(:, 3:4));
+        end
     end
 
 end
@@ -267,7 +257,9 @@ function [varPlmt, uncPlmt, dates] = ...
     varPlmt = emptyplmt(numel(dates), labels);
     uncPlmt = varPlmt;
     varPlmt(:, 1:nRows, 3:4) = permute(varCoeffs(1:nRows, :, :), [3, 1, 2]);
-    uncPlmt(:, 1:nRows, 3:4) = permute(uncCoeffs(1:nRows, :, :), [3, 1, 2]);
+    if ~isempty(uncCoeffs)
+        uncPlmt(:, 1:nRows, 3:4) = permute(uncCoeffs(1:nRows, :, :), [3, 1, 2]);
+    end
 
     % Apply date and array-layout conventions only after constructing the output.
     if strcmp(timeFmt, 'datenum')

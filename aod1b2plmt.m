@@ -77,7 +77,7 @@
 %       Dimension: [nmonths x 1]
 %
 % See also
-%   readGraceStokes, GRACEDEG1, GRACEDEG2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
+%   readGraceStokes, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
 %
 % Last modified
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
@@ -213,7 +213,7 @@ function varargout = parseinputs(varargin)
         @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
     addParameter(ip, 'RemoveOceanMean', false, ...
         @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'OceanDomain', GeoDomain('alloceans', "Buffer", 0.5), ...
+    addParameter(ip, 'OceanDomain', ulmo.GeoRegion('alloceans', "Buffer", 0.5), ...
         @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
     addParameter(ip, 'ForceNew', false, ...
         @(x) (isnumeric(x) || islogical(x)) && isscalar(x));

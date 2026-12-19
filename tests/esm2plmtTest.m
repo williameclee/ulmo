@@ -125,7 +125,10 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifySize(p, [3, 4]);
             testCase.verifyEqual(p(:, 3), 7e-10 * (1:3)', 'RelTol', 2e-14);
             testCase.verifyEqual(dates, datetime(2004, 2, 15, 12, 0, 0));
-            testCase.verifyEqual(s(:, 3:4), zeros(3, 2), 'AbsTol', 1e-23);
+            testCase.verifyEqual(s(:, 1:2), p(:, 1:2));
+            testCase.verifyTrue(all(isnan(s(:, 3:4)), 'all'));
+            testCase.verifyFalse(ulmo.nc.hasVariables(testCase.cachepath(), "uncertainty"));
+            testCase.verifyGreaterThan(ncread(testCase.cachepath(), 'creation_time'), 0);
             cached = testCase.readfile(testCase.cachepath());
             testCase.verifySize(cached.esmPlmt, [2, 6, 4]);
             testCase.verifyEqual(cached.esmPlmt(:, 1, 3), [2; 7] * 1e-10, 'RelTol', 2e-14);
@@ -158,24 +161,18 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(cachedDates, d);
         end
 
-        function monthlyEstimatesSpreadAndCachesIt(testCase)
-            testCase.fullmonth(0, 1);
-            testCase.fixture(0, 125);
+        function rebuildsMonthlyCacheMissingCoefficients(testCase)
+            % A time coordinate alone cannot supply a cached mean.
+            testCase.fixture(0, 1);
+            testCase.fixture(2, 5);
             testCase.prepare();
-            rmdir(testCase.RawFolder, 's');
-            [p, s] = esm2plmt('H', [], 'midmonth', 'Unit', 'GRAV');
-            testCase.verifyEqual(p(1, 1, 3), 2e-10, 'RelTol', 2e-14);
-            testCase.verifyEqual(s(1, 1, 3), 1e-10, 'RelTol', 2e-14);
-            data = testCase.readfile(testCase.cachepath());
-            testCase.verifyEqual(s, data.esmStdPlmt);
-        end
-
-        function monthlyPropagatesSuppliedFormalErrors(testCase)
-            testCase.fullmonth(0, 2);
-            testCase.prepare();
-            testCase.addsigma(3, 3);
-            [~, s] = esm2plmt('H', [], 'midmonth', 'Unit', 'GRAV');
-            testCase.verifyEqual(s(:, :, 3:4), repmat(3 / sqrt(124), 1, 6, 2), 'RelTol', 1e-14);
+            ulmo.nc.writeTimeAxis(testCase.cachepath(), testCase.Start);
+            args = {'H', [], 'midmonth', 'Unit', 'GRAV'};
+            p = esm2plmt(args{:}, 'SaveData', false);
+            testCase.verifyEqual(p(1, 1, 3), 3e-10, 'RelTol', 1e-14);
+            testCase.verifyFalse(ulmo.nc.hasVariables(testCase.cachepath(), "coefficients"));
+            testCase.verifyEqual(esm2plmt(args{:}), p);
+            testCase.verifyTrue(ulmo.nc.hasVariables(testCase.cachepath(), "coefficients"));
         end
 
         function forceNewReadsPreparedDataOnly(testCase)
@@ -249,24 +246,23 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(numel(dir(fullfile(fileparts(testCase.inputpath()), '*.nc'))), 2);
         end
 
-        function incompleteMonthAndInteriorGapHaveNaNs(testCase)
-            testCase.fullmonth(0, 2);
-            testCase.fullmonth(2, 7);
+        function monthlyMeansUseAvailableSamplesAndKeepEmptyMonths(testCase)
+            % January has a gap, February is empty and March has one sample.
+            testCase.fixture(0, 1);
+            testCase.fixture(2, 5);
+            testCase.fixture(59 * 4, 7);
             testCase.prepare();
-            testCase.verifyWarning(@() esm2plmt('H', [], 'midmonth', ...
-                'Unit', 'GRAV'), 'ULMO:averageepochs:IncompleteEpoch');
-            [p, s, d] = esm2plmt('H', [], 'midmonth', 'Unit', 'GRAV', 'TimeFormat', 'datetime');
-            testCase.verifySize(p, [3, 6, 4]);
+            args = {'H', [], 'midmonth', 'Unit', 'GRAV'};
+            [p, s, time] = esm2plmt(args{:});
+            testCase.verifyEqual(time, datetime(2003, [1; 2; 3], [16; 15; 16], [12; 0; 12], 0, 0));
+            testCase.verifyEqual(p([1, 3], 1, 3), [3; 7] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyTrue(all(isnan(p(2, :, 3:4)), 'all'));
-            testCase.verifyTrue(all(isnan(s(2, :, 3:4)), 'all'));
-            testCase.verifyEqual(d(2), datetime(2003, 2, 15));
-            times = ncread(testCase.inputpath(), 'time');
-            times(1) = times(1) - 6 * 3600;
-            ncwrite(testCase.inputpath(), 'time', times);
-            testCase.verifyWarning(@() esm2plmt('H', [], 'midmonth', ...
-                'Unit', 'GRAV', 'ForceNew', true), 'ULMO:averageepochs:IncompleteEpoch');
-            data = testCase.readfile(testCase.cachepath());
-            testCase.verifyTrue(all(isnan(data.esmPlmt(2, :, 3:4)), 'all'));
+            testCase.verifyEqual(s(:, :, 1:2), p(:, :, 1:2));
+            testCase.verifyTrue(all(isnan(s(:, :, 3:4)), 'all'));
+            [cached, cachedStd, cachedTime] = esm2plmt(args{:});
+            testCase.verifyEqual(cached, p);
+            testCase.verifyEqual(cachedStd, s);
+            testCase.verifyEqual(cachedTime, time);
         end
 
         function emptySelectionRetainsShape(testCase)
@@ -344,9 +340,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             end
 
             testCase.prepare();
-            testCase.addsigma(3, 4);
             data = testCase.readfile(testCase.inputpath());
-            sigma = data.esmPlmt;
+            labels = data.esmPlmt(1, :, 1:2);
             folder = fileparts(testCase.inputpath());
 
             for component = ["I", "O"]
@@ -358,7 +353,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
             for row = 1:6
                 fprintf(fid, 'GRCOF2 %d %d 1 0 0 0 20030101.0100 20030101.1300 nnnn\n', ...
-                    sigma(1, row, 1:2));
+                    labels(1, row, :));
             end
 
             fclose(fid);
@@ -389,15 +384,6 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             p(:, :, 3:4) = permute(c, [3, 1, 2]);
             u(:, :, 3:4) = permute(s, [3, 1, 2]);
             data = struct('esmPlmt', p, 'esmStdPlmt', u, 'dates', dates);
-        end
-
-        function addsigma(testCase, cosine, sine)
-            info = ncinfo(testCase.inputpath(), 'coefficients');
-            nccreate(testCase.inputpath(), 'uncertainty', ...
-                'Dimensions', {'lm', info.Size(1), 'cs', 2, 'time', info.Size(3)}, ...
-                'Datatype', 'double', 'FillValue', NaN);
-            s = repmat([cosine, sine], info.Size(1), 1, info.Size(3));
-            ncwrite(testCase.inputpath(), 'uncertainty', s);
         end
 
         function path = inputpath(testCase)

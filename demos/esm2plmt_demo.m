@@ -1,5 +1,5 @@
 %% ESM2PLMT_DEMO - Displays ESM components for one GRACE epoch.
-% Compares native and truncated H, I and O surface-density fields.
+% Compares native and truncated H, I and O surface load fields.
 % All calculations stay in memory; no products or figures are saved.
 %
 % Syntax
@@ -15,10 +15,13 @@
 %       Default limits: [500, 500, 100].
 %
 % See also
-%   ESM2PLMT, PLOT_ESM_EPOCH, readGraceStokes
+%   ESM2PLMT, PLOT_ESM_EPOCH, readGraceStokes, ulmo.time.averageTemporal
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function esm2plmt_demo(graceFile, options)
 
@@ -35,14 +38,13 @@ function esm2plmt_demo(graceFile, options)
     for comp = ["H", "I", "O"]
         [raw, ~, rawDates] = esm2plmt(comp, intervals, '', ...
             'Unit', 'SD', 'TimeFormat', 'datetime', 'SaveData', false);
+        assert(any(rawDates < intervals(2)), 'ULMO:esm2plmt:NoSamples', ...
+            'No %s samples fall within the GRACE epoch.', comp);
         assert(options.Loutput <= raw(1, end, 1), ...
-        'Demo output degree must not exceed the source degree.');
-        % Average the exact reporting window, which may differ from a calendar month.
-        [coeffs, dates] = averageepochs(rawDates, ...
-            permute(raw(:, :, 3:4), [2, 3, 1]), intervals, hours(6), ...
-            'CheckCompleteness', true, 'SamplingOrigin', datetime(2000, 1, 1));
-        assert(all(isfinite(coeffs), 'all'), 'ULMO:esm2plmt:IncompleteSampling', ...
-        'The prepared data do not cover the complete GRACE interval.');
+            'ULMO:esm2plmt:InvalidDegree', 'Demo output degree must not exceed the source degree.');
+        % The GRACE reporting window can differ from a calendar month.
+        [coeffs, dates] = ulmo.time.averageTemporal(rawDates, ...
+            permute(raw(:, :, 3:4), [2, 3, 1]), intervals);
         assert(isequal(dates, graceDate), 'ESM and GRACE epoch dates differ.');
         native = reshape(raw(1, :, :), [], 4);
         native(:, 3:4) = coeffs;

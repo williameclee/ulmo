@@ -11,11 +11,11 @@
 %   sc - The capitalised string
 %
 % Last modified by
-%   2025/08/15, williameclee@arizona.edu (@williameclee)
+%   2026/12/11, williameclee@arizona.edu (@williameclee)
 
 function capitalisedString = capitalise(inputString)
     isString = isstring(inputString);
-    % Empty string
+    % Empty array
     if isempty(inputString)
 
         if isString
@@ -24,6 +24,11 @@ function capitalisedString = capitalise(inputString)
             capitalisedString = char.empty;
         end
 
+        return
+    end
+
+    if isStringScalar(inputString) && strlength(inputString) == 0
+        capitalisedString = inputString;
         return
     end
 

@@ -14,12 +14,12 @@ See the [Functions](docs/functions.md) page for a list of public functions in th
 
 See [Linear sea-level and low-degree solvers](docs/linear-sle.md) for the shared matrices, response maps, uncertainty propagation and cache reuse.
 
-See [Cached ESAESM2 fields and monthly means](docs/esm-grace-epochs.md) for downloading the full 1995–2006 synthetic mass record (or an optional single-epoch proof of concept), converting components to GRACE-compatible coefficient arrays, and plotting native versus truncated fields.
+See [ESAESM2 fields and monthly means](docs/earth-system-model-data.md) for downloading and processing the synthetic fields and plotting a GRACE epoch.
 
 ## Installation
 
 1. Download or clone this repository to your local machine.
-2. Add the repository folder and subfolders to your MATLAB path.
+2. From the repository root, run `addpath(genpath(pwd))` to include `toolbox/` and the existing source folders.
 3. Install the dependencies listed below and ensure their paths are configured properly, and the search order is set correctly (ULMO should be at the top of the order in `pathdef.m`).
 
 ## Tests
@@ -44,4 +44,4 @@ Functions in this repository may call or overwrite functions from the following 
 
 ---
 
-Last modified: 2026/12/08, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)
+Last modified: 2026/12/10, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)

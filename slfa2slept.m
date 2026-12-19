@@ -16,7 +16,7 @@
 %		This can be speficied as three arguments or a cell array.
 %       The default data type is {'CSR', 'CM', true}.
 %   domain - The geographic domain
-%       It can be either a GeoDomain object, a string of the domain name, a cell array of the form {'domain name', buf},
+%       It can be either a ulmo.GeoRegion object, a string of the domain name, a cell array of the form {'domain name', buf},
 %       or a N-by-2 matrix of longitude-latitude vertices.
 %       The default value is 'oceans'.
 %   L - The maximum degree of the Slepian expansion
@@ -36,7 +36,7 @@
 %   sleptLandload, sleptRsl, sleptGeoid, sleptBedrock - The Slepian expansions of different components of the SLF
 %
 % Last modified by
-%   2024/08/22, williameclee@arizona.edu (@williameclee)
+%   2026/12/10, williameclee@arizona.edu (@williameclee)
 
 function varargout = slfa2slept(varargin)
     %% Initialisation
@@ -133,7 +133,7 @@ function varargout = parseinputs(varargin)
     p = inputParser;
     addOptional(p, 'Domain', 'oceans', ...
         @(x) ischar(x) || isstring(x) || iscell(x) || ...
-        isa(x, 'GeoDomain') || isnumeric(x));
+        isa(x, 'ulmo.region.GeoRegion') || isnumeric(x));
     addOptional(p, 'L', 60, @isnumeric);
     addOptional(p, 'TimeRange', [], ...
         @(x) ((isdatetime(x) || isnumeric(x)) && length(x) == 2) || ...
@@ -150,14 +150,14 @@ function varargout = parseinputs(varargin)
     forceNew = p.Results.ForceNew;
     saveData = p.Results.SaveData;
 
-    % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
-        domain = GeoDomain(domain);
+    % Change the domain to a ulmo.GeoRegion object if appropriate
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     if isnumeric(timeRange)

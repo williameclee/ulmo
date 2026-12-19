@@ -11,7 +11,7 @@
 %
 % Input arguments
 %   domain - Geographic domain or a latitude-longitude pair
-%       - A geographic domain (GeoDomain object).
+%       - A geographic domain (ulmo.GeoRegion object).
 %       - A string of the domain name.
 %       - A cell array of the form {'domain name', buf}.
 %   FigureSettings - Structure with the figure settings
@@ -132,7 +132,7 @@ end
 function varargout = parseinputs(varargin)
     p = inputParser;
     addOptional(p, 'Domain', 'world', ...
-        @(x) ischar(x) || isstring(x) || iscell(x) || isa(x, "GeoDomain"));
+        @(x) ischar(x) || isstring(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion"));
     addOptional(p, 'FigureSettings', [], ...
         @isstruct);
     addOptional(p, 'LatLim', [], ...
@@ -151,8 +151,8 @@ function varargout = parseinputs(varargin)
 
     if iscell(domain)
         domain = domain{1};
-    elseif isa(domain, "GeoDomain")
-        domain = domain.Domain;
+    elseif isa(domain, "ulmo.region.GeoRegion")
+        domain = domain.Name;
     end
 
     FSettings = p.Results.FigureSettings;

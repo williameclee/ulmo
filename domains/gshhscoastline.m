@@ -1,7 +1,7 @@
 %% GSHHSCOASTLINE - Retrieves the GSHHS coastline data and formats it.
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gshhscoastline(varargin)
     %% Initialisation
@@ -98,7 +98,7 @@ function varargout = gshhscoastline(varargin)
         "NumberTitle", "off")
     clf
 
-    plotqdm(gshhsCoastXY, 'k.-')
+    ulmo.plot.plotqdm(gshhsCoastXY, 'k.-')
 
 end
 

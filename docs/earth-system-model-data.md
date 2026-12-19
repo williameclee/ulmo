@@ -63,7 +63,7 @@ for component = ["H", "I", "O"]
     prepareesm(sourceFolder, component);
 end
 % Return every available monthly epoch from the prepared ocean record.
-[monthly, monthlyStd, monthlyDates] = esm2plmt("O", [], "midmonth", "Loutput", 60);
+[monthly, ~, monthlyDates] = esm2plmt("O", [], "midmonth", "Loutput", 60);
 ```
 
 `prepareesm` searches the supplied folder recursively for the requested
@@ -86,7 +86,7 @@ pairs), `cs` (cosine then sine), and `time`. MATLAB arrays use this order:
 | `cs` | `uint8` coordinate: 0 cosine, 1 sine |
 | `coefficients` | M-by-2-by-N double Stokes values |
 | `time` | N double seconds since 2000-01-01 00:00:00 UTC; proleptic Gregorian calendar |
-| `uncertainty` (optional) | M-by-2-by-N double formal Stokes uncertainties |
+| `creation_time` | Scalar UTC creation time in seconds since 1970-01-01 |
 
 `equatorRadius` is a scalar global attribute in metres. The importer verifies
 that every source file uses the same reference radius. `coefficientUnit` is
@@ -134,8 +134,8 @@ both char and string scalars.
 
 ```matlab
 timelim = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];
-[raw, rawStd, rawDates] = esm2plmt("O", timelim);
-[esmPlmt, esmStdPlmt, dates] = esm2plmt("O", timelim, "midmonth", ...
+[raw, ~, rawDates] = esm2plmt("O", timelim);
+[esmPlmt, ~, dates] = esm2plmt("O", timelim, "midmonth", ...
     "Unit", "SD", "Loutput", 60);
 ```
 
@@ -144,16 +144,16 @@ output timestamps inclusively; empty returns all dates. Raw mode allows gaps
 and reads the time coordinate first, identifies the inclusive selection,
 then reads only the corresponding coefficient/uncertainty slab and requested
 harmonic rows. Empty selections do not read either coefficient variable.
-`'midmonth'` averages all
-samples in `[month start, next month start)` and returns the exact midpoint.
-A missing sample invalidates that month with NaN coefficients/uncertainties
-and an `IncompleteEpoch` warning, including partially downloaded boundary
-months and missing interior months. Download complete calendar months for
-this option. Calendar months need not match GRACE reporting windows.
+`'midmonth'` averages the available samples in each calendar month, including
+partial months at the ends of the record. Each coefficient uses its own
+nonmissing samples. A month with no samples keeps its midpoint and has NaN
+coefficients. Calendar months can differ from GRACE reporting epochs.
 
 ### Averaged caches
 
-Like `ssh2lonlatt`, the reader returns an existing averaged cache immediately.
+The reader reuses a monthly cache containing `time`, `degree`, `order` and
+`coefficients` unless `ForceNew=true`. If a required variable is missing, it
+recomputes the means from the prepared input.
 Cache hits also read time first and load only the selected dates/degrees.
 On a miss, it reads the prepared NetCDF file one epoch at a time, converts units,
 averages every epoch at native degree, saves, and then selects/formats output.
@@ -170,11 +170,10 @@ Files live in `$IFILES/ESM/ESAESM2/`. Examples:
 | Monthly surface density | `ESAESM2_O-SD-Tmidmonth.nc` |
 | Monthly potential | `ESAESM2_O-POT-Tmidmonth.nc` |
 
-Averaged caches use the same compact `degree`, `order`, `cs`, `time`,
-`coefficients` and `uncertainty` schema, at native degree. They do not repeat
-labels for each time or for the uncertainty array. Names use `-TSTEP` without
-a method or Love-number source suffix. A cache hit works even when the prepared
-input is temporarily unavailable.
+Monthly caches store the same compact coefficient layout as prepared inputs.
+They omit `uncertainty`. The reader ignores estimates stored in older monthly
+caches. Use `ForceNew=true` to recompute previously rejected partial months.
+A cache hit works even when the prepared input is temporarily unavailable.
 
 `prepareesm(..., "ForceNew", true)` replaces the prepared input and invalidates
 all its component's `-T*.nc` caches, across units.
@@ -188,47 +187,27 @@ Existing MAT files are not read or deleted. Run `prepareesm` to generate
 NetCDF inputs; averaged `.nc` caches are built on demand. The importer only
 invalidates derived NetCDF caches for the component it replaces.
 
-### Epoch Generation and Future GRACE Support
+### Epoch averaging
 
-`calendarmonthepochs([firstDate, lastDate])` supplies N-by-2 `[start, end)`
-windows spanning the inclusive date range. Equal endpoints select one month.
-`averageepochs(nativeDates, data, epochs, expectedStep, ...)` accepts those windows explicitly,
-returns their exact midpoints, and has no calendar-month logic. Windows can
-overlap and their boundaries need not align with the native sampling grid.
-The helper averages generic arrays with time in their third dimension; the
-caller handles harmonic labels and layout conversion. The first two outputs
-are means and midpoint dates, retaining the interface on the GRACE epoch
-averaging branch. Its third output is the uncertainty estimate of each mean.
-
-`expectedStep` accepts a duration or a numeric number of days.
-`CheckCompleteness=false` is the default and averages available nonmissing
-values. Set it to true to reject incomplete timestamp grids or missing values.
-`SamplingOrigin` specifies the grid phase (default: first native timestamp).
-ESM callers supply `hours(6)`, an explicit UTC grid origin and
-`CheckCompleteness=true`. The calendar helper takes only the first/last dates and makes no
-sampling-rate or product assumptions. The demo uses these same averaging and
-completeness rules for its explicit GRACE source window.
-
-This uses the epoch-array convention on `feature/grace-epoch-averaging`.
-A future `'GRACE'` provider can supply actual GRACE windows where available
-and fallback windows elsewhere without changing the averaging or formatting
-code. The public time-step options are `''` (or `""`) and `'midmonth'`; `'GRACE'` is
-not enabled in this PR. Any future reference-product choices will also need
-to distinguish their caches.
+`calendarmonthepochs([firstDate, lastDate])` includes every month touched by
+the input record. The loader reads one month at a time. Both the loader and
+the demo call `[values, time] = ulmo.time.averageTemporal(inTime, inValues, timeBound)`
+with time along the third dimension. Each epoch includes its start and excludes
+its end. The demo uses the reporting interval from the supplied GRACE file.
 
 ### Output Representation
 
 | Output | Default representation |
 | --- | --- |
 | `esmPlmt` | N-by-M-by-4, columns degree, order, C and S |
-| `esmStdPlmt` | Same labels; supplied formal errors or empirical standard errors of means |
-| `dates` | N-by-1 MATLAB datenums at sample times or month midpoints |
+| `esmStdPlmt` | Same labels and layout as `esmPlmt`, with NaN uncertainty columns for ESAESM2 |
+| `dates` | N-by-1 MATLAB datetime values at sample times or month midpoints |
 
 M is `(Loutput+1)*(Loutput+2)/2`: 16,471 rows at degree 180 or 1,891 at degree
 60. Omitting `Loutput` retains the native degree. A larger requested degree pads
 coefficients with NaN, without changing the valid degree/order labels. Options
 also support `OutputFormat="traditional"` (M-by-4-by-N),
-`TimeFormat="datetime"`, and `Unit="GRAV"` or `"POT"`.
+`TimeFormat="datenum"`, and `Unit="GRAV"` or `"POT"`.
 
 `GRAV` returns dimensionless Stokes coefficients without requiring gravity
 conversion data. `SD` uses the existing `convertgravity` implementation, source
@@ -239,24 +218,6 @@ The importer reads a positive finite source radius for unit conversion.
 Descriptive header metadata are not checked or returned; inputs are assumed
 to follow ESAESM2's fully normalized coefficient convention. The importer
 rejects missing or duplicate harmonic rows.
-
-### Uncertainty Definition
-
-Raw `esmStdPlmt` contains formal coefficient errors like `graceStdPlmt`, or
-NaN when absent. ESAESM2 supplies no formal errors. Averaged errors use one
-of two estimates, separately for each coefficient:
-
-- If every included sample has a supplied formal error,
-  `sigmaMean = sqrt(sum(sigma.^2))/n`.
-- Otherwise, the empirical standard error is `std(samples,0)/sqrt(n)`, with
-  sample variance normalized by n−1. At least two valid samples are required;
-  fewer yield NaN. Known and unknown formal errors are not mixed or set to zero.
-
-Mean and uncertainty use the same valid-data mask. Rejected/empty means have
-NaN uncertainty. Both formulas assume independent samples. Six-hour signals
-can be temporally correlated, so the empirical estimate is descriptive and
-may underestimate uncertainty; it does not measure model bias or provide an
-autocorrelation-adjusted trend uncertainty.
 
 ## Plot Components
 
@@ -283,8 +244,8 @@ data. Plotting does not change the coefficients or the source data.
   real-data low-degree replacement, de-aliasing or GIA removal is applied.
 - C00 and degree 1 are retained for every component. Individual components
   need not have zero total mass.
-- ESM supplies no formal uncertainties. Raw errors are NaN; means can use
-  empirical standard errors from sample spread as described above.
+- ESAESM2 supplies no formal uncertainties. The loader computes no uncertainty
+  estimates for monthly means.
 - ISSM conversion matches the ULMO processing convention; it does not prove
   exact inversion of the Love-number spectrum used to generate ESM.
 - The supplied ocean field retains its uniform mass-compensation layer. No
@@ -308,16 +269,15 @@ resumable annual downloads, local corruption detection, and component selection.
 Run the MATLAB regression tests with:
 
 ```matlab
-assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/epochStatisticsTest.m", ...
+assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/calendarmonthepochsTest.m", ...
     "tests/shncTest.m"]));
 ```
 
 They exercise inclusive time selection, calendar boundaries and leap years,
 prepared NetCDF and monthly cache reuse, full cache coverage before truncation, forced
 refresh and invalidation, disabled saving, missing months, unit conversion,
-low degrees, layouts, padding, malformed inputs, explicit irregular/overlapping
-epochs, arbitrary cadences and formal/empirical uncertainty estimates through saved
-monthly and demo products. NetCDF tests check stored integer labels, singleton
+low degrees, layouts, padding, malformed inputs and the GRACE epoch demo.
+NetCDF tests check stored integer labels, singleton
 dimensions, exact round trips for lmcosi and compact layouts, inferred labels,
 additional attributes, preservation of existing files on rejected writes, and
 the actual time/degree slab arguments used by native and cached reads.
