@@ -137,7 +137,7 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             testCase.writeGraceFiles(testCase.Bounds(2, :));
             months = [1, 2, 2, 3];
             testCase.verifyError(@() processGldasTime(testCase.Grids(:, :, months), ...
-                testCase.Times(months), testCase.Bounds(months, :)), 'ULMO:averageGldas:DuplicateMonth');
+                testCase.Times(months), testCase.Bounds(months, :)), 'ULMO:averageTemporal:OverlappingEpochs');
         end
 
         function rejectsNonpositiveWindows(testCase)
@@ -145,7 +145,7 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             for last = [first, first - days(1)]
                 testCase.writeGraceFiles([first, last]);
                 testCase.verifyError(@() processGldasTime(testCase.Grids, testCase.Times, ...
-                    testCase.Bounds), 'ULMO:averageGldas:InvalidWindows');
+                    testCase.Bounds), 'ULMO:Epochs:InvalidTimeBound');
             end
         end
 

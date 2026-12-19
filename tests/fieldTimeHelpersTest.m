@@ -73,6 +73,12 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
             t.verifyEqual(when, datetime(2020, 1, [2; 4; 6]));
             t.verifyEqual(actual.a(:), [1.5; 3.5; 5]);
 
+            % An open lower limit starts at the first sample. The last epoch uses day four.
+            limits = [-Inf, datenum(dates(3))]; %#ok<DATNM>
+            [actual, when] = processfieldtime(input, dates, days(2), 'mean', limits);
+            t.verifyEqual(when, dates([2, 4]));
+            t.verifyEqual(actual.a(:), [1.5; 3.5]);
+
             % The upper limit selects the last start without clipping its samples.
             [actual, when] = processfieldtime(input, dates, 2, 'mean', dates([2 4]));
             t.verifyEqual(when, dates([3 5]));
