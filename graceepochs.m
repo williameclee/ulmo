@@ -44,14 +44,13 @@
 %   Select epochs(~synthetic, :) to retain only actual solution windows.
 %
 % See also
-%   FILLGRACEEPOCHS, AVERAGEEPOCHS, SSH2LONLATT, STERIC2LONLATT,
-%   GRACE2PLMT, readGraceStokes
+%   FILLGRACEEPOCHS, SSH2LONLATT, STERIC2LONLATT, GRACE2PLMT, readGraceStokes
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
 

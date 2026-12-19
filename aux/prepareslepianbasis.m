@@ -1,11 +1,11 @@
 %% PREPARESLEPIANBASIS - Selects harmonic Slepian basis columns for a fit.
 %
 % Syntax
-%   GVN = PREPARESLEPIANBASIS(domain, L)
-%   GVN = PREPARESLEPIANBASIS(domain, L, J, GVN, SaveData=false)
+%   GVN = PREPARESLEPIANBASIS(region, L)
+%   GVN = PREPARESLEPIANBASIS(region, L, J, GVN, SaveData=false)
 %
 % Input arguments
-%   domain - Geographic domain accepted by GLMALPHA_NEW.
+%   region - Concentration region accepted by GLMALPHA_NEW.
 %   L - Maximum harmonic degree.
 %   J (optional) - Number of leading functions to retain.
 %       With [], a full basis uses round(N) bounded by 1 and its column
@@ -32,11 +32,14 @@
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 
-function GVN = prepareslepianbasis(domain, L, J, GVN, options)
+function GVN = prepareslepianbasis(region, L, J, GVN, options)
 
     arguments (Input)
-        domain
+        region
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         J double {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
         GVN cell = {}
@@ -45,7 +48,7 @@ function GVN = prepareslepianbasis(domain, L, J, GVN, options)
     end
 
     if isempty(GVN)
-        [G, V, ~, ~, N] = glmalpha_new(domain, L, SaveData = options.SaveData, BeQuiet = true);
+        [G, V, ~, ~, N] = glmalpha_new(region, L, SaveData = options.SaveData, BeQuiet = true);
         [V, order] = sort(V(:), 'descend');
         G = G(:, order);
     else

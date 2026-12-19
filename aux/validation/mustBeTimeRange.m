@@ -14,7 +14,7 @@
 %   2025/10/01, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/08, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 function mustBeTimeRange(timelim)
     eid = 'ULMO:notValidTimeRange';
@@ -31,4 +31,7 @@ function mustBeTimeRange(timelim)
         error(eid, 'The end date must be on or after the start date.');
     end
 
+    if ~isfinite(timelim(1)) && timelim(1) == timelim(2)
+        error(eid, 'The time range cannot consist of two identical infinite endpoints.');
+    end
 end

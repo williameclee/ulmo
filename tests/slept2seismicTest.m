@@ -24,6 +24,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
         end
 
     end
@@ -51,7 +52,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             [~, ~, ~, ~, ~, ~, expected, expectedSigma] = fittimeseries( ...
                 dates, slept, sigma, background, periods, ...
                 JumpTimes = events, FitRange = range);
-            [actual, actualSigma] = slept2seismic(slept, dates, events, sigma, ...
+            [actual, actualSigma] = ulmo.seismic.slept2seismic(slept, dates, events, sigma, ...
                 polynomialDegree = background, periods = periods, FitRange = range);
             testCase.verifyEqual(actual, expected);
             testCase.verifyEqual(actualSigma, expectedSigma);
@@ -61,12 +62,12 @@ classdef slept2seismicTest < matlab.unittest.TestCase
         function convertsDateInputs(testCase, numericDates, numericEvents, numericRange)
             [dates, events, slept, sigma] = syntheticseries();
             range = dates([9, end - 7]).';
-            [expected, expectedSigma] = slept2seismic(slept, dates, events, sigma, FitRange = range);
+            [expected, expectedSigma] = ulmo.seismic.slept2seismic(slept, dates, events, sigma, FitRange = range);
             if numericDates, dates = datenum(dates); end %#ok<DATNM>
             if numericEvents, events = datenum(events); end %#ok<DATNM>
             if numericRange, range = datenum(range); end %#ok<DATNM>
             % Date orientation must not change event or mode ordering.
-            [actual, actualSigma] = slept2seismic(slept, dates.', events.', sigma, FitRange = range);
+            [actual, actualSigma] = ulmo.seismic.slept2seismic(slept, dates.', events.', sigma, FitRange = range);
             testCase.verifyEqual(actual, expected, AbsTol = 1e-10);
             testCase.verifyEqual(actualSigma, expectedSigma, AbsTol = 1e-10);
         end
@@ -77,7 +78,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             events = events(1:eventCount);
                 amplitudes = amplitudes(1:eventCount, 1:modeCount);
                 slept = scale * (signal(:, 1:modeCount) + double(dates >= events) * amplitudes);
-                [actual, actualSigma] = slept2seismic(slept, dates, events);
+                [actual, actualSigma] = ulmo.seismic.slept2seismic(slept, dates, events);
                 testCase.verifySize(actual, [eventCount, modeCount]);
                 testCase.verifySize(actualSigma, [eventCount, modeCount]);
                 testCase.verifyEqual(actual, scale * amplitudes, AbsTol = 1e-8);
@@ -86,25 +87,25 @@ classdef slept2seismicTest < matlab.unittest.TestCase
 
             function defaultsMatchExplicitFit(testCase)
                 [dates, events, slept] = syntheticseries();
-                [actual, actualSigma] = slept2seismic(slept, dates, events);
+                [actual, actualSigma] = ulmo.seismic.slept2seismic(slept, dates, events);
                 [~, ~, ~, ~, ~, ~, expected, expectedSigma] = fittimeseries( ...
                     dates, slept, [], 2, years([1, 0.5]), JumpTimes = events);
                 testCase.verifyEqual(actual, expected);
                 testCase.verifyEqual(actualSigma, expectedSigma);
-                [serial, serialSigma] = slept2seismic(slept, datenum(dates), datenum(events)); %#ok<DATNM>
+                [serial, serialSigma] = ulmo.seismic.slept2seismic(slept, datenum(dates), datenum(events)); %#ok<DATNM>
                 testCase.verifyEqual(serial, expected, AbsTol = 1e-10);
                 testCase.verifyEqual(serialSigma, expectedSigma, AbsTol = 1e-10);
-                [emptySigma, emptySigmaErrors] = slept2seismic(slept, dates, events, []);
+                [emptySigma, emptySigmaErrors] = ulmo.seismic.slept2seismic(slept, dates, events, []);
                 testCase.verifyEqual(emptySigma, actual);
                 testCase.verifyEqual(emptySigmaErrors, actualSigma);
             end
 
             function preservesModeOrderAndUnits(testCase)
                 [dates, events, slept, sigma] = syntheticseries();
-                [expected, expectedSigma] = slept2seismic(slept, dates, events, sigma);
+                [expected, expectedSigma] = ulmo.seismic.slept2seismic(slept, dates, events, sigma);
                 order = [3, 1, 2];
                 scaleFactors = [-1000, 0.01, 2];
-                [actual, actualSigma] = slept2seismic(slept(:, order) .* scaleFactors, ...
+                [actual, actualSigma] = ulmo.seismic.slept2seismic(slept(:, order) .* scaleFactors, ...
                     dates, events, sigma(:, order) .* abs(scaleFactors));
                 testCase.verifyEqual(actual, expected(:, order) .* scaleFactors, AbsTol = 1e-8);
                 testCase.verifyEqual(actualSigma, expectedSigma(:, order) .* abs(scaleFactors), AbsTol = 1e-8);
@@ -112,45 +113,45 @@ classdef slept2seismicTest < matlab.unittest.TestCase
 
             function fitsEventsJointly(testCase)
                 [dates, events, slept] = syntheticseries();
-                [joint, jointSigma] = slept2seismic(slept, dates, events);
-                [reversed, reversedSigma] = slept2seismic(slept, dates, fliplr(events));
+                [joint, jointSigma] = ulmo.seismic.slept2seismic(slept, dates, events);
+                [reversed, reversedSigma] = ulmo.seismic.slept2seismic(slept, dates, fliplr(events));
                 testCase.verifyEqual(reversed, flipud(joint), AbsTol = 1e-10);
                 testCase.verifyEqual(reversedSigma, flipud(jointSigma), AbsTol = 1e-10);
-                independent = slept2seismic(slept, dates, events(1));
+                independent = ulmo.seismic.slept2seismic(slept, dates, events(1));
                 testCase.verifyGreaterThan(norm(independent - joint(1, :)), 0.1);
             end
 
             function rejectsNonTimeFirstInputs(testCase)
                 [dates, events, slept, sigma] = syntheticseries();
                 identifier = 'ULMO:slept2seismic:SizeMismatch';
-                testCase.verifyError(@() slept2seismic(slept.', dates, events), identifier);
-                testCase.verifyError(@() slept2seismic(slept, dates, events, sigma.'), identifier);
-                testCase.verifyError(@() slept2seismic(slept, dates, events, sigma(:, 1).'), identifier);
-                testCase.verifyError(@() slept2seismic(slept, dates, events, sigma(:, 1:2)), identifier);
-                testCase.verifyError(@() slept2seismic(slept, dates(1:end - 1), events), identifier);
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept.', dates, events), identifier);
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, events, sigma.'), identifier);
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, events, sigma(:, 1).'), identifier);
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, events, sigma(:, 1:2)), identifier);
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates(1:end - 1), events), identifier);
             end
 
             function inheritsEventValidation(testCase)
                 [dates, events, slept] = syntheticseries();
-                testCase.verifyError(@() slept2seismic(slept, dates, [events(1), events(1)]), ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, [events(1), events(1)]), ...
                 'ULMO:fittimeseries:InvalidJumpTimes');
-                testCase.verifyError(@() slept2seismic(slept, dates, NaT), ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, NaT), ...
                 'ULMO:fittimeseries:InvalidJumpTimes');
-                testCase.verifyError(@() slept2seismic(slept, dates, dates(1)), ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, dates(1)), ...
                 'ULMO:fittimeseries:RankDeficient');
-                testCase.verifyError(@() slept2seismic(slept, dates, dates(end) + days(1)), ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, dates(end) + days(1)), ...
                 'ULMO:fittimeseries:RankDeficient');
             end
 
             function inheritsSelectionAndWeightValidation(testCase)
                 [dates, events, slept, sigma] = syntheticseries();
-                testCase.verifyError(@() slept2seismic(slept, dates, events, ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, events, ...
                     FitRange = [events(1), dates(end)]), 'ULMO:fittimeseries:RankDeficient');
                 slept(dates < events(1), 2) = NaN;
-                testCase.verifyError(@() slept2seismic(slept, dates, events), ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, events), ...
                 'ULMO:fittimeseries:RankDeficient');
                 sigma(1) = 0;
-                testCase.verifyError(@() slept2seismic(slept, dates, events, sigma), ...
+                testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, events, sigma), ...
                 'ULMO:fittimeseries:InvalidSigma');
             end
 

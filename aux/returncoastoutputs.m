@@ -1,3 +1,8 @@
+%% RETURNCOASTOUTPUTS - Returns coastline coordinates and a polygon or plots the coastline.
+%
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+
 function vout = returncoastoutputs(nOut, XY, oceanPoly, varargin)
     p = inputParser;
     addRequired(p, 'nOut', @isnumeric);
@@ -25,13 +30,13 @@ function vout = returncoastoutputs(nOut, XY, oceanPoly, varargin)
         callerName = st(2).name;
     end
 
-    figTitle = sprintf('%s (%s)', domainname(callerName, 'long'), upper(callerName));
+    figTitle = sprintf('%s (%s)', ulmo.region.regionname(callerName, 'long'), upper(callerName));
 
     figure(figNum)
     clf
     set(gcf, 'Name', figTitle, 'NumberTitle', 'off')
 
-    plotqdm(XY, 'k')
+    ulmo.plot.plotqdm(XY, 'k')
     % hold on
     % plot(XY(:, 1), XY(:, 2), 'k.-')
     % hold off

@@ -138,13 +138,13 @@
 %   Full-depth means of split components are sums of the processed layer means.
 %
 % See also
-%   steric2gmsl
+%   steric2gmsl, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -177,8 +177,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     end
 
     timestep = options.TimeStep;
-    meshsize = options.MeshSize;
-    lonOrigin = options.LonOrigin;
     nativeDepth = product.nativeDepth();
 
     if options.Depth == "native"
@@ -198,22 +196,10 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     saveData = options.SaveData;
     callChain = [options.CallChain, {mfilename}];
 
-    if numel(meshsize) == 2 && isempty(lonOrigin)
-        lonOrigin = meshsize(2);
-        meshsize = meshsize(1);
-    elseif numel(meshsize) > 2
-        error('ULMO:InvalidInput', ...
-            'meshsize must be a scalar or a 2-element vector of (h, lonOrigin), got %d elements.', ...
-            numel(meshsize));
-    end
-
-    if meshsize < 0
-        error('ULMO:InvalidMeshSize', ...
-            'Mesh size must be a positive real scalar, got %f.', meshsize);
-    elseif isnan(meshsize)
-        warning('ULMO:InvalidMeshSize', ...
-        'Mesh size is NaN, argument ignored.');
-        meshsize = [];
+    [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
+    if isnan(gridSize)
+        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
+        gridSize = [];
     end
 
     if ~isempty(timelim) && isnumeric(timelim)
@@ -243,10 +229,10 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         spatialIntpMthd = "linear";
     end
 
-    outPath = stericfilepath(product, timestep, meshsize, lonOrigin, intpMthd);
+    outPath = stericfilepath(product, timestep, gridSize, lonOrigin, intpMthd);
     nativePath = stericfilepath(product);
     isDerived = ~strcmp(outPath, nativePath);
-    regrid = ~isempty(meshsize) || ~isempty(lonOrigin);
+    regrid = ~isempty(gridSize) || ~isempty(lonOrigin);
     coordVars = {'lon', 'lat', 'dates'};
     needMeans = nargout >= 6 || options.ForceNew;
     halostericGmsl = zeros(0, 1);
@@ -330,12 +316,18 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     if ~cacheHit && isDerived
 
         if regrid
+            % The cache filename includes only explicitly supplied spatial options.
+            if isempty(gridSize)
+                gridSize = 0.5;
+            elseif isempty(lonOrigin)
+                lonOrigin = 180;
+            end
 
             if ~useMean
                 [data, coord.dates] = processfieldtime(data, coord.dates, timestep, intpMthd, []);
             end
 
-            [data, coord] = preparegrid(data, coord, meshsize, lonOrigin, spatialIntpMthd, options.BeQuiet, callChain);
+            [data, coord] = preparegrid(data, coord, gridSize, lonOrigin, spatialIntpMthd, options.BeQuiet, callChain);
         end
 
         [data, masks] = maskstericgrids(data, schema, numel(coord.dates));
@@ -565,12 +557,8 @@ function processed = componentfields(data, schema)
 
 end
 
-function [data, coord] = preparegrid(data, coord, meshsize, lonOrigin, intpMthd, beQuiet, callChain)
+function [data, coord] = preparegrid(data, coord, gridSize, lonOrigin, intpMthd, beQuiet, callChain)
     allStericVars = fieldnames(data);
-
-    if isempty(meshsize) && isempty(lonOrigin)
-        return
-    end
 
     if beQuiet == 0
         t = tic;
@@ -579,9 +567,8 @@ function [data, coord] = preparegrid(data, coord, meshsize, lonOrigin, intpMthd,
             callchaintext(callChain), numel(allStericVars), templine);
     end
 
-    [data, lon, lat] = structfun(@(x) interpspatial( ...
-        coord.lon, coord.lat, x, meshsize, lonOrigin, intpMthd, ...
-        BeQuiet = true, CallChain = callChain), data, "UniformOutput", false);
+    [data, lon, lat] = structfun(@(x) interpStericGrid( ...
+        coord.lon, coord.lat, x, gridSize, lonOrigin, intpMthd), data, "UniformOutput", false);
     coord.lon = lon.(allStericVars{1});
     coord.lat = lat.(allStericVars{1});
 
@@ -602,96 +589,30 @@ function steric = selectsteric(data, rasterNames, iComp, iDepth)
 
 end
 
-function [meshIntp, lonIntp, latIntp] = interpspatial( ...
-        lon, lat, mesh, meshSize, lonOrigin, intpMthd, options)
+function [meshIntp, lonIntp, latIntp] = interpStericGrid( ...
+        lon, lat, mesh, meshSize, lonOrigin, intpMthd)
 
     arguments (Input)
         lon (:, :) double
         lat (:, :) double
         mesh (:, :, :) double
-        meshSize double {mustBePositive} = []
-        lonOrigin double {mustBeFinite, mustBeReal} = []
+        meshSize (1, 1) double {mustBePositive}
+        lonOrigin (1, 1) double {mustBeFinite, mustBeReal}
         intpMthd (1, :) char = "linear"
-        options.BeQuiet (1, 1) logical = false
-        options.CallChain cell = {mfilename}
     end
 
-    if isempty(meshSize)
-        meshSize = 1/2;
+    % Steric products can store either spatial dimension first.
+    latFirst = size(mesh, 1) ~= numel(lon);
+    if latFirst
+        mesh = permute(mesh, [2, 1, 3]);
     end
 
-    if isempty(lonOrigin)
-        lonOrigin = 180;
-    end
-
-    lon = lon(:)';
-    lat = lat(:);
-
-    % ogLonOrigin = (min(lon) + max(lon)) / 2;
-    lonIntp = (-180:meshSize:180) + lonOrigin;
-    latIntp = -90:meshSize:90;
-    [lonnIntp, lattIntp] = meshgrid(lonIntp, latIntp);
-
-    if isequal(lonIntp(:), lon(:)) && isequal(latIntp(:), lat(:))
-        meshIntp = mesh;
-        return
-    end
-
-    if options.BeQuiet == 0
-        t = tic;
-        templine = 'this may take a while...';
-        fprintf('[ULMO>%s] Interpolating spatially, %s\n', ...
-            callchaintext(options.CallChain), templine);
-    end
-
-    isTrans = false;
-
-    if size(mesh, 1) == length(lon)
-        isTrans = true;
-        mesh = permute(mesh, [2, 1, 3]); % (lon, lat, t) -> (lat, lon, t)
-    end
-
-    if lon(1) ~= 0
-
-        if lon(end) - lon(1) == 360
-            lon = lon(1:end - 1);
-            mesh = mesh(:, 1:end - 1, :);
-        end
-
-        [lon, idx] = sort(mod(lon, 360));
-        mesh = mesh(:, idx, :);
-    end
-
-    if lon(end) - lon(1) ~= 360
-        lon = [lon(end) - 360, lon, lon(1) + 360];
-        mesh = cat(2, mesh(:, end, :), mesh, mesh(:, 1, :));
-    end
-
-    [lonn, latt] = meshgrid(lon, lat);
-
-    if size(lonn) ~= size(mesh, 1:2)
-        error('ULMO:Interpolation:DimensionMismatch', ...
-            'Longitude/latitude mesh size (%d,%d) does not match data size (%d,%d).', ...
-            size(lonn), size(mesh, 1:2));
-    end
-
-    meshIntp = nan([length(latIntp), length(lonIntp), size(mesh, 3)], "like", mesh);
-
-    parfor iDate = 1:size(meshIntp, 3)
-        meshIntp(:, :, iDate) = ...
-            interp2(lonn, latt, squeeze(mesh(:, :, iDate)), ...
-            mod(lonnIntp, 360), lattIntp, intpMthd);
-    end
-
-    if isTrans
+    [meshIntp, lonIntp, latIntp] = ulmo.grid.interpSpatial( ...
+        lon, lat, mesh, meshSize, lonOrigin, intpMthd);
+    lonIntp = lonIntp.';
+    if latFirst
         meshIntp = permute(meshIntp, [2, 1, 3]);
     end
-
-    if options.BeQuiet == 0
-        fprintf(repmat('\b', 1, length(templine) + 1));
-        fprintf('took %.1f seconds.\n', toc(t));
-    end
-
 end
 
 % Format output

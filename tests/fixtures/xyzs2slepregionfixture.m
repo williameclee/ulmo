@@ -1,6 +1,6 @@
 function xy = xyzs2slepregionfixture(varargin)
     % Synthetic ocean-like region: an outer boundary, an island hole, and a
-    % disconnected component. Accept GeoDomain's legacy name-value interface.
+    % disconnected component. Accept ulmo.GeoRegion's legacy name-value interface.
     if nargin == 1 && strcmp(varargin{1}, 'rotated')
         xy = false;
         return

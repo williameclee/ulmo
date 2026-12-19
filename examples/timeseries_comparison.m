@@ -26,7 +26,7 @@ for iDomain = 1:length(domainList)
         "DisplayName", "GRACE (This study)");
     hold off
 
-    title(domainname(domain2plot, 'long'))
+    title(ulmo.region.regionname(domain2plot, 'long'))
     ylabel('Ocean mass change [mm]')
     legend("Box", 'off', "Location", 'southeast')
 
@@ -124,7 +124,7 @@ function Grace = ourgrace(domainList, timeRange)
     end
 
     for i = 1:length(domainList)
-        domain = GeoDomain(domainList{i}, "Buffer", 1, "DefaultParams", true);
+        domain = ulmo.GeoRegion(domainList{i}, "Buffer", 1, "DefaultParams", true);
         [date, total] = grace2trend(domain, 60, timeRange, [3, 365.0, 181.0], {'CSR', 'RL06', 60}, "GIACorrection", 'mascon');
 
         Grace.Time = date;

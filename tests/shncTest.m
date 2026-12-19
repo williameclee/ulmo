@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/03, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef shncTest < matlab.unittest.TestCase
 
@@ -55,6 +55,7 @@ classdef shncTest < matlab.unittest.TestCase
                 testCase.verifyEqual(actual, c);
                 testCase.verifyEqual(sigma, c .^ 2);
                 testCase.verifyEqual(actualDates, dates);
+                testCase.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
                 testCase.verifyEqual(labels, testCase.Labels);
                 info = ncinfo(path, 'coefficients');
                 testCase.verifyEqual({info.Dimensions.Name}, {'lm', 'cs', 'time'});
@@ -120,6 +121,38 @@ classdef shncTest < matlab.unittest.TestCase
 
             end
 
+        end
+
+        function readsOnlyRequestedTimeCoordinates(testCase)
+            path = fullfile(testCase.Folder, 'epochs.nc');
+            dates = datetime(2003, 1, 1) + days((0:2)');
+            bounds = [dates - hours(12), dates + hours(12)];
+            ulmo.nc.writeTimeAxis(path, dates, bounds);
+            ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
+            testCase.recordReads();
+            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
+            testCase.verifyEqual(ulmo.nc.readTimeBound(path, 2, 1), bounds(2, :));
+            testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
+        end
+
+        function recordsCreationTimeThroughBothWriters(testCase)
+            date = datetime(2003, 1, 1);
+            direct = fullfile(testCase.Folder, "direct.nc");
+            written = fullfile(testCase.Folder, "written.nc");
+            before = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            createshnc(direct, testCase.Labels, date, 'GRAV');
+            writeshnc(written, [testCase.Labels, ones(6, 2)], [], date, 'GRAV');
+            after = posixtime(datetime('now', 'TimeZone', 'UTC'));
+
+            for path = [direct, written]
+                testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
+                created = ncread(path, 'creation_time');
+                testCase.verifyClass(created, 'double');
+                testCase.verifyGreaterThanOrEqual(created, before);
+                testCase.verifyLessThanOrEqual(created, after);
+                testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
+                    'seconds since 1970-01-01 00:00:00 UTC');
+            end
         end
 
         function attributesAcceptMixedTextNamesThroughBothWriters(testCase)

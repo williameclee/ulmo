@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -72,7 +72,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function decimalDomainCacheReadsWithoutNativeInput(t)
             % Decimal IDs must remain intact during automatic cache discovery.
-            domain = GeoDomain('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);
+            domain = ulmo.GeoRegion('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);
             t.assertTrue(contains(domain.Id, '0.5'));
             expected = steric2slept('EN4c14', domain, 0, BeQuiet = 1);
             path = t.cachePath;
@@ -149,11 +149,14 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(sort(names(endsWith(names, 'Gmsl'))), ...
                 ["deepHalostericGmsl", "halostericGmsl", "shallowHalostericGmsl"]);
             t.verifyEqual(nnz(endsWith(names, '_nObs')), 15);
+            t.verifyClass(ncread(path, 'stericSlept_nObs'), 'double');
             t.verifyEqual(string({ncinfo(path, 'stericSlept').Dimensions.Name}), ["mode", "time"]);
             t.verifyEqual(ncread(path, 'stericSlept'), first.');
             t.verifyEqual(ncreadatt(path, 'stericSlept', 'units'), 'm');
             t.verifyEqual(ncreadatt(path, 'constantSlept', 'units'), '1');
-            t.verifyGreaterThan(ncread(path, 'creationDate'), 0);
+            t.verifyEqual(ncread(path, 'mode'), (1:4).');
+            t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
+            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             original = readbinary(path);
             if ~refresh, delete(t.NativePath); end
             [c, dates, basis, h, constant] = steric2slept(args{:}, ...
@@ -372,15 +375,18 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function failedWritePreservesCompleteCache(t)
-            % Inject a write failure after coordinate creation to exercise cleanup.
+            % Fail at the final timestamp so cleanup must remove a populated file.
             args = {'EN4c14', t.Polygon, 0};
             steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
             original = readbinary(path);
-            folder = fullfile(t.Folder, 'writeFailure'); mkdir(folder);
-            writelines(["function write2nc(varargin)"; ...
-                            "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
-                fullfile(folder, 'write2nc.m'));
+            folder = fullfile(t.Folder, 'writeFailure');
+            package = fullfile(folder, '+ulmo', '+nc');
+            mkdir(package);
+            writelines(["function writeCreationTime(path)"; ...
+                        "ncinfo(path, 'stericSlept');"; ...
+                        "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
+                fullfile(package, 'writeCreationTime.m'));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
             t.verifyError(@() steric2slept(args{:}, ForceNew = true, BeQuiet = 1), 'ULMO:test:WriteFailure');
             t.verifyEqual(readbinary(path), original);
@@ -425,7 +431,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             [c, ~] = steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
             fit = readCachedFit(t.cachePath, "stericSlept");
             [x, y] = ndgrid(t.Data.lon(1:end - 1), flip(t.Data.lat));
-            mask = domainmask(t.Polygon, x(:, 1), y(1, :), Format = 'ndgrid', SaveData = false, BeQuiet = true);
+            mask = ulmo.region.regionmask(t.Polygon, x(:, 1), y(1, :), Format = 'ndgrid', SaveData = false, BeQuiet = true);
             lat = flip(t.Data.lat); d = diff(lat);
             edges = [lat(1) - d(1) / 2; (lat(1:end - 1) + lat(2:end)) / 2; lat(end) + d(end) / 2];
             w = repmat(diff(sind(max(-90, min(90, edges)))).', 12, 1);
@@ -529,7 +535,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 file = files(iFile);
                 timeConfig = ncreadatt(fullfile(file.folder, file.name), '/', 'temporalConfiguration');
 
-                if strcmp(timeConfig, 'native')
+                if strcmp(timeConfig, 'Tnative')
                     continue
                 end
 
@@ -558,7 +564,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function [c, fit] = fitReference(t, grid, lon, lat, basis)
             [x, y] = ndgrid(lon, lat);
-            mask = domainmask(t.Polygon, lon, lat, Format = 'ndgrid', exteriorBuffer = 90, SaveData = false, BeQuiet = true);
+            mask = ulmo.region.regionmask(t.Polygon, lon, lat, Format = 'ndgrid', exteriorBuffer = 90, SaveData = false, BeQuiet = true);
             values = reshape(grid, [], size(grid, 3));
             [c, ~, ~, fit] = xyzs2slep(values(mask(:), :), x(mask), y(mask), t.Polygon, 1, ...
                 GVN = basis, truncation = size(basis{1}, 2), weight = cosd(y(mask)), missingPolicy = 'omit');

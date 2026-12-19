@@ -23,8 +23,7 @@ Grace = GraceRaw{1, :} - GiaCorrMass;
 clear GraceRaw
 
 %% Plotting
-domainDisplaynames = ...
-    cellfun(@domainname, domainList, 'UniformOutput', false);
+domainDisplaynames = cellfun(@ulmo.region.regionname, domainList);
 
 figure(1)
 clf
@@ -170,7 +169,7 @@ function GiaCorrAltimetry = getdisplacementdata(domainList, modelList, L)
     parfor iModel = 1:nModels
 
         for iDomain = 1:nDomains
-            domain = GeoDomain(domainList{iDomain}, "Buffer", 1, "DefaultParams", true); %#ok<PFBNS>
+            domain = ulmo.GeoRegion(domainList{iDomain}, "Buffer", 1, "DefaultParams", true); %#ok<PFBNS>
             [~, trend] = giaz2slept(modelList{iModel}, L, domain);
             trend = trend / domain.Area * 1e3;
             GiaCorrAltimetry{iModel, iDomain} = trend;
@@ -236,13 +235,13 @@ function [Grace, GiaCorrMass] = getgracedata(domainList, modelList, L, timeRange
         'RowNames', modelList);
 
     for iDomain = 1:nDomains
-        domain = GeoDomain(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
-        [date, slept] = grace2slept_new({'CSR', 'RL06', 60}, domain, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
+        region = ulmo.GeoRegion(domainList{iDomain}, 'Buffer', 1, 'DefaultParams', true);
+        [slept, ~, date] = grace2slept_new({'CSR', 'RL06', 60}, region, 60, "Unit", 'SD', "TimeRange", timeRange, "BeQuiet", true);
         [~, ~, ~, ~, ~, ~, totalparams, ~, ~] = ...
             slept2resid_new(slept, date, [3, 365.0, 181.0], ...
-            "Domain", domain, "Unit", 'year', "BeQuiet", true);
+            "region", region, "Unit", 'year', "BeQuiet", true);
 
-        Grace{1, iDomain} = mass2weq(totalparams(2), domain, 'seawater', 'mm');
+        Grace{1, iDomain} = mass2weq(totalparams(2), region, 'seawater', 'mm');
 
         parfor iModel = 1:nModels
             model = modelList{iModel};
@@ -251,9 +250,9 @@ function [Grace, GiaCorrMass] = getgracedata(domainList, modelList, L, timeRange
                 model = 'mascon';
             end
 
-            [~, ~, ~, ~, total] = gia2slept(model, domain, L, "BeQuiet", true);
+            [~, ~, ~, ~, total] = gia2slept(model, region, L, "BeQuiet", true);
             % calSlept = slept - giaSlept;
-            GiaCorrMass{iModel, iDomain} = mass2weq(total, domain, 'seawater', 'mm');
+            GiaCorrMass{iModel, iDomain} = mass2weq(total, region, 'seawater', 'mm');
         end
 
     end

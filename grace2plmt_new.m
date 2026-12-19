@@ -28,6 +28,7 @@
 %       Default option: true for RL06; false for RL05.
 %   C2030Correction (name-value) - SLR series for both C20 and C30.
 %       Options: "TN14" (GSFC), "TN11e" (CSR), or "none".
+%       TN11e replaces C20 for both missions and C30 only for GRACE-FO.
 %       Default series: "TN14" for RL06, "none" for RL05.
 %   RecomputeDegree1 (name-value) - Low-degree recomputation options.
 %       false: retain the field after the selected replacement corrections.
@@ -89,10 +90,10 @@
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
 %
 % See also
-%   readGraceStokes, GRACEDEG1, GRACEDEG2, SOLVEDEGREE1, CONVERTGRAVITY
+%   readGraceStokes, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, SOLVEDEGREE1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/09, En-Chi Lee (williameclee@arizona.edu)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, options)
     arguments (Input)
@@ -231,7 +232,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     % C20 and C30 correction setup
     if corrections.C2030Correction ~= "none"
         [tnC2030, tnC2030Std, tnC2030dates] = ...
-            gracedeg2(corrections.C2030Correction, "SaveData", saveData, ...
+            ulmo.grace.gracedeg2(corrections.C2030Correction, "SaveData", saveData, ...
             "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
 
         if isMascon
@@ -254,7 +255,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
     if corrections.Deg1Correction
         [tnDeg1, tnDeg1Std, tnDeg1dates] = ...
-            gracedeg1(deg1Pcenter, Rlevel, "SaveData", saveData, ...
+            ulmo.grace.gracedeg1(deg1Pcenter, Rlevel, "SaveData", saveData, ...
             "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
     end
 
@@ -318,12 +319,15 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
                 c20corrFailedDates = [c20corrFailedDates; date]; %#ok<AGROW>
             end
 
-            [gracePlm, graceStdPlm, isSuccess] = ...
-                replaceC2030(gracePlm, graceStdPlm, 7, date, dateRange, ...
-                tnC2030(:, 2), tnC2030Std(:, 2), tnC2030dates, logFid);
+            % 1 January 2018 lies in the gap between GRACE and GRACE-FO.
+            if corrections.C2030Correction ~= "TN11e" || date >= datetime(2018, 1, 1)
+                [gracePlm, graceStdPlm, isSuccess] = ...
+                    replaceC2030(gracePlm, graceStdPlm, 7, date, dateRange, ...
+                    tnC2030(:, 2), tnC2030Std(:, 2), tnC2030dates, logFid);
 
-            if ~isSuccess
-                c30corrFailedDates = [c30corrFailedDates; date]; %#ok<AGROW>
+                if ~isSuccess
+                    c30corrFailedDates = [c30corrFailedDates; date]; %#ok<AGROW>
+                end
             end
 
         end
@@ -366,7 +370,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     % Frederik's GRS.m program, don't bother with the higher degrees
     if ~isMascon
         wgs84C20 = 0.108262982131e-2 * -1 / sqrt(5); % will be row 4
-        wgs84C40 = -0.237091120053e-5 * -1 / sqrt(5); % will be row 11
+        wgs84C40 = -0.237091120053e-5 * -1 / 3; % sqrt(2*l + 1) = 3 at degree 4
         gracePlmt(:, 4, 3) = gracePlmt(:, 4, 3) - wgs84C20;
         gracePlmt(:, 11, 3) = gracePlmt(:, 11, 3) - wgs84C40;
     end

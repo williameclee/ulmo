@@ -29,7 +29,7 @@
 %   KERNELC, SPHAREA, FIBONACCI_GRID
 %
 % Last modified by
-% 	2026/01/29, williameclee@arizona.edu
+% 	2026/12/10, williameclee@arizona.edu
 % 	2011/01/25, charig@princeton.edu
 
 function varargout = plm2avgp(varargin)
@@ -178,7 +178,7 @@ function varargout = parseinputs(Inputs)
     addOptional(ip, 'lmcosi', dfOpt.lmcosi, ...
         @(x) isnumeric(x) && ismatrix(x) && size(x, 2) == 4);
     addOptional(ip, 'Domain', dfOpt.domain, ...
-        @(x) ischar(x) || iscell(x) || isa(x, "GeoDomain") || ...
+        @(x) ischar(x) || iscell(x) || isa(x, "ulmo.region.GeoRegion") || ...
         isnumeric(x) || isempty(x));
     addOptional(ip, 'pars', dfOpt.pars, ...
         @(x) isnumeric(x) || ischar(x) || iscell(x) || isempty(x));
@@ -193,14 +193,14 @@ function varargout = parseinputs(Inputs)
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
     callChain = [ip.Results.CallChain, {mfilename}];
 
-    % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, "file")
-        domain = GeoDomain(domain, "Upscale", pars);
+    % Change the domain to a ulmo.GeoRegion object if appropriate
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
+        domain = ulmo.GeoRegion(domain, "Upscale", pars);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2}, "Upscale", pars);
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2}, "Upscale", pars);
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{1}, "Upscale", pars, domain{2:end});
+        domain = ulmo.GeoRegion(domain{1}, "Upscale", pars, domain{2:end});
     end
 
     varargout = {lmcosi, domain, beQuiet, callChain};
