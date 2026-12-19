@@ -27,10 +27,13 @@
 %   labels - Selected degree/order pairs converted to double. Size: (M, 2).
 %
 % See also
-%   CREATESHNC, READSHNCTIME
+%   CREATESHNC, ulmo.nc.readTimeAxis
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, uncs, dates, labels] = readshnc(path, timelim, Lmax, options)
 
@@ -51,7 +54,7 @@ function [coeffs, uncs, dates, labels] = readshnc(path, timelim, Lmax, options)
     end
 
     % Read the small time coordinate first to determine the required data slab
-    dates = readshnctime(path);
+    dates = ulmo.nc.readTimeAxis(path);
     keep = true(size(dates));
 
     if ~isempty(timelim)

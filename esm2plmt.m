@@ -71,7 +71,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/03, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [esmPlmt, esmStdPlmt, dates] = esm2plmt(comp, varargin)
     % Consume the component before parsing optional/name-value arguments:
@@ -152,7 +152,7 @@ function [esmPlmt, esmStdPlmt, dates] = loadesm(comp, timelim, timestep, options
 
     % On a cache miss, average the entire record at native degree so later
     % requests can reuse the cache regardless of their time or degree limits.
-    nativeDates = readshnctime(inPath);
+    nativeDates = ulmo.nc.readTimeAxis(inPath);
     epochs = averagingepochs(timestep, nativeDates);
     [coeffs, uncs, dates, labels] = averagefile(inPath, epochs, ...
         options.Unit);

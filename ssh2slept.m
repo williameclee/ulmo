@@ -91,7 +91,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
@@ -324,7 +324,7 @@ function writeVector(path, name, vals, dims)
 end
 
 function [coeffs, dates, fit] = readCache(path, timeRange, oucCnt)
-    dates = readshnctime(path);
+    dates = ulmo.nc.readTimeAxis(path);
     rows = find(selectDates(dates, timeRange));
     dates = dates(rows);
     info = ncinfo(path, 'coefficients');
