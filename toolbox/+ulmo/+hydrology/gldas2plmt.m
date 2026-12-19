@@ -212,7 +212,7 @@ end
 end
 
 %% Subfunctions
-function [gldasLoadShlmcs, time] = readHarmonicCache(path, timeRange)
+function [gldasShlmcs, time] = readHarmonicCache(path, timeRange)
 time = ulmo.nc.readTimeAxis(path);
 [time, idxs] = selectTimeRange(time, timeRange);
 
@@ -221,11 +221,11 @@ if isempty(idxs)
 else
     timeSlice = [idxs(1), numel(idxs)];
 end
-gldasLoadShmode = ulmo.nc.readShmodeVariable(path, 'gldas_load', TimeSlice = timeSlice);
-gldasLoadShlmcs = ulmo.sh.shmode2shlmcs(gldasLoadShmode);
+gldasShmode = ulmo.nc.readShmodeVariable(path, 'gldas_load', TimeSlice = timeSlice);
+gldasShlmcs = ulmo.sh.shmode2shlmcs(gldasShmode);
 end
 
-function saveHarmonicCache(path, gldasLoadShlmcs, time, timeBound, Lmax, product, component)
+function saveHarmonicCache(path, gldasShlmcs, time, timeBound, Lmax, product, component)
 folder = fileparts(path);
 if ~isfolder(folder)
     mkdir(folder);
@@ -238,9 +238,9 @@ ulmo.nc.writeShAxis(tmpPath, Lmax);
 ncwriteatt(tmpPath, '/', 'product', char(product));
 ncwriteatt(tmpPath, '/', 'component', char(component));
 
-gldasLoadShmode = ulmo.sh.shlmcs2shmode(gldasLoadShlmcs);
-ulmo.nc.writeShmodeVariable(tmpPath, 'gldas_load', gldasLoadShmode, ...
-    ChunkSize = [size(gldasLoadShmode, 1), 1], DeflateLevel = 4, Shuffle = true);
+gldasShmode = ulmo.sh.shlmcs2shmode(gldasShlmcs);
+ulmo.nc.writeShmodeVariable(tmpPath, 'gldas_load', gldasShmode, ...
+    ChunkSize = [size(gldasShmode, 1), 1], DeflateLevel = 4, Shuffle = true);
 writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));
 
 ulmo.nc.writeCreationTime(tmpPath);
