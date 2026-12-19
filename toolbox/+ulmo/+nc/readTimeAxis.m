@@ -1,18 +1,17 @@
-%% READTIMEAXIS - Reads timestamps and optional epoch bounds from a ULMO netCDF file.
+%% READTIMEAXIS - Reads timestamps and epoch bounds from a netCDF file.
 %
 % Syntax
 %   time = ulmo.nc.readTimeAxis(path)
 %   [time, timeBound] = ulmo.nc.readTimeAxis(path)
 %
 % Input arguments
-%   path - File with a time coordinate in seconds since 2000-01-01 00:00:00 UTC.
-%       The UTC suffix in the units attribute is optional.
+%   path - Path to netCDF file.
 %
 % Output arguments
-%   time - Strictly increasing UTC timestamps as unzoned datetimes.
+%   time - Timestamps.
 %       Size: (nTimes, 1).
-%   timeBound - Start and exclusive end of each epoch as unzoned UTC datetimes.
-%       Size: (nTimes, 2), or (0, 2) if time_bounds is absent.
+%   timeBound - Start and exclusive end of each epoch.
+%       Size: (nTimes, 2), or (0, 2).
 %
 % See also
 %   ulmo.nc.writeTimeAxis, ulmo.nc.readTimeBound

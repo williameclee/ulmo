@@ -140,9 +140,9 @@ and existing MAT files restore the saved name and region options.
 | :--- | :--- | :--- | :--- |
 | `ulmo.nc.writeVariable` | Writes a scalar, vector or array with optional attributes. Supply dimension names in MATLAB order, including trailing singleton axes. | None | None |
 | `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description, and CF standard name. | None | None |
-| `ulmo.nc.readTimeAxis` | Reads UTC timestamps and optional epoch bounds as unzoned datetimes. Replaces `readshnctime`. | None | None |
-| `ulmo.nc.readTimeBound` | Reads consecutive epoch bounds by first index and count. | None | None |
-| `ulmo.nc.writeTimeAxis` | Writes timestamps and optional epoch bounds in seconds since 2000-01-01 UTC. | None | None |
+| `ulmo.nc.readTimeAxis` | Reads timestamps and epoch bounds. | None | None |
+| `ulmo.nc.readTimeBound` | Reads epoch bounds. | None | None |
+| `ulmo.nc.writeTimeAxis` | Writes timestamps and epoch bounds. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
 | `ulmo.nc.writeShmodeVariable` | Writes one column of real spherical harmonic coefficients per timestamp in signed order. | None | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |

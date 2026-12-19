@@ -1,19 +1,19 @@
-%% READTIMEBOUND - Reads consecutive epoch bounds from a ULMO netCDF file.
+%% READTIMEBOUND - Reads epoch bounds from a netCDF file.
 %
 % Syntax
 %   timeBound = ulmo.nc.readTimeBound(path, first, count)
 %
 % Input arguments
-%   path - File with time_bounds in seconds since 2000-01-01 00:00:00 UTC.
+%   path - Path to netCDF file.
 %   first - One-based index of the first epoch.
 %   count - Number of consecutive epochs to read.
 %
 % Output arguments
-%   timeBound - Start and exclusive end of each epoch as unzoned UTC datetimes.
+%   timeBound - Start and exclusive end of each epoch.
 %       Size: (count, 2).
 %
 % See also
-%   ulmo.nc.readTimeAxis, ulmo.nc.writeTimeAxis
+%   ulmo.nc.readTimeAxis
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
