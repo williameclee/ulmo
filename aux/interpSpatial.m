@@ -4,6 +4,7 @@
 %
 % Syntax
 %   [grid, lon, lat] = interpSpatial(inLon, inLat, inGrid, meshSize, lonOrigin, method)
+%   [grid, lon, lat] = interpSpatial(__, OutputPrecision = "single")
 %
 % Input arguments
 %   inLon - Source longitude.
@@ -14,9 +15,11 @@
 %   lonOrigin - Longitude at the centre of the output grid.
 %   method (optional) - Spatial interpolation method for interp2.
 %       Default method: "linear".
+%   OutputPrecision (name-value) - Precision of the resampled grid, "single" or "double".
+%       Default precision: class of inGrid.
 %
 % Output arguments
-%   grid - Interpolated grids with the same precision as inGrid.
+%   grid - Interpolated grids in the requested precision.
 %       Returns inGrid unchanged when the coordinates match.
 %       Size: (nLon, nLat, nTimes).
 %   lon - Output longitude.
@@ -26,10 +29,10 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [grid, lon, lat] = interpSpatial(...
-    inLon, inLat, inGrid, meshSize, lonOrigin, method)
+    inLon, inLat, inGrid, meshSize, lonOrigin, method, options)
 
 arguments (Input)
     inLon (:, 1) {mustBeA(inLon, {'single', 'double'})}
@@ -38,6 +41,8 @@ arguments (Input)
     meshSize (1, 1) double {mustBePositive, mustBeFinite}
     lonOrigin (1, 1) double {mustBeReal, mustBeFinite}
     method (1, 1) string = "linear"
+    options.OutputPrecision (1, 1) string ...
+        {mustBeMember(options.OutputPrecision, ["single", "double"])} = class(inGrid)
 end
 
 assert(size(inGrid, 1) == numel(inLon) && size(inGrid, 2) == numel(inLat), ...
@@ -66,7 +71,7 @@ inLon = [inLon(end) - 360; inLon; inLon(1) + 360];
 inGrid = cat(1, inGrid(end, :, :), inGrid, inGrid(1, :, :));
 
 [lonn, latt] = meshgrid(mod(lon, 360), lat);
-grid = nan(numel(lon), numel(lat), size(inGrid, 3), 'like', inGrid);
+grid = nan(numel(lon), numel(lat), size(inGrid, 3), options.OutputPrecision);
 parfor iDate = 1:size(inGrid, 3)
     grid(:, :, iDate) = interp2(inLon, inLat, inGrid(:, :, iDate).', lonn, latt, method).';
 end
