@@ -96,7 +96,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             % The first sample determines the degree and the number of modes.
             file = testCase.fixture(0, 1);
             testCase.rewrite(file, 'gfc 2 2', 'gfc 3 2');
-            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:InvalidCoefficients');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:importEsm:InvalidCoefficients');
             testCase.verifyFalse(isfile(testCase.inputpath()));
         end
 
@@ -104,7 +104,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             % Signed-order packing would otherwise discard the invalid entry.
             file = testCase.fixture(0, 1);
             testCase.rewrite(file, sprintf('gfc 0 0 %.15e %.15e', 1e-10, 0), 'gfc 0 0 1e-10 2e-10');
-            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:InvalidCoefficients');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:importEsm:InvalidCoefficients');
             testCase.verifyFalse(isfile(testCase.inputpath()));
         end
 
@@ -155,7 +155,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
         function importerRequiresConfiguredRoot(testCase)
             setenv('IFILES', '');
-            testCase.verifyError(@() ulmo.esm.prepareesm(testCase.RawFolder, 'H'), 'ULMO:prepareesm:MissingDataRoot');
+            testCase.verifyError(@() ulmo.esm.importEsm(testCase.RawFolder, 'H'), 'ULMO:importEsm:MissingDataRoot');
         end
 
         function requiresComponent(testCase)
@@ -494,11 +494,11 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             original = ncread(testCase.inputpath(), 'esm_stokes');
             copyfile(testCase.inputpath(), testCase.cachepath());
-            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:FileExists');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:importEsm:FileExists');
             testCase.fixture(0, 9);
             file = testCase.fixture(1, 2);
             testCase.rewrite(file, 'gfc 2 2', 'gfc 2 1');
-            testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:prepareesm:InvalidCoefficients');
+            testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:importEsm:InvalidCoefficients');
             testCase.verifyEqual(ncread(testCase.inputpath(), 'esm_stokes'), original);
             testCase.verifyEqual(ncread(testCase.cachepath(), 'esm_stokes'), original);
             testCase.verifyEqual(numel(dir(fullfile(fileparts(testCase.inputpath()), '*.nc'))), 2);
@@ -612,10 +612,10 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             file = testCase.fixture(0, 1);
             mkdir(fullfile(testCase.RawFolder, 'duplicate'));
             copyfile(file, fullfile(testCase.RawFolder, 'duplicate'));
-            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:InvalidSampling');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:importEsm:InvalidSampling');
             rmdir(fullfile(testCase.RawFolder, 'duplicate'), 's');
             movefile(file, strrep(file, '_00.gfc', '_01.gfc'));
-            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:InvalidSampling');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:importEsm:InvalidSampling');
         end
 
         function ignoresDescriptiveMetadataButRequiresRadius(testCase)
@@ -624,7 +624,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.rewrite(file, 'max_degree 2', 'max_degree 99');
             testCase.prepare();
             testCase.rewrite(file, 'radius 6378137', 'unused-radius 6378137');
-            testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:prepareesm:InvalidRadius');
+            testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:importEsm:InvalidRadius');
         end
 
         function radiusMustBeConstantAcrossSamples(testCase)
@@ -633,7 +633,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             original = ncread(testCase.inputpath(), 'esm_stokes');
             file = testCase.fixture(1, 2);
             testCase.rewrite(file, '6378137', '6378136');
-            testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:prepareesm:InconsistentRadius');
+            testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:importEsm:InconsistentRadius');
             testCase.verifyEqual(ncread(testCase.inputpath(), 'esm_stokes'), original);
         end
 
@@ -794,7 +794,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function prepare(testCase, varargin)
-            ulmo.esm.prepareesm(testCase.RawFolder, 'H', 'BeQuiet', true, varargin{:});
+            ulmo.esm.importEsm(testCase.RawFolder, 'H', 'BeQuiet', true, varargin{:});
         end
 
         function fullmonth(testCase, offset, amplitude)

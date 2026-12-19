@@ -1,7 +1,7 @@
 # ESAESM2 Fields and Monthly Means
 
 The [ESAESM2 archive](https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/) provides six-hour Stokes coefficients through degree and order 180 for 1995–2006.
-Use [`ulmo.esm.prepareesm`](../toolbox/+ulmo/+esm/prepareesm.m) to import each component once and [`ulmo.esm.esm2plmt`](../toolbox/+ulmo/+esm/esm2plmt.m) to read six-hour fields or monthly means.
+Use [`ulmo.esm.importEsm`](../toolbox/+ulmo/+esm/importEsm.m) to import each component once and [`ulmo.esm.esm2plmt`](../toolbox/+ulmo/+esm/esm2plmt.m) to read six-hour fields or monthly means.
 
 ## Download and Prepare the Data
 
@@ -20,7 +20,7 @@ In MATLAB, import the downloaded GFC files into one NetCDF file per component.
 ```matlab
 sourceFolder = fullfile(getenv("IFILES"), "ESM", "ESAESM2", "raw");
 for component = ["H", "I", "O"]
-    ulmo.esm.prepareesm(sourceFolder, component);
+    ulmo.esm.importEsm(sourceFolder, component);
 end
 ```
 
@@ -56,7 +56,7 @@ The first monthly request caches the full record at native degree for all output
 If you replace a prepared file, refresh its monthly means separately.
 
 ```matlab
-ulmo.esm.prepareesm(sourceFolder, "O", ForceNew=true);
+ulmo.esm.importEsm(sourceFolder, "O", ForceNew=true);
 [monthly, monthlyDates] = ulmo.esm.esm2plmt("O", [], "midmonth", ForceNew=true, Loutput=60);
 ```
 

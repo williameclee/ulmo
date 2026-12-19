@@ -38,7 +38,7 @@
 %       Default option: 0.5 (report cache reads and writes).
 %
 % Input file content
-%   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT.nc, written by ulmo.esm.prepareesm:
+%   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT.nc, written by ulmo.esm.importEsm:
 %   esm_stokes - Dimensionless Stokes coefficients in signed order.
 %       Size in file: (time, sh_mode).
 %   time - Timestamps.
@@ -62,7 +62,7 @@
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   ulmo.esm.prepareesm
+%   ulmo.esm.importEsm
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -100,9 +100,9 @@ required = ["time", "esm_stokes", "equator_radius"];
 
 if isempty(timeStep)
     assert(isfile(inPath), 'ULMO:esm2plmt:MissingPreparedData', ...
-        'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.prepareesm first.', inPath);
+        'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.importEsm first.', inPath);
     assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
-        'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.prepareesm.', inPath);
+        'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.importEsm.', inPath);
     [esm, time, equatorRadius] = readCache(inPath, timeRange, options.Loutput);
 elseif ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     if options.BeQuiet <= 0.5
@@ -112,9 +112,9 @@ elseif ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     [esm, time, equatorRadius] = readCache(outPath, timeRange, options.Loutput);
 else
     assert(isfile(inPath), 'ULMO:esm2plmt:MissingPreparedData', ...
-        'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.prepareesm first.', inPath);
+        'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.importEsm first.', inPath);
     assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
-        'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.prepareesm.', inPath);
+        'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.importEsm.', inPath);
     inTime = ulmo.nc.readTimeAxis(inPath);
     equatorRadius = ncread(inPath, 'equator_radius');
     assert(all(mod(hours(inTime - datetime(2000, 1, 1)), 6) == 0), ...

@@ -84,7 +84,7 @@ and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `ulmo.esm.prepareesm` | Imports ESAESM2 GFC files into one netCDF file per component. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | ESAESM2 six-hour GFC files | Refresh resampled caches separately after replacing a prepared file. |
+| `ulmo.esm.importEsm` | Imports ESAESM2 GFC files into one netCDF file per component. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | ESAESM2 six-hour GFC files | Refresh resampled caches separately after replacing a prepared file. |
 | `ulmo.esm.esm2plmt` | Loads native or temporally resampled ESAESM2 harmonics with inclusive time selection and output truncation. | Gravity conversion dependencies for SD/POT | Prepared ESAESM2 NetCDF files | [Download, processing and plotting guide](earth-system-model-data.md). |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
