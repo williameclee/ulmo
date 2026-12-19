@@ -36,8 +36,7 @@ function esm2plmt_demo(graceFile, options)
     nRows = (options.Loutput + 1) * (options.Loutput + 2) / 2;
 
     for comp = ["H", "I", "O"]
-        [raw, rawDates] = esm2plmt(comp, intervals, '', ...
-            'Quantity', 'SD', 'TimeFormat', 'datetime', 'SaveData', false);
+        [raw, rawDates] = esm2plmt(comp, intervals, '', 'Quantity', 'SD', 'SaveData', false);
         assert(any(rawDates < intervals(2)), 'ULMO:esm2plmt:NoSamples', ...
             'No %s samples fall within the GRACE epoch.', comp);
         assert(options.Loutput <= raw(1, end, 1), ...
