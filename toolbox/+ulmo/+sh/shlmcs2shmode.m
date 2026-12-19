@@ -36,7 +36,8 @@ end
 [nRows, nColumns, nTimes] = size(coeffShlmcs);
 Lmax = (sqrt(8 * nRows + 1) - 3) / 2;
 assert(nColumns == 4 && Lmax >= 0 && Lmax == fix(Lmax), ...
-    'ULMO:shlmcs2shmode:InvalidSize', 'Supply four columns and a complete triangle of harmonic rows.');
+    'ULMO:shlmcs2shmode:InvalidSize', ...
+    'Supply four columns and a complete triangle of harmonic rows.');
 
 % The mapping indexes the stacked cosine and sine columns for one epoch.
 [~, ~, ~, template, ~, ~, ~, ~, ~, mapping] = addmon(Lmax);

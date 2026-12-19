@@ -146,7 +146,7 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.nc.readTimeBound` | Reads epoch bounds. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and epoch bounds. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
-| `ulmo.nc.createShmodeVariable` | Defines a signed-order variable on existing harmonic and time. | None | None |
+| `ulmo.nc.createShmodeVariable` | Defines a signed-order variable on existing harmonic and time axes. | None | None |
 | `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
 | `ulmo.nc.readShmodeVariable` | Reads a named coefficient variable. | None | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
