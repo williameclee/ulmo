@@ -2,16 +2,18 @@
 %
 % Syntax
 %   values = ulmo.nc.readShmodeVariable(path, name)
-%   values = ulmo.nc.readShmodeVariable(path, name, first, count, Lmax)
+%   values = ulmo.nc.readShmodeVariable(path, name, TimeSlice = [first, count])
+%   values = ulmo.nc.readShmodeVariable(path, name, Lmax = 60)
+%   values = ulmo.nc.readShmodeVariable(path, name, TimeSlice = [5, 3], Lmax = 60)
 %
 % Input arguments
 %   path - NetCDF file containing the field.
 %   name - Name of the data variable.
-%   first (optional) - One-based index of the first timestamp.
-%       Default index: 1.
-%   count (optional) - Number of consecutive timestamps, including zero.
-%       Default count: Inf (through the last timestamp).
-%   Lmax (optional) - Highest degree to read, limited to the stored degree.
+%   TimeSlice (name-value) - [first, count] gives the one-based start index
+%       and number of consecutive timestamps. Use Inf to read to the end
+%       or zero to return an empty selection. [5, 3] reads indices 5 to 7.
+%       Default selection: [1, Inf] (all timestamps).
+%   Lmax (name-value) - Highest degree to read, limited to the stored degree.
 %       Default degree: [] (all modes).
 %
 % Input file content
@@ -28,25 +30,22 @@
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
-function values = readShmodeVariable(path, name, first, count, Lmax)
+function values = readShmodeVariable(path, name, options)
 
 arguments (Input)
     path (1, 1) string {mustBeFile}
     name (1, 1) string {mustBeNonzeroLengthText}
-    first (1, 1) double {mustBeInteger, mustBePositive} = 1
-    count (1, 1) double {mustBeNonnegative} = Inf
-    Lmax double {mustBeScalarOrEmpty, mustBeInteger, mustBeNonnegative} = []
+    options.TimeSlice double {mustBeTimeSlice} = [1, Inf]
+    options.Lmax double {mustBeScalarOrEmpty, mustBeInteger, mustBeNonnegative} = []
 end
 
-if count ~= Inf
-    mustBeInteger(count);
-end
-
+first = options.TimeSlice(1);
+count = options.TimeSlice(2);
 % Complete degrees form a contiguous prefix in signed order.
 fieldSize = ncinfo(path, name).Size;
 nModes = fieldSize(1);
-if ~isempty(Lmax)
-    nModes = min(nModes, (Lmax + 1)^2);
+if ~isempty(options.Lmax)
+    nModes = min(nModes, (options.Lmax + 1)^2);
 end
 if count == 0
     values = zeros(nModes, 0);
@@ -55,4 +54,12 @@ end
 
 values = ncread(path, name, [1, first], [nModes, count]);
 values = reshape(values, nModes, []);
+end
+
+%% Subfunctions
+function mustBeTimeSlice(timeSlice)
+assert(isvector(timeSlice) && numel(timeSlice) == 2 && isreal(timeSlice) && ...
+    isfinite(timeSlice(1)) && timeSlice(1) >= 1 && timeSlice(2) >= 0 && ...
+    all(timeSlice == fix(timeSlice)), 'ULMO:readShmodeVariable:InvalidTimeSlice', ...
+    'Supply [first, count] with a positive integer index and a nonnegative integer count or Inf.');
 end

@@ -35,9 +35,9 @@ classdef shncTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', ones(9, 3), 'GSM Stokes coefficients', '1');
             testCase.recordReads();
-            ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 1, 0);
+            ulmo.nc.readShmodeVariable(path, 'gsm_stokes', TimeSlice = [1, 0]);
             testCase.verifyEmpty(readLog());
-            ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2, 1, 1);
+            ulmo.nc.readShmodeVariable(path, 'gsm_stokes', TimeSlice = [2, 1], Lmax = 1);
             calls = readLog();
             testCase.assertNumElements(calls, 1);
             testCase.verifyEqual(calls{1}(3:4), {[1, 2], [4, 1]});

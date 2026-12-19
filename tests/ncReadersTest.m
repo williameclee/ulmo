@@ -31,18 +31,32 @@ classdef ncReadersTest < matlab.unittest.TestCase
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, 'GSM Stokes coefficients', '1');
 
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes'), values);
-            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2), values(:, 2:end));
-            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2, 3, 1), values(1:4, 2:4));
-            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 5, 1, 60), values(:, 5));
-            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2, Inf, 0), values(1, 2:end));
-            testCase.verifySize(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 1, 0, 1), [4, 0]);
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', Lmax = 1), values(1:4, :));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', TimeSlice = [2, Inf]), values(:, 2:end));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', ...
+                TimeSlice = [2, 3], Lmax = 1), values(1:4, 2:4));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', ...
+                Lmax = 60, TimeSlice = [5, 1]), values(:, 5));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', ...
+                TimeSlice = [2, Inf], Lmax = 0), values(1, 2:end));
+            testCase.verifySize(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', ...
+                TimeSlice = [1, 0], Lmax = 1), [4, 0]);
+        end
+
+        function rejectsInvalidTimeSlices(testCase)
+            ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
+            for slice = {[], 2, [1, 2, 3], [0, 1], [1.5, 1], [Inf, 1], [1, -1], [1, 1.5], [1, NaN]}
+                testCase.verifyError(@() ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', ...
+                    TimeSlice = slice{1}), 'ULMO:readShmodeVariable:InvalidTimeSlice');
+            end
         end
 
         function readsDegreeZeroAtOneTime(testCase)
             ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
             ulmo.nc.writeShAxis(testCase.File, 0);
             ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, 'GSM Stokes coefficients', '1');
-            testCase.verifyEqual(ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', 1, 1, []), 1);
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', ...
+                TimeSlice = [1, 1], Lmax = []), 1);
         end
 
         function readsFractionalTimesWithOptionalUtcSuffix(testCase)
