@@ -78,7 +78,7 @@ and existing MAT files restore the saved name and region options.
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `aod1b2plmt` | Reads and converts GRACE GAC/GAD data to `lmcosi`-format spherical harmonic fields. | | GRACE | |
 | `ulmo.seismic.slept2seismic` | Fits earthquake steps jointly in a supplied Slepian basis and returns their coefficients and standard errors. | none | none | |
-| `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the event jumps and independent variances in signed harmonic order. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | Caches each event in Stokes coefficients. |
+| `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the event jumps and independent variances in signed harmonic order. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
 
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
@@ -105,7 +105,7 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
-| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids and reads selected epochs from the signed-order load cache. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers (ISSM by default). |
+| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers (ISSM by default). |
 
 ### Altimetric/Steric Data Processing
 
@@ -146,8 +146,8 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.nc.readTimeBound` | Reads epoch bounds. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and epoch bounds. | None | None |
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
-| `ulmo.nc.createShmodeVariable` | Defines a signed-order variable on existing harmonic and time axes. Supply `LongName` and `Units` independently as name-value arguments. | None | None |
-| `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. Accepts the same optional attributes and compression settings as `createShmodeVariable`. | None | None |
+| `ulmo.nc.createShmodeVariable` | Defines a signed-order variable on existing harmonic and time axes. | None | None |
+| `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
 | `ulmo.nc.readShmodeVariable` | Reads a named coefficient variable. | None | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |

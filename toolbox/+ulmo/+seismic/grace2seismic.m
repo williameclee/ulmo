@@ -80,8 +80,6 @@
 %   Attributes record the epicentre, radius, background, fit dates and GLDAS.
 %
 % Notes
-%   Each event occupies one column in signed harmonic order. TimeRange
-%   selects the returned epochs after fitting each event.
 %   Degrees 0 and 1 have zero coefficients and standard deviations.
 %   Specifying Truncation, FitRange or nondefault Periods requires
 %   ForceNew=true and SaveData=false.
@@ -90,8 +88,7 @@
 %   treats GLDAS as fixed and assumes independent Slepian modes and events.
 %
 % See also
-%   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, grace2plmt_new,
-%   ulmo.sh.shlmcs2shmode, ulmo.sh.shmode2shlmcs, ulmo.nc.readShmodeVariable
+%   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, grace2plmt_new
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
