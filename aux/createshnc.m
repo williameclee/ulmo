@@ -28,13 +28,10 @@
 %   Additional global attributes are taken from Attributes.
 %
 % See also
-%   READSHNC, ulmo.nc.readTimeAxis, PREPAREESM
+%   READSHNC
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
-%
-% Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function createshnc(path, labels, dates, unit, options)
 
