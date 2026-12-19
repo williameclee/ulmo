@@ -17,8 +17,8 @@
 %       Default flag: false.
 %
 % Output file content
-%   A double variable with dimensions (time, sh_mode) in netCDF and
-%   auxiliary coordinates sh_degree and sh_order. Unwritten values are NaN.
+%   A variable with dimensions (time, sh_mode) in netCDF and
+%   auxiliary coordinates sh_degree and sh_order.
 %   Write a batch with ncwrite(path, name, values, [1, firstTime]).
 %
 % See also
@@ -41,6 +41,7 @@ end
 
 nModes = ncinfo(path, 'sh_mode').Size;
 nTimes = ncinfo(path, 'time').Size;
+
 chunkArgs = {};
 if ~isempty(options.ChunkSize)
     assert(isequal(size(options.ChunkSize), [1, 2]) && all(options.ChunkSize <= [nModes, nTimes]), ...
