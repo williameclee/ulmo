@@ -71,6 +71,7 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `processGfzNormalEquations` | Converts monthly GFZ SINEX normal equations to a NetCDF series of formal covariance factors. | | [GFZ GRACE](https://isdc-data.gfz.de/grace/Level-2/GFZ/RL06_NEQs_SINEX/), [GFZ GRACE-FO](https://isdc-data.gfz.de/grace-fo/Level-2/GFZ/RL06.3_NEQs_SINEX/) | |
+| `randomgracenoise` | Draws monthly correlated GFZ Stokes coefficient noise through the requested degree. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Processed GFZ normal equations | |
 | `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
