@@ -73,7 +73,6 @@
 % Notes
 %   Masked cells and latitudes south of 60°S contribute zero. An all-NaN
 %   epoch retains its time, degree and order labels, and NaN coefficients.
-%   When only some cached modes are missing, the other coefficients are preserved.
 %
 % See also
 %   ulmo.hydrology.gldas2lonlatt, convertgravity
