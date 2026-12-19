@@ -162,12 +162,11 @@ quantities share that cache.
 | Prepared six-hour Stokes coefficients | `ESAESM2_O.nc` |
 | Monthly mean Stokes coefficients | `ESAESM2_O-Tmidmonth.nc` |
 
-The reader reuses a cache containing `time`, `degree`, `order` and `coefficients`
-unless `ForceNew=true`. If the cache or a required variable is missing, the
-loader averages the prepared Stokes coefficients one month at a time. It
-saves all epochs at native degree with the source `equatorRadius` when
-saving is enabled. The cache supports all output quantities even when the
-prepared input is unavailable.
+The reader requires `time`, `esm_stokes` and `equator_radius` in both the
+prepared file and each cache, including for `Quantity="GRAV"`. A complete
+cache supports all quantities without the prepared file. If the cache is
+incomplete or `ForceNew=true`, the loader resamples the prepared record and
+saves all epochs at native degree when saving is enabled.
 
 Raw and cached reads load only the selected dates and degrees. For newly
 computed means the loader applies `timeRange` and `Loutput` after saving the
@@ -202,10 +201,11 @@ its end. The demo uses the reporting interval from the supplied GRACE file.
 | `esm` | N-by-M-by-4, columns degree, order, C and S |
 | `time` | N-by-1 MATLAB datetime values at sample times or month midpoints |
 
-M is `(Loutput+1)*(Loutput+2)/2`: 16,471 rows at degree 180 or 1,891 at degree
-60. Omitting `Loutput` retains the native degree. A larger requested degree pads
-coefficients with NaN, without changing the valid degree/order labels. Options
-also support `OutputFormat="traditional"` (M-by-4-by-N),
+M is `(Loutput+1)*(Loutput+2)/2`, giving 16,471 rows at degree 180 or 1,891
+at degree 60. `Loutput` defaults to 180, the native degree of the six-hour
+ESAESM2 product. MATLAB validates that it is a scalar integer from 0 to 180
+before the loader accesses any files.
+Options also support `OutputFormat="traditional"` (M-by-4-by-N),
 `TimeFormat="datenum"`, and `Quantity="GRAV"`, `"POT"` or `"SD"` (default).
 
 `GRAV` returns dimensionless Stokes coefficients without requiring gravity
@@ -275,7 +275,7 @@ assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/epochAveragingTest.m", ..
 They exercise inclusive time selection, calendar boundaries and leap years,
 prepared NetCDF and monthly cache reuse, full cache coverage before truncation, forced
 refresh and invalidation, disabled saving, missing months, quantity conversion,
-low degrees, layouts, padding, malformed inputs and the GRACE epoch demo.
+low degrees, layouts, degree limits, malformed inputs and the GRACE epoch demo.
 NetCDF tests check stored integer labels, singleton
 dimensions, exact round trips for lmcosi and compact layouts, inferred labels,
 additional attributes, preservation of existing files on rejected writes, and

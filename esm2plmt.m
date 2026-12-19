@@ -1,11 +1,11 @@
-%% ESM2PLMT - Loads cached six-hour or monthly ESAESM2 fields.
+%% ESM2PLMT - Loads native or temporally resampled ESAESM2 fields.
 % Reads signed-order Stokes coefficients. Use PREPAREESM to import GFC files.
 %
 % Syntax
 %   [esm, time] = esm2plmt(comp)
 %   [esm, time] = esm2plmt(comp, timeRange, timeStep)
-%   [esm, time] = esm2plmt("H", timeRange, "midmonth", ...
-%       Quantity="GRAV", Loutput=60)
+%   [esm, time] = esm2plmt("H", timeRange, "GRACE", Quantity="GRAV", Loutput=60)
+%   [esm, time] = esm2plmt("O", [], days(1), Interpolation="mean")
 %
 % Input arguments
 %   comp - ESAESM2 component identifier.
@@ -13,23 +13,29 @@
 %   timeRange (optional) - Inclusive time range applied to returned timestamps.
 %       Two-element datetime or datenum vector. Empty returns all dates.
 %       Default range: [].
-%   timeStep (optional) - Temporal averaging step as char or string scalar.
-%       '' returns six-hour fields; 'midmonth' returns calendar-month means.
-%       Default step: ''.
+%   timeStep (optional) - Temporal sampling interval or averaging schedule.
+%       [] or "" returns native six-hour samples. "midmonth" averages calendar
+%       months. "GRACE" uses CSR RL06 degree-60 epochs with synthetic gaps.
+%       Supply a positive number of days or a duration for a fixed step.
+%       Default step: [].
+%   Interpolation (name-value) - INTERP1 method or "mean" for fixed steps.
+%       Fixed steps start at the first native timestamp. Means use half-open
+%       windows and return their midpoints. Named schedules always use means.
+%       Default method: "linear".
 %   Quantity (name-value) - Physical quantity represented by the coefficients.
 %       'GRAV' returns dimensionless Stokes coefficients.
 %       'POT' returns geoid height in metres.
 %       'SD' returns surface load in kg/m^2, equivalent to mm of fresh water.
 %       Default quantity: 'SD'.
-%   Loutput (name-value) - Maximum output degree. Empty keeps source degree.
-%       Larger values pad coefficient columns with NaN. Default degree: [].
+%   Loutput (name-value) - Maximum output degree, an integer from 0 to 180.
+%       Default degree: 180 (native six-hour ESAESM2 degree).
 %   OutputFormat (name-value) - 'timefirst' or 'traditional'.
 %       Default format: 'timefirst'.
 %   TimeFormat (name-value) - 'datenum' or 'datetime'.
 %       Default format: 'datetime'.
-%   ForceNew (name-value) - Whether to rebuild averaged caches from the prepared NetCDF file.
+%   ForceNew (name-value) - Whether to rebuild resampled caches from the prepared NetCDF file.
 %       Default option: false.
-%   SaveData (name-value) - Whether to save averaged NetCDF caches.
+%   SaveData (name-value) - Whether to save resampled NetCDF caches.
 %       Default option: true.
 %   BeQuiet (name-value) - Whether to suppress cache progress messages.
 %       Default option: 0.5 (report cache reads and writes).
@@ -48,15 +54,17 @@
 %   time - Sample timestamps or epoch midpoints, size (N, 1), in TimeFormat.
 %
 % Output file content
-%   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT-Tmidmonth.nc stores monthly
-%   Stokes coefficients at native degree with the same layout and reference
-%   radius as the prepared input, plus the cache creation time (creation_time).
+%   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT-T*.nc stores resampled Stokes
+%   coefficients for the full record at native degree, with the same layout
+%   and reference radius as the prepared input.
+%   time_bounds - Start and exclusive end of each epoch, for means only.
+%   creation_time - Cache creation time.
 %
 % Data sources
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   PREPAREESM, CONVERTGRAVITY
+%   PREPAREESM, PROCESSFIELDTIME, NORMALISETIMECONFIG, CONVERTGRAVITY
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -66,9 +74,11 @@ function [esm, time] = esm2plmt(comp, timeRange, timeStep, options)
 arguments (Input)
     comp (1, 1) string {mustBeMember(comp, ["A", "O", "H", "I", "S", "AOHIS"])}
     timeRange {mustBeTimeRange} = []
-    timeStep (1, 1) string {mustBeMember(timeStep, ["", "midmonth"])} = ""
+    timeStep = []
+    options.Interpolation (1, 1) string = "linear"
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["GRAV", "POT", "SD"])} = "SD"
-    options.Loutput double = []
+    options.Loutput (1, 1) double ...
+        {mustBeInteger, mustBeNonnegative, mustBeLessThanOrEqual(options.Loutput, 180)} = 180
     options.OutputFormat (1, 1) string ...
         {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
     options.TimeFormat DateFormat = "datetime"
@@ -88,70 +98,71 @@ if ~isempty(timeRange)
         'ULMO:esm2plmt:InvalidTimeRange', 'Use finite, unzoned UTC time limits.');
 end
 
-if ~isempty(options.Loutput)
-    validateattributes(options.Loutput, {'double'}, {'scalar', 'integer', 'nonnegative', 'finite'});
-end
+[timeStep, method, ~, timeConfig] = normalisetimeconfig(timeStep, options.Interpolation);
 
-% Resolve prepared inputs and derived products under the configured data root.
-dataRoot = getenv('IFILES');
-assert(~isempty(dataRoot), 'ULMO:esm2plmt:MissingDataRoot', 'Set IFILES before reading ESM fields.');
-dataFolder = fullfile(dataRoot, 'ESM', 'ESAESM2');
+% Resolve prepared inputs and derived products under the configured data root
+dataFolder = fullfile(getenv('IFILES'), 'ESM', 'ESAESM2');
 product = fullfile(dataFolder, "ESAESM2_" + comp);
-sourcePath = product + ".nc";
-cachePath = product + "-T" + timeStep + ".nc";
-required = ["time", "esm_stokes"];
-if options.Quantity ~= "GRAV"
-    required(end + 1) = "equator_radius";
-end
-useCache = timeStep ~= "" && ~options.ForceNew && ulmo.nc.hasVariables(cachePath, required);
-computeMeans = timeStep ~= "" && ~useCache;
+inPath = product + ".nc";
+outPath = product + "-" + timeConfig + ".nc";
+required = ["time", "esm_stokes", "equator_radius"];
+useCache = ~isempty(timeStep) && ~options.ForceNew && ulmo.nc.hasVariables(outPath, required);
+needsResampling = ~isempty(timeStep) && ~useCache;
 
 if useCache
-    sourcePath = cachePath;
+    inPath = outPath;
 else
-    assert(isfile(sourcePath), 'ULMO:esm2plmt:MissingPreparedData', ...
-        'Prepared ESM file is missing: %s. Import the source folder with prepareesm first.', sourcePath);
-    if computeMeans && options.SaveData && options.Quantity == "GRAV"
-        required(end + 1) = "equator_radius";
-    end
-    assert(ulmo.nc.hasVariables(sourcePath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
-        'Required ESM variables are missing from %s. Convert the file or reimport with prepareesm.', sourcePath);
+    assert(isfile(inPath), 'ULMO:esm2plmt:MissingPreparedData', ...
+        'Prepared ESM file is missing: %s. Import the source folder with prepareesm first.', inPath);
+    assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
+        'Required ESM variables are missing from %s. Convert the file or reimport with prepareesm.', inPath);
 end
 
-if computeMeans
-    inTime = ulmo.nc.readTimeAxis(sourcePath);
-    timeBound = ulmo.time.buildEpochBounds(inTime, timeStep, []);
-    [coeffs, time, labels] = averagefile(sourcePath, timeBound);
+if needsResampling
+    inTime = ulmo.nc.readTimeAxis(inPath);
+    assert(all(mod(hours(inTime - datetime(2000, 1, 1)), 6) == 0), ...
+        'ULMO:esm2plmt:InvalidPreparedData', 'Prepared samples must lie on the six-hour grid.');
+
+    % Process the full native record with time along the third dimension.
+    data.esm = ulmo.nc.readShmodeVariable(inPath, "esm_stokes");
+    nModes = size(data.esm, 1);
+    data.esm = reshape(data.esm, nModes, 1, []);
+    [data, time, timeBound] = processfieldtime(data, inTime, timeStep, method);
+    esmShmode = reshape(data.esm, nModes, []);
 else
-    [esm, time] = readSelected(sourcePath, timeRange, options.Loutput);
+    [esm, time] = readSelected(inPath, timeRange, options.Loutput);
     if useCache
-        reportcache('Loaded', cachePath, options.BeQuiet);
+        reportcache('Loaded', outPath, options.BeQuiet);
     end
 end
 
-% Read the reference radius only for conversion or a new monthly cache.
-saveCache = computeMeans && options.SaveData && ~isempty(time);
+% Read the reference radius only for conversion or a new temporal cache.
+saveCache = needsResampling && options.SaveData && ~isempty(time);
 equatorRadius = [];
 if saveCache || (options.Quantity ~= "GRAV" && ~isempty(time))
-    equatorRadius = ncread(sourcePath, 'equator_radius');
+    equatorRadius = ncread(inPath, 'equator_radius');
     validateattributes(equatorRadius, {'double'}, {'scalar', 'positive', 'finite'});
 end
 if saveCache
-    writeshnc(cachePath, coeffs, [], time, "GRAV", Labels=labels, Attributes={'equatorRadius', equatorRadius});
-    reportcache('Saved', cachePath, options.BeQuiet);
+    saveTemporalCache(outPath, esmShmode, time, timeBound, equatorRadius);
+    reportcache('Saved', outPath, options.BeQuiet);
 end
 
-if computeMeans
-    % Newly computed means cover the full record at native degree.
+if needsResampling
+    % Select the requested times and degrees before restoring [l, m, C, S].
     if ~isempty(timeRange)
         keep = time >= timeRange(1) & time <= timeRange(2);
-        coeffs = coeffs(:, :, keep);
+        esmShmode = esmShmode(:, keep);
         time = time(keep);
     end
-    esm = cat(3, repmat(reshape(labels, 1, [], 2), numel(time), 1, 1), permute(coeffs, [3, 1, 2]));
+    nOutputModes = (options.Loutput + 1)^2;
+    if nOutputModes < nModes
+        esmShmode = esmShmode(1:nOutputModes, :);
+    end
+    esm = ulmo.sh.shmode2shlmcs(esmShmode);
 end
 
-[esm, time] = formatoutput(esm, time, equatorRadius, options);
+[esm, time] = formatOutput(esm, time, equatorRadius, options);
 end
 
 %% Subfunctions
@@ -173,27 +184,23 @@ esm = ulmo.nc.readShmodeVariable(path, "esm_stokes", TimeSlice = timeSlice, ...
     Lmax = Loutput, ShFormat = "lmcs", DimensionOrder = "timefirst");
 end
 
-% Read one half-open window at a time to bound memory use.
-function [coeffs, dates, labels] = averagefile(path, timeBound)
-labels = [double(ncread(path, 'degree')), double(ncread(path, 'order'))];
-dates = mean(timeBound, 2);
-coeffs = nan(size(labels, 1), 2, size(timeBound, 1));
-
-for iEpoch = 1:size(timeBound, 1)
-    bound = timeBound(iEpoch, :);
-    [raw, rawTime] = readnative(path, bound, [], true);
-    if ~isempty(rawTime)
-        coeffs(:, :, iEpoch) = ulmo.time.averageTemporal(rawTime, raw, bound);
-    end
+% Replace the cache only after writing the complete native Stokes record.
+function saveTemporalCache(path, esmShmode, time, timeBound, equatorRadius)
+tmpPath = string(tempname(fileparts(path))) + ".nc";
+cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+[nModes, nTimes] = size(esmShmode);
+ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
+ulmo.nc.writeShAxis(tmpPath, sqrt(nModes) - 1);
+ulmo.nc.writeVariable(tmpPath, "equator_radius", equatorRadius, ...
+    Attributes = {'long_name', 'equatorial reference radius', 'units', 'm'});
+ulmo.nc.writeShmodeVariable(tmpPath, "esm_stokes", esmShmode, ...
+    LongName = "ESAESM2 Stokes coefficients", Units = "1", ...
+    ChunkSize = [min(nModes, 1024), min(nTimes, 8)], DeflateLevel = 4, Shuffle = true);
+if ~isempty(timeBound)
+    ncwriteatt(tmpPath, 'esm_stokes', 'cell_methods', 'time: mean');
 end
-end
-
-% Read compact native Stokes coefficients and validate the ESAESM2 cadence.
-function [coeffs, dates, labels] = readnative(path, timeRange, degree, exclusive)
-[coeffs, ~, dates, labels] = readshnc(path, timeRange, degree, ...
-    'OutputFormat', 'compact', 'EndExclusive', exclusive);
-assert(all(mod(hours(dates - datetime(2000, 1, 1)), 6) == 0), ...
-    'ULMO:esm2plmt:InvalidPreparedData', 'Prepared samples must lie on the six-hour grid.');
+ulmo.nc.writeCreationTime(tmpPath);
+movefile(tmpPath, path, 'f');
 end
 
 % Report cache activity for both verbose and default intermediate verbosity.
@@ -205,28 +212,10 @@ end
 
 end
 
-function [esmShlmcs, time] = formatoutput(esmShlmcs, time, equatorRadius, options)
-% Limit newly computed means to the requested degree before conversion.
-nRows = size(esmShlmcs, 2);
-if ~isempty(options.Loutput)
-    nRows = (options.Loutput + 1) * (options.Loutput + 2) / 2;
-    if nRows < size(esmShlmcs, 2)
-        esmShlmcs = esmShlmcs(:, 1:nRows, :);
-    end
-end
-
+function [esmShlmcs, time] = formatOutput(esmShlmcs, time, equatorRadius, options)
 if options.Quantity ~= "GRAV" && ~isempty(time)
     esmShlmcs = convertgravity(esmShlmcs, "GRAV", options.Quantity, ...
         EquatorRadius=equatorRadius, LoveNumSource="ISSM");
-end
-
-% Keep degree and order labels for padded rows even when coefficients are missing.
-if nRows > size(esmShlmcs, 2)
-    labels = harmoniclabels(options.Loutput);
-    extra = size(esmShlmcs, 2) + 1:nRows;
-    padding = nan(numel(time), numel(extra), 4);
-    padding(:, :, 1:2) = repmat(reshape(labels(extra, :), 1, [], 2), numel(time), 1, 1);
-    esmShlmcs = cat(2, esmShlmcs, padding);
 end
 
 % Apply date and array-layout conventions only after constructing the output.
@@ -238,17 +227,6 @@ time = time(:);
 
 if options.OutputFormat == "traditional"
     esmShlmcs = permute(esmShlmcs, [2, 3, 1]);
-end
-
-end
-
-% Enumerate degree-major (l,m) pairs using triangular row offsets.
-function labels = harmoniclabels(degree)
-labels = zeros((degree + 1) * (degree + 2) / 2, 2);
-
-for l = 0:degree
-    rows = l * (l + 1) / 2 + (1:l + 1);
-    labels(rows, :) = [repmat(l, l + 1, 1), (0:l)'];
 end
 
 end
