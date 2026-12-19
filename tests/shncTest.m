@@ -39,11 +39,10 @@ classdef shncTest < matlab.unittest.TestCase
             createshnc(path, testCase.Labels, dates, 'GRAV', 'Attributes', {'equatorRadius', 6378137});
             ncwrite(path, 'coefficients', c);
             testCase.recordReads();
-            [p, s, d] = esm2plmt('O', dates([3, 4]), '', 'Unit', 'GRAV', ...
+            [p, d] = esm2plmt('O', dates([3, 4]), '', 'Unit', 'GRAV', ...
                 'Loutput', 1, 'TimeFormat', 'datetime');
             testCase.verifyEqual(p(:, :, 3:4), permute(c(1:3, :, 3:4), [3, 1, 2]));
             testCase.verifyEqual(d, dates(3:4));
-            testCase.verifyTrue(all(isnan(s(:, :, 3:4)), 'all'));
             testCase.verifySlab('coefficients', [1, 1, 3], [3, 2, 2]);
         end
 
@@ -54,10 +53,10 @@ classdef shncTest < matlab.unittest.TestCase
             % Older monthly caches may contain obsolete uncertainty estimates.
             writeshnc(path, c, c / 10, dates, 'GRAV', 'Labels', testCase.Labels);
             testCase.recordReads();
-            [p, s] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
+            [p, d] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
                 'midmonth', 'Unit', 'GRAV', 'Loutput', 1);
             testCase.verifyEqual(p(:, :, 3:4), permute(c(1:3, :, 2), [3, 1, 2]));
-            testCase.verifyTrue(all(isnan(s(:, :, 3:4)), 'all'));
+            testCase.verifyEqual(d, dates(2));
             testCase.verifySlab('coefficients', [1, 1, 2], [3, 2, 1]);
         end
 
@@ -66,9 +65,8 @@ classdef shncTest < matlab.unittest.TestCase
             date = datetime(2003, 1, 1);
             writeshnc(path, ones(6, 2), ones(6, 2), date, 'GRAV', 'Labels', testCase.Labels);
             testCase.recordReads();
-            [p, s, d] = esm2plmt('O', date + days([1, 2]), '', 'Unit', 'GRAV');
+            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Unit', 'GRAV');
             testCase.verifySize(p, [0, 6, 4]);
-            testCase.verifySize(s, [0, 6, 4]);
             testCase.verifyEmpty(d);
             global ULMO_NC_READ_LOG
             names = cellfun(@(args) string(args{2}), ULMO_NC_READ_LOG);

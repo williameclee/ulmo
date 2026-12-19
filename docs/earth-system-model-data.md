@@ -63,7 +63,7 @@ for component = ["H", "I", "O"]
     prepareesm(sourceFolder, component);
 end
 % Return every available monthly epoch from the prepared ocean record.
-[monthly, ~, monthlyDates] = esm2plmt("O", [], "midmonth", "Loutput", 60);
+[monthly, monthlyDates] = esm2plmt("O", [], "midmonth", "Loutput", 60);
 ```
 
 `prepareesm` searches the supplied folder recursively for the requested
@@ -91,8 +91,8 @@ pairs), `cs` (cosine then sine), and `time`. MATLAB arrays use this order:
 `equatorRadius` is a scalar global attribute in metres. The importer verifies
 that every source file uses the same reference radius. `coefficientUnit` is
 `GRAV` for native inputs and identifies the converted units in derived files.
-ESAESM2 has no formal errors, so prepared files omit `uncertainty`; the reader
-returns NaNs for the selected samples. Coefficients retain double precision.
+ESAESM2 has no formal errors, so prepared files omit `uncertainty`.
+Coefficients retain double precision.
 
 NetCDF-4 uses lossless deflate compression (level 4) and shuffle, with MATLAB
 chunk sizes `[min(M,1024), 2, min(N,8)]`. Only coordinate labels use uint16;
@@ -128,25 +128,25 @@ explicitly requests compact reads for conversion and averaging.
 `esm2plmt` expects the fixed prepared NetCDF file and never searches for or
 reads GFC files, even with `ForceNew=true`.
 
-The interface is `esm2plmt(component, timelim, timestep, ...)`. Component
+The interface is `esm2plmt(component, timeRange, timeStep, ...)`. Component
 defaults to `'O'`, limits to `[]`, and time step to `''`. Text inputs accept
 both char and string scalars.
 
 ```matlab
-timelim = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];
-[raw, ~, rawDates] = esm2plmt("O", timelim);
-[esmPlmt, ~, dates] = esm2plmt("O", timelim, "midmonth", ...
+timeRange = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];
+[raw, rawDates] = esm2plmt("O", timeRange);
+[esm, time] = esm2plmt("O", timeRange, "midmonth", ...
     "Unit", "SD", "Loutput", 60);
 ```
 
-`timelim` is an increasing two-element datetime or datenum vector, selecting
+`timeRange` is an increasing two-element datetime or datenum vector, selecting
 output timestamps inclusively; empty returns all dates. Raw mode allows gaps
 and reads the time coordinate first, identifies the inclusive selection,
-then reads only the corresponding coefficient/uncertainty slab and requested
-harmonic rows. Empty selections do not read either coefficient variable.
+then reads the selected coefficients at the requested degrees. Empty
+selections skip the coefficient read.
 `'midmonth'` selects calendar months whose midpoints fall between the first
 and last native timestamps, inclusive. Each coefficient uses all nonmissing
-samples in the selected month, even when `timelim` covers only part of it.
+samples in the selected month, even when `timeRange` covers only part of it.
 An empty interior month keeps its midpoint and has NaN coefficients.
 If the record spans no monthly midpoint, the loader returns empty arrays
 and skips the cache write.
@@ -160,7 +160,7 @@ Cache hits also read time first and load only the selected dates/degrees.
 On a miss, it reads the prepared NetCDF file one epoch at a time, converts units,
 averages every epoch at native degree, saves, and then selects/formats output.
 **Averaged caches always cover all epochs at native degree**, regardless of
-`timelim` or `Loutput`. Unit conversions of raw requests are in memory; the
+`timeRange` or `Loutput`. Unit conversions of raw requests are in memory; the
 reader does not save additional full raw copies for each unit.
 
 Files live in `$IFILES/ESM/ESAESM2/`. Examples:
@@ -201,9 +201,8 @@ its end. The demo uses the reporting interval from the supplied GRACE file.
 
 | Output | Default representation |
 | --- | --- |
-| `esmPlmt` | N-by-M-by-4, columns degree, order, C and S |
-| `esmStdPlmt` | Same labels and layout as `esmPlmt`, with NaN uncertainty columns for ESAESM2 |
-| `dates` | N-by-1 MATLAB datetime values at sample times or month midpoints |
+| `esm` | N-by-M-by-4, columns degree, order, C and S |
+| `time` | N-by-1 MATLAB datetime values at sample times or month midpoints |
 
 M is `(Loutput+1)*(Loutput+2)/2`: 16,471 rows at degree 180 or 1,891 at degree
 60. Omitting `Loutput` retains the native degree. A larger requested degree pads
