@@ -29,18 +29,6 @@ classdef shncTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function readsOnlyRequestedTimeCoordinates(testCase)
-            path = fullfile(testCase.Folder, 'epochs.nc');
-            dates = datetime(2003, 1, 1) + days((0:2)');
-            bounds = [dates - hours(12), dates + hours(12)];
-            ulmo.nc.writeTimeAxis(path, dates, bounds);
-            ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
-            testCase.recordReads();
-            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
-            testCase.verifyEqual(ulmo.nc.readTimeBound(path, 2, 1), bounds(2, :));
-            testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
-        end
-
         function compactReadSelectsCoefficientAndUncertaintySlabs(testCase)
             dates = datetime(2003, 1, 1) + days((0:2)');
             c = reshape(1:36, 6, 2, 3);
@@ -133,6 +121,18 @@ classdef shncTest < matlab.unittest.TestCase
 
             end
 
+        end
+
+        function readsOnlyRequestedTimeCoordinates(testCase)
+            path = fullfile(testCase.Folder, 'epochs.nc');
+            dates = datetime(2003, 1, 1) + days((0:2)');
+            bounds = [dates - hours(12), dates + hours(12)];
+            ulmo.nc.writeTimeAxis(path, dates, bounds);
+            ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
+            testCase.recordReads();
+            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
+            testCase.verifyEqual(ulmo.nc.readTimeBound(path, 2, 1), bounds(2, :));
+            testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
         end
 
         function attributesAcceptMixedTextNamesThroughBothWriters(testCase)
