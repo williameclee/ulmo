@@ -167,8 +167,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             default = esm2plmt('O');
             explicit = esm2plmt("O", [], "", "Quantity", "SD");
             testCase.verifyEqual(default, explicit);
-            [p, d] = esm2plmt('O', [], '', 'Quantity', 'GRAV', ...
-                'OutputFormat', 'traditional', 'TimeFormat', 'datetime');
+            [p, d] = esm2plmt('O', [], '', 'Quantity', 'GRAV', 'OutputFormat', 'traditional');
             testCase.verifyEqual(p(1, 3), 2e-10);
             testCase.verifyEqual(d, testCase.Start);
         end
@@ -197,12 +196,11 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
             testCase.prepare();
             range = testCase.Start + hours([6, 18]);
-            [p, dates] = esm2plmt('H', datenum(range), '', 'Quantity', 'GRAV', ...
-                'Loutput', 2, 'TimeFormat', 'datenum');
+            [p, dates] = esm2plmt('H', range, '', 'Quantity', 'GRAV', 'Loutput', 2);
             testCase.verifySize(p, [3, 6, 4]);
             testCase.verifyEqual(p(:, 1, 3), [2; 3; 4] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyEqual(p(:, 6, 3), [12; 18; 24] * 1e-10, 'RelTol', 1e-14);
-            testCase.verifyEqual(dates, datenum(testCase.Start + hours([6; 12; 18])));
+            testCase.verifyEqual(dates, testCase.Start + hours([6; 12; 18]));
             testCase.verifyEqual(ncinfo(testCase.inputpath(), 'esm_stokes').Size, [9, 5]);
         end
 
@@ -240,9 +238,9 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 2] * 1e-10);
             ulmo.nc.writeVariable(path, "equator_radius", 6378000);
             [p, d] = esm2plmt("H", [time(2), time(2)], "midmonth", Quantity="POT", ...
-                Loutput=0, OutputFormat="traditional", TimeFormat="datenum");
+                Loutput=0, OutputFormat="traditional");
             testCase.verifyEqual(p, [0, 0, 2e-10 * 6378000, 0], 'RelTol', 1e-14);
-            testCase.verifyEqual(d, datenum(time(2)));
+            testCase.verifyEqual(d, time(2));
         end
 
         function incompleteCacheRequiresPreparedData(testCase)
@@ -277,7 +275,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             range = [datetime(2004, 2, 15), datetime(2004, 2, 16)];
             [p, dates] = esm2plmt('H', range, 'midmonth', 'Quantity', 'GRAV', ...
-                'Loutput', 1, 'TimeFormat', 'datetime', 'OutputFormat', 'traditional');
+                'Loutput', 1, 'OutputFormat', 'traditional');
             testCase.verifySize(p, [3, 4]);
             testCase.verifyEqual(p(:, 3), 7e-10 * (1:3)', 'RelTol', 2e-14);
             testCase.verifyEqual(dates, datetime(2004, 2, 15, 12, 0, 0));
@@ -303,7 +301,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(cached.esmPlmt(:, 1, 3), [2; 7] * 1e-10, 'RelTol', 2e-14);
             delete(testCase.inputpath());
             rmdir(testCase.RawFolder, 's');
-            [p, d] = esm2plmt('H', [], "midmonth", 'Quantity', 'GRAV', 'TimeFormat', 'datetime');
+            [p, d] = esm2plmt('H', [], "midmonth", 'Quantity', 'GRAV');
             testCase.verifyEqual(p, cached.esmPlmt);
             testCase.verifyEqual(d, cached.dates);
         end
@@ -399,6 +397,21 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(testCase.readfile(testCase.cachepath()).esmPlmt, fresh);
         end
 
+        function cacheMessagesLinkToTemporalFile(testCase)
+            % Default messages link to the cache on both save and load.
+            testCase.Start = datetime(2003, 1, 16, 12, 0, 0);
+            testCase.fixture(0, 2);
+            testCase.prepare();
+            args = {'H', [], 'midmonth', 'Quantity', 'GRAV'}; %#ok<NASGU> Used by evalc below.
+            saved = evalc('esm2plmt(args{:});');
+            loaded = evalc('esm2plmt(args{:});');
+            link = filehref(testCase.cachepath(), 'ESAESM2 H');
+            testCase.verifyTrue(contains(saved, ['Saved ', link]));
+            testCase.verifyTrue(contains(loaded, ['Loading ', link]));
+            testCase.verifyEmpty(evalc('esm2plmt(args{:}, BeQuiet=true);'));
+            testCase.verifyEmpty(evalc('esm2plmt(args{:}, ForceNew=true, BeQuiet=true);'));
+        end
+
         function saveDataFalsePreservesInputAndCache(testCase)
             testCase.fullmonth(0, 1);
             testCase.prepare();
@@ -481,6 +494,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             [p, d] = esm2plmt('H', testCase.Start + days([2, 3]), '', 'Quantity', 'GRAV', 'Loutput', 1);
             testCase.verifySize(p, [0, 3, 4]);
             testCase.verifySize(d, [0, 1]);
+            testCase.verifyClass(d, 'datetime');
         end
 
         function densityAndPotentialConversionPreserveLowDegrees(testCase)
@@ -493,7 +507,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             factor = 6378137 * 5517/3 .* (2 * degree + 1) ./ (1 + love);
             testCase.verifyEqual(reshape(p(1, :, 3), [], 1), 2e-10 * (1:6)' .* factor, 'RelTol', 2e-14);
             [p, d] = esm2plmt('H', [], '', 'Quantity', 'POT', 'Loutput', 1, ...
-                'OutputFormat', 'traditional', 'TimeFormat', 'datetime');
+                'OutputFormat', 'traditional');
             testCase.verifySize(p, [3, 4, 2]);
             testCase.verifyEqual(squeeze(p(1, 3, :)), [2 * 6378137; 3 * 6378137] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyEqual(d, testCase.Start + hours([0; 6]));
@@ -626,6 +640,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function rejectsInvalidTimeArguments(testCase)
+            testCase.verifyError(@() esm2plmt('H', [731582, 731583]), 'ULMO:esm2plmt:InvalidTimeRange');
             testCase.verifyError(@() esm2plmt('H', [], 'annual'), 'ULMO:notValidTimeStep');
             testCase.verifyError(@() esm2plmt('H', [], hours(0)), 'ULMO:notValidTimeStep');
             testCase.verifyError(@() esm2plmt('H', [testCase.Start, NaT]), 'ULMO:notValidTimeRange');
