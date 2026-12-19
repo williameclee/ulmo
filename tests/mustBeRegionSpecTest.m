@@ -54,7 +54,7 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
                 expected = ulmo.region.regionmask(maskboundaryfixture(args{:}), grid, grid, SaveData=false, BeQuiet=true);
                 actual = ulmo.region.regionmask([{'maskboundaryfixture'}, args], grid, grid, BeQuiet=true);
                 t.verifyEqual(actual, expected);
-                file = fullfile(root, 'DOMAINMASK', "DOMAINMASK-" + identifiers(iCall) + "-H1-Box0_8_0_8.mat");
+                file = fullfile(root, 'REGIONMASK', "REGIONMASK-" + identifiers(iCall) + "-H1-Box0_8_0_8.mat");
                 t.assertTrue(isfile(file));
                 saved = load(file, 'mask');
                 t.verifyEqual(saved.mask, expected);
@@ -65,7 +65,7 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             expected = ulmo.region.regionmask(outline, grid, grid, SaveData=false, BeQuiet=true);
             actual = ulmo.region.regionmask({'maskboundaryfixture', [1 3]}, grid, grid, BeQuiet=true);
             t.verifyEqual(actual, expected);
-            t.verifyNumElements(dir(fullfile(root, 'DOMAINMASK', '*.mat')), 3);
+            t.verifyNumElements(dir(fullfile(root, 'REGIONMASK', '*.mat')), 3);
         end
 
         function maskOutlineAndPolyshape(t)

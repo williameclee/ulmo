@@ -144,7 +144,7 @@ classdef regionmaskBufferTest < matlab.unittest.TestCase
             t.verifyEqual(y, expectedY);
 
             % A sentinel distinguishes a cache read from a fresh computation.
-            file = dir(fullfile(getenv('IFILES'), 'DOMAINMASK', '*.mat'));
+            file = dir(fullfile(getenv('IFILES'), 'REGIONMASK', '*.mat'));
             t.assertNumElements(file, 1);
             mask = ~actual;
             save(fullfile(file.folder, file.name), 'mask', '-append');
@@ -169,7 +169,7 @@ classdef regionmaskBufferTest < matlab.unittest.TestCase
             t.verifyEqual(y, expectedY);
             narrow = ulmo.region.regionmask(xy, lon, lat, exteriorBuffer = 0.4, BeQuiet = true);
             t.verifyFalse(narrow(lat == 0, lon == 5));
-            file = dir(fullfile(getenv('IFILES'), 'DOMAINMASK', '*-E0.4-H*.mat'));
+            file = dir(fullfile(getenv('IFILES'), 'REGIONMASK', '*-E0.4-H*.mat'));
             t.assertNumElements(file, 1);
         end
 
@@ -177,10 +177,10 @@ classdef regionmaskBufferTest < matlab.unittest.TestCase
             % Both widths round to one filename, but each needs its own mask.
             for width = [1/3, 1/3 +1e-8]
                 ulmo.region.regionmask(t.Polygon, 0:33, -10:10, exteriorBuffer = width, BeQuiet = true);
-                mask = dir(fullfile(getenv('IFILES'), 'DOMAINMASK', ['*-E', num2str(width), '-*.mat']));
+                mask = dir(fullfile(getenv('IFILES'), 'REGIONMASK', ['*-E', num2str(width), '-*.mat']));
                 t.assertNumElements(mask, 1);
-                cached = load(fullfile(mask.folder, mask.name), 'extBuf');
-                t.verifyEqual(cached.extBuf, width);
+                cached = load(fullfile(mask.folder, mask.name), 'exteriorBuffer');
+                t.verifyEqual(cached.exteriorBuffer, width);
             end
 
         end

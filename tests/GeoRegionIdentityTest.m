@@ -35,7 +35,7 @@ classdef GeoRegionIdentityTest < matlab.unittest.TestCase
             root = folder.Folder;
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', root));
 
-            for name = ["DOMAINMASK", "KERNELC", "GLMALPHA"]
+            for name = ["REGIONMASK", "KERNELC", "GLMALPHA"]
                 mkdir(fullfile(root, name));
             end
 
@@ -47,8 +47,8 @@ classdef GeoRegionIdentityTest < matlab.unittest.TestCase
                 id = identifiers{iDomain};
                 mask = false(2);
                 mask(:, iDomain) = true;
-                save(fullfile(root, 'DOMAINMASK', ...
-                    sprintf('DOMAINMASK-%s-H1-Box0_1_0_1.mat', id)), 'mask', 'lon', 'lat');
+                save(fullfile(root, 'REGIONMASK', ...
+                    sprintf('REGIONMASK-%s-H1-Box0_1_0_1.mat', id)), 'mask', 'lon', 'lat');
 
                 Klmlmp = iDomain / 10;
                 XY = []; K1 = []; K = [];

@@ -91,11 +91,11 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
 
         function readsPreRenameGulfMask(t)
             reference = load(fullfile(t.Fixtures, 'regionLookupReference.mat'));
-            folder = fullfile(t.Root, 'DOMAINMASK');
+            folder = fullfile(t.Root, 'REGIONMASK');
             mkdir(folder);
             % Only the original mask is available in this temporary data root.
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Root));
-            file = fullfile(folder, 'DOMAINMASK-Gulf-H2-Box250_284_15_33.mat');
+            file = fullfile(folder, 'REGIONMASK-Gulf-H2-Box250_284_15_33.mat');
             save(file, '-struct', 'reference', 'mask', 'lon', 'lat');
             [mask, lon, lat] = ulmo.region.regionmask(reference.savedRegion, ...
                 reference.lon, reference.lat, BeQuiet = true);

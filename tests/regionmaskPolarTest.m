@@ -71,16 +71,16 @@ classdef regionmaskPolarTest < matlab.unittest.TestCase
             expected = ulmo.region.regionmask(polygon, lon, lat, SaveData = false, BeQuiet = true);
 
             % A rotated mask with the old cell filename must be ignored.
-            folder = fullfile(t.Root, 'DOMAINMASK');
+            folder = fullfile(t.Root, 'REGIONMASK');
             mkdir(folder);
             name = strjoin(string(arcticCell), '_');
             gridSuffix = "-H1-Box0.5_89.5_55.5_69.5.mat";
             mask = ~expected;
-            save(fullfile(folder, "DOMAINMASK-" + name + gridSuffix), 'mask');
+            save(fullfile(folder, "REGIONMASK-" + name + gridSuffix), 'mask');
             actual = ulmo.region.regionmask(arcticCell, lon, lat, BeQuiet = true);
             t.verifyEqual(actual, expected);
 
-            file = fullfile(folder, "DOMAINMASK-" + name + "-rotb" + gridSuffix);
+            file = fullfile(folder, "REGIONMASK-" + name + "-rotb" + gridSuffix);
             t.assertTrue(isfile(file));
             % A pre-rename geographic cache holds a distinguishable mask.
             saved = load(file, 'mask');
@@ -105,7 +105,7 @@ classdef regionmaskPolarTest < matlab.unittest.TestCase
             mask = false(numel(lat), numel(lon));
             mask(lat == 0, lon == 180) = true;
             extBuf = buf;
-            folder = fullfile(t.Root, 'DOMAINMASK');
+            folder = fullfile(t.Root, 'REGIONMASK');
             mkdir(folder);
             name = 'Arctic';
 
@@ -113,7 +113,7 @@ classdef regionmaskPolarTest < matlab.unittest.TestCase
                 name = sprintf('%s-E%s', name, num2str(buf));
             end
 
-            path = fullfile(folder, sprintf('DOMAINMASK-%s-H2-Box0_358_-40_80.mat', name));
+            path = fullfile(folder, sprintf('REGIONMASK-%s-H2-Box0_358_-40_80.mat', name));
             save(path, 'mask', 'lon', 'lat', 'extBuf');
             expected = ulmo.region.regionmask(t.Polygon, lon, lat, exteriorBuffer = buf, ...
                 SaveData = false, BeQuiet = true);

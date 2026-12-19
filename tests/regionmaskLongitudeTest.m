@@ -151,7 +151,7 @@ classdef regionmaskLongitudeTest < matlab.unittest.TestCase
             beforeSave = datetime('now', 'TimeZone', 'UTC');
             expected = ulmo.region.regionmask(p, lon, lat, exteriorBuffer = 0.5, BeQuiet = true);
             afterSave = datetime('now', 'TimeZone', 'UTC');
-            files = dir(fullfile(getenv('IFILES'), 'DOMAINMASK', '*.mat'));
+            files = dir(fullfile(getenv('IFILES'), 'REGIONMASK', '*.mat'));
             t.assertNumElements(files, 1);
             path = fullfile(files.folder, files.name);
             data = load(path);
