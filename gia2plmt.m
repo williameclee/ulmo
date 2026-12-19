@@ -16,6 +16,8 @@
 %
 % Input arguments
 %   model - Name of the GIA model
+%         - 'ICE6GD': Peltier et al. (2018) ICE-6G_D (VM5a).
+%         - 'Purcell2016': Purcell et al. (2016) ICE6G_ANU.
 %         - 'Steffen_ice6g_vm5a': A model computed by H. Steffen using the
 %           ice6g ice model and vm5a viscosity profile. Other models from
 %           this dataset are also available and use the original naming
@@ -95,7 +97,7 @@
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2plmt(varargin)
     %% Initialisation
@@ -178,7 +180,7 @@ function varargout = gia2plmt(varargin)
             vlmLmcosi(:, 3:4) = vlmLmcosi(:, 3:4) * 1e-3; % mm/yr -> m/yr
             rslLmcosi = data.lmcosiM;
             rslLmcosi(:, 3:4) = data.lmcosiM(:, 3:4) - vlmLmcosi(1:size(data.lmcosiM, 1), 3:4);
-            oceanDomain = GeoDomain('alloceans', "Buffer", 0.5);
+            oceanDomain = ulmo.GeoRegion('alloceans', "Buffer", 0.5);
             rslLmcosi = localise(rslLmcosi, oceanDomain, 60, "BeQuiet", true);
             data.lmcosiM(1, 3) = data.lmcosiM(1, 3) - rslLmcosi(1, 3) / oceanDomain.SphArea;
         catch ME
@@ -373,6 +375,8 @@ function varargout = parseinputs(varargin)
 
     if ~isempty(regexp(lower(model), '^ice[-]?6g[_-]?d$', 'once'))
         model = 'ICE6GD';
+    elseif ~isempty(regexp(lower(model), '^purcell[-_]?2016$', 'once'))
+        model = 'Purcell2016';
     elseif startsWith(lower(model), {'paulson', 'caron'})
         model(1) = upper(model(1));
     end
@@ -495,6 +499,6 @@ function plotgiamap(GIAt, time, deltaYear, model, outputField)
 
     hold on
     contourf(lon, lat, GIAmesh, cLevels, "LineStyle", 'none');
-    plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(coastLonlat, 'k');
     hold off
 end

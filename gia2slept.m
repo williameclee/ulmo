@@ -43,7 +43,7 @@
 %       - A cell array of the domain of interest (string) and the buffer
 %           value (scalar): {domain, buf}.
 %       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A GeoDomain object.
+%       - A ulmo.GeoRegion object.
 %   L - The bandwith of the spherical harmonic coefficients
 %       - A scalar L, denoting the maximum degree of the SH coefficients.
 %       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
@@ -69,8 +69,8 @@
 % Notes
 %   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
 %
-% Last modified by
-%   2025/11/02, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2slept(varargin)
     %% Initialisation
@@ -88,7 +88,7 @@ function varargout = gia2slept(varargin)
         case 'POT'
 
             try
-                oceanDomain = GeoDomain('alloceans', "Buffer", 0.5);
+                oceanDomain = ulmo.GeoRegion('alloceans', "Buffer", 0.5);
                 zplm = giaz2plmt(model, L, "BeQuiet", beQuiet);
                 plmLcl = localise(plm, oceanDomain, L);
                 zplm = localise(zplm, oceanDomain, L);
@@ -133,7 +133,7 @@ function varargout = gia2slept(varargin)
     %% Getting the total
     truncation = ceil(N);
 
-    if isa(domain, 'GeoDomain') || ismatrix(domain)
+    if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
         eigfunINT = integratebasis_new( ...
             G, domain, truncation, "BeQuiet", beQuiet, "CallChain", callChain);
     else
@@ -201,7 +201,7 @@ function varargout = parseinputs(varargin)
         @(x) ischar(x) || (iscell(x) && length(x) == 3) || isempty(x));
     addOptional(ip, 'Domain', domainD, ...
         @(x) ischar(x) || isstring(x) || iscell(x) ...
-        || isa(x, 'GeoDomain') || isnumeric(x) || isempty(x));
+        || isa(x, 'ulmo.region.GeoRegion') || isnumeric(x) || isempty(x));
     addOptional(ip, 'L', [], ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'phi', phiD, @(x) isnumeric);
@@ -228,14 +228,14 @@ function varargout = parseinputs(varargin)
         time = datetime(time, 'ConvertFrom', 'datenum');
     end
 
-    % Change the domain to a GeoDomain object if appropriate
-    if ischar(domain) || isstring(domain) && exist(domain, 'file')
-        domain = GeoDomain(domain);
+    % Change the domain to a ulmo.GeoRegion object if appropriate
+    if (ischar(domain) || isStringScalar(domain)) && ulmo.region.isRegion(domain)
+        domain = ulmo.GeoRegion(domain);
     elseif iscell(domain) && length(domain) == 2
         domain = ...
-            GeoDomain(domain{1}, "Buffer", domain{2});
+            ulmo.GeoRegion(domain{1}, "Buffer", domain{2});
     elseif iscell(domain) && length(domain) >= 3
-        domain = GeoDomain(domain{:});
+        domain = ulmo.GeoRegion(domain{:});
     end
 
     switch unit
@@ -269,7 +269,7 @@ function varargout = findslepianbasis(plm, plmU, plmL, domain, phi, theta, omega
     falphaU = nan;
     falphaL = nan;
 
-    if isa(domain, 'GeoDomain') || ismatrix(domain)
+    if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
         [falpha, ~, N, ~, G] = plm2slep_new( ...
             plm, domain, L, "BeQuiet", options.BeQuiet, "CallChain", options.CallChain);
 
@@ -336,8 +336,8 @@ function plotgiamap(model, plm, slept, deltaYear, domain, L)
 
     hold on
     contourf(lon, lat, mesh, cLevels, 'LineStyle', 'none')
-    plotqdm(coastLonlat, 'k');
-    plotqdm(domainLonlat, 'k', 'LineWidth', 1);
+    ulmo.plot.plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(domainLonlat, 'k', 'LineWidth', 1);
     hold off
 
     subplot(1, 2, 2)
@@ -348,7 +348,7 @@ function plotgiamap(model, plm, slept, deltaYear, domain, L)
 
     hold on
     contourf(lon, lat, meshLcl, cLevels, 'LineStyle', 'none')
-    plotqdm(coastLonlat, 'k');
-    plotqdm(domainLonlat, 'k', 'LineWidth', 1);
+    ulmo.plot.plotqdm(coastLonlat, 'k');
+    ulmo.plot.plotqdm(domainLonlat, 'k', 'LineWidth', 1);
     hold off
 end

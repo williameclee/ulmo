@@ -25,13 +25,17 @@
 %   time, epochStart, epochEnd - SINEX epochs in seconds since 2000-01-01 UTC.
 %   sourceFilename, sourceMaxDegree, referenceRadius, varianceFactor - Monthly
 %       source basename, maximum degree, radius in metres and variance scale.
-%   creationDate - Scalar completion time in seconds since 1970-01-01 UTC.
+%   creation_time - Scalar completion time in seconds since 1970-01-01 00:00:00 UTC.
 %
 % Data sources
 %   GFZ GRACE RL06 and GRACE-FO RL06.3 GSM normal equations, GFZ ISDC.
 %
 % Created by
 %   2026/11/10
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+
 function ncPath = processGfzNormalEquations(sourceFolder, Loutput)
     arguments (Input)
         sourceFolder {mustBeTextScalar, mustBeFolder}
@@ -96,7 +100,7 @@ function ncPath = processGfzNormalEquations(sourceFolder, Loutput)
         ncwrite(tmp, 'formalStd', formalStd(:,iFile), [1 iMonth]);
         ncwrite(tmp, 'varianceFactor', scale, iMonth);
     end
-    ncwrite(tmp, 'creationDate', posixtime(datetime('now', 'TimeZone', 'UTC')));
+    ulmo.nc.writeCreationTime(tmp);
     movefile(tmp, ncPath, 'f');
 end
 
@@ -291,8 +295,6 @@ function createSeries(path, epochs, labels, filenames, sourceDegrees, radii, nor
     ncwrite(path, 'referenceRadius', radii);
     ncwriteatt(path, 'referenceRadius', 'units', 'm');
     nccreate(path, 'varianceFactor', 'Dimensions', timeDim);
-    nccreate(path, 'creationDate', 'Datatype', 'double');
-    ncwriteatt(path, 'creationDate', 'units', 'seconds since 1970-01-01 00:00:00 UTC');
     ncwriteatt(path, '/', 'maxDegree', Loutput);
     ncwriteatt(path, '/', 'normalisation', char(normalisation));
     ncwriteatt(path, '/', 'tideSystem', char(tideSystem));

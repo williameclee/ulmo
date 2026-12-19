@@ -6,7 +6,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericValidityMasksTest < matlab.unittest.TestCase
 
@@ -45,6 +45,23 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+
+        function interpolatesBothSpatialOrdersAcrossRepeatedLongitude(testCase)
+            lon = -180:90:180;
+            lat = (-90:90:90).';
+            dates = testCase.data.dates;
+            stericSl = abs(lon) + 2 * lat + reshape(1:numel(dates), 1, 1, []);
+            for iOrder = 1:2
+                save(testCase.nativePath, 'stericSl', 'lon', 'lat', 'dates');
+                [grid, ~, times, x, y] = steric2lonlatt('EN4c14', MeshSize = 45, ...
+                    LonOrigin = 0, SaveData = false, BeQuiet = true);
+                testCase.verifyEqual(x, -180:45:180);
+                testCase.verifyEqual(y, (-90:45:90).');
+                testCase.verifyEqual(times, dates);
+                testCase.verifyEqual(grid, abs(x) + 2 * y + reshape(1:numel(dates), 1, 1, []));
+                stericSl = permute(stericSl, [2, 1, 3]);
+            end
+        end
 
         function nativeAndResidualDeepGrids(testCase)
             % A finite zero in any component establishes deep coverage.

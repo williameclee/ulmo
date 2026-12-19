@@ -3,6 +3,10 @@
 %
 % Created by
 %   2026/11/10
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+
 classdef processGfzNormalEquationsTest < matlab.unittest.TestCase
     properties
         Source
@@ -56,11 +60,14 @@ classdef processGfzNormalEquationsTest < matlab.unittest.TestCase
                 testCase.verifyEqual(ncread(path,'time'), start + [14;74]*86400);
                 testCase.verifyEqual(ncread(path,'epochStart'), start + [1;0]*86400);
                 testCase.verifyEqual(ncread(path,'epochEnd'), start + [31;90]*86400);
-                created = ncinfo(path, 'creationDate');
-                testCase.verifyEmpty(created.Dimensions);
-                testCase.verifyGreaterThanOrEqual(ncread(path, 'creationDate'), before);
-                testCase.verifyLessThanOrEqual(ncread(path, 'creationDate'), after);
-                testCase.verifyEqual(ncreadatt(path, 'creationDate','units'), 'seconds since 1970-01-01 00:00:00 UTC');
+                testCase.verifyFalse(ismember('creationDate', {ncinfo(path).Variables.Name}));
+                testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
+                created = ncread(path, 'creation_time');
+                testCase.verifyClass(created, 'double');
+                testCase.verifyGreaterThanOrEqual(created, before);
+                testCase.verifyLessThanOrEqual(created, after);
+                testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
+                    'seconds since 1970-01-01 00:00:00 UTC');
                 info = ncinfo(path, 'noiseFactor');
                 testCase.verifyEqual({info.Dimensions.Name}, {'packed','time'});
                 testCase.verifyEqual(info.Size, [n*(n+1)/2, 2]);
@@ -114,7 +121,7 @@ classdef processGfzNormalEquationsTest < matlab.unittest.TestCase
             writeSolution(fullfile(testCase.Source,testCase.Early), 15, 1);
             out = processGfzNormalEquations(testCase.Source, 2);
             original = ncread(out,'noiseFactor');
-            created = ncread(out,'creationDate');
+            created = ncread(out, 'creation_time');
             late = fullfile(testCase.Source,testCase.Late);
             writeSolution(late, 75, 2);
             body = extractBefore(string(fileread(late)), '-SOLUTION/NORMAL_EQUATION_MATRIX L');
@@ -122,7 +129,7 @@ classdef processGfzNormalEquationsTest < matlab.unittest.TestCase
             testCase.verifyError(@() processGfzNormalEquations(testCase.Source, 2), ...
                 'ULMO:gfzneq:InvalidSource');
             testCase.verifyEqual(ncread(out,'noiseFactor'), original);
-            testCase.verifyEqual(ncread(out,'creationDate'), created);
+            testCase.verifyEqual(ncread(out, 'creation_time'), created);
             files = dir(fullfile(fileparts(out), '*.nc'));
             testCase.verifyEqual({files.name}, {'GFZ_NEQ_L2.nc'});
         end

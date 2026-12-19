@@ -12,48 +12,47 @@
 %   tstep - Normalised time step.
 %       Empty inputs become [].
 %       Numeric days become a duration and named steps become lower-case scalar strings.
-%   mthd - Input method in lower case.
+%   mthd - Lower-case method as a scalar string.
 %   useMean - Whether to average over named epochs or fixed-step windows.
-%   config - Temporal cache key.
-%       Native sampling gives 'native'. Named epochs use their lower-case
-%       name. Fixed steps use 'T<seconds>seconds-<method>', with seconds
-%       written to 17 significant digits.
+%   config - Temporal cache key as a character vector.
+%       Native sampling gives 'Tnative'. Named epochs give 'Tmidmonth'
+%       or 'Tgrace'. Fixed steps use 'T<seconds>s_<method>', with
+%       seconds formatted by num2filename.
 %
 % See also
-%   processfieldtime, mustBeTimeStep
+%   processfieldtime, mustBeTimeStep, num2filename
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [tstep, mthd, useMean, config] = normalisetimeconfig(tstep, mthd)
 
-    arguments (Input)
-        tstep {mustBeTimeStep}
-        mthd {mustBeTextScalar}
-    end
+arguments (Input)
+    tstep {mustBeTimeStep}
+    mthd (1, 1) string
+end
 
-    mthd = lower(mthd);
+mthd = lower(mthd);
 
-    if isempty(tstep)
-        tstep = [];
-    elseif isnumeric(tstep)
-        tstep = days(tstep);
-    elseif ischar(tstep) || isstring(tstep)
-        tstep = lower(string(tstep));
-    end
+if isempty(tstep)
+    tstep = [];
+elseif isnumeric(tstep)
+    tstep = days(tstep);
+elseif ischar(tstep) || isstring(tstep)
+    tstep = lower(string(tstep));
+end
 
-    % Both named time steps use epoch averages.
-    useMean = ~isempty(tstep) && (isstring(tstep) || strcmpi(mthd, 'mean'));
+% Both named time steps use epoch averages
+useMean = ~isempty(tstep) && (isstring(tstep) || mthd == "mean");
 
-    if isempty(tstep)
-        config = 'native';
-    elseif isduration(tstep)
-        config = sprintf('T%sseconds-%s', sprintf('%.17g', seconds(tstep)), mthd);
-    else
-        config = char(tstep);
-    end
-
+if isempty(tstep)
+    config = 'Tnative';
+elseif isduration(tstep)
+    config = sprintf('T%ss_%s', num2filename(seconds(tstep)), mthd);
+else
+    config = sprintf('T%s', tstep);
+end
 end

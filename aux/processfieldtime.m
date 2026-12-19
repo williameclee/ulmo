@@ -13,9 +13,10 @@
 %   mthd - Interpolation method or 'mean' for fixed-step averaging.
 %       Named steps always use epoch means. Native sampling returns all
 %       fields and dates directly, regardless of the method or limits.
-%   limits (optional) - Inclusive datetime limits for output dates.
-%       For means, limits select window centres. Each selected window
-%       uses all its available native samples.
+%   limits (optional) - Inclusive time limits for temporal processing.
+%       Monthly and GRACE means select epochs by midpoint. Fixed-step
+%       means start at the lower limit and include epoch starts up to
+%       the upper limit. Each epoch uses all its available native samples.
 %       Size: two-element vector or empty.
 %       Default range: [] (full native date range).
 %
@@ -26,13 +27,13 @@
 %       Size: (nTime, 1).
 %
 % See also
-%   normalisetimeconfig, interptemporal, temporalmeanepochs, averageepochs
+%   normalisetimeconfig, interptemporal, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal
 %
 % Created by
 %   2026/11/06, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/07, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
 
@@ -55,13 +56,14 @@ function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
     assert(~isempty(names), 'ULMO:processfieldtime:EmptyFields', 'Supply at least one field.');
 
     if useMean
-        epochs = temporalmeanepochs(dates, timestep, limits);
+        epochs = ulmo.time.buildEpochBounds(dates, timestep, limits);
     end
 
     for iName = 1:numel(names)
 
         if useMean
-            [data.(names{iName}), outputDates] = averageepochs(dates, data.(names{iName}), epochs);
+            [data.(names{iName}), outputDates] = ulmo.time.averageTemporal( ...
+                dates, data.(names{iName}), epochs);
         else
             [data.(names{iName}), outputDates] = interptemporal(dates, data.(names{iName}), ...
                 timestep, mthd, TimeRange = limits, BeQuiet = true);

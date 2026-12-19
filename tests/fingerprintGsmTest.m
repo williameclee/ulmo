@@ -69,7 +69,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             testCase.verifyTrue(opts.IncludeC21S21);
             testCase.verifyEqual(opts.Lsle, 2);
             testCase.verifyEqual(opts.GiaModel, 'synthetic');
-            testCase.verifyEqual(opts.OceanDomain.Id, GeoDomain('alloceans').Id);
+            testCase.verifyEqual(opts.OceanDomain.Id, ulmo.GeoRegion('alloceans').Id);
         end
 
         function separatesAndReusesFingerprintCaches(testCase)
@@ -109,7 +109,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             args = {};
 
             if regional
-                args = {"LandDomain", GeoDomain('alloceans')};
+                args = {"LandDomain", ulmo.GeoRegion('alloceans')};
             end
 
             [actual, actualStd] = runFingerprint(args{:}, "SaveData", false);
@@ -137,7 +137,7 @@ end
 
 function varargout = runFingerprint(varargin)
     [varargout{1:nargout}] = grace2fingerprint({'CSR', 'RL06', 2}, 2, ...
-        GeoDomain('alloceans'), "GIA", 'synthetic', "RotationFeedback", false, ...
+        ulmo.GeoRegion('alloceans'), "GIA", 'synthetic', "RotationFeedback", false, ...
         "OutputFormat", 'traditional', "TimeFormat", 'datetime', ...
         "BeQuiet", true, varargin{:});
 end

@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
 
@@ -175,15 +175,23 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             data.sshs(:) = 999;
             save(fullfile(t.Folder, 'NASASSHMonthly-Tmidmonth-mean-linear.mat'), '-struct', 'data');
             blockers = fullfile(t.Folder, 'blockers');
-            mkdir(blockers);
+            timeFolder = fullfile(blockers, '+ulmo', '+time');
+            mkdir(timeFolder);
 
-            for name = ["interptemporal", "temporalmeanepochs", "averageepochs"]
+            for name = ["interptemporal", "buildEpochBounds", "averageTemporal"]
+                folder = timeFolder;
+                if name == "interptemporal"
+                    folder = blockers;
+                end
                 writelines(["function varargout=" + name + "(varargin)"; ...
                                 "error('test:UnexpectedTemporalProcessing','Already monthly.');"; "end"], ...
-                    fullfile(blockers, name + ".m"));
+                    fullfile(folder, name + ".m"));
             end
 
             t.applyFixture(matlab.unittest.fixtures.PathFixture(blockers));
+            t.assertError(@() ulmo.time.buildEpochBounds(t.Dates, 'midmonth', []), ...
+                'test:UnexpectedTemporalProcessing');
+            t.assertError(@() ulmo.time.averageTemporal(), 'test:UnexpectedTemporalProcessing');
             expected = cell(1, 6);
             actual = cell(1, 6);
             [expected{:}] = ssh2lonlatt('NASASSHMonthly', t.Dates([2 4]), ...
@@ -346,7 +354,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(intersect({info.Variables.Name}, {'G', 'V', 'N'}));
             t.verifyEmpty(intersect({info.Attributes.Name}, {'G', 'V', 'N'}));
             t.verifySize(ncread(path, 'coefficients'), [4 4]);
+            t.verifyClass(ncread(path, 'partialMonth'), 'uint8');
             t.verifyEqual(ncreadatt(path, 'coefficients', 'units'), 'm');
+            t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
+            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             % Cache hits must work with no source cube, including a new unit.
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
             [allC, dates, allFit, b2] = ssh2slept(args{:}, truncation = 4, unit = "m");
@@ -441,7 +452,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         end
 
         function computedBasisAndNamedDomain(t)
-            % The region name and its GeoDomain must give the same projection.
+            % The region name and its ulmo.GeoRegion must give the same projection.
             region = 'xyzs2slepregionfixture';
             [c, dates, fit, basis] = ssh2slept("NASASSHMonthly", region, 0, ...
                 t.Dates([2 4]), SaveData = false, unit = "m");
@@ -451,10 +462,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifySize(basis{1}, [1 1]);
             t.verifyGreaterThan(fit.nObs, 0);
             % ForceNew must also save the first cache when the folder is absent.
-            fromObject = ssh2slept("NASASSHMonthly", GeoDomain(region), 0, ...
+            fromObject = ssh2slept("NASASSHMonthly", ulmo.GeoRegion(region), 0, ...
                 t.Dates([2 4]), ForceNew = true, unit = "m");
             t.verifyEqual(fromObject, c, 'AbsTol', 1e-12);
-            geo = GeoDomain(region);
+            geo = ulmo.GeoRegion(region);
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             t.verifyEqual({file.name}, {sprintf('ssh2slept-NASASSHMonthly-%s-0-1-m.nc', geo.Id)});
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
@@ -473,7 +484,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(basis, custom);
             t.verifyEqual(c, expected, 'AbsTol', 1e-10);
             t.verifyFalse(isfolder(folder));
-            t.verifyEmpty(dir(fullfile(getenv('IFILES'), 'DOMAINMASK', '*.mat')));
+            t.verifyEmpty(dir(fullfile(getenv('IFILES'), 'REGIONMASK', '*.mat')));
 
             % Make the source differ from its standard cache at the same L and J.
             [cached, ~, ~, standard] = ssh2slept(args{:}, truncation = 4, unit = "m");
@@ -541,7 +552,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             folder = fullfile(fileparts(t.Folder), 'SSH', 'SlepianExpansions');
             mkdir(folder);
             path = fullfile(folder, 'ssh2slept-NASASSHMonthly-Arctic-0-1-m.nc');
-            write2nc(path, 'coefficients', [99 99], Dimensions = {'mode', 'time'});
+            ulmo.nc.writeVariable(path, 'coefficients', [99 99], Dimensions = {'mode', 'time'});
             ncwriteatt(path, '/', 'defaultTruncation', 1);
             dates = datetime(2020, [1; 2], 15);
             nccreate(path, 'time', 'Dimensions', {'time', 2});
@@ -567,7 +578,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
                 id = identifiers{iDomain};
                 path = fullfile(root, 'SSH', 'SlepianExpansions', ...
                     sprintf('ssh2slept-NASASSHMonthly-%s-0-1-m.nc', id));
-                write2nc(path, 'coefficients', iDomain * [10 11], Dimensions = {'mode', 'time'});
+                ulmo.nc.writeVariable(path, 'coefficients', iDomain * [10 11], Dimensions = {'mode', 'time'});
                 nccreate(path, 'time', 'Dimensions', {'time', 2});
                 ncwrite(path, 'time', seconds(dates - datetime(2000, 1, 1)));
                 ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
@@ -576,7 +587,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             end
 
             delete(fullfile(t.Folder, 'NASASSHMonthly.mat'));
-            domain = GeoDomain('greenland', 'Buffer', 2, 'NearBy', nearby);
+            domain = ulmo.GeoRegion('greenland', 'Buffer', 2, 'NearBy', nearby);
             expectedIndex = 1 + double(nearby);
             [coeffs, actualDates] = ssh2slept('NASASSHMonthly', domain, 0, unit = 'm');
             t.verifyEqual(coeffs, expectedIndex * [10; 11]);

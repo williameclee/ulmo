@@ -1,68 +1,92 @@
 %% EPOCHAVERAGINGTEST - Unit tests for epoch averaging, temporal interpolation, and GRACE epoch utilities.
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 
 classdef epochAveragingTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function testAverageEpochsDatetime(testCase)
+        function testAverageTemporalDatetime(testCase)
             % Synthetic data checks independent of external product files using datetime.
             dates = datetime(2020, 1, 1) + days(0:59)';
             mesh = reshape(1:60, 1, 1, []);
             epochs = [datetime(2020, 1, 1), datetime(2020, 2, 1); ...
-                          datetime(2020, 2, 1), datetime(2020, 3, 1); ...
-                          datetime(2020, 4, 1), datetime(2020, 5, 1)];
-            [vals, labels] = averageepochs(dates, mesh, epochs);
+                datetime(2020, 2, 1), datetime(2020, 3, 1); ...
+                datetime(2020, 4, 1), datetime(2020, 5, 1)];
+            [vals, labels] = ulmo.time.averageTemporal(dates, mesh, epochs);
 
             testCase.verifyEqual(squeeze(vals(1, 1, 1:2)), [16; 46]);
             testCase.verifyTrue(isnan(vals(1, 1, 3)));
             testCase.verifyEqual(labels, mean(epochs, 2));
         end
 
-        function testAverageEpochsDatenum(testCase)
+        function testAverageTemporalDatenum(testCase)
             % Synthetic data checks using numeric datenum and handling NaNs.
             dates = datetime(2020, 1, 1) + days(0:59)';
             mesh = reshape(1:60, 1, 1, []);
             epochs = [datetime(2020, 1, 1), datetime(2020, 2, 1); ...
-                          datetime(2020, 2, 1), datetime(2020, 3, 1); ...
-                          datetime(2020, 4, 1), datetime(2020, 5, 1)];
+                datetime(2020, 2, 1), datetime(2020, 3, 1); ...
+                datetime(2020, 4, 1), datetime(2020, 5, 1)];
             mesh(1, 1, 1) = NaN;
-            vals = averageepochs(datenum(dates), mesh, datenum(epochs)); %#ok<DATNM>
+            vals = ulmo.time.averageTemporal(datenum(dates), mesh, datenum(epochs)); %#ok<DATNM>
 
             testCase.verifyEqual(vals(1, 1, 1), 16.5);
         end
 
-        function testAverageEpochsNumericTypes(testCase)
+        function testAverageTemporalNumericTypes(testCase)
             % Integer inputs need fractional means and NaNs. Single inputs retain their precision.
             dates = datetime(2020, 1, [1, 2]);
             epochs = [dates(1), dates(2) + days(1); dates(2) + days(1), dates(2) + days(2)];
             data = reshape(int16([-2, 1]), 1, 1, []);
-            averages = averageepochs(dates, data, epochs);
+            averages = ulmo.time.averageTemporal(dates, data, epochs);
             testCase.verifyClass(averages, 'double');
             testCase.verifyEqual(averages(:), [-0.5; NaN]);
 
-            averages = averageepochs(dates, single(data), epochs);
+            averages = ulmo.time.averageTemporal(dates, single(data), epochs);
             testCase.verifyClass(averages, 'single');
             testCase.verifyEqual(averages(:), single([-0.5; NaN]));
+        end
+
+        function testAverageTemporalOverlap(testCase)
+            % Overlapping epochs share the second sample and exclude their end times.
+            dates = datetime(2020, 1, 1:4);
+            epochs = [dates(1), dates(3); dates(2), dates(4)];
+            data = reshape([2, 4, 8, 16; NaN, NaN, 5, 9], 2, 1, []);
+            [values, labels] = ulmo.time.averageTemporal(dates, data, epochs);
+            testCase.verifyEqual(values, reshape([3, 6; NaN, 5], 2, 1, []));
+            testCase.verifyEqual(labels, dates(2:3).');
         end
 
         function testMonthlyMeanWindows(testCase)
             % Selecting a midpoint keeps the entire leap-year February window.
             dates = datetime(2020, 1, 1) + days(0:90);
             limits = datetime(2020, 2, [14, 16]);
-            epochs = temporalmeanepochs(dates, 'midmonth', limits);
+            epochs = ulmo.time.buildEpochBounds(dates, 'midmonth', limits);
             testCase.verifyEqual(epochs, [datetime(2020, 2, 1), datetime(2020, 3, 1)]);
+            testCase.verifySize(ulmo.time.buildEpochBounds(dates, 'midmonth', dates(1:2)), [0 2]);
         end
 
         function testFixedStepMeanWindows(testCase)
             % Boundary samples belong to the window on their right.
             dates = datetime(2020, 1, 1) + days(0:8);
-            epochs = temporalmeanepochs(dates, days(4), []);
-            [values, labels] = averageepochs(dates, reshape(0:8, 1, 1, []), epochs);
-            testCase.verifyEqual(labels, dates([1, 5, 9])');
-            testCase.verifyEqual(values(:), [0.5; 3.5; 7]);
+            epochs = ulmo.time.buildEpochBounds(dates, days(4), []);
+            testCase.verifyEqual(epochs, dates(1) + days([0 4; 4 8; 8 12]));
+            [values, labels] = ulmo.time.averageTemporal(dates, reshape(0:8, 1, 1, []), epochs);
+            testCase.verifyEqual(labels, dates(1) + days([2; 6; 10]));
+            testCase.verifyEqual(values(:), [1.5; 5.5; 8]);
+        end
+
+        function testFixedStepStartsAtLowerLimit(testCase)
+            % The last epoch starts at the upper limit and keeps its full duration.
+            dates = datetime(2020, 1, 1:9);
+            limits = dates([2 6]);
+            expected = datetime(2020, 1, [2 6; 6 10]);
+            testCase.verifyEqual(ulmo.time.buildEpochBounds(dates, days(4), limits), expected);
+            serialLimits = datenum(limits); %#ok<DATNM>
+            testCase.verifyEqual(ulmo.time.buildEpochBounds(dates, 4, serialLimits), expected);
+            testCase.verifyError(@() ulmo.time.buildEpochBounds(dates, 4, flip(limits)), ...
+                'ULMO:notValidTimeRange');
         end
 
         function testReadersRejectPositionalSampling(testCase)
@@ -92,7 +116,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             mkdir(refFolder);
             refFile = fullfile(refFolder, 'GSM-2_test_BA01_0600');
             writelines(["# End of YAML header"; ...
-                        "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], refFile);
+                "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], refFile);
 
             dates = (datetime(2020, 1, 1):datetime(2020, 2, 29))';
             lon = [0; 180];
@@ -136,7 +160,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             mkdir(refFolder);
             refFile = fullfile(refFolder, 'GSM-2_test_BA01_0600');
             writelines(["# End of YAML header"; ...
-                        "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], refFile);
+                "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], refFile);
 
             dates = datetime(2020, [1; 1; 2; 2], [1; 20; 1; 29]);
             lon = [0, 180];
@@ -180,7 +204,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             mkdir(stericFolder);
             mkdir(refFolder);
             writelines(["# End of YAML header"; ...
-                        "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], ...
+                "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], ...
                 fullfile(refFolder, 'GSM-2_test_BA01_0600'));
             dates = [datetime(2020, 1, 16, 12, 0, 0); datetime(2020, 2, 1); datetime(2020, 2, 15, 12, 0, 0)];
             lon = [0, 180];
@@ -193,8 +217,8 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyEqual(labels, dates([1, 3]));
             testCase.verifyEqual(squeeze(fullGrid(1, 1, :)), [4; 10]);
             ranges = [datetime(2022, 1, 1), datetime(2022, 3, 1); ...
-                          datetime(2020, 2, 10), datetime(2020, 4, 1); ...
-                          datetime(2019, 12, 1), dates(1)];
+                datetime(2020, 2, 10), datetime(2020, 4, 1); ...
+                datetime(2019, 12, 1), dates(1)];
 
             for iRange = 1:size(ranges, 1)
                 limits = ranges(iRange, :);
@@ -230,7 +254,14 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             mesh = reshape(1:3, 1, 1, []);
             testCase.verifyError(@() interptemporal(dates, mesh, 'GRACE'), 'MATLAB:validators:mustBeA');
             testCase.verifyError(@() interptemporal(dates, mesh, "midmonth"), 'MATLAB:validators:mustBeA');
-            testCase.verifyError(@() interptemporal(dates, mesh, days(1), 'mean'), 'MATLAB:unrecognizedStringChoice');
+            % Reject averaging on native, coarser and empty output grids.
+            limits = datetime(2020, 2, 1:2);
+            for step = days([1, 2])
+                testCase.verifyError(@() interptemporal(dates, mesh, step, 'mean'), ...
+                    'ULMO:interpTemporal:InvalidMethod');
+            end
+            testCase.verifyError(@() interptemporal(dates, mesh, days(1), 'mean', ...
+                TimeRange = limits), 'ULMO:interpTemporal:InvalidMethod');
         end
 
         function testMidmonthProductMeans(testCase)
@@ -263,7 +294,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
 
         function testFillGraceEpochs(testCase)
             refs = [datetime(2017, 6, 3), datetime(2017, 6, 28, 18, 0, 0); ...
-                        datetime(2018, 6, 5, 6, 0, 0), datetime(2018, 6, 29)];
+                datetime(2018, 6, 5, 6, 0, 0), datetime(2018, 6, 29)];
             [filled, synthetic] = fillgraceepochs(refs, [datetime(2017, 6, 1), datetime(2018, 7, 1)]);
             gap = filled(synthetic, :);
 
@@ -275,7 +306,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
 
         function testFillGraceEpochsSubset(testCase)
             refs = [datetime(2017, 6, 3), datetime(2017, 6, 28, 18, 0, 0); ...
-                        datetime(2018, 6, 5, 6, 0, 0), datetime(2018, 6, 29)];
+                datetime(2018, 6, 5, 6, 0, 0), datetime(2018, 6, 29)];
             [filled, ~] = fillgraceepochs(refs, [datetime(2017, 6, 1), datetime(2018, 7, 1)]);
             [subset, ~] = fillgraceepochs(refs, datetime(2017, [9 11], 16));
             labels = mean(filled, 2);
