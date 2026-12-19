@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/03, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef esm2plmtTest < matlab.unittest.TestCase
 
@@ -58,7 +58,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             [p, s, d] = esm2plmt('H', 'Unit', 'GRAV');
             testCase.verifyEqual(p, data.esmPlmt);
             testCase.verifyTrue(all(isnan(s(:, :, 3:4)), 'all'));
-            testCase.verifyEqual(d, datenum(data.dates));
+            testCase.verifyEqual(d, data.dates);
         end
 
         function readerNeverImportsGfcFiles(testCase)
@@ -103,7 +103,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
             testCase.prepare();
             range = testCase.Start + hours([6, 18]);
-            [p, s, dates] = esm2plmt('H', datenum(range), '', 'Unit', 'GRAV', 'Loutput', 3);
+            [p, s, dates] = esm2plmt('H', datenum(range), '', 'Unit', 'GRAV', ...
+                'Loutput', 3, 'TimeFormat', 'datenum');
             testCase.verifySize(p, [3, 10, 4]);
             testCase.verifyEqual(p(:, 1, 3), [2; 3; 4] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyEqual(s(:, :, 1:2), p(:, :, 1:2));
