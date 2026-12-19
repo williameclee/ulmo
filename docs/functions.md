@@ -80,6 +80,13 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.seismic.slept2seismic` | Fits earthquake steps jointly in a supplied Slepian basis and returns their coefficients and standard errors. | none | none | |
 | `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the event jumps and independent variances. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
 
+### ESM Data Processing
+
+| Function name | Description | Package dependencies | Data dependencies | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `ulmo.esm.importEsm` | Imports ESAESM2 GFC files into one netCDF file per component. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | ESAESM2 six-hour GFC files | |
+| `ulmo.esm.esm2plmt` | Loads ESAESM2 fields. | | Prepared ESAESM2 NetCDF files | [Download, processing and plotting guide](earth-system-model-data.md). |
+
 ### Sea Level Fingerprint/Geocentric Motion Computation
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |

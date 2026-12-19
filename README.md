@@ -14,6 +14,8 @@ See the [Functions](docs/functions.md) page for a list of public functions in th
 
 See [Linear sea-level and low-degree solvers](docs/linear-sle.md) for the shared matrices, response maps, uncertainty propagation and cache reuse.
 
+See [ESAESM2 fields and monthly means](docs/earth-system-model-data.md) for downloading and processing the synthetic fields and plotting a GRACE epoch.
+
 ## Installation
 
 1. Download or clone this repository to your local machine.

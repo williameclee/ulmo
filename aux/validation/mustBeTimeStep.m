@@ -4,7 +4,7 @@
 %   MUSTBETIMESTEP(timeStep)
 %
 % Input arguments
-%   timeStep - Native sampling ([]), a positive finite scalar number of
+%   timeStep - Native sampling ([] or ""), a positive finite scalar number of
 %       days or duration, or a text scalar naming 'midmonth' or 'GRACE'.
 %       Named steps are case-insensitive.
 %
@@ -20,7 +20,7 @@
 function mustBeTimeStep(timeStep)
     eid = 'ULMO:notValidTimeStep';
 
-    if isempty(timeStep)
+    if isempty(timeStep) || isequal(timeStep, "")
         return
     end
 
