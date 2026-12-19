@@ -1,4 +1,4 @@
-%% PREPAREESM - Imports ESAESM2 GFC files into a compact harmonic NetCDF file.
+%% PREPAREESM - Imports ESAESM2 Stokes coefficients into netCDF file.
 % Reads a source folder, including subdirectories, separately from ESM2PLMT.
 % The source may reside on an external drive and is never modified.
 %
@@ -18,20 +18,13 @@
 %   outPath - Prepared NetCDF file at $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT.nc.
 %
 % Output file content
-%   degree, order - uint16 vectors on the shared lm dimension. Size: (M, 1).
-%   coefficients - Fully normalized Stokes values, double. Size: (M, 2, N).
-%       Dimensions: lm, cs (cosine then sine), time.
-%   time - Double seconds since 2000-01-01 00:00:00 UTC. Size: (N, 1).
-%   equatorRadius (global attribute) - Constant reference radius, metres.
-%
-% Notes
-%   Imports at most 32 samples per batch to a temporary NetCDF-4
-%   file, then replaces the destination after successful validation/import.
-%   Duplicate/off-grid timestamps and missing harmonic rows are rejected.
-%   Formal errors are absent from ESAESM2; no redundant NaN array is stored.
-%   Refreshing a component removes its derived Stokes caches.
-%   Reimport the entire desired source collection when adding data; this
-%   replaces the prepared record rather than appending to it.
+%   esm_stokes - Fully normalised, dimensionless Stokes coefficients.
+%       Size in file: (time, sh_mode).
+%   sh_mode, sh_degree, sh_order - Mode index, degree and signed order.
+%   max_sh_degree - Maximum spherical harmonic degree.
+%   time - Time stamp.
+%   equator_radius - Equatorial reference radius in metres.
+%   creation_time - File creation time.
 %
 % See also
 %   ESM2PLMT
@@ -52,82 +45,85 @@ arguments (Output)
     outPath (1, 1) string
 end
 
-% Discover component files and resolve the configured prepared-data destination.
+% Discover component files and resolve the configured prepared-data destination
 [inFiles, outPath] = getIOpaths(inFolder, comp, options.ForceNew);
 outFolder = fileparts(outPath);
 
-% Parse timestamps from filenames before ordering the coefficient samples.
-dates = NaT(numel(inFiles), 1);
-
-for k = 1:numel(inFiles)
-    token = regexp(inFiles(k).name, '^mtmshc_' + string(comp) + ...
+% Sort the files by sample time before writing consecutive columns
+nTimes = numel(inFiles);
+time = NaT(nTimes, 1);
+for iTime = 1:nTimes
+    token = regexp(inFiles(iTime).name, '^mtmshc_' + comp + ...
         '_(\d{8}_\d{2})\.gfc$', 'tokens', 'once');
     assert(~isempty(token), 'ULMO:prepareesm:InvalidName', ...
-        'Invalid ESM filename: %s', inFiles(k).name);
-    dates(k) = datetime(token{1}, 'InputFormat', 'yyyyMMdd_HH');
+        'Invalid ESM filename: %s', inFiles(iTime).name);
+    time(iTime) = datetime(token{1}, 'InputFormat', 'yyyyMMdd_HH');
 end
 
-% Keep files and timestamps in the same order; reject duplicate/off-grid samples.
-[dates, order] = sort(dates);
-inFiles = inFiles(order);
-assert(numel(unique(dates)) == numel(dates) && all(mod(hour(dates), 6) == 0), ...
+[time, timeOrder] = sort(time);
+inFiles = inFiles(timeOrder);
+assert(numel(unique(time)) == nTimes && all(mod(hour(time), 6) == 0), ...
     'ULMO:prepareesm:InvalidSampling', 'Duplicate or off-grid %s samples.', comp);
-% Use the first sample to establish the shared harmonic labels and radius.
-[first, eqRad] = readesmfile(fullfile(inFiles(1).folder, inFiles(1).name));
-labels = first(:, 1:2);
 
-% Build a temporary output so failed imports do not replace prepared data.
+% Derive the native degree from the first complete triangle of GFC rows.
+[sample, equatorRadius] = readEsm(fullfile(inFiles(1).folder, inFiles(1).name));
+Lmax = sample(end, 1);
+assert(size(sample, 1) == (Lmax + 1) * (Lmax + 2) / 2, ...
+    'ULMO:prepareesm:InvalidCoefficients', 'Incomplete harmonics in %s.', inFiles(1).name);
+[~, ~, zonal, template] = addmon(Lmax);
+labels = template(:, 1:2);
+nModes = (Lmax + 1)^2;
+
+% Write the shared axes once and allocate the compressed variable for batch writes
 tmpPath = string(tempname(outFolder)) + ".nc";
-cleanup = onCleanup(@() removetemporary(tmpPath));
-createshnc(tmpPath, labels, dates, 'GRAV', 'Attributes', {'equatorRadius', eqRad});
+cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
-% Read and write file in batches
-for firstIdx = 1:32:numel(inFiles)
-    ids = firstIdx:min(firstIdx + 31, numel(inFiles));
-    batch = nan(size(labels, 1), 2, numel(ids));
+ulmo.nc.writeTimeAxis(tmpPath, time);
+ulmo.nc.writeShAxis(tmpPath, Lmax);
+ulmo.nc.writeVariable(tmpPath, "equator_radius", equatorRadius, ...
+    Attributes = {'long_name', 'equatorial reference radius', 'units', 'm'});
+ulmo.nc.createShmodeVariable(tmpPath, "esm_stokes", ...
+    LongName = "ESAESM2 Stokes coefficients", Units = "1", ...
+    ChunkSize = [min(nModes, 1024), min(nTimes, 8)], DeflateLevel = 4, Shuffle = true);
 
-    % Require every sample to use the same harmonic rows and reference radius.
-    for j = 1:numel(ids)
-        k = ids(j);
-        [plm, fileEqRad] = readesmfile(fullfile(inFiles(k).folder, inFiles(k).name));
-        assert(isequal(plm(:, 1:2), labels), 'ULMO:prepareesm:InvalidCoefficients', ...
-            'Harmonic rows differ in %s.', inFiles(k).name);
-        assert(fileEqRad == eqRad, 'ULMO:prepareesm:InconsistentRadius', ...
-            'Reference radius differs in %s.', inFiles(k).name);
-        batch(:, :, j) = plm(:, 3:4);
+% Read the raw files and write them to cache in batches,
+% otherwise the whole array would be too large
+batchSize = min(32, nTimes);
+esmShlmcs = nan(size(labels, 1), 4, batchSize);
+iFirstInBatch = 1;
+for iTime = 1:nTimes
+    if iTime > 1
+        [sample, sampleRadius] = readEsm(fullfile(inFiles(iTime).folder, inFiles(iTime).name));
+        assert(sampleRadius == equatorRadius, ...
+            'ULMO:prepareesm:InconsistentRadius', ...
+            'Reference radius differs in %s.', inFiles(iTime).name);
     end
 
-    % Write the batch directly into its time slab instead of retaining the record.
-    ncwrite(tmpPath, 'coefficients', batch, [1, 1, ids(1)]);
+    assert(isequal(sample(:, 1:2), labels) && all(sample(zonal, 4) == 0), ...
+        'ULMO:prepareesm:InvalidCoefficients', ...
+        'Invalid harmonic rows or nonzero zonal sines in %s.', inFiles(iTime).name);
+
+    iInBatch = iTime - iFirstInBatch + 1;
+    esmShlmcs(:, :, iInBatch) = sample;
+    if iInBatch == batchSize || iTime == nTimes
+        esmShmode = ulmo.sh.shlmcs2shmode(esmShlmcs(:, :, 1:iInBatch), DimensionOrder = "timelast");
+        ncwrite(tmpPath, 'esm_stokes', esmShmode, [1, iFirstInBatch]);
+        iFirstInBatch = iTime + 1;
+    end
 end
 
-% Publish the completed input before removing derived caches that are now stale.
+ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, outPath, 'f');
-product = fullfile(outFolder, "ESAESM2_" + comp);
-% Include earlier caches whose names contain the output quantity.
-caches = [dir(product + "-T*.nc"); dir(product + "-*-T*.nc")];
-
-for k = 1:numel(caches)
-    delete(fullfile(caches(k).folder, caches(k).name));
-end
 
 if ~options.BeQuiet
-    fprintf('[ULMO>%s] Saved %s (%d samples).\n', mfilename, outPath, numel(dates));
+    fprintf('[ULMO>%s] Saved %s (aggregated from %d files).\n', mfilename, outPath, nTimes);
 end
 
 end
 
-% Delete partial output on failure; do nothing after a successful move.
-function removetemporary(path)
-
-if isfile(path)
-    delete(path);
-end
-
-end
-
-% Parse one GFC header and coefficient table without changing its normalization.
-function [plm, eqRad] = readesmfile(path)
+%% Subfunctions
+% Parse one single file
+function [esm, eqRad] = readEsm(path)
 contents = fileread(path);
 endHeader = regexp(contents, '(?m)^end_of_head[^\r\n]*\r?\n', 'end', 'once');
 assert(~isempty(endHeader), ...
@@ -141,15 +137,13 @@ end
 
 assert(isscalar(eqRad) && isfinite(eqRad) && eqRad > 0, ...
     'ULMO:prepareesm:InvalidRadius', 'Missing or invalid radius in %s', path);
-% Accept Fortran D exponents, then sort coefficients into degree-major order.
+
 data = regexprep(contents(endHeader + 1:end), '[dD]', 'E');
 cols = textscan(data, '%s%f%f%f%f', 'ReturnOnError', false);
-plm = [cols{2:5}];
-plm = sortrows(plm, [1, 2]);
-% Compare against the full triangular label set to detect missing or duplicate rows.
-assert(~isempty(plm) && all(strcmp(cols{1}, 'gfc')) && all(isfinite(plm), 'all') && ...
-    all(plm(:, 1:2) >= 0 & plm(:, 1:2) == fix(plm(:, 1:2)), 'all') && ...
-    isequal(plm(:, 1:2), harmoniclabels(plm(end, 1))), ...
+esm = [cols{2:5}];
+esm = sortrows(esm, [1, 2]);
+assert(~isempty(esm) && all(strcmp(cols{1}, 'gfc')) && all(isfinite(esm), 'all') && ...
+    all(esm(:, 1:2) >= 0 & esm(:, 1:2) == fix(esm(:, 1:2)), 'all'), ...
     'ULMO:prepareesm:InvalidCoefficients', 'Incomplete or invalid harmonics in %s', path);
 end
 
@@ -169,17 +163,6 @@ assert(~isempty(inFiles), ...
 
 if ~isfolder(outFolder)
     mkdir(outFolder);
-end
-
-end
-
-% Construct the complete (degree, order) sequence expected in each GFC file.
-function labels = harmoniclabels(degree)
-labels = zeros((degree + 1) * (degree + 2) / 2, 2);
-
-for l = 0:degree
-    rows = l * (l + 1) / 2 + (1:l + 1);
-    labels(rows, :) = [repmat(l, l + 1, 1), (0:l)'];
 end
 
 end
