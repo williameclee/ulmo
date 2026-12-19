@@ -9,7 +9,7 @@ Set `IFILES` to the same data directory in your shell and MATLAB.
 From the repository root, download terrestrial hydrology (`H`), land ice (`I`) and ocean (`O`) for the plotting example.
 
 ```sh
-python3 data/download_esm.py --components H I O
+python3 tools/download_esm.py --components H I O
 ```
 
 Omitting `--components H I O` adds the IB-corrected atmosphere (`A`), solid Earth (`S`) and the sum of all five components (`AOHIS`).
