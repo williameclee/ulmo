@@ -162,10 +162,10 @@ timeBound = timeBound(~synthetic, :);
 time = mean(timeBound, 2);
 
 nModes = (L + 1) ^ 2;
-eventStokesShmode = zeros(nModes, nEvents);
-eventStokesStdShmode = zeros(nModes, nEvents);
+eventShmode = zeros(nModes, nEvents);
+eventStdShmode = zeros(nModes, nEvents);
 requiredVars = ["seismic_stokes", "seismic_stokes_std"];
-gsmStokesShmode = [];
+gsm = [];
 options.CallChain = {['ulmo.seismic.', mfilename]};
 
 for iEvent = 1:nEvents
@@ -185,12 +185,12 @@ for iEvent = 1:nEvents
 
     else
         % All uncached events share the same GRACE observations.
-        if isempty(gsmStokesShmode)
-            gsmStokesShmode = loadObservations(product, corrs, time, timeBound, earthRadius, L, options);
+        if isempty(gsm)
+            gsm = loadObservations(product, corrs, time, timeBound, earthRadius, L, options);
         end
         GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
         G = GVN{1};
-        [step, stepStd] = ulmo.seismic.slept2seismic(gsmStokesShmode.' * G, time, eqTimes(iEvent), [], fitArgs{:});
+        [step, stepStd] = ulmo.seismic.slept2seismic(gsm.' * G, time, eqTimes(iEvent), [], fitArgs{:});
         event = G * step.';
         eventStd = sqrt((G .^ 2) * (stepStd.' .^ 2));
 
@@ -204,8 +204,8 @@ for iEvent = 1:nEvents
         end
     end
 
-    eventStokesShmode(:, iEvent) = event;
-    eventStokesStdShmode(:, iEvent) = eventStd;
+    eventShmode(:, iEvent) = event;
+    eventStdShmode(:, iEvent) = eventStd;
 end
 
 weights = max(0, seconds(timeBound(:, 2) - max(timeBound(:, 1), eqTimes.'))) ./ ...
@@ -218,12 +218,12 @@ end
 
 % Combine independent event variances in mode order before converting outputs.
 weights = weights(keep, :).';
-seisStokesShmode = eventStokesShmode * weights;
-seisStokesStdShmode = sqrt((eventStokesStdShmode .^ 2) * (weights .^ 2));
+seisStokesShmode = eventShmode * weights;
+seisStokesStdShmode = sqrt((eventStdShmode .^ 2) * (weights .^ 2));
 % Keep time first through the quantity conversion.
 seis = ulmo.sh.shmode2shlmcs(seisStokesShmode, DimensionOrder = "timefirst");
 seisStd = ulmo.sh.shmode2shlmcs(seisStokesStdShmode, DimensionOrder = "timefirst");
-events = ulmo.sh.shmode2shlmcs(eventStokesShmode, DimensionOrder = "timefirst");
+events = ulmo.sh.shmode2shlmcs(eventShmode, DimensionOrder = "timefirst");
 time = time(keep);
 
 if options.Quantity ~= "GRAV"
