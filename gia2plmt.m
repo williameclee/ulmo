@@ -16,6 +16,8 @@
 %
 % Input arguments
 %   model - Name of the GIA model
+%         - 'ICE6GD': Peltier et al. (2018) ICE-6G_D (VM5a).
+%         - 'Purcell2016': Purcell et al. (2016) ICE6G_ANU.
 %         - 'Steffen_ice6g_vm5a': A model computed by H. Steffen using the
 %           ice6g ice model and vm5a viscosity profile. Other models from
 %           this dataset are also available and use the original naming
@@ -373,6 +375,8 @@ function varargout = parseinputs(varargin)
 
     if ~isempty(regexp(lower(model), '^ice[-]?6g[_-]?d$', 'once'))
         model = 'ICE6GD';
+    elseif ~isempty(regexp(lower(model), '^purcell[-_]?2016$', 'once'))
+        model = 'Purcell2016';
     elseif startsWith(lower(model), {'paulson', 'caron'})
         model(1) = upper(model(1));
     end
