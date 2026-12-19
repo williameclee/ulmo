@@ -54,6 +54,7 @@ classdef shncTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, dates);
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             testCase.recordReads();
             [p, d] = esm2plmt('O', dates([3, 4]), '', 'Quantity', 'GRAV', ...
                 'Loutput', 1, 'TimeFormat', 'datetime');
@@ -71,6 +72,7 @@ classdef shncTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, dates);
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             testCase.recordReads();
             [p, d] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
                 'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
@@ -79,6 +81,39 @@ classdef shncTest < matlab.unittest.TestCase
             testCase.verifyEqual(d, dates(2));
             testCase.verifySlab('esm_stokes', [1, 2], [4, 1]);
             testCase.verifyNumElements(readLog(), 2);
+        end
+
+        function excessiveDegreeSkipsDataReads(testCase)
+            % Invalid degrees must fail before reading native data or generating a cache.
+            path = fullfile(testCase.Folder, 'ESAESM2_O.nc');
+            ulmo.nc.writeTimeAxis(path, datetime(2003, 1, 1));
+            ulmo.nc.writeShAxis(path, 1);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", ones(4, 1));
+            testCase.recordReads();
+            testCase.verifyError(@() esm2plmt("O", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            testCase.verifyError(@() esm2plmt("O", Loutput=181), 'MATLAB:validators:mustBeLessThanOrEqual');
+            testCase.verifyError(@() esm2plmt("O", [], "GRACE", Loutput=181), ...
+                'MATLAB:validators:mustBeLessThanOrEqual');
+            testCase.verifyEmpty(readLog());
+        end
+
+        function monthlyMeansReadFullRecordOnce(testCase)
+            % January and March have samples. The April boundary is outside the last epoch.
+            path = fullfile(testCase.Folder, 'ESAESM2_O.nc');
+            time = [datetime(2004, 1, 1); datetime(2004, 1, 31, 18, 0, 0); ...
+                    datetime(2004, 3, 1); datetime(2004, 4, 1)];
+            ulmo.nc.writeTimeAxis(path, time);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 3, 5, 9]);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            testCase.recordReads();
+            [p, dates] = esm2plmt("O", [], "midmonth", Quantity="GRAV", Loutput=0, SaveData=false);
+            testCase.verifyEqual(dates, datetime(2004, [1; 2; 3], [16; 15; 16], 12, 0, 0));
+            testCase.verifyEqual(p(:, 1, 3), [2; NaN; 5]);
+            calls = readLog();
+            testCase.assertNumElements(calls, 2);
+            testCase.verifySlab('esm_stokes', [1, 1], [9, Inf]);
         end
 
         function emptySelectionDoesNotReadCoefficientVariables(testCase)
