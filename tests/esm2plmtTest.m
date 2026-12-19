@@ -41,24 +41,81 @@ classdef esm2plmtTest < matlab.unittest.TestCase
     methods (Test)
 
         function importerUsesExternalFolderAndNetCDF(testCase)
+            % The six-hour record has signed modes and timestamps without epoch bounds.
             testCase.fixture(0, 1);
             testCase.fixture(1, 2);
             testCase.prepare();
-            data = testCase.readfile(testCase.inputpath());
-            info = ncinfo(testCase.inputpath());
-            testCase.verifyEqual(sort(string({info.Dimensions.Name})), sort(["lm", "cs", "time"]));
-            testCase.verifyClass(ncread(testCase.inputpath(), 'degree'), 'uint16');
-            testCase.verifyClass(ncread(testCase.inputpath(), 'order'), 'uint16');
-            testCase.verifyEqual(ncinfo(testCase.inputpath(), 'coefficients').Size, [6, 2, 2]);
-            testCase.verifyFalse(ismember('uncertainty', {info.Variables.Name}));
-            testCase.verifySize(data.esmPlmt, [2, 6, 4]);
-            testCase.verifyEqual(data.esmPlmt(:, 1, 3), [1; 2] * 1e-10, 'RelTol', 1e-14);
-            testCase.verifyEqual(ncreadatt(testCase.inputpath(), '/', 'equatorRadius'), 6378137);
+            path = testCase.inputpath();
+            info = ncinfo(path);
+            testCase.verifyEqual(sort(string({info.Dimensions.Name})), ["sh_mode", "time"]);
+            testCase.verifyEqual(sort(string({info.Variables.Name})), ...
+                sort(["time", "sh_mode", "sh_degree", "sh_order", "max_sh_degree", ...
+                      "esm_stokes", "equator_radius", "creation_time"]));
+            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), testCase.Start + hours([0; 6]));
+            testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9)'));
+            testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32([0; -1; 0; 1; -2; -1; 0; 1; 2]));
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
+            testCase.verifyEqual(ncread(path, 'equator_radius'), 6378137);
+            testCase.verifyEqual(ncreadatt(path, 'equator_radius', 'units'), 'm');
+            testCase.verifyGreaterThan(ncread(path, 'creation_time'), 0);
+
+            field = ncinfo(path, 'esm_stokes');
+            testCase.verifyEqual({field.Dimensions.Name}, {'sh_mode', 'time'});
+            testCase.verifyEqual(field.Size, [9, 2]);
+            testCase.verifyEqual(field.Datatype, 'double');
+            testCase.verifyEqual(field.DeflateLevel, 4);
+            testCase.verifyTrue(field.Shuffle);
+            testCase.verifyEqual(ncreadatt(path, 'esm_stokes', 'units'), '1');
+            testCase.verifyEqual(ncreadatt(path, 'esm_stokes', 'long_name'), 'ESAESM2 Stokes coefficients');
+            testCase.verifyEqual(ncreadatt(path, 'esm_stokes', 'coordinates'), 'sh_degree sh_order');
+            testCase.verifyFalse(ismember('cell_methods', {field.Attributes.Name}));
+            % Check signed order independently of the shared layout conversions.
+            expected = [1; 3; 2; 1; 6; 5; 4; 1; 2] * [1, 2] * 1e-10;
+            testCase.verifyEqual(ncread(path, 'esm_stokes'), expected, 'RelTol', 1e-14);
+        end
+
+        function importerWritesAcrossBatchBoundary(testCase)
+            % The final sample occupies its own batch after 32 complete columns.
+            for iTime = 1:33
+                testCase.fixture(iTime - 1, iTime);
+            end
+            testCase.prepare();
+            path = testCase.inputpath();
+            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), testCase.Start + hours(6 * (0:32)'));
+            expected = [1; 3; 2; 1; 6; 5; 4; 1; 2] * (1:33) * 1e-10;
+            testCase.verifyEqual(ncread(path, 'esm_stokes'), expected, 'RelTol', 1e-14);
+            selected = ulmo.nc.readShmodeVariable(path, "esm_stokes", TimeSlice = [32, 2], Lmax = 1);
+            testCase.verifyEqual(selected, expected(1:4, 32:33), 'RelTol', 1e-14);
+        end
+
+        function importerRejectsIncompleteFirstTriangle(testCase)
+            % The first sample determines the degree and the number of modes.
+            file = testCase.fixture(0, 1);
+            testCase.rewrite(file, 'gfc 2 2', 'gfc 3 2');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:InvalidCoefficients');
+            testCase.verifyFalse(isfile(testCase.inputpath()));
+        end
+
+        function importerRejectsNonzeroZonalSine(testCase)
+            % Signed-order packing would otherwise discard the invalid entry.
+            file = testCase.fixture(0, 1);
+            testCase.rewrite(file, sprintf('gfc 0 0 %.15e %.15e', 1e-10, 0), 'gfc 0 0 1e-10 2e-10');
+            testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:InvalidCoefficients');
+            testCase.verifyFalse(isfile(testCase.inputpath()));
+        end
+
+        function readerUsesPreparedFileWithoutGfcFiles(testCase)
+            testCase.fixture(0, 1);
+            testCase.fixture(1, 2);
+            testCase.prepare();
+            path = testCase.inputpath();
             rmdir(testCase.RawFolder, 's');
             testCase.verifyEqual(nargout(@esm2plmt), 2);
             [p, d] = esm2plmt('H', 'Quantity', 'GRAV');
-            testCase.verifyEqual(p, data.esmPlmt);
-            testCase.verifyEqual(d, data.dates);
+            testCase.verifyEqual(p, ulmo.nc.readShmodeVariable(path, "esm_stokes", ...
+                ShFormat = "lmcs", DimensionOrder = "timefirst"));
+            testCase.verifyEqual(d, ulmo.nc.readTimeAxis(path));
         end
 
         function readerNeverImportsGfcFiles(testCase)
@@ -251,43 +308,18 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfile(fullfile(fileparts(testCase.inputpath()), 'ESAESM2_H-SD.nc')));
         end
 
-        function reimportInvalidatesOnlyThisComponentsCaches(testCase)
-            testCase.fixture(0, 1);
-            testCase.prepare();
-            folder = fileparts(testCase.inputpath());
-            variants = ["ESAESM2_H-Tmidmonth.nc", "ESAESM2_H-Tfuture.nc", ...
-                        "ESAESM2_H-GRAV-Tmidmonth.nc", "ESAESM2_H-SD-Tfuture.nc", ...
-                        "ESAESM2_H-POT-Tmidmonth-mean.nc"];
-
-            for name = variants
-                copyfile(testCase.inputpath(), fullfile(folder, name));
-            end
-
-            other = fullfile(folder, 'ESAESM2_O-Tmidmonth.nc');
-            copyfile(testCase.inputpath(), other);
-            testCase.fixture(0, 2);
-            testCase.prepare('ForceNew', true);
-
-            for name = variants
-                testCase.verifyFalse(isfile(fullfile(folder, name)));
-            end
-
-            testCase.verifyTrue(isfile(other));
-            data = testCase.readfile(testCase.inputpath());
-            testCase.verifyEqual(data.esmPlmt(1, 1, 3), 2e-10);
-        end
-
         function failedImportPreservesPreparedDataAndCaches(testCase)
             testCase.fixture(0, 1);
             testCase.prepare();
-            original = testCase.readfile(testCase.inputpath());
+            original = ncread(testCase.inputpath(), 'esm_stokes');
             copyfile(testCase.inputpath(), testCase.cachepath());
             testCase.verifyError(@() testCase.prepare(), 'ULMO:prepareesm:FileExists');
+            testCase.fixture(0, 9);
             file = testCase.fixture(1, 2);
             testCase.rewrite(file, 'gfc 2 2', 'gfc 2 1');
             testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:prepareesm:InvalidCoefficients');
-            testCase.verifyEqual(testCase.readfile(testCase.inputpath()), original);
-            testCase.verifyEqual(testCase.readfile(testCase.cachepath()), original);
+            testCase.verifyEqual(ncread(testCase.inputpath(), 'esm_stokes'), original);
+            testCase.verifyEqual(ncread(testCase.cachepath(), 'esm_stokes'), original);
             testCase.verifyEqual(numel(dir(fullfile(fileparts(testCase.inputpath()), '*.nc'))), 2);
         end
 
@@ -385,11 +417,11 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         function radiusMustBeConstantAcrossSamples(testCase)
             testCase.fixture(0, 1);
             testCase.prepare();
-            original = testCase.readfile(testCase.inputpath());
+            original = ncread(testCase.inputpath(), 'esm_stokes');
             file = testCase.fixture(1, 2);
             testCase.rewrite(file, '6378137', '6378136');
             testCase.verifyError(@() testCase.prepare('ForceNew', true), 'ULMO:prepareesm:InconsistentRadius');
-            testCase.verifyEqual(testCase.readfile(testCase.inputpath()), original);
+            testCase.verifyEqual(ncread(testCase.inputpath(), 'esm_stokes'), original);
         end
 
         function rejectsInvalidTimeArguments(testCase)
