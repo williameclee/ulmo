@@ -2,14 +2,14 @@
 %
 % Syntax
 %   coeffShmode = ulmo.sh.shlmcs2shmode(coeffShlmcs)
-%   coeffShmode = ulmo.sh.shlmcs2shmode(coeffShlmcs, InputFormat = "traditional")
+%   coeffShmode = ulmo.sh.shlmcs2shmode(coeffShlmcs, DimensionOrder = "timelast")
 %
 % Input arguments
 %   coeffShlmcs - Complete degree-major rows [l, m, C, S] from degree zero.
 %       Size: (nTimes, nRows, 4) or (nRows, 4, nTimes).
 %       A single epoch can also be supplied as (nRows, 4).
-%   InputFormat (name-value) - "timefirst" or "traditional".
-%       Default layout: "timefirst".
+%   DimensionOrder (name-value) - Position of time in coeffShlmcs, "timefirst" or "timelast".
+%       Default order: "timefirst".
 %
 % Output arguments
 %   coeffShmode - One column per epoch, with orders -l through l per degree.
@@ -27,10 +27,11 @@ function coeffShmode = shlmcs2shmode(coeffShlmcs, options)
 
 arguments (Input)
     coeffShlmcs (:, :, :) {mustBeFloat, mustBeReal}
-    options.InputFormat (1, 1) string {mustBeMember(options.InputFormat, ["timefirst", "traditional"])} = "timefirst"
+    options.DimensionOrder (1, 1) string ...
+        {mustBeMember(options.DimensionOrder, ["timefirst", "timelast"])} = "timefirst"
 end
 
-if options.InputFormat == "timefirst" && ~ismatrix(coeffShlmcs)
+if options.DimensionOrder == "timefirst" && ~ismatrix(coeffShlmcs)
     coeffShlmcs = permute(coeffShlmcs, [2, 3, 1]);
 end
 [nRows, nColumns, nTimes] = size(coeffShlmcs);

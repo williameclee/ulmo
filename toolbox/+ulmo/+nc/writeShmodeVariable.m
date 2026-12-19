@@ -1,7 +1,8 @@
 %% WRITESHMODEVARIABLE - Writes real spherical harmonic coefficients to netCDF.
 %
 % Syntax
-%   ulmo.nc.writeShmodeVariable(path, name, values, longName, units)
+%   ulmo.nc.writeShmodeVariable(path, name, values)
+%   ulmo.nc.writeShmodeVariable(__, LongName = longName, Units = units)
 %   ulmo.nc.writeShmodeVariable(__, ChunkSize = [1024, 8], DeflateLevel = 4, Shuffle = true)
 %
 % Input arguments
@@ -9,8 +10,9 @@
 %   name - Name of the data variable.
 %   values - Variable to write.
 %       Size in MATLAB: (nModes, nTimes).
-%   longName - Description of the field.
-%   units - Physical units, or "1" for a dimensionless field.
+%   LongName (name-value) - Description of the field. Omit to skip long_name.
+%   Units (name-value) - Physical units, or "1" for a dimensionless field.
+%       Omit to skip the units attribute.
 %   ChunkSize (name-value) - Number of modes and timestamps per chunk.
 %       Default size: [] (netCDF default).
 %   DeflateLevel (name-value) - Compression level from 0 to 9.
@@ -31,14 +33,14 @@
 % Last modified
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
-function writeShmodeVariable(path, name, values, longName, units, options)
+function writeShmodeVariable(path, name, values, options)
 
 arguments (Input)
     path (1, 1) string
     name (1, 1) string {mustBeNonzeroLengthText}
     values (:, :) double {mustBeReal, mustBeNonempty}
-    longName (1, 1) string {mustBeNonzeroLengthText}
-    units (1, 1) string {mustBeNonzeroLengthText}
+    options.LongName
+    options.Units
     options.ChunkSize
     options.DeflateLevel
     options.Shuffle
@@ -51,6 +53,6 @@ assert(isequal(size(values), [modeAxis.Size, timeAxis.Size]), ...
     'Supply one row per mode and one column per timestamp.');
 
 args = namedargs2cell(options);
-ulmo.nc.createShmodeVariable(path, name, longName, units, args{:});
+ulmo.nc.createShmodeVariable(path, name, args{:});
 ncwrite(path, name, values);
 end

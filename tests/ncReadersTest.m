@@ -28,7 +28,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 2);
             values = reshape(1:45, 9, 5);
             values(3, 2) = NaN;
-            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, 'GSM Stokes coefficients', '1');
+            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, ...
+                LongName = 'GSM Stokes coefficients', Units = '1');
 
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes'), values);
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', Lmax = 1), values(1:4, :));
@@ -51,10 +52,28 @@ classdef ncReadersTest < matlab.unittest.TestCase
             end
         end
 
+        function ordersSelectedModesWithTimeFirstOrLast(testCase)
+            path = testCase.File;
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:3).'));
+            ulmo.nc.writeShAxis(path, 2);
+            values = reshape(1:27, 9, 3);
+            values(4, 2) = NaN;
+            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values);
+
+            for count = 0:2
+                expected = values(1:4, 2:1 + count);
+                testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', ...
+                    TimeSlice = [2, count], Lmax = 1, ShFormat = "mode", DimensionOrder = "timelast"), expected);
+                testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', ...
+                    TimeSlice = [2, count], Lmax = 1, DimensionOrder = "timefirst"), expected.');
+            end
+        end
+
         function readsDegreeZeroAtOneTime(testCase)
             ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
             ulmo.nc.writeShAxis(testCase.File, 0);
-            ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, 'GSM Stokes coefficients', '1');
+            ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, ...
+                LongName = 'GSM Stokes coefficients', Units = '1');
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', ...
                 TimeSlice = [1, 1], Lmax = []), 1);
         end

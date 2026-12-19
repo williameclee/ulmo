@@ -24,7 +24,7 @@
 %   L (optional) - Maximum localisation/output degree, from 2 to the product degree.
 %       Default degree: product{3}.
 %       The Slepian basis uses degrees 2:L; degrees 0 and 1 are excluded.
-%   Quantity (name-value) - Output coefficient Quantity: SD, POT or GRAV.
+%   Quantity (name-value) - Output quantity: SD, POT or GRAV.
 %       Default quantity: SD (kg/m^2).
 %   OutputFormat (name-value) - timefirst or traditional.
 %       Default format: timefirst.
@@ -63,7 +63,7 @@
 %       Default flag: false.
 %
 % Output arguments
-%   seismic, seismicStd - Combined correction and standard deviation.
+%   seis, seisStd - Combined correction and standard deviation.
 %       Size: (nDates, addmup(L), 4), or (addmup(L), 4, nDates) for traditional.
 %   time - Actual GRACE interval midpoints. Size: (nDates, 1).
 %   events - Static jumps in input event order and the same quantity.
@@ -92,6 +92,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, events] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
@@ -158,11 +161,9 @@ end
 timeBound = timeBound(~synthetic, :);
 time = mean(timeBound, 2);
 
-[~, ~, ~, shlmcsTemplate, ~, ~, ~, ~, ~, mapping] = addmon(L);
-[~, shDegree] = addmout(L);
 nModes = (L + 1) ^ 2;
-seisShmode = zeros(nEvents, nModes);
-seisStdShmode = zeros(nEvents, nModes);
+eventShmode = zeros(nModes, nEvents);
+eventStdShmode = zeros(nModes, nEvents);
 requiredVars = ["seismic_stokes", "seismic_stokes_std"];
 gsm = [];
 options.CallChain = {['ulmo.seismic.', mfilename]};
@@ -172,10 +173,10 @@ for iEvent = 1:nEvents
         isCanonical(iEvent), L, options.RemoveGLDAS, options.LoveNumSource, options.SaveData);
 
     if ~options.ForceNew && ulmo.nc.hasVariables(outPath, requiredVars)
-        event = ncread(outPath, 'seismic_stokes');
-        eventStd = ncread(outPath, 'seismic_stokes_std');
-        assert(isequal(size(event), size(eventStd), [nModes, 1]), ...
-            'ULMO:grace2seismic:CacheShape', 'The cache must contain one degree-L event field.');
+        event = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes', ...
+            ShFormat = "mode", DimensionOrder = "timelast");
+        eventStd = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes_std', ...
+            ShFormat = "mode", DimensionOrder = "timelast");
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
@@ -185,12 +186,11 @@ for iEvent = 1:nEvents
     else
         % All uncached events share the same GRACE observations.
         if isempty(gsm)
-            gsm = loadObservations(product, corrs, time, timeBound, earthRadius, ...
-                L, size(shlmcsTemplate, 1), mapping, shDegree, options);
+            gsm = loadObservations(product, corrs, time, timeBound, earthRadius, L, options);
         end
         GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
         G = GVN{1};
-        [step, stepStd] = ulmo.seismic.slept2seismic(gsm * G, time, eqTimes(iEvent), [], fitArgs{:});
+        [step, stepStd] = ulmo.seismic.slept2seismic(gsm.' * G, time, eqTimes(iEvent), [], fitArgs{:});
         event = G * step.';
         eventStd = sqrt((G .^ 2) * (stepStd.' .^ 2));
 
@@ -204,8 +204,8 @@ for iEvent = 1:nEvents
         end
     end
 
-    seisShmode(iEvent, :) = event.';
-    seisStdShmode(iEvent, :) = eventStd.';
+    eventShmode(:, iEvent) = event;
+    eventStdShmode(:, iEvent) = eventStd;
 end
 
 weights = max(0, seconds(timeBound(:, 2) - max(timeBound(:, 1), eqTimes.'))) ./ ...
@@ -217,10 +217,13 @@ if isfield(options, 'TimeRange')
 end
 
 % Combine independent event variances in mode order before converting outputs.
-weights = weights(keep, :);
-seis = packSeries(weights * seisShmode, shlmcsTemplate, mapping);
-seisStd = packSeries(sqrt((weights .^ 2) * (seisStdShmode .^ 2)), shlmcsTemplate, mapping);
-events = packSeries(seisShmode, shlmcsTemplate, mapping);
+weights = weights(keep, :).';
+seisStokesShmode = eventShmode * weights;
+seisStokesStdShmode = sqrt((eventStdShmode .^ 2) * (weights .^ 2));
+% Keep time first through the quantity conversion.
+seis = ulmo.sh.shmode2shlmcs(seisStokesShmode, DimensionOrder = "timefirst");
+seisStd = ulmo.sh.shmode2shlmcs(seisStokesStdShmode, DimensionOrder = "timefirst");
+events = ulmo.sh.shmode2shlmcs(eventShmode, DimensionOrder = "timefirst");
 time = time(keep);
 
 if options.Quantity ~= "GRAV"
@@ -261,51 +264,41 @@ end
 path = fullfile(folder, stem + ".nc");
 end
 
-function series = packSeries(values, template, mapping)
-nRows = size(template, 1);
-coeffs = zeros(size(values, 1), nRows * 2);
-coeffs(:, mapping) = values;
-series = cat(3, repmat(reshape(template(:, 1:2), 1, nRows, 2), size(values, 1), 1, 1), ...
-    reshape(coeffs, size(values, 1), nRows, 2));
-end
-
-function gsm = loadObservations(product, corrs, times, timeBounds, equatorRadius, ...
-    L, nRows, mapping, shDegree, options)
-[gsm, ~, expTimes] = grace2plmt_new(product, "GRAV", ...
+function gsm = loadObservations(product, corrs, time, timeBound, equatorRadius, L, options)
+[gsmShlmcs, ~, expTimes] = grace2plmt_new(product, "GRAV", ...
     OutputFormat = "timefirst", TimeFormat = "datetime", ...
     Deg1Correction = corrs.Deg1Correction, ...
     C2030Correction = corrs.C2030Correction, ...
     RecomputeDegree1 = options.RecomputeDegree1, ...
     ForceNew = options.ForceNew, SaveData = options.SaveData, ...
     BeQuiet = options.BeQuiet, CallChain = options.CallChain);
-[matched, locs] = ismember(times, expTimes);
-assert(all(matched) && numel(expTimes) == numel(times), ...
+[matched, locs] = ismember(time, expTimes);
+assert(all(matched) && numel(expTimes) == numel(time), ...
     'ULMO:grace2seismic:Dates', 'GRACE coefficients must match every actual solution window.');
-assert(size(gsm, 2) >= nRows, ...
+nRows = addmup(L);
+assert(size(gsmShlmcs, 2) >= nRows, ...
     'ULMO:grace2seismic:Bandwidth', 'The loaded GRACE record does not cover L.');
-gsm = gsm(locs, 1:nRows, :);
-gsm = reshape(gsm(:, :, 3:4), numel(times), []);
-gsm = gsm(:, mapping);
+gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :), DimensionOrder = "timefirst");
+[~, shDegree] = addmout(L);
 
 if options.RemoveGLDAS
-    [gldas, gldasTimes] = ulmo.hydrology.gldas2plmt("NOAH21", L, ...
+    [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt("NOAH21", L, ...
         TimeStep = "GRACE", Component = "total", Quantity = "GRAV", ...
         EquatorRadius = equatorRadius, LoveNumSource = options.LoveNumSource, ...
         ForceNew = options.ForceNew, SaveData = options.SaveData, ...
         BeQuiet = options.BeQuiet, CallChain = options.CallChain);
-    % Need to remove the synthetic epochs (which fill the gap between GRACE and GFO)
-    [offset, idx] = min(abs(times - gldasTimes.'), [], 2);
-    assert(~isempty(idx) && all(diff(idx) > 0) && all(offset < diff(timeBounds, 1, 2) / 2), ...
+    % Match only actual GRACE observations to the nearest CSR midpoint.
+    [offset, idx] = min(abs(time - gldasTime.'), [], 2);
+    assert(~isempty(idx) && all(diff(idx) > 0) && all(offset < diff(timeBound, 1, 2) / 2), ...
         'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
-    gldas = reshape(gldas(idx, :, 3:4), numel(times), []);
-    gldas = gldas(:, mapping);
-    assert(all(isfinite(gldas(:, shDegree >= 2)), 'all'), ...
+    gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
+    assert(all(isfinite(gldas(shDegree >= 2, :)), 'all'), ...
         'ULMO:grace2seismic:GldasCoverage', ...
         'GLDAS degrees 2:L must be finite for every actual GRACE window.');
     gsm = gsm - gldas;
 end
 
-gsm(:, shDegree < 2) = 0;
+gsm(shDegree < 2, :) = 0;
 assert(all(isfinite(gsm), 'all'), ...
     'ULMO:grace2seismic:MissingCoefficients', ...
     'GRACE degrees 2:L must be finite at every observation.');
@@ -317,9 +310,10 @@ tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 ulmo.nc.writeTimeAxis(tmpPath, eqTime);
 ulmo.nc.writeShAxis(tmpPath, L);
-ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, 'seismic Stokes coefficients', '1');
+ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, ...
+    LongName = 'seismic Stokes coefficients', Units = '1');
 ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes_std', eventStd, ...
-    'seismic Stokes coefficients standard deviation', '1');
+    LongName = 'seismic Stokes coefficients standard deviation', Units = '1');
 ncwriteatt(tmpPath, 'seismic_stokes', 'ancillary_variables', 'seismic_stokes_std');
 
 ulmo.nc.writeVariable(tmpPath, 'max_slep_mode', int32(truncation), ...
