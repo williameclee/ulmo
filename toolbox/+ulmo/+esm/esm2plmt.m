@@ -120,7 +120,6 @@ else
     assert(all(mod(hours(inTime - datetime(2000, 1, 1)), 6) == 0), ...
         'ULMO:esm2plmt:InvalidPreparedData', 'Prepared samples must lie on the six-hour grid.');
 
-    % Process the full native record with time along the third dimension.
     data.esm = ulmo.nc.readShmodeVariable(inPath, "esm_stokes");
     nModes = size(data.esm, 1);
     data.esm = reshape(data.esm, nModes, 1, []);
