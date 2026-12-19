@@ -1,5 +1,5 @@
 %% ESM2PLMT - Loads cached six-hour or monthly ESAESM2 fields.
-% Loads a prepared compact harmonic NetCDF file; use PREPAREESM to import GFC files.
+% Reads signed-order Stokes coefficients. Use PREPAREESM to import GFC files.
 %
 % Syntax
 %   [esm, time] = esm2plmt(comp)
@@ -36,11 +36,10 @@
 %
 % Input file content
 %   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT.nc, written by PREPAREESM:
-%   degree, order - uint16 vectors, stored once on the lm dimension.
-%   coefficients - Native-degree dimensionless Stokes values. Size: (M, 2, N).
-%       Dimensions: lm, cs (cosine then sine), time. Precision: double.
-%   time - Double seconds since 2000-01-01 00:00:00 UTC. Size: (N, 1).
-%   equatorRadius (global attribute) - Constant reference radius, metres.
+%   esm_stokes - Dimensionless Stokes coefficients in signed order.
+%       Size in file: (time, sh_mode).
+%   time - Timestamps.
+%   equator_radius - Equatorial reference radius in metres.
 %
 % Output arguments
 %   esm - Degree, order, cosine, sine coefficient columns.
@@ -53,20 +52,11 @@
 %   Stokes coefficients at native degree with the same layout and reference
 %   radius as the prepared input, plus the cache creation time (creation_time).
 %
-% Notes
-%   Quantity conversion applies only to the selected times and degrees.
-%   A month is included when its midpoint falls between the first and last
-%   native timestamps, inclusive. Each mean uses the available samples in
-%   [month start, next month start). Empty months retain NaN coefficients.
-%   If the record spans no monthly midpoint, no monthly cache is written.
-%   No WGS84 subtraction, demeaning, low-degree replacement, de-aliasing,
-%   GIA correction or filtering is applied. C00 and degree 1 are preserved.
-%
 % Data sources
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   PREPAREESM, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal, CONVERTGRAVITY
+%   PREPAREESM, CONVERTGRAVITY
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -109,48 +99,78 @@ dataFolder = fullfile(dataRoot, 'ESM', 'ESAESM2');
 product = fullfile(dataFolder, "ESAESM2_" + comp);
 sourcePath = product + ".nc";
 cachePath = product + "-T" + timeStep + ".nc";
-useCache = timeStep ~= "" && ~options.ForceNew && ...
-    ulmo.nc.hasVariables(cachePath, ["time", "degree", "order", "coefficients"]);
-
-% Read only the selected Stokes coefficients, except when computing new means.
+required = ["time", "esm_stokes"];
+if options.Quantity ~= "GRAV"
+    required(end + 1) = "equator_radius";
+end
+useCache = timeStep ~= "" && ~options.ForceNew && ulmo.nc.hasVariables(cachePath, required);
 computeMeans = timeStep ~= "" && ~useCache;
+
 if useCache
     sourcePath = cachePath;
-    [esm, ~, time, labels] = readshnc(sourcePath, timeRange, options.Loutput, OutputFormat="compact");
-    reportcache('Loaded', cachePath, options.BeQuiet);
 else
     assert(isfile(sourcePath), 'ULMO:esm2plmt:MissingPreparedData', ...
         'Prepared ESM file is missing: %s. Import the source folder with prepareesm first.', sourcePath);
-    if computeMeans
-        inTime = ulmo.nc.readTimeAxis(sourcePath);
-        timeBound = ulmo.time.buildEpochBounds(inTime, timeStep, []);
-        [esm, time, labels] = averagefile(sourcePath, timeBound);
-    else
-        [esm, time, labels] = readnative(sourcePath, timeRange, options.Loutput, false);
+    if computeMeans && options.SaveData && options.Quantity == "GRAV"
+        required(end + 1) = "equator_radius";
+    end
+    assert(ulmo.nc.hasVariables(sourcePath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
+        'Required ESM variables are missing from %s. Convert the file or reimport with prepareesm.', sourcePath);
+end
+
+if computeMeans
+    inTime = ulmo.nc.readTimeAxis(sourcePath);
+    timeBound = ulmo.time.buildEpochBounds(inTime, timeStep, []);
+    [coeffs, time, labels] = averagefile(sourcePath, timeBound);
+else
+    [esm, time] = readSelected(sourcePath, timeRange, options.Loutput);
+    if useCache
+        reportcache('Loaded', cachePath, options.BeQuiet);
     end
 end
 
-% Keep the cache usable for conversion even without the prepared file.
+% Read the reference radius only for conversion or a new monthly cache.
 saveCache = computeMeans && options.SaveData && ~isempty(time);
-radius = [];
+equatorRadius = [];
 if saveCache || (options.Quantity ~= "GRAV" && ~isempty(time))
-    radius = ncreadatt(sourcePath, '/', 'equatorRadius');
-    validateattributes(radius, {'double'}, {'scalar', 'positive', 'finite'});
+    equatorRadius = ncread(sourcePath, 'equator_radius');
+    validateattributes(equatorRadius, {'double'}, {'scalar', 'positive', 'finite'});
 end
-
 if saveCache
-    writeshnc(cachePath, esm, [], time, "GRAV", Labels=labels, Attributes={'equatorRadius', radius});
+    writeshnc(cachePath, coeffs, [], time, "GRAV", Labels=labels, Attributes={'equatorRadius', equatorRadius});
     reportcache('Saved', cachePath, options.BeQuiet);
 end
 
-% Newly computed means still cover the full record at native degree.
-if computeMeans && ~isempty(timeRange)
-    keep = time >= timeRange(1) & time <= timeRange(2);
-    esm = esm(:, :, keep);
-    time = time(keep);
+if computeMeans
+    % Newly computed means cover the full record at native degree.
+    if ~isempty(timeRange)
+        keep = time >= timeRange(1) & time <= timeRange(2);
+        coeffs = coeffs(:, :, keep);
+        time = time(keep);
+    end
+    esm = cat(3, repmat(reshape(labels, 1, [], 2), numel(time), 1, 1), permute(coeffs, [3, 1, 2]));
 end
 
-[esm, time] = formatoutput(esm, labels, time, radius, options);
+[esm, time] = formatoutput(esm, time, equatorRadius, options);
+end
+
+%% Subfunctions
+% Read the same signed-order layout for prepared samples and cached means.
+function [esm, time] = readSelected(path, timeRange, Loutput)
+time = ulmo.nc.readTimeAxis(path);
+timeSlice = [1, numel(time)];
+if ~isempty(timeRange)
+    idxs = find(time >= timeRange(1) & time <= timeRange(2));
+    time = time(idxs, :);
+    if isempty(idxs)
+        timeSlice = [1, 0];
+    else
+        timeSlice = [idxs(1), numel(idxs)];
+    end
+end
+
+esm = ulmo.nc.readShmodeVariable(path, "esm_stokes", TimeSlice = timeSlice, ...
+    Lmax = Loutput, ShFormat = "lmcs", DimensionOrder = "timefirst");
 end
 
 % Read one half-open window at a time to bound memory use.
@@ -185,29 +205,29 @@ end
 
 end
 
-function [esmShlmcs, time] = formatoutput(esmShcs, labels, time, radius, options)
-% Apply degree selection while compact, then expand labels for lmcosi.
-nRows = size(labels, 1);
-
+function [esmShlmcs, time] = formatoutput(esmShlmcs, time, equatorRadius, options)
+% Limit newly computed means to the requested degree before conversion.
+nRows = size(esmShlmcs, 2);
 if ~isempty(options.Loutput)
-    labels = harmoniclabels(options.Loutput);
-    nRows = min(nRows, size(labels, 1));
-end
-
-% Convert only the available modes before padding to the requested degree.
-if nRows < size(esmShcs, 1)
-    esmShcs = esmShcs(1:nRows, :, :);
+    nRows = (options.Loutput + 1) * (options.Loutput + 2) / 2;
+    if nRows < size(esmShlmcs, 2)
+        esmShlmcs = esmShlmcs(:, 1:nRows, :);
+    end
 end
 
 if options.Quantity ~= "GRAV" && ~isempty(time)
-    factors = convertgravity([labels(1:nRows, :), ones(nRows, 2)], "GRAV", options.Quantity, ...
-        EquatorRadius=radius, LoveNumSource="ISSM");
-    esmShcs = esmShcs .* factors(:, 3:4);
+    esmShlmcs = convertgravity(esmShlmcs, "GRAV", options.Quantity, ...
+        EquatorRadius=equatorRadius, LoveNumSource="ISSM");
 end
 
-esmShlmcs = nan(numel(time), size(labels, 1), 4);
-esmShlmcs(:, :, 1:2) = repmat(reshape(labels, 1, [], 2), numel(time), 1, 1);
-esmShlmcs(:, 1:nRows, 3:4) = permute(esmShcs, [3, 1, 2]);
+% Keep degree and order labels for padded rows even when coefficients are missing.
+if nRows > size(esmShlmcs, 2)
+    labels = harmoniclabels(options.Loutput);
+    extra = size(esmShlmcs, 2) + 1:nRows;
+    padding = nan(numel(time), numel(extra), 4);
+    padding(:, :, 1:2) = repmat(reshape(labels(extra, :), 1, [], 2), numel(time), 1, 1);
+    esmShlmcs = cat(2, esmShlmcs, padding);
+end
 
 % Apply date and array-layout conventions only after constructing the output.
 if options.TimeFormat == DateFormat.datenum
