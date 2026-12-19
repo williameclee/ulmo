@@ -26,6 +26,10 @@ arguments (Input)
     count (1, 1) double {mustBeInteger, mustBePositive}
 end
 
+arguments (Output)
+    timeBound (:, 2) datetime
+end
+
 offsets = ncread(path, 'time_bounds', [1, first], [2, count]);
 timeBound = datetime(2000, 1, 1) + seconds(offsets.');
 end
