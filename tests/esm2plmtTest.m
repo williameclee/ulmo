@@ -19,6 +19,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
     methods (TestMethodSetup)
 
         function setup(testCase)
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             testCase.Scratch = tempname;
             mkdir(testCase.Scratch);
             testCase.addTeardown(@() rmdir(testCase.Scratch, 's'));
@@ -204,6 +206,23 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncinfo(testCase.inputpath(), 'esm_stokes').Size, [9, 5]);
         end
 
+        function nativeReadsTimeFirstAndOnlyRequestedSlab(testCase)
+            dates = datetime(2003, 1, 1) + hours((0:9)' * 6);
+            path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc');
+            modes = reshape(1:90, 9, 10);
+            ulmo.nc.writeTimeAxis(path, dates);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            reads = recordNcReads(testCase);
+            [p, d] = esm2plmt('O', dates([3, 4]), '', 'Quantity', 'GRAV', 'Loutput', 1);
+            testCase.verifyEqual(p(:, :, 3), modes([1, 3, 2], 3:4).');
+            testCase.verifyEqual(p(:, :, 4), [zeros(2, 2), modes(4, 3:4).']);
+            testCase.verifyEqual(d, dates(3:4));
+            reads.verifySlab('esm_stokes', [1, 3], [4, 2]);
+            testCase.verifyEqual(reads.names(), ["time", "equator_radius", "esm_stokes"]);
+        end
+
         function defaultsToDegree180(testCase)
             % Exercise the complete six-hour product bandwidth with a single sample.
             path = testCase.inputpath();
@@ -220,6 +239,21 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
         end
 
+        function excessiveDegreeSkipsDataReads(testCase)
+            % Invalid degrees must fail before reading native data or generating a cache.
+            path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc');
+            ulmo.nc.writeTimeAxis(path, datetime(2003, 1, 1));
+            ulmo.nc.writeShAxis(path, 1);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", ones(4, 1));
+            reads = recordNcReads(testCase);
+            testCase.verifyError(@() esm2plmt("O", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            testCase.verifyError(@() esm2plmt("O", Loutput=181), 'MATLAB:validators:mustBeLessThanOrEqual');
+            testCase.verifyError(@() esm2plmt("O", [], "GRACE", Loutput=181), ...
+                'MATLAB:validators:mustBeLessThanOrEqual');
+            testCase.verifyEmpty(reads.names());
+        end
+
         function rejectsInvalidDegreeBeforeFileLookup(testCase)
             % Argument validation applies even when the prepared file is absent.
             read = @(degree) esm2plmt("H", Loutput=degree);
@@ -227,6 +261,24 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyError(@() read(1.5), 'MATLAB:validators:mustBeInteger');
             testCase.verifyError(@() read(181), 'MATLAB:validators:mustBeLessThanOrEqual');
             testCase.verifyError(@() read([]), 'MATLAB:validation:IncompatibleSize');
+        end
+
+        function cacheHitReadsOnlySelectedEpochAndDegree(testCase)
+            dates = [datetime(2003, 1, 16, 12, 0, 0); datetime(2003, 2, 15); datetime(2003, 3, 16, 12, 0, 0)];
+            modes = reshape(1:27, 9, 3);
+            path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O-Tmidmonth.nc');
+            ulmo.nc.writeTimeAxis(path, dates);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            reads = recordNcReads(testCase);
+            [p, d] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
+                'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
+            testCase.verifyEqual(p(:, :, 3), modes([1, 3, 2], 2).');
+            testCase.verifyEqual(p(:, :, 4), [0, 0, modes(4, 2)]);
+            testCase.verifyEqual(d, dates(2));
+            reads.verifySlab('esm_stokes', [1, 2], [4, 1]);
+            testCase.verifyEqual(reads.names(), ["time", "equator_radius", "esm_stokes"]);
         end
 
         function cachedConversionUsesStoredRadiusWithoutSource(testCase)
@@ -449,6 +501,23 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(numel(dir(fullfile(fileparts(testCase.inputpath()), '*.nc'))), 2);
         end
 
+        function monthlyMeansReadFullRecordOnce(testCase)
+            % January and March have samples. The April boundary is outside the last epoch.
+            path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc');
+            time = [datetime(2004, 1, 1); datetime(2004, 1, 31, 18, 0, 0); ...
+                    datetime(2004, 3, 1); datetime(2004, 4, 1)];
+            ulmo.nc.writeTimeAxis(path, time);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 3, 5, 9]);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            reads = recordNcReads(testCase);
+            [p, dates] = esm2plmt("O", [], "midmonth", Quantity="GRAV", Loutput=0, SaveData=false);
+            testCase.verifyEqual(dates, datetime(2004, [1; 2; 3], [16; 15; 16], 12, 0, 0));
+            testCase.verifyEqual(p(:, 1, 3), [2; NaN; 5]);
+            testCase.verifyEqual(reads.names(), ["time", "equator_radius", "esm_stokes"]);
+            reads.verifySlab('esm_stokes', [1, 1], [9, Inf]);
+        end
+
         function monthlyMeansUseAvailableSamplesAndKeepEmptyMonths(testCase)
             % Both endpoint midpoints are included. February has no samples.
             testCase.Start = datetime(2003, 1, 16, 12, 0, 0);
@@ -488,6 +557,20 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifySize(p, [0, 3, 4]);
             testCase.verifySize(time, [0, 1]);
             testCase.verifyFalse(isfile(testCase.cachepath()));
+        end
+
+        function emptySelectionDoesNotReadCoefficientVariables(testCase)
+            path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc');
+            date = datetime(2003, 1, 1);
+            ulmo.nc.writeTimeAxis(path, date);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", ones(9, 1));
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
+            reads = recordNcReads(testCase);
+            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Quantity', 'SD');
+            testCase.verifySize(p, [0, 6, 4]);
+            testCase.verifyEmpty(d);
+            testCase.verifyEqual(reads.names(), ["time", "equator_radius"]);
         end
 
         function emptySelectionRetainsShape(testCase)
