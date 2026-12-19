@@ -22,7 +22,7 @@
 %   degree, order - uint16 labels on dimension lm.
 %   cs - uint8 coordinate: 0 cosine, 1 sine.
 %   time - Double seconds since 2000-01-01 00:00:00 UTC.
-%   creation_time - Scalar creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   creation_time - Creation time of the file.
 %   coefficients, uncertainty (optional) - Double arrays, size (M, 2, N).
 %       Missing values: NaN. Use NCWRITE to fill time slabs after creation.
 %   coefficientUnit (global attribute) - Coefficient unit supplied by unit.
