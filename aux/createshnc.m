@@ -22,6 +22,7 @@
 %   degree, order - uint16 labels on dimension lm.
 %   cs - uint8 coordinate: 0 cosine, 1 sine.
 %   time - Double seconds since 2000-01-01 00:00:00 UTC.
+%   creation_time - Scalar creation time in seconds since 1970-01-01 00:00:00 UTC.
 %   coefficients, uncertainty (optional) - Double arrays, size (M, 2, N).
 %       Missing values: NaN. Use NCWRITE to fill time slabs after creation.
 %   coefficientUnit (global attribute) - Coefficient unit supplied by unit.
@@ -34,7 +35,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function createshnc(path, labels, dates, unit, options)
 
@@ -90,6 +91,7 @@ function createshnc(path, labels, dates, unit, options)
     for iAttr = 1:2:numel(options.Attributes)
         ncwriteatt(path, '/', options.Attributes{iAttr}, options.Attributes{iAttr + 1});
     end
+    ulmo.nc.writeCreationTime(path);
 
 end
 

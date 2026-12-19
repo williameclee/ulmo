@@ -1,4 +1,9 @@
-%% AGGREGATESTERICSEALEVEL - Aggregates steric sea level data from multiple files
+%% AGGREGATESTERICSEALEVEL - Aggregates steric sea level data from multiple files.
+%
+% Output file content (netCDF)
+%   lat, lon - Single-precision coordinates in degrees north and degrees east.
+%   time - Single-precision days since 1800-01-01.
+%   creation_time - Scalar creation time in seconds since 1970-01-01 00:00:00 UTC.
 %
 % Last modified
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -130,22 +135,13 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
             end
 
             % Coordinates
-            nccreate(outputPath, 'lat', ...
-                Dimensions = {'lat', length(lat)}, ...
-                Datatype = 'single', Format = 'netcdf4');
-            ncwrite(outputPath, 'lat', lat);
-            ncwriteatt(outputPath, 'lat', "Units", 'degrees north');
-            nccreate(outputPath, 'lon', ...
-                Dimensions = {'lon', length(lon)}, ...
-                Datatype = 'single', Format = 'netcdf4');
-            ncwrite(outputPath, 'lon', lon);
-            ncwriteatt(outputPath, 'lon', "Units", 'degrees east');
-            nccreate(outputPath, 'time', ...
-                Dimensions = {'time', length(dates)}, ...
-                Datatype = 'single', Format = 'netcdf4');
+            ulmo.nc.writeVariable(outputPath, 'lat', single(lat), ...
+                Dimensions = {'lat'}, Attributes = {'Units', 'degrees north'});
+            ulmo.nc.writeVariable(outputPath, 'lon', single(lon), ...
+                Dimensions = {'lon'}, Attributes = {'Units', 'degrees east'});
             timeDays = single(days(dates - datetime(1800, 1, 1)));
-            ncwrite(outputPath, 'time', timeDays);
-            ncwriteatt(outputPath, 'time', "Units", 'days since 1800-01-01');
+            ulmo.nc.writeVariable(outputPath, 'time', timeDays, ...
+                Dimensions = {'time'}, Attributes = {'Units', 'days since 1800-01-01'});
 
             % Variables
             ulmo.nc.writeVariable(outputPath, 'steric', single(stericSl), ...
@@ -175,6 +171,7 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
             ulmo.nc.writeVariable(outputPath, 'halosteric_deep', single(deepHalostericSl), ...
                 Dimensions = {'lat', 'lon', 'time'}, ...
                 Attributes = {'Units', 'meters', 'LongName', 'Deep halosteric sea level below 2000 m'});
+            ulmo.nc.writeCreationTime(outputPath);
 
             try
                 ncinfo(outputPath);
