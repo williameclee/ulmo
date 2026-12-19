@@ -135,6 +135,26 @@ classdef shncTest < matlab.unittest.TestCase
             testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
         end
 
+        function recordsCreationTimeThroughBothWriters(testCase)
+            date = datetime(2003, 1, 1);
+            direct = fullfile(testCase.Folder, "direct.nc");
+            written = fullfile(testCase.Folder, "written.nc");
+            before = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            createshnc(direct, testCase.Labels, date, 'GRAV');
+            writeshnc(written, [testCase.Labels, ones(6, 2)], [], date, 'GRAV');
+            after = posixtime(datetime('now', 'TimeZone', 'UTC'));
+
+            for path = [direct, written]
+                testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
+                created = ncread(path, 'creation_time');
+                testCase.verifyClass(created, 'double');
+                testCase.verifyGreaterThanOrEqual(created, before);
+                testCase.verifyLessThanOrEqual(created, after);
+                testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
+                    'seconds since 1970-01-01 00:00:00 UTC');
+            end
+        end
+
         function attributesAcceptMixedTextNamesThroughBothWriters(testCase)
             date = datetime(2003, 1, 1);
             attrs = {"equatorRadius", 6378137, 'source', 'ESAESM2', "versions", int16([1, 2])};
