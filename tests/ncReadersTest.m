@@ -28,7 +28,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 2);
             values = reshape(1:45, 9, 5);
             values(3, 2) = NaN;
-            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, 'GSM Stokes coefficients', '1');
+            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, ...
+                LongName = 'GSM Stokes coefficients', Units = '1');
 
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes'), values);
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', Lmax = 1), values(1:4, :));
@@ -54,7 +55,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
         function readsDegreeZeroAtOneTime(testCase)
             ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
             ulmo.nc.writeShAxis(testCase.File, 0);
-            ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, 'GSM Stokes coefficients', '1');
+            ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, ...
+                LongName = 'GSM Stokes coefficients', Units = '1');
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', ...
                 TimeSlice = [1, 1], Lmax = []), 1);
         end

@@ -135,8 +135,10 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             % The first and last modes of degree 60 are C60,60 and S60,60.
             values = zeros(61^2, 1);
             values([60^2 + 1, end]) = [2; -3];
-            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, 'seismic Stokes coefficients', '1');
-            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', zeros(size(values)), 'standard deviation', '1');
+            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, ...
+                LongName = 'seismic Stokes coefficients', Units = '1');
+            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', zeros(size(values)), ...
+                LongName = 'standard deviation', Units = '1');
             [p, s, ~, event] = ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, ...
                 testCase.Events(1), 60, Quantity = "GRAV", BeQuiet = true);
             % Omitting both times and degree must reuse the same catalogue cache.
@@ -415,10 +417,11 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 ulmo.nc.writeShAxis(path, testCase.L);
                 values = zeros((testCase.L + 1)^2, 1);
                 values([5, 9]) = jumps(:, iEvent);
-                ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, 'seismic Stokes coefficients', '1');
+                ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, ...
+                    LongName = 'seismic Stokes coefficients', Units = '1');
                 values([5, 9]) = errors(:, iEvent);
                 ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', values, ...
-                    'seismic Stokes coefficients standard deviation', '1');
+                    LongName = 'seismic Stokes coefficients standard deviation', Units = '1');
             end
 
             % The February 2010 solution contains the last two days after the Chile jump.
@@ -452,7 +455,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, testCase.Events(1));
             ulmo.nc.writeShAxis(path, testCase.L);
             ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', zeros((testCase.L + 1)^2, 1), ...
-                'seismic Stokes coefficients', '1');
+                LongName = 'seismic Stokes coefficients', Units = '1');
             contents = readbytes(path);
             expected = testCase.call('Sumatra', 60, testCase.Events(1), SaveData = false);
             testCase.verifyEqual(readbytes(path), contents);
@@ -689,7 +692,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             gldas = convertgravity(gldas, 'GRAV', 'SD', EquatorRadius = 6378136.3);
             values = reshape(gldas(:, :, 3:4), size(bounds, 1), []);
             ulmo.nc.writeShmodeVariable(path, 'gldas_load', values(:, mapping).', ...
-                'water mass per unit area over land from GLDAS', 'kg m-2');
+                LongName = 'water mass per unit area over land from GLDAS', Units = 'kg m-2');
         end
 
         function prepareCapReference(testCase)

@@ -71,7 +71,7 @@ classdef shConversionTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 2);
             gsmStokesStdShlmcs = ulmo.sh.shmode2shlmcs(reshape(1:27, 9, 3) * 1e-12);
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes_std', ulmo.sh.shlmcs2shmode(gsmStokesStdShlmcs), ...
-                'GSM Stokes coefficients standard deviation', '1');
+                LongName = 'GSM Stokes coefficients standard deviation', Units = '1');
             selected = ulmo.nc.readShmodeVariable(path, 'gsm_stokes_std', TimeSlice = [2, 2], Lmax = 1);
             expected = gsmStokesStdShlmcs(2:3, 1:3, :);
             testCase.verifyEqual(ulmo.sh.shmode2shlmcs(selected), expected);
