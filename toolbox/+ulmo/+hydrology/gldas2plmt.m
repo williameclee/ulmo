@@ -219,8 +219,8 @@ if isempty(idxs)
 else
     timeSlice = [idxs(1), numel(idxs)];
 end
-gldasShmode = ulmo.nc.readShmodeVariable(path, 'gldas_load', TimeSlice = timeSlice);
-gldasShlmcs = ulmo.sh.shmode2shlmcs(gldasShmode);
+gldasShlmcs = ulmo.nc.readShmodeVariable(path, 'gldas_load', TimeSlice = timeSlice, ...
+    ShFormat = "lmcs", DimensionOrder = "timefirst");
 end
 
 function saveHarmonicCache(path, gldasShlmcs, time, timeBound, Lmax, product, component)
@@ -236,7 +236,7 @@ ulmo.nc.writeShAxis(tmpPath, Lmax);
 ncwriteatt(tmpPath, '/', 'product', char(product));
 ncwriteatt(tmpPath, '/', 'component', char(component));
 
-gldasShmode = ulmo.sh.shlmcs2shmode(gldasShlmcs);
+gldasShmode = ulmo.sh.shlmcs2shmode(gldasShlmcs, DimensionOrder = "timefirst");
 ulmo.nc.writeShmodeVariable(tmpPath, 'gldas_load', gldasShmode, ...
     ChunkSize = [size(gldasShmode, 1), 1], DeflateLevel = 4, Shuffle = true);
 writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));

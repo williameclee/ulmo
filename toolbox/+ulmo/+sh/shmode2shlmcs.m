@@ -2,14 +2,14 @@
 %
 % Syntax
 %   coeffShlmcs = ulmo.sh.shmode2shlmcs(coeffShmode)
-%   coeffShlmcs = ulmo.sh.shmode2shlmcs(coeffShmode, OutputFormat = "traditional")
+%   coeffShlmcs = ulmo.sh.shmode2shlmcs(coeffShmode, DimensionOrder = "timelast")
 %
 % Input arguments
 %   coeffShmode - Complete real spherical harmonic expansion from degree zero.
 %       Orders run from -l through l within each degree.
 %       Size: ((Lmax + 1)^2, nTimes).
-%   OutputFormat (name-value) - "timefirst" or "traditional".
-%       Default layout: "timefirst".
+%   DimensionOrder (name-value) - Position of time in coeffShlmcs, "timefirst" or "timelast".
+%       Default order: "timefirst".
 %
 % Output arguments
 %   coeffShlmcs - Degree-major rows [l, m, C, S].
@@ -27,7 +27,8 @@ function coeffShlmcs = shmode2shlmcs(coeffShmode, options)
 
 arguments (Input)
     coeffShmode (:, :) {mustBeFloat, mustBeReal}
-    options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
+    options.DimensionOrder (1, 1) string ...
+        {mustBeMember(options.DimensionOrder, ["timefirst", "timelast"])} = "timefirst"
 end
 
 [nModes, nTimes] = size(coeffShmode);
@@ -44,7 +45,7 @@ if nTimes > 0
     columns(3 * nRows + zonal, all(isnan(coeffShmode), 1)) = NaN;
 end
 coeffShlmcs = reshape(columns, nRows, 4, nTimes);
-if options.OutputFormat == "timefirst"
+if options.DimensionOrder == "timefirst"
     coeffShlmcs = permute(coeffShlmcs, [3, 1, 2]);
 end
 end

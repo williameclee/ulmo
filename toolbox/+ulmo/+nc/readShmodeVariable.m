@@ -5,6 +5,7 @@
 %   values = ulmo.nc.readShmodeVariable(path, name, TimeSlice = [first, count])
 %   values = ulmo.nc.readShmodeVariable(path, name, Lmax = 60)
 %   values = ulmo.nc.readShmodeVariable(path, name, TimeSlice = [5, 3], Lmax = 60)
+%   values = ulmo.nc.readShmodeVariable(path, name, ShFormat = "lmcs", DimensionOrder = "timefirst")
 %
 % Input arguments
 %   path - NetCDF file containing the field.
@@ -15,17 +16,24 @@
 %       Default selection: [1, Inf] (all timestamps).
 %   Lmax (name-value) - Highest degree to read, limited to the stored degree.
 %       Default degree: [] (all modes).
+%   ShFormat (name-value) - "mode" for signed orders or "lmcs" for [l, m, C, S] rows.
+%       Default format: "mode".
+%   DimensionOrder (name-value) - Position of the time dimension, "timefirst" or "timelast".
+%       Default order: "timelast".
 %
 % Input file content
 %   The named variable has dimensions (time, sh_mode) in netCDF, with
 %   complete degrees from zero and signed orders from -l through l.
 %
 % Output arguments
-%   values - One column per selected timestamp.
-%       Size: (nModes, nTimes).
+%   values - Coefficients for the selected degrees and timestamps.
+%       "mode", "timelast": (nModes, nTimes).
+%       "mode", "timefirst": (nTimes, nModes).
+%       "lmcs", "timelast": (nRows, 4, nTimes).
+%       "lmcs", "timefirst": (nTimes, nRows, 4).
 %
 % See also
-%   ulmo.nc.readTimeAxis, ulmo.nc.readTimeBound, ulmo.nc.writeShmodeVariable
+%   ulmo.nc.readTimeAxis, ulmo.nc.readTimeBound, ulmo.nc.writeShmodeVariable, ulmo.sh.shmode2shlmcs
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -37,6 +45,9 @@ arguments (Input)
     name (1, 1) string {mustBeNonzeroLengthText}
     options.TimeSlice double {mustBeTimeSlice} = [1, Inf]
     options.Lmax double {mustBeScalarOrEmpty, mustBeInteger, mustBeNonnegative} = []
+    options.ShFormat (1, 1) string {mustBeMember(options.ShFormat, ["mode", "lmcs"])} = "mode"
+    options.DimensionOrder (1, 1) string ...
+        {mustBeMember(options.DimensionOrder, ["timefirst", "timelast"])} = "timelast"
 end
 
 first = options.TimeSlice(1);
@@ -49,11 +60,16 @@ if ~isempty(options.Lmax)
 end
 if count == 0
     values = zeros(nModes, 0);
-    return
+else
+    values = ncread(path, name, [1, first], [nModes, count]);
+    values = reshape(values, nModes, []);
 end
 
-values = ncread(path, name, [1, first], [nModes, count]);
-values = reshape(values, nModes, []);
+if options.ShFormat == "lmcs"
+    values = ulmo.sh.shmode2shlmcs(values, DimensionOrder = options.DimensionOrder);
+elseif options.DimensionOrder == "timefirst"
+    values = values.';
+end
 end
 
 %% Subfunctions

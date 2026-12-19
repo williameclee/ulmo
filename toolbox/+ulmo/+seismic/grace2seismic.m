@@ -173,8 +173,10 @@ for iEvent = 1:nEvents
         isCanonical(iEvent), L, options.RemoveGLDAS, options.LoveNumSource, options.SaveData);
 
     if ~options.ForceNew && ulmo.nc.hasVariables(outPath, requiredVars)
-        event = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes');
-        eventStd = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes_std');
+        event = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes', ...
+            ShFormat = "mode", DimensionOrder = "timelast");
+        eventStd = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes_std', ...
+            ShFormat = "mode", DimensionOrder = "timelast");
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
@@ -218,9 +220,10 @@ end
 weights = weights(keep, :).';
 seisStokesShmode = eventStokesShmode * weights;
 seisStokesStdShmode = sqrt((eventStokesStdShmode .^ 2) * (weights .^ 2));
-seis = ulmo.sh.shmode2shlmcs(seisStokesShmode);
-seisStd = ulmo.sh.shmode2shlmcs(seisStokesStdShmode);
-events = ulmo.sh.shmode2shlmcs(eventStokesShmode);
+% Keep time first through the quantity conversion.
+seis = ulmo.sh.shmode2shlmcs(seisStokesShmode, DimensionOrder = "timefirst");
+seisStd = ulmo.sh.shmode2shlmcs(seisStokesStdShmode, DimensionOrder = "timefirst");
+events = ulmo.sh.shmode2shlmcs(eventStokesShmode, DimensionOrder = "timefirst");
 time = time(keep);
 
 if options.Quantity ~= "GRAV"
@@ -275,7 +278,7 @@ assert(all(matched) && numel(expTimes) == numel(time), ...
 nRows = addmup(L);
 assert(size(gsmShlmcs, 2) >= nRows, ...
     'ULMO:grace2seismic:Bandwidth', 'The loaded GRACE record does not cover L.');
-gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :));
+gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :), DimensionOrder = "timefirst");
 [~, shDegree] = addmout(L);
 
 if options.RemoveGLDAS
@@ -288,7 +291,7 @@ if options.RemoveGLDAS
     [offset, idx] = min(abs(time - gldasTime.'), [], 2);
     assert(~isempty(idx) && all(diff(idx) > 0) && all(offset < diff(timeBound, 1, 2) / 2), ...
         'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
-    gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :));
+    gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
     assert(all(isfinite(gldas(shDegree >= 2, :)), 'all'), ...
         'ULMO:grace2seismic:GldasCoverage', ...
         'GLDAS degrees 2:L must be finite for every actual GRACE window.');
