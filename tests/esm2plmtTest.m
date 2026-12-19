@@ -27,6 +27,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             setenv('IFILES', testCase.Scratch);
             testCase.RawFolder = fullfile(testCase.Scratch, 'external-source', 'H');
             mkdir(testCase.RawFolder);
+            mkdir(fileparts(testCase.inputpath()));
             mkdir(fullfile(testCase.Scratch, 'EARTHMODELS', 'CONSTANTS'));
             Earth = struct('GM_EGM96', 3.986004415e14, 'a_EGM96', 6378136.3);
             save(fullfile(testCase.Scratch, 'EARTHMODELS', 'CONSTANTS', 'Earth.mat'), 'Earth');
@@ -186,8 +187,45 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(p(:, 1, 3), [2; 3; 4] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyTrue(all(isnan(p(:, 7:10, 3:4)), 'all'));
             testCase.verifyEqual(dates, datenum(testCase.Start + hours([6; 12; 18])));
-            data = testCase.readfile(testCase.inputpath());
-            testCase.verifySize(data.esmPlmt, [5, 6, 4]);
+            testCase.verifyEqual(p(1, 7:10, 1), [3, 3, 3, 3]);
+            testCase.verifyEqual(p(1, 7:10, 2), 0:3);
+            testCase.verifyEqual(ncinfo(testCase.inputpath(), 'esm_stokes').Size, [9, 5]);
+        end
+
+        function cachedConversionUsesStoredRadiusWithoutSource(testCase)
+            % An existing monthly cache supplies the selected epoch and its reference radius.
+            path = testCase.cachepath();
+            time = [datetime(2003, 1, 16, 12, 0, 0); datetime(2003, 2, 15)];
+            ulmo.nc.writeTimeAxis(path, time);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 2] * 1e-10);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378000);
+            [p, d] = esm2plmt("H", [time(2), time(2)], "midmonth", Quantity="POT", ...
+                Loutput=0, OutputFormat="traditional", TimeFormat="datenum");
+            testCase.verifyEqual(p, [0, 0, 2e-10 * 6378000, 0], 'RelTol', 1e-14);
+            testCase.verifyEqual(d, datenum(time(2)));
+        end
+
+        function cacheRequiresRadiusOnlyForConversion(testCase)
+            % The Stokes cache is usable as-is. Conversion requires a rebuild from the missing source.
+            path = testCase.cachepath();
+            ulmo.nc.writeTimeAxis(path, datetime(2003, 2, 15));
+            ulmo.nc.writeShAxis(path, 1);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:4)');
+            p = esm2plmt("H", [], "midmonth", Quantity="GRAV");
+            testCase.verifyEqual(p(:, :, 3), [1, 3, 2]);
+            testCase.verifyError(@() esm2plmt("H", [], "midmonth", Quantity="POT"), ...
+                'ULMO:esm2plmt:MissingPreparedData');
+            testCase.verifyError(@() esm2plmt("H", [], "midmonth", Quantity="GRAV", ForceNew=true), ...
+                'ULMO:esm2plmt:MissingPreparedData');
+        end
+
+        function rejectsLegacyPreparedFile(testCase)
+            % Legacy files require conversion or reimport even if GFC files are available.
+            testCase.fixture(0, 1);
+            writeshnc(testCase.inputpath(), ones(3, 2), [], testCase.Start, "GRAV", ...
+                Labels=[0, 0; 1, 0; 1, 1]);
+            testCase.verifyError(@() esm2plmt("H", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
         end
 
         function monthlyCachesAllDatesAndNativeDegreesBeforeSelection(testCase)
@@ -438,8 +476,9 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             end
 
             testCase.prepare();
-            data = testCase.readfile(testCase.inputpath());
-            labels = data.esmPlmt(1, :, 1:2);
+            sample = ulmo.nc.readShmodeVariable(testCase.inputpath(), "esm_stokes", ...
+                TimeSlice = [1, 1], ShFormat = "lmcs", DimensionOrder = "timefirst");
+            labels = sample(1, :, 1:2);
             folder = fileparts(testCase.inputpath());
 
             for component = ["I", "O"]

@@ -1,4 +1,4 @@
-%% SHNCTEST - Tests compact storage and observes actual NetCDF subset reads.
+%% SHNCTEST - Tests harmonic storage and observes actual netCDF subset reads.
 % A transparent NCREAD wrapper records requested slabs while delegating all
 % I/O to MATLAB's original function. Tests use isolated temporary files.
 %
@@ -50,43 +50,51 @@ classdef shncTest < matlab.unittest.TestCase
         function nativeReadsTimeFirstAndOnlyRequestedSlab(testCase)
             dates = datetime(2003, 1, 1) + hours((0:9)' * 6);
             path = fullfile(testCase.Folder, 'ESAESM2_O.nc');
-            c = reshape(1:120, 6, 2, 10);
-            createshnc(path, testCase.Labels, dates, 'GRAV', 'Attributes', {'equatorRadius', 6378137});
-            ncwrite(path, 'coefficients', c);
+            modes = reshape(1:90, 9, 10);
+            ulmo.nc.writeTimeAxis(path, dates);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
             testCase.recordReads();
             [p, d] = esm2plmt('O', dates([3, 4]), '', 'Quantity', 'GRAV', ...
                 'Loutput', 1, 'TimeFormat', 'datetime');
-            testCase.verifyEqual(p(:, :, 3:4), permute(c(1:3, :, 3:4), [3, 1, 2]));
+            testCase.verifyEqual(p(:, :, 3), modes([1, 3, 2], 3:4).');
+            testCase.verifyEqual(p(:, :, 4), [zeros(2, 2), modes(4, 3:4).']);
             testCase.verifyEqual(d, dates(3:4));
-            testCase.verifySlab('coefficients', [1, 1, 3], [3, 2, 2]);
+            testCase.verifySlab('esm_stokes', [1, 3], [4, 2]);
+            testCase.verifyNumElements(readLog(), 2);
         end
 
         function cacheHitReadsOnlySelectedEpochAndDegree(testCase)
             dates = [datetime(2003, 1, 16, 12, 0, 0); datetime(2003, 2, 15); datetime(2003, 3, 16, 12, 0, 0)];
-            c = reshape(1:36, 6, 2, 3);
+            modes = reshape(1:27, 9, 3);
             path = fullfile(testCase.Folder, 'ESAESM2_O-Tmidmonth.nc');
-            writeshnc(path, c, [], dates, "GRAV", Labels=testCase.Labels, ...
-                Attributes={'equatorRadius', 6378137});
+            ulmo.nc.writeTimeAxis(path, dates);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
             testCase.recordReads();
             [p, d] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
                 'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
-            testCase.verifyEqual(p(:, :, 3:4), permute(c(1:3, :, 2), [3, 1, 2]));
+            testCase.verifyEqual(p(:, :, 3), modes([1, 3, 2], 2).');
+            testCase.verifyEqual(p(:, :, 4), [0, 0, modes(4, 2)]);
             testCase.verifyEqual(d, dates(2));
-            testCase.verifySlab('coefficients', [1, 1, 2], [3, 2, 1]);
+            testCase.verifySlab('esm_stokes', [1, 2], [4, 1]);
+            testCase.verifyNumElements(readLog(), 2);
         end
 
         function emptySelectionDoesNotReadCoefficientVariables(testCase)
             path = fullfile(testCase.Folder, 'ESAESM2_O.nc');
             date = datetime(2003, 1, 1);
-            writeshnc(path, ones(6, 2), ones(6, 2), date, 'GRAV', 'Labels', testCase.Labels);
+            ulmo.nc.writeTimeAxis(path, date);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShmodeVariable(path, "esm_stokes", ones(9, 1));
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             testCase.recordReads();
-            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Quantity', 'GRAV');
+            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Quantity', 'SD');
             testCase.verifySize(p, [0, 6, 4]);
             testCase.verifyEmpty(d);
-            global ULMO_NC_READ_LOG
-            names = cellfun(@(args) string(args{2}), ULMO_NC_READ_LOG);
-            testCase.verifyEqual(names(1), "time");
-            testCase.verifyFalse(any(ismember(names, ["coefficients", "uncertainty"])));
+            calls = readLog();
+            testCase.assertNumElements(calls, 1);
+            testCase.verifyEqual(string(calls{1}{2}), "time");
         end
 
         function singletonAndMultipleEpochsRoundTripExactly(testCase)
