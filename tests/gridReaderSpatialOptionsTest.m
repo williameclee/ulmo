@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
@@ -42,6 +45,54 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             cached = testCase.verifyWarning(@() Reader(MeshSize = [NaN, 0], BeQuiet = true), ...
                 'ULMO:InvalidMeshSize');
             testCase.verifyEqual(cached, grid);
+        end
+
+        function resamplesSSHAndUncertaintyOnTheSameGrid(testCase)
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.mat');
+            data = load(path);
+            data.sshErrors = 10 + 2 * data.sshs;
+            save(path, '-struct', 'data');
+
+            [ssh, sigma, ~, lon, lat] = ssh2lonlatt(MeshSize = 45, BeQuiet = true);
+            testCase.verifyEqual(lon, 0:45:360);
+            testCase.verifyEqual(lat, (-90:45:90).');
+            % Linear interpolation halfway between adjacent native samples.
+            expected = single([1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5, 1] + (-1:0.5:1).');
+            testCase.verifyEqual(ssh, expected);
+            testCase.verifyEqual(sigma, 10 + 2 * expected);
+
+            cached = load(fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs-H45-linear.mat'));
+            testCase.verifyEqual(cached.lon, lon);
+            testCase.verifyEqual(cached.lat, lat.');
+            testCase.verifyEqual(cached.sshs, ssh.');
+            testCase.verifyEqual(cached.sshErrors, sigma.');
+        end
+
+        function keepsPrecisionWhenSSHCoordinatesMatch(testCase)
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.mat');
+            data = load(path);
+            data.lon = (0:90:360).';
+            data.sshs = data.lon + data.lat.' + 1e-9;
+            data.sshErrors = data.sshs + 100;
+            save(path, '-struct', 'data');
+
+            [ssh, sigma] = ssh2lonlatt(MeshSize = 90, OutputFormat = "ndgrid", ...
+                SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(ssh, data.sshs);
+            testCase.verifyEqual(sigma, data.sshErrors);
+        end
+
+        function usesLinearSpatialInterpolationForSSHMeans(testCase)
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.mat');
+            data = load(path);
+            data.dates = datetime(2020, 1, [1; 2]);
+            data.sshs = cat(3, data.sshs, data.sshs + 2);
+            save(path, '-struct', 'data');
+
+            [ssh, sigma] = ssh2lonlatt(TimeStep = 2, Interpolation = "mean", ...
+                MeshSize = 45, SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(ssh(3, 2), single(1.5));
+            testCase.verifyEmpty(sigma);
         end
 
         function centreOnlyResamplesMonthlySSH(testCase)

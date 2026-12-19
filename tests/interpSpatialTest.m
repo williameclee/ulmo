@@ -4,7 +4,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef interpSpatialTest < matlab.unittest.TestCase
 
@@ -33,6 +33,15 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             data = zeros(numel(testCase.Lon), numel(testCase.Lat), 'int16');
             testCase.verifyError(@() interpSpatial(testCase.Lon, testCase.Lat, data, 1, 0), ...
                 'MATLAB:validators:mustBeA');
+        end
+
+        function roundsOnlyAfterResampling(testCase)
+            % Converting the input to single first would give a zero midpoint.
+            lon = (0:90:270).';
+            lat = -90:90:90;
+            data = repmat([1 + 2^-25; -1; 0; 0], 1, 3);
+            grid = interpSpatial(lon, lat, data, 45, 180, "linear", OutputPrecision = "single");
+            testCase.verifyEqual(grid(2, 3), single(2^-26));
         end
 
         function wrapsLongitudeWithoutExtrapolatingLatitude(testCase, Precision)
