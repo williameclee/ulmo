@@ -1,9 +1,12 @@
-%% GIAMODELIDENTITYTEST - Cehceks that Peltier and Purcell model loading are distinct.
+%% GIAMODELIDENTITYTEST - Checks that the loaders distinguish Peltier and Purcell models.
 % Checks canonical aliases, VLM truncation, time scaling, and rejection of
 % the ambiguous legacy ICE-6G_D VLM path using isolated model fixtures.
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef giaModelIdentityTest < matlab.unittest.TestCase
     properties
@@ -34,6 +37,9 @@ classdef giaModelIdentityTest < matlab.unittest.TestCase
 
     methods (Test)
         function gravityAliasesRemainDistinct(testCase)
+            testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
+                'MATLAB:load:variableNotFound'));
+
             for alias = {'ICE6GD', 'ice6gd', 'ICE-6G_D', 'ice6g-d'}
                 data = gia2plmt([], alias{1}, 'L', 2, 'BeQuiet', true);
                 testCase.verifyEqual(data(4:6, 3), ones(3, 1));
