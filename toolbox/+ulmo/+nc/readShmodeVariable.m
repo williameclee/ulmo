@@ -50,18 +50,16 @@ arguments (Input)
         {mustBeMember(options.DimensionOrder, ["timefirst", "timelast"])} = "timelast"
 end
 
-first = options.TimeSlice(1);
-count = options.TimeSlice(2);
 % Complete degrees form a contiguous prefix in signed order.
 fieldSize = ncinfo(path, name).Size;
 nModes = fieldSize(1);
 if ~isempty(options.Lmax)
     nModes = min(nModes, (options.Lmax + 1)^2);
 end
-if count == 0
+if options.TimeSlice(2) == 0
     values = zeros(nModes, 0);
 else
-    values = ncread(path, name, [1, first], [nModes, count]);
+    values = ncread(path, name, [1, options.TimeSlice(1)], [nModes, options.TimeSlice(2)]);
     values = reshape(values, nModes, []);
 end
 
