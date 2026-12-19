@@ -1,24 +1,26 @@
 # ESAESM2 Fields and Monthly Means
 
 `esm2plmt` returns six-hour ESAESM2 fields or calendar-month means for
-land-only, ocean-only and combined synthetic recovery experiments. Both
-the prepared input and monthly cache store dimensionless Stokes coefficients.
-`Quantity` selects the physical quantity returned in memory.
+land-only, ocean-only and combined synthetic recovery experiments.
+Both the prepared input and monthly cache store dimensionless Stokes coefficients.
 
 The [ESAESM2 archive](https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/)
-contains six-hour Stokes fields through degree/order 180 for 1995–2006. Component
-identifiers are A (IB-corrected atmosphere), H (terrestrial hydrology), I (land
-ice), O (ocean), S (solid Earth) and AOHIS (their sum). See the
-[archive README](https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/README.txt)
-and [Dobslaw et al. (2015)](https://doi.org/10.1007/s00190-014-0787-8).
+contains six-hour Stokes fields through degree/order 180 for 1995–2006.
+Component identifiers are
+
+- A (IB-corrected atmosphere)
+- H (terrestrial hydrology)
+- I (land ice)
+- O (ocean)
+- S (solid Earth)
+- AOHIS (their sum)
+
+See the [archive README](https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/README.txt) and [Dobslaw et al. (2015)](https://doi.org/10.1007/s00190-014-0787-8).
 
 ## Download the Full Record
 
-Export `IFILES` with the staging data root, which may be on an external drive.
 The downloader stores GFC files under `$IFILES/ESM/ESAESM2/raw/COMPONENT/`.
-This root can differ from the MATLAB `IFILES` used for prepared NetCDF files.
-Run from the repository root with Python 3.9 or newer; no third-party Python
-packages are needed:
+Run:
 
 ```sh
 # All six components, every six-hour sample from 1995 through 2006.
@@ -27,28 +29,17 @@ python3 data/download_esm.py
 python3 data/download_esm.py --components H I O
 ```
 
-Every run covers all 17,532 samples per component in the six-hour,
-degree-180 `mtmshc` product. The separate three-hour, degree-360 product and
-other ESAESM2 variants are not included. No GRACE file or epoch is required.
-The programmatic entry point is
-`download_dataset(components, data_root)` with explicit inputs;
-CLI/environment parsing is separate.
+The separate three-hour, degree-360 product and other ESAESM2 variants are not included.
 
-GFZ packages the samples in yearly `.tar.gz` archives. The downloader streams
-one component-year at a time, retaining every expected sample without saving
-the archive itself. Members need not be chronologically ordered. Each saved
-file has a local SHA-256 hash and source URL/member record. These are local
-integrity records, not publisher-supplied digests; the full gzip archive is
-not retained or verified.
+GFZ packages the samples in yearly `.tar.gz` archives.
+The downloader streams one component-year at a time, retaining every expected sample without saving the archive itself.
 
-`$IFILES/ESM/ESAESM2/manifests/ESAESM2_YEAR.json` is saved after each component
-completes. Restarting verifies all recorded sizes and hashes before skipping
-completed component-years. Missing samples trigger another archive read;
-modified files raise an error and are preserved. A failed component-year is
-retried from its archive start, reusing matching files already saved. Completed
-years/components survive later failures. Adding components preserves existing
-manifest entries. Proof-of-concept samples share the same raw paths and can
-be reused when downloading the complete record.
+`$IFILES/ESM/ESAESM2/manifests/ESAESM2_YEAR.json` is saved after each component completes.
+Restarting verifies all recorded sizes and hashes before skipping completed component-years.
+Missing samples trigger another archive read; modified files raise an error and are preserved.
+A failed component-year is retried from its archive start, reusing matching files already saved.
+Completed years/components survive later failures.
+Adding components preserves existing manifest entries.
 
 ## MATLAB Processing
 
@@ -77,61 +68,31 @@ the importer nor the production loader restricts data to one GRACE epoch.
 
 ### Prepared input and reader interface
 
-The file has three dimensions: `lm` (the triangular list of degree/order
-pairs), `cs` (cosine then sine), and `time`. MATLAB arrays use this order:
+Prepared files and temporal caches store dimensionless Stokes coefficients
+in signed order. Within each degree, negative orders identify cosine
+coefficients, positive orders identify sine coefficients, and zero identifies
+the zonal coefficient.
 
-| Variable | Type and representation |
+| Variable | Contents |
 | --- | --- |
-| `degree`, `order` | `uint16` vectors on `lm`, stored once |
-| `cs` | `uint8` coordinate: 0 cosine, 1 sine |
-| `coefficients` | M-by-2-by-N double Stokes values |
-| `time` | N double seconds since 2000-01-01 00:00:00 UTC; proleptic Gregorian calendar |
-| `creation_time` | Scalar UTC creation time in seconds since 1970-01-01 |
+| `esm_stokes` | Double coefficients on `(time, sh_mode)`, read in MATLAB as modes by time |
+| `sh_mode`, `sh_degree`, `sh_order` | One-based mode index, degree and signed order |
+| `max_sh_degree` | Maximum stored degree |
+| `time` | Seconds since 2000-01-01 00:00:00 UTC |
+| `time_bounds` | Start and exclusive end of each epoch, for means only |
+| `equator_radius` | Equatorial reference radius in metres |
+| `creation_time` | UTC creation time in seconds since 1970-01-01 |
 
-`equatorRadius` is a scalar global attribute in metres. The importer verifies
-that every source file uses the same reference radius. `coefficientUnit` is
-`GRAV` in both the prepared input and monthly cache.
-ESAESM2 has no formal errors, so prepared files omit `uncertainty`.
-Coefficients retain double precision.
-
-NetCDF-4 uses lossless deflate compression (level 4) and shuffle, with MATLAB
-chunk sizes `[min(M,1024), 2, min(N,8)]`. Only coordinate labels use uint16;
-labels are converted to doubles when reconstructing public lmcosi outputs.
-The `lm` axis lists `(0,0), (1,0), (1,1), ...` through the native degree.
-Explicit dimension declarations preserve a three-dimensional variable even
-for one epoch. MATLAB's NetCDF interface presents dimensions in MATLAB array
-order; C/Python tools may display the reversed dimension order.
-
-The shared helpers expose lmcosi arrays by default while retaining compact
-storage. `readshnc` returns M-by-4-by-N arrays with degree/order in the first
-two columns. `OutputFormat="compact"` returns only the two coefficient columns;
-the fourth output supplies the shared labels. Both layouts read time first
-and load only the selected time/degree slab:
-
-```matlab
-[plmt, sigma, dates] = readshnc(inputFile, timelim, Loutput);
-[coefficients, errors, dates, labels] = readshnc(inputFile, timelim, Loutput, ...
-    "OutputFormat", "compact");
-writeshnc(outputFile, plmt, sigma, dates, "GRAV");
-% Equivalent compact input; degree/order are supplied separately.
-writeshnc(outputFile, coefficients, errors, dates, "GRAV", "Labels", labels);
-```
-
-`writeshnc` infers labels from lmcosi input and verifies that they agree across
-epochs and uncertainty arrays. Pass `[]` for uncertainty to omit that variable.
-Both `createshnc` and `writeshnc` accept additional global attributes through
-an alternating name/value cell, for example
-`Attributes={"equatorRadius",6378137,'source','ESAESM2'}`. Attribute names must
-be unique; `coefficientUnit` is reserved for the unit argument. `esm2plmt`
-explicitly requests compact reads for conversion and averaging.
+`prepareesm` checks that all source files use the same reference radius.
+`esm2plmt` uses `ulmo.nc.readShmodeVariable` to read the coefficients.
 
 `esm2plmt` expects the fixed prepared NetCDF file and never searches for or
 reads GFC files, even with `ForceNew=true`.
 
 The interface is `esm2plmt(comp, timeRange, timeStep, ...)`. Specify the
 component explicitly, for example `esm2plmt("O")` for the ocean. The time
-range defaults to `[]` and the time step to `""`. Text inputs accept both
-char and string scalars.
+range and time step both default to `[]`. Text inputs accept both char and
+string scalars.
 
 ```matlab
 timeRange = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];
@@ -140,11 +101,12 @@ timeRange = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];
     Quantity="SD", Loutput=60);
 ```
 
-`timeRange` is an increasing two-element datetime or datenum vector, selecting
-output timestamps inclusively; empty returns all dates. Raw mode allows gaps
-and reads the time coordinate first, identifies the inclusive selection,
-then reads the selected coefficients at the requested degrees. Empty
-selections skip the coefficient read.
+`timeRange` accepts two finite, unzoned `datetime` values in UTC, with the
+start at or before the end. Both endpoints are inclusive. Use `[]` for the
+full record. Native reads allow gaps. The loader reads the time coordinate
+and reference radius, then reads only the requested dates and degrees.
+Empty selections skip the coefficient read.
+
 `'midmonth'` selects calendar months whose midpoints fall between the first
 and last native timestamps, inclusive. Each coefficient uses all nonmissing
 samples in the selected month, even when `timeRange` covers only part of it.
@@ -199,14 +161,14 @@ its end. The demo uses the reporting interval from the supplied GRACE file.
 | Output | Default representation |
 | --- | --- |
 | `esm` | N-by-M-by-4, columns degree, order, C and S |
-| `time` | N-by-1 MATLAB datetime values at sample times or month midpoints |
+| `time` | N-by-1 MATLAB `datetime` values at sample times or epoch midpoints |
 
 M is `(Loutput+1)*(Loutput+2)/2`, giving 16,471 rows at degree 180 or 1,891
 at degree 60. `Loutput` defaults to 180, the native degree of the six-hour
 ESAESM2 product. MATLAB validates that it is a scalar integer from 0 to 180
 before the loader accesses any files.
-Options also support `OutputFormat="traditional"` (M-by-4-by-N),
-`TimeFormat="datenum"`, and `Quantity="GRAV"`, `"POT"` or `"SD"` (default).
+Options also support `OutputFormat="traditional"` (M-by-4-by-N)
+and `Quantity="GRAV"`, `"POT"` or `"SD"` (default).
 
 `GRAV` returns dimensionless Stokes coefficients without requiring gravity
 conversion data. `SD` returns surface load using `convertgravity`, the source
@@ -276,7 +238,5 @@ They exercise inclusive time selection, calendar boundaries and leap years,
 prepared NetCDF and monthly cache reuse, full cache coverage before truncation, forced
 refresh and invalidation, disabled saving, missing months, quantity conversion,
 low degrees, layouts, degree limits, malformed inputs and the GRACE epoch demo.
-NetCDF tests check stored integer labels, singleton
-dimensions, exact round trips for lmcosi and compact layouts, inferred labels,
-additional attributes, preservation of existing files on rejected writes, and
-the actual time/degree slab arguments used by native and cached reads.
+NetCDF tests check signed-order storage, singleton dimensions, and the time
+and degree subsets read from prepared files and temporal caches.
