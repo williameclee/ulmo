@@ -2,15 +2,14 @@
 % Loads a prepared compact harmonic NetCDF file; use PREPAREESM to import GFC files.
 %
 % Syntax
-%   [esm, time] = esm2plmt()
+%   [esm, time] = esm2plmt(comp)
 %   [esm, time] = esm2plmt(comp, timeRange, timeStep)
 %   [esm, time] = esm2plmt("H", timeRange, "midmonth", ...
 %       "Unit", "GRAV", "Loutput", 60)
 %
 % Input arguments
-%   comp (optional) - Individual component identifier.
+%   comp - ESAESM2 component identifier.
 %       Options: 'A', 'O', 'H', 'I', 'S', 'AOHIS'.
-%       Default component: 'O'.
 %   timeRange (optional) - Inclusive time range applied to returned timestamps.
 %       Two-element datetime or datenum vector. Empty returns all dates.
 %       Default range: [].
@@ -69,18 +68,7 @@
 % Last modified
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
-function [esm, time] = esm2plmt(comp, varargin)
-    % Consume the component before parsing optional/name-value arguments:
-    % MATLAB otherwise interprets 'O' as an abbreviation of OutputFormat.
-    if nargin == 0
-        comp = 'O';
-    end
-
-    [esm, time] = loadesm(comp, varargin{:});
-end
-
-% Parse options and choose a cached, native, or newly averaged product.
-function [esm, time] = loadesm(comp, timeRange, timeStep, options)
+function [esm, time] = esm2plmt(comp, timeRange, timeStep, options)
 
     arguments (Input)
         comp (1, 1) string {mustBeMember(comp, ["A", "O", "H", "I", "S", "AOHIS"])}

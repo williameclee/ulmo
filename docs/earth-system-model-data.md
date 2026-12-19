@@ -128,9 +128,10 @@ explicitly requests compact reads for conversion and averaging.
 `esm2plmt` expects the fixed prepared NetCDF file and never searches for or
 reads GFC files, even with `ForceNew=true`.
 
-The interface is `esm2plmt(component, timeRange, timeStep, ...)`. Component
-defaults to `'O'`, limits to `[]`, and time step to `''`. Text inputs accept
-both char and string scalars.
+The interface is `esm2plmt(comp, timeRange, timeStep, ...)`. Specify the
+component explicitly, for example `esm2plmt("O")` for the ocean. The time
+range defaults to `[]` and the time step to `""`. Text inputs accept both
+char and string scalars.
 
 ```matlab
 timeRange = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];

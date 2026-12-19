@@ -82,17 +82,37 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyError(@() prepareesm(testCase.RawFolder, 'H'), 'ULMO:prepareesm:MissingDataRoot');
         end
 
-        function defaultOceanAndCharStringOptions(testCase)
+        function requiresComponent(testCase)
+            testCase.verifyError(@() esm2plmt(), 'MATLAB:minrhs');
+        end
+
+        function componentAndDefaultOptions(testCase)
             testCase.fixture(0, 2);
             testCase.prepare();
             copyfile(testCase.inputpath(), fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc'));
-            default = esm2plmt();
+            default = esm2plmt('O');
             explicit = esm2plmt("O", [], "", "Unit", "SD");
             testCase.verifyEqual(default, explicit);
             [p, d] = esm2plmt('O', [], '', 'Unit', 'GRAV', ...
                 'OutputFormat', 'traditional', 'TimeFormat', 'datetime');
             testCase.verifyEqual(p(1, 3), 2e-10);
             testCase.verifyEqual(d, testCase.Start);
+        end
+
+        function componentBeforeTimeRangeIsPositional(testCase)
+            % O and S are also prefixes of OutputFormat and SaveData.
+            testCase.fixture(0, 2);
+            testCase.fixture(1, 3);
+            testCase.prepare();
+            folder = fileparts(testCase.inputpath());
+            timeRange = testCase.Start + hours([0, 3]);
+
+            for comp = ["O", "S"]
+                copyfile(testCase.inputpath(), fullfile(folder, "ESAESM2_" + comp + ".nc"));
+                [esm, time] = esm2plmt(comp, timeRange, Unit="GRAV");
+                testCase.verifyEqual(time, testCase.Start);
+                testCase.verifyEqual(esm(1, 1, 3), 2e-10);
+            end
         end
 
         function inclusiveRawSelectionAndPadding(testCase)
