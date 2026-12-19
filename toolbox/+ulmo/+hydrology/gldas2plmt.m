@@ -240,7 +240,6 @@ ncwriteatt(tmpPath, '/', 'component', char(component));
 
 gldasLoadShmode = ulmo.sh.shlmcs2shmode(gldasLoadShlmcs);
 ulmo.nc.writeShmodeVariable(tmpPath, 'gldas_load', gldasLoadShmode, ...
-    'water mass per unit area over land from GLDAS', 'kg m-2', ...
     ChunkSize = [size(gldasLoadShmode, 1), 1], DeflateLevel = 4, Shuffle = true);
 writeGldasLoadAttributes(tmpPath, component, ~isempty(timeBound));
 

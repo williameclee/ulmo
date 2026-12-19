@@ -310,9 +310,10 @@ tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 ulmo.nc.writeTimeAxis(tmpPath, eqTime);
 ulmo.nc.writeShAxis(tmpPath, L);
-ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, 'seismic Stokes coefficients', '1');
+ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, ...
+    LongName = 'seismic Stokes coefficients', Units = '1');
 ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes_std', eventStd, ...
-    'seismic Stokes coefficients standard deviation', '1');
+    LongName = 'seismic Stokes coefficients standard deviation', Units = '1');
 ncwriteatt(tmpPath, 'seismic_stokes', 'ancillary_variables', 'seismic_stokes_std');
 
 ulmo.nc.writeVariable(tmpPath, 'max_slep_mode', int32(truncation), ...
