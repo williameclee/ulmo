@@ -20,6 +20,9 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
             t.verifyEqual(step, "grace"); t.verifyTrue(useMean); t.verifyEqual(token, 'Tgrace');
             [~, ~, useMean, token] = normalisetimeconfig([], 'mean');
             t.verifyFalse(useMean); t.verifyEqual(token, 'Tnative');
+            [step, ~, useMean, token] = normalisetimeconfig("", 'mean');
+            t.verifyEqual(step, []);
+            t.verifyFalse(useMean); t.verifyEqual(token, 'Tnative');
             [~, ~, useMean, token] = normalisetimeconfig('MIDMONTH', 'linear');
             t.verifyTrue(useMean); t.verifyEqual(token, 'Tmidmonth');
             [~, ~, ~, token] = normalisetimeconfig(seconds(1.25), "MEAN");
@@ -34,15 +37,18 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
         function nativeKeepsDataAndIgnoresLimits(t)
             dates = datetime(2020, 1, 1:5);
             input.a = reshape([1 NaN 3 4 5], 1, 1, []);
-            [actual, when] = processfieldtime(input, dates, [], 'unused', dates([2 3]));
+            [actual, when, bounds] = processfieldtime(input, dates, [], 'unused', dates([2 3]));
             t.verifyEqual(actual, input); t.verifyEqual(when, dates(:));
+            t.verifyEqual(bounds, NaT(0, 2));
         end
 
         function monthlyFieldsUseIndependentSamples(t)
             dates = datetime(2020, 1, (1:60).');
             input.a = reshape(1:60, 1, 1, []); input.b = 2 * input.a;
             input.a(:, :, 1:10) = NaN; input.b(:, :, 20:31) = NaN;
-            [actual, when] = processfieldtime(input, dates, 'MIDMONTH', 'linear', []);
+            [actual, when, bounds] = processfieldtime(input, dates, 'MIDMONTH', 'linear', []);
+            starts = datetime(2020, [1; 2], 1);
+            t.verifyEqual(bounds, [starts, starts + calmonths(1)]);
             t.verifyEqual(when, [datetime(2020, 1, 16, 12, 0, 0); datetime(2020, 2, 15, 12, 0, 0)]);
             t.verifyEqual(actual.a(:), [mean(11:31); mean(32:60)], AbsTol = 1e-13);
             t.verifyEqual(actual.b(:), 2 * [mean(1:19); mean(32:60)], AbsTol = 1e-13);
@@ -61,7 +67,8 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
         function fixedStepsMatchKnownLinearSignal(t)
             dates = datetime(2020, 1, (1:2:11).');
             input.a = reshape(2 * (0:2:10) + 3, 1, 1, []);
-            [actual, when] = processfieldtime(input, dates, 1, 'linear', []);
+            [actual, when, bounds] = processfieldtime(input, dates, 1, 'linear', []);
+            t.verifyEqual(bounds, NaT(0, 2));
             t.verifyEqual(when, datetime(2020, 1, (1:11).'));
             t.verifyEqual(actual.a(:), (2 * (0:10) + 3).', AbsTol = 1e-12);
         end
@@ -69,7 +76,8 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
         function fixedMeanUsesHalfOpenWindows(t)
             dates = datetime(2020, 1, (1:5).');
             input.a = reshape(1:5, 1, 1, []);
-            [actual, when] = processfieldtime(input, dates, days(2), 'mean', []);
+            [actual, when, bounds] = processfieldtime(input, dates, days(2), 'mean', []);
+            t.verifyEqual(bounds, dates(1) + days([0, 2; 2, 4; 4, 6]));
             t.verifyEqual(when, datetime(2020, 1, [2; 4; 6]));
             t.verifyEqual(actual.a(:), [1.5; 3.5; 5]);
 

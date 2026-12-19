@@ -4,7 +4,7 @@
 %   [tstep, mthd, useMean, config] = NORMALISETIMECONFIG(tstep, mthd)
 %
 % Input arguments
-%   tstep - Native sampling ([]), a positive scalar number of days or
+%   tstep - Native sampling ([] or ""), a positive scalar number of days or
 %       duration, or one of the names 'midmonth' and 'GRACE'.
 %   mthd - Interpolation method or 'mean' for fixed-step averaging.
 %
@@ -37,7 +37,7 @@ end
 
 mthd = lower(mthd);
 
-if isempty(tstep)
+if isempty(tstep) || isequal(tstep, "")
     tstep = [];
 elseif isnumeric(tstep)
     tstep = days(tstep);

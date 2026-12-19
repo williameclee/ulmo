@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
 
@@ -373,7 +373,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(when);
             t.verifyEqual(height(emptyFit), 0);
             ncwriteatt(path, 'time', 'units', 'days since 2000-01-01');
-            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readshnc:InvalidTime');
+            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeAxis:InvalidTime');
         end
 
         function partialMonthSelectionPreservesCache(t, forceNew)

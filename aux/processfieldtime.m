@@ -1,8 +1,8 @@
-%% PROCESSFIELDTIME - Averages or interpolates gridded fields in time.
+%% PROCESSFIELDTIME - Averages or interpolates fields in time.
 %
 % Syntax
 %   [data, dates] = PROCESSFIELDTIME(data, dates, timestep, mthd)
-%   [data, dates] = PROCESSFIELDTIME(data, dates, timestep, mthd, limits)
+%   [data, dates, timeBound] = PROCESSFIELDTIME(data, dates, timestep, mthd, limits)
 %
 % Input arguments
 %   data - Scalar structure of fields with time on the third dimension.
@@ -25,6 +25,8 @@
 %       Size of each field: (nX, nY, nTime).
 %   dates - Processed datetime column vector.
 %       Size: (nTime, 1).
+%   timeBound - Start and exclusive end of each averaging epoch.
+%       Size: (nTime, 2) for means or (0, 2) for native and interpolated samples.
 %
 % See also
 %   normalisetimeconfig, interptemporal, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal
@@ -35,7 +37,7 @@
 % Last modified
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
+function [data, dates, timeBound] = processfieldtime(data, dates, timestep, mthd, limits)
 
     arguments (Input)
         data (1, 1) struct
@@ -46,6 +48,7 @@ function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
     end
 
     [timestep, mthd, useMean] = normalisetimeconfig(timestep, mthd);
+    timeBound = NaT(0, 2);
 
     if isempty(timestep) % No interpolation needed
         dates = dates(:);
@@ -56,14 +59,14 @@ function [data, dates] = processfieldtime(data, dates, timestep, mthd, limits)
     assert(~isempty(names), 'ULMO:processfieldtime:EmptyFields', 'Supply at least one field.');
 
     if useMean
-        epochs = ulmo.time.buildEpochBounds(dates, timestep, limits);
+        timeBound = ulmo.time.buildEpochBounds(dates, timestep, limits);
     end
 
     for iName = 1:numel(names)
 
         if useMean
             [data.(names{iName}), outputDates] = ulmo.time.averageTemporal( ...
-                dates, data.(names{iName}), epochs);
+                dates, data.(names{iName}), timeBound);
         else
             [data.(names{iName}), outputDates] = interptemporal(dates, data.(names{iName}), ...
                 timestep, mthd, TimeRange = limits, BeQuiet = true);
