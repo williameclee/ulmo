@@ -602,7 +602,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(0, 1);
             testCase.prepare();
             ncwriteatt(testCase.inputpath(), 'time', 'units', 'invalid');
-            testCase.verifyError(@() esm2plmt('H'), 'ULMO:readshnc:InvalidTime');
+            testCase.verifyError(@() esm2plmt('H'), 'ULMO:readTimeAxis:InvalidTime');
         end
 
         function rejectDuplicateAndOffGridSources(testCase)

@@ -33,11 +33,10 @@ end
 offsets = ncread(path, 'time');
 units = ncreadatt(path, 'time', 'units');
 origin = "seconds since 2000-01-01 00:00:00";
-% Preserve the error identifier used by the compact and Slepian readers.
 assert(any(strcmpi(units, [origin, origin + " UTC"])), ...
-    'ULMO:readshnc:InvalidTime', 'Unsupported time coordinate units.');
+    'ULMO:readTimeAxis:InvalidTime', 'Unsupported time coordinate units.');
 assert(~isempty(offsets) && all(isfinite(offsets)) && all(diff(offsets) > 0), ...
-    'ULMO:readshnc:InvalidTime', 'Time must be finite, sorted and unique.');
+    'ULMO:readTimeAxis:InvalidTime', 'Time must be finite, sorted and unique.');
 time = datetime(2000, 1, 1) + seconds(offsets(:));
 
 % Read time bound only when requested
