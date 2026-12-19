@@ -130,7 +130,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -474,7 +474,7 @@ function [coeffs, dates, halo, const] = loadCache( ...
             availGmsls, haloName);
     end
 
-    dates = readshnctime(path);
+    dates = ulmo.nc.readTimeAxis(path);
     dateIds = find(selectDates(dates, limits));
     dates = dates(dateIds);
     J = ncreadatt(path, '/', 'truncation');
