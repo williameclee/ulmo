@@ -53,8 +53,8 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `glmalpha_new` | Computes a Slepian basis for a polar cap or geographical concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | Replacement for `glmalpha` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
-| `ulmo.sh.shlmcs2shmode` | Converts degree-major `[l, m, C, S]` rows to one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | `DimensionOrder` describes the input, either `"timefirst"` (default) or `"timelast"`. |
-| `ulmo.sh.shmode2shlmcs` | Restores `[l, m, C, S]` rows from one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | `DimensionOrder` describes the output, either `"timefirst"` (default) or `"timelast"`. |
+| `ulmo.sh.shlmcs2shmode` | Converts degree-major `[l, m, C, S]` rows to one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
+| `ulmo.sh.shmode2shlmcs` | Restores `[l, m, C, S]` rows from one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.slepian.rotateGp` | Rotates the spherical harmonic coefficients of each Slepian mode. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `integratebasis_new` | Integrates Slepian modes over a specified integration region. | [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) | none | Replacement for `integratebasis` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `ulmo.GeoRegion` objects. |
 | `kernelcp_new` | Computes the localisation kernel for a patch, named concentration region or longitude–latitude outline. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `kernelcp` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
@@ -148,7 +148,7 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.nc.writeShAxis` | Writes real spherical harmonic mode indices, degrees, signed orders and the maximum degree. | None | None |
 | `ulmo.nc.createShmodeVariable` | Defines a signed-order variable on existing harmonic and time axes. | None | None |
 | `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
-| `ulmo.nc.readShmodeVariable` | Reads selected epochs and degrees as signed modes (`ShFormat = "mode"`, default) or `[l, m, C, S]` rows (`"lmcs"`). `DimensionOrder` places time last (`"timelast"`, default) or first (`"timefirst"`). | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for `"lmcs"` | None |
+| `ulmo.nc.readShmodeVariable` | Reads a SH coefficient variable. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for `"lmcs"` | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
 
