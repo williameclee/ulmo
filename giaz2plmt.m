@@ -44,6 +44,13 @@
 % See also
 %   GIA2PLMT, GIAZ2SLEPT
 %
+% Notes
+%   ICE6GD (Peltier et al., 2018) and Purcell2016 (ICE6G_ANU) use
+%   $GIA/<model>/<model>_VLM.mat, containing lmcosiM in mm/year.
+%   ICE-6G_D and case variants resolve to ICE6GD. Files are always loaded
+%   from the canonical model directory to keep the model identity explicit.
+%   Requests above the stored maximum degree are zero-padded.
+%
 % Data source
 %   Steffen, H. (2021). Surface Deformations from Glacial Isostatic
 %       Adjustment Models with Laterally Homogeneous, Compressible Earth
@@ -54,7 +61,7 @@
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2plmt(varargin)
     %% Initialisation
@@ -85,11 +92,16 @@ function varargout = giaz2plmt(varargin)
         wPlmt = lmcosiM(lmcosiM(:, 1) <= L, :);
         wUPlmt = lmcosiU(lmcosiU(:, 1) <= L, :);
         wLPlmt = lmcosiL(lmcosiL(:, 1) <= L, :);
-    elseif strcmpi(model, 'ice6gd') || strcmpi(model, 'ice-6g_d')
-        inputFolder = fullfile(inputBaseFolder, 'ICE-6G_D');
-        inputPath = fullfile(inputFolder, 'ICE-6G_D_VLM.mat');
-        load(inputPath, 'wSph');
-        wPlmt = wSph;
+    elseif ~isempty(regexp(lower(model), '^ice[-]?6g[_-]?d$', 'once')) || ...
+            ~isempty(regexp(lower(model), '^purcell[-_]?2016$', 'once'))
+        if startsWith(lower(model), 'ice')
+            model = 'ICE6GD';
+        else
+            model = 'Purcell2016';
+        end
+        inputPath = fullfile(inputBaseFolder, model, [model, '_VLM.mat']);
+        data = load(inputPath, 'lmcosiM');
+        wPlmt = data.lmcosiM(data.lmcosiM(:, 1) <= L, :);
         wUPlmt = [];
         wLPlmt = [];
     elseif strncmpi(model, 'selen-', 6) || strncmpi(model, 'selen_', 6)
