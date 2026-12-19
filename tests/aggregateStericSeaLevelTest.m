@@ -44,20 +44,29 @@ classdef aggregateStericSeaLevelTest < matlab.unittest.TestCase
             aggregateStericSeaLevel(tmp.Folder, files, path, BeQuiet = true);
             testCase.verifyEqual(ncread(path, 'creation_time'), created);
 
-            for name = {'lat', 'lon', 'time'}
-                info = ncinfo(path, name{1});
-                testCase.verifyEqual({info.Dimensions.Name}, name);
+            coordinates = {'lat', 'lon', 'time'};
+            names = {'latitude', 'longitude', 'time'};
+            units = {'degrees_north', 'degrees_east', 'days since 1800-01-01'};
+            for iCoord = 1:numel(coordinates)
+                name = coordinates{iCoord};
+                info = ncinfo(path, name);
+                testCase.verifyEqual({info.Dimensions.Name}, {name});
                 testCase.verifyEqual(info.Datatype, 'single');
+                testCase.verifyEqual(ncreadatt(path, name, 'long_name'), names{iCoord});
+                testCase.verifyEqual(ncreadatt(path, name, 'standard_name'), names{iCoord});
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), units{iCoord});
             end
+            testCase.verifyEqual(ncreadatt(path, 'time', 'calendar'), 'proleptic_gregorian');
             testCase.verifyEqual(ncread(path, 'lat'), single(data.lat));
             testCase.verifyEqual(ncread(path, 'lon'), single(data.lon(:)));
             testCase.verifyEqual(ncread(path, 'time'), single(days(dates - datetime(1800, 1, 1))));
-            testCase.verifyEqual(ncreadatt(path, 'lat', 'Units'), 'degrees north');
-            testCase.verifyEqual(ncreadatt(path, 'lon', 'Units'), 'degrees east');
-            testCase.verifyEqual(ncreadatt(path, 'time', 'Units'), 'days since 1800-01-01');
+
             variables = ["steric", "steric_shallow", "steric_deep", ...
                 "thermosteric", "thermosteric_shallow", "thermosteric_deep", ...
                 "halosteric", "halosteric_shallow", "halosteric_deep"];
+            components = ["total steric", "thermosteric", "halosteric"];
+            prefixes = [""; "upper-ocean contribution to "; "deep-ocean contribution to "];
+            longNames = prefixes + components + " sea level anomaly";
             for iField = 1:numel(fields)
                 name = variables(iField);
                 info = ncinfo(path, name);
@@ -65,7 +74,8 @@ classdef aggregateStericSeaLevelTest < matlab.unittest.TestCase
                 testCase.verifyEqual(info.Size, [2 3 nTimes]);
                 expected = repmat(single(data.(fields(iField))), 1, 1, nTimes);
                 testCase.verifyEqual(ncread(path, name), expected);
-                testCase.verifyEqual(ncreadatt(path, name, 'Units'), 'meters');
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), 'm');
+                testCase.verifyEqual(ncreadatt(path, name, 'long_name'), char(longNames(iField)));
             end
         end
 
