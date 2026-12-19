@@ -53,7 +53,7 @@ end
 % Determine all epochs before reading any of the six fields.
 timeBounds = NaT(numel(filePaths), 2);
 for iFile = 1:numel(filePaths)
-    timeBounds(iFile, :) = readTimeBound(filePaths(iFile));
+    timeBounds(iFile, :) = readGldasTimeBound(filePaths(iFile));
 end
 [timeBounds, order] = sortrows(timeBounds, 1);
 assert(all(diff(timeBounds(:, 1)) > seconds(0)), 'ULMO:readGldas:DuplicateMonth', ...
@@ -94,7 +94,8 @@ end
 end
 
 %% Subfunctions
-function timeBound = readTimeBound(filePath)
+% The raw GLDAS files use different unit from my convention, so ulmo.nc.readTimeBound doesn't work yet
+function timeBound = readGldasTimeBound(filePath)
 info = ncinfo(filePath, 'time');
 assert(isequal({info.Dimensions.Name}, {'time'}) && isequal(info.Size, 1), ...
     'ULMO:readGldas:Dimensions', 'Expected one monthly time in %s.', filePath);
