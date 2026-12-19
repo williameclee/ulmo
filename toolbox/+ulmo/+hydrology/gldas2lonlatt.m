@@ -110,18 +110,21 @@ end
 needBounds = nargout >= 6 && hasBounds;
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2lonlatt'}];
 
-if ~options.ForceNew && isfile(outPath) && hasGridVariables(outPath, needBounds)
+required = ["gldas_load", "time", "lon", "lat"];
+if needBounds
+    required(end + 1) = "time_bounds";
+end
+if ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(outPath, char(product)));
     end
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
-    time = datetime(2000, 1, 1) + seconds(ncread(outPath, 'time'));
+    time = ulmo.nc.readTimeAxis(outPath);
     [time, idxs] = selectTimeRange(time, timelim);
     timeBound = NaT(0, 2);
     if needBounds && ~isempty(idxs)
-        offsets = ncread(outPath, 'time_bounds', [1, idxs(1)], [2, numel(idxs)]);
-        timeBound = datetime(2000, 1, 1) + seconds(offsets.');
+        timeBound = ulmo.nc.readTimeBound(outPath, idxs(1), numel(idxs));
     end
     % The selected epochs are contiguous in the chronological record.
     if isempty(idxs)
@@ -171,15 +174,6 @@ gldasSigma = [];
 end
 
 %% Subfunctions
-function complete = hasGridVariables(path, needBounds)
-info = ncinfo(path);
-required = {'gldas_load', 'time', 'lon', 'lat'};
-if needBounds
-    required{end + 1} = 'time_bounds';
-end
-complete = all(ismember(required, {info.Variables.Name}));
-end
-
 function saveGridCache(path, gldas, time, timeBound, lon, lat, product, component)
 folder = fileparts(path);
 if ~isfolder(folder)

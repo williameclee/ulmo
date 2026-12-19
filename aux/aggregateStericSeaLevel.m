@@ -1,7 +1,7 @@
 %% AGGREGATESTERICSEALEVEL - Aggregates steric sea level data from multiple files
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
@@ -41,18 +41,12 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
         case '.nc'
 
-            if ~options.ForceNew && exist(outputPath, 'file')
-
+            if ~options.ForceNew
+                required = ["time", "lat", "lon", "steric", "steric_shallow", "steric_deep", ...
+                    "thermosteric", "thermosteric_shallow", "thermosteric_deep", ...
+                    "halosteric", "halosteric_shallow", "halosteric_deep"];
                 try
-                    info = ncinfo(outputPath);
-                    varNamesInFile = {info.Variables.Name};
-
-                    if all(ismember( ...
-                            {'time', 'lat', 'lon', 'steric', 'steric_shallow', 'steric_deep', ...
-                             'thermosteric', 'thermosteric_shallow', 'thermosteric_deep', ...
-                             'halosteric', 'halosteric_shallow', 'halosteric_deep'}, ...
-                            varNamesInFile))
-
+                    if ulmo.nc.hasVariables(outputPath, required)
                         if ~options.BeQuiet
                             cprintf('[ULMO>%s] Skipped computing %s, already exist.\n', ...
                                 callchaintext(callChain), filehref(outputPath, 'steric sea level data'));

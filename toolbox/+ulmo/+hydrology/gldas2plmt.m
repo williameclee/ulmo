@@ -79,6 +79,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, time] = gldas2plmt(product, Lmax, timeRange, options)
 
@@ -105,7 +108,8 @@ end
 
 callChain = [options.CallChain, {'ulmo.hydrology.gldas2plmt'}];
 path = locateGldasOutputPath(product, options.Component, options.TimeStep, options.Interpolation, Lmax = Lmax);
-if ~options.ForceNew && isfile(path) && hasHarmonicVariables(path)
+required = ["time", "sh_degree", "sh_order", "gldas_load"];
+if ~options.ForceNew && ulmo.nc.hasVariables(path, required)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));
     end
@@ -205,14 +209,8 @@ end
 end
 
 %% Subfunctions
-function complete = hasHarmonicVariables(path)
-info = ncinfo(path);
-required = {'time', 'sh_degree', 'sh_order', 'gldas_load'};
-complete = all(ismember(required, {info.Variables.Name}));
-end
-
 function [gldas, time] = readHarmonicCache(path, timeRange)
-time = datetime(2000, 1, 1) + seconds(ncread(path, 'time'));
+time = ulmo.nc.readTimeAxis(path);
 [time, idxs] = selectTimeRange(time, timeRange);
 shDegree = double(ncread(path, 'sh_degree'));
 shOrder = double(ncread(path, 'sh_order'));
