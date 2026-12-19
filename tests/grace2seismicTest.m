@@ -464,19 +464,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
             testCase.verifyTrue(ulmo.nc.hasVariables(path, ["seismic_stokes", "seismic_stokes_std"]));
-            testCase.verifyNumElements(dir(fullfile(getenv('GRACEDATA'), 'Seismic', '*.nc')), 1);
-        end
-
-        function legacyCacheIsReplacedAtSamePath(testCase)
-            mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
-            path = testCase.cache('Sumatra_60-L4');
-            [~, ~, ~, field] = addmon(testCase.L);
-            field(:, 3:4) = 0;
-            writeshnc(path, field, field, testCase.Events(1), 'GRAV');
-            testCase.call('Sumatra', 60, testCase.Events(1));
-            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["seismic_stokes", "seismic_stokes_std"]));
-            testCase.verifyFalse(ulmo.nc.hasVariables(path, "coefficients"));
             testCase.verifyGreaterThan(norm(ncread(path, 'seismic_stokes')), 0);
+            testCase.verifyNumElements(dir(fullfile(getenv('GRACEDATA'), 'Seismic', '*.nc')), 1);
         end
 
         function forcedRefreshAndSaveDisabled(testCase)

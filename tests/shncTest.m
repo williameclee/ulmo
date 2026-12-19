@@ -13,7 +13,6 @@ classdef shncTest < matlab.unittest.TestCase
     properties
         Scratch
         Folder
-        Labels = [0 0; 1 0; 1 1; 2 0; 2 1; 2 2]
     end
 
     methods (TestMethodSetup)
@@ -128,53 +127,6 @@ classdef shncTest < matlab.unittest.TestCase
             testCase.verifyEqual(readVariableNames(), ["time", "equator_radius"]);
         end
 
-        function writerStoresSingletonAndMultipleEpochs(testCase)
-
-            for n = [1, 3]
-                path = fullfile(testCase.Folder, "roundtrip" + n + ".nc");
-                c = reshape((1:12 * n) * pi, 6, 2, n);
-                c(3, 2, 1) = NaN;
-                dates = datetime(1999, 12, 31, 12, 0, 0) + seconds((0:n - 1)' * 43201.5);
-                writeshnc(path, c, c .^ 2, dates, 'POT', 'Labels', testCase.Labels);
-                testCase.verifyEqual(ncread(path, 'coefficients'), c);
-                testCase.verifyEqual(ncread(path, 'uncertainty'), c .^ 2);
-                testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
-                testCase.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
-                testCase.verifyEqual(ncread(path, 'degree'), uint16(testCase.Labels(:, 1)));
-                testCase.verifyEqual(ncread(path, 'order'), uint16(testCase.Labels(:, 2)));
-                info = ncinfo(path, 'coefficients');
-                testCase.verifyEqual({info.Dimensions.Name}, {'lm', 'cs', 'time'});
-                testCase.verifyEqual(info.Size, [6, 2, n]);
-                testCase.verifyEqual(info.Datatype, 'double');
-                testCase.verifyEqual(ncread(path, 'cs'), uint8([0; 1]));
-            end
-
-        end
-
-        function writerInfersLabelsAndMatchesCompactStorage(testCase)
-
-            for n = [1, 3]
-                dates = datetime(2003, 1, 1) + days((0:n - 1)');
-                c = reshape((1:12 * n) * pi, 6, 2, n);
-                c(2, 1, 1) = NaN;
-                labels = repmat(testCase.Labels, 1, 1, n);
-                plmt = cat(2, labels, c);
-                sigma = cat(2, labels, abs(c) / 10);
-                fullPath = fullfile(testCase.Folder, "lmcosi" + n + ".nc");
-                compactPath = fullfile(testCase.Folder, "compact" + n + ".nc");
-                writeshnc(fullPath, plmt, sigma, dates, 'SD');
-                writeshnc(compactPath, c, abs(c) / 10, dates, 'SD', 'Labels', testCase.Labels);
-                testCase.verifyEqual(ncread(fullPath, 'coefficients'), c);
-                testCase.verifyEqual(ncread(fullPath, 'uncertainty'), abs(c) / 10);
-
-                for variable = ["degree", "order", "coefficients", "uncertainty", "time"]
-                    testCase.verifyEqual(ncread(fullPath, variable), ncread(compactPath, variable));
-                end
-
-            end
-
-        end
-
         function readsOnlyRequestedTimeCoordinates(testCase)
             path = fullfile(testCase.Folder, 'epochs.nc');
             dates = datetime(2003, 1, 1) + days((0:2)');
@@ -185,79 +137,6 @@ classdef shncTest < matlab.unittest.TestCase
             testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
             testCase.verifyEqual(ulmo.nc.readTimeBound(path, 2, 1), bounds(2, :));
             testCase.verifySlab('time_bounds', [1, 2], [2, 1]);
-        end
-
-        function recordsCreationTimeThroughBothWriters(testCase)
-            date = datetime(2003, 1, 1);
-            direct = fullfile(testCase.Folder, "direct.nc");
-            written = fullfile(testCase.Folder, "written.nc");
-            before = posixtime(datetime('now', 'TimeZone', 'UTC'));
-            createshnc(direct, testCase.Labels, date, 'GRAV');
-            writeshnc(written, [testCase.Labels, ones(6, 2)], [], date, 'GRAV');
-            after = posixtime(datetime('now', 'TimeZone', 'UTC'));
-
-            for path = [direct, written]
-                testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
-                created = ncread(path, 'creation_time');
-                testCase.verifyClass(created, 'double');
-                testCase.verifyGreaterThanOrEqual(created, before);
-                testCase.verifyLessThanOrEqual(created, after);
-                testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
-                    'seconds since 1970-01-01 00:00:00 UTC');
-            end
-        end
-
-        function attributesAcceptMixedTextNamesThroughBothWriters(testCase)
-            date = datetime(2003, 1, 1);
-            attrs = {"equatorRadius", 6378137, 'source', 'ESAESM2', "versions", int16([1, 2])};
-            direct = fullfile(testCase.Folder, 'attributes.nc');
-            createshnc(direct, testCase.Labels, date, 'GRAV', 'Attributes', attrs);
-            written = fullfile(testCase.Folder, 'written-attributes.nc');
-            plmt = [testCase.Labels, ones(6, 2)];
-            writeshnc(written, plmt, [], date, 'GRAV', 'Attributes', attrs);
-
-            for file = [string(direct), string(written)]
-                testCase.verifyEqual(ncreadatt(file, '/', 'equatorRadius'), 6378137);
-                testCase.verifyEqual(ncreadatt(file, '/', 'source'), 'ESAESM2');
-                testCase.verifyEqual(ncreadatt(file, '/', 'versions'), int16([1, 2]));
-                testCase.verifyEqual(ncreadatt(file, '/', 'coefficientUnit'), 'GRAV');
-            end
-
-        end
-
-        function malformedAttributesAreRejectedBeforeCreation(testCase)
-            path = fullfile(testCase.Folder, 'invalid-attributes.nc');
-            date = datetime(2003, 1, 1);
-
-            for attributes = {{'source'}, {'', 1}, {'source', 1, "source", 2}, {'coefficientUnit', 'SD'}}
-                testCase.verifyError(@() createshnc(path, testCase.Labels, date, 'GRAV', ...
-                    'Attributes', attributes{1}), 'ULMO:createshnc:InvalidAttributes');
-                testCase.verifyFalse(isfile(path));
-            end
-
-        end
-
-        function invalidLabelsAndAttributesPreserveExistingFile(testCase)
-            path = fullfile(testCase.Folder, 'preserved.nc');
-            dates = datetime(2003, 1, 1) + days((0:1)');
-            good = cat(2, repmat(testCase.Labels, 1, 1, 2), ones(6, 2, 2));
-            writeshnc(path, good, [], dates, 'GRAV');
-            changed = good;
-            changed(1, 1, 2) = 1;
-            testCase.verifyError(@() writeshnc(path, changed, [], dates, 'GRAV'), ...
-            'ULMO:writeshnc:InvalidLabels');
-            testCase.verifyError(@() writeshnc(path, good, changed, dates, 'GRAV'), ...
-            'ULMO:writeshnc:InvalidLabels');
-            testCase.verifyError(@() writeshnc(path, good, [], dates, 'GRAV', ...
-                'Labels', testCase.Labels + 1), 'ULMO:writeshnc:InvalidLabels');
-            testCase.verifyError(@() writeshnc(path, ones(6, 2, 2), [], dates, 'GRAV'), ...
-            'ULMO:writeshnc:InvalidLabels');
-            testCase.verifyError(@() writeshnc(path, good, [], dates, 'GRAV', ...
-                'Attributes', {'source'}), 'ULMO:createshnc:InvalidAttributes');
-            testCase.verifyEqual(ncread(path, 'coefficients'), good(:, 3:4, :));
-            testCase.verifyEqual(ncread(path, 'degree'), uint16(testCase.Labels(:, 1)));
-            testCase.verifyEqual(ncread(path, 'order'), uint16(testCase.Labels(:, 2)));
-            testCase.verifyNumElements(dir(fullfile(testCase.Folder, '*.nc')), 1);
         end
 
     end

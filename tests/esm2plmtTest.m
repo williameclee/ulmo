@@ -260,11 +260,13 @@ classdef esm2plmtTest < matlab.unittest.TestCase
                 'ULMO:esm2plmt:MissingPreparedData');
         end
 
-        function rejectsLegacyPreparedFile(testCase)
-            % Legacy files require conversion or reimport even if GFC files are available.
+        function rejectsPreparedFileMissingCoefficients(testCase)
+            % The loader must reject missing Stokes coefficients even when GFC files are available.
             testCase.fixture(0, 1);
-            writeshnc(testCase.inputpath(), ones(3, 2), [], testCase.Start, "GRAV", ...
-                Labels=[0, 0; 1, 0; 1, 1]);
+            path = testCase.inputpath();
+            ulmo.nc.writeTimeAxis(path, testCase.Start);
+            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             testCase.verifyError(@() esm2plmt("H", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
         end
 
