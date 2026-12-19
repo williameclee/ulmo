@@ -20,7 +20,7 @@ import urllib.request
 
 BASE = "https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2"
 COMPONENTS = ("A", "H", "I", "O", "S", "AOHIS")
-YEARS = tuple(range(1995, 2007))
+YEARS = tuple(range(1995, 2006 + 1))
 
 
 def parse_arguments(argv=None):
@@ -62,9 +62,9 @@ def save_manifest(path, manifest):
     """Replace the manifest after a whole component has completed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     # Publish a complete JSON document only after writing its temporary file.
-    temporary = path.with_suffix(".json.part")
-    temporary.write_text(json.dumps(manifest, indent=2) + "\n")
-    temporary.replace(path)
+    tmp_path = path.with_suffix(".json.part")
+    tmp_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    tmp_path.replace(path)
 
 
 def download_archive(output, comp, year, expected_times):
@@ -152,7 +152,7 @@ def verified_component(output, comp, entries, times):
     return complete
 
 
-def download_dataset(comps, data_root):
+def download_dataset(comps: list[str], data_root: str):
     """Download the full temporal record for the selected components.
 
     Save one manifest per year, after
@@ -161,7 +161,7 @@ def download_dataset(comps, data_root):
     """
     if not comps or any(c not in COMPONENTS for c in comps):
         raise ValueError(f"Choose one or more components from {COMPONENTS}")
-    output = Path(data_root) / "ESM" / "ESAESM2"
+    out_folder = Path(data_root) / "ESM" / "ESAESM2"
     manifest_files = []
     for year in YEARS:
         start, end = dt.datetime(year, 1, 1), dt.datetime(year + 1, 1, 1)
@@ -175,19 +175,19 @@ def download_dataset(comps, data_root):
             sampling_hours=6,
             components={},
         )
-        path = output / "manifests" / f"ESAESM2_{year}.json"
+        path = out_folder / "manifests" / f"ESAESM2_{year}.json"
         manifest = load_manifest(path, manifest)
         # Deduplicate component requests while preserving their requested order.
         for comp in dict.fromkeys(comps):
             prev = manifest["components"].get(comp)
             # Skip the archive only after every checkpointed sample passes local checks.
-            if prev is not None and verified_component(output, comp, prev, times):
+            if prev is not None and verified_component(out_folder, comp, prev, times):
                 print(
                     f"Verified {comp} {year}: {len(prev)} existing files",
                     flush=True,
                 )
                 continue
-            entries = download_archive(output, comp, year, set(times))
+            entries = download_archive(out_folder, comp, year, set(times))
             manifest["components"][comp] = entries
             # Save immediately so completed component-years survive interrupted runs.
             save_manifest(path, manifest)
