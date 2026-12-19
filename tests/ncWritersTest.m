@@ -212,6 +212,42 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'gsm_stokes', 'coordinates'), 'sh_degree sh_order');
         end
 
+        function writesCompressedBatchesAndFillsUnwrittenTimes(testCase)
+            path = testCase.File;
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:5).'));
+            ulmo.nc.writeShAxis(path, 2);
+            values = reshape(1:45, 9, 5);
+            ulmo.nc.createShmodeVariable(path, 'gsm_stokes', 'GSM Stokes coefficients', '1', ...
+                ChunkSize = [4, 2], DeflateLevel = 4, Shuffle = true);
+            ncwrite(path, 'gsm_stokes', values(:, 1:2), [1, 1]);
+            testCase.verifyEqual(ncread(path, 'gsm_stokes'), [values(:, 1:2), nan(9, 3)]);
+            ncwrite(path, 'gsm_stokes', values(:, 3:4), [1, 3]);
+            ncwrite(path, 'gsm_stokes', values(:, 5), [1, 5]);
+
+            ulmo.nc.writeShmodeVariable(path, 'gad_stokes', values, 'GAD ocean-bottom pressure Stokes coefficients', ...
+                '1', ChunkSize = [4, 2], DeflateLevel = 4, Shuffle = true);
+            for name = ["gsm_stokes", "gad_stokes"]
+                info = ncinfo(path, name);
+                testCase.verifyEqual(info.ChunkSize, [4, 2]);
+                testCase.verifyEqual(info.DeflateLevel, 4);
+                testCase.verifyTrue(info.Shuffle);
+                testCase.verifyTrue(isnan(info.FillValue));
+                testCase.verifyEqual(ncread(path, name), values);
+            end
+        end
+
+        function rejectsInvalidChunksBeforeCreation(testCase)
+            path = testCase.File;
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShAxis(path, 2);
+            for chunk = {4, [10, 1], [4, 2]}
+                testCase.verifyError(@() ulmo.nc.createShmodeVariable(path, 'gsm_stokes', ...
+                    'GSM Stokes coefficients', '1', ChunkSize = chunk{1}), ...
+                    'ULMO:createShmodeVariable:InvalidChunkSize');
+            end
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, "gsm_stokes"));
+        end
+
         function rejectsTransposedCoefficientsBeforeWriting(testCase)
             path = testCase.File;
             ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));

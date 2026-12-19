@@ -1,4 +1,4 @@
-%% NCREADERSTEST - Checks netCDF timestamps and epoch bounds with only the ULMO toolbox.
+%% NCREADERSTEST - Checks netCDF time and harmonic reads with only the ULMO toolbox.
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -21,6 +21,29 @@ classdef ncReadersTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+
+        function selectsTimesAndDegreesIndependently(testCase)
+            path = testCase.File;
+            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:5).'));
+            ulmo.nc.writeShAxis(path, 2);
+            values = reshape(1:45, 9, 5);
+            values(3, 2) = NaN;
+            ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, 'GSM Stokes coefficients', '1');
+
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes'), values);
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2), values(:, 2:end));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2, 3, 1), values(1:4, 2:4));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 5, 1, 60), values(:, 5));
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 2, Inf, 0), values(1, 2:end));
+            testCase.verifySize(ulmo.nc.readShmodeVariable(path, 'gsm_stokes', 1, 0, 1), [4, 0]);
+        end
+
+        function readsDegreeZeroAtOneTime(testCase)
+            ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
+            ulmo.nc.writeShAxis(testCase.File, 0);
+            ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, 'GSM Stokes coefficients', '1');
+            testCase.verifyEqual(ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', 1, 1, []), 1);
+        end
 
         function readsFractionalTimesWithOptionalUtcSuffix(testCase)
             time = datetime(2000, 1, 1) + seconds([-0.5; 0; 1.25]);
