@@ -76,8 +76,7 @@
 %   When only some cached modes are missing, the other coefficients are preserved.
 %
 % See also
-%   ulmo.hydrology.gldas2lonlatt, ulmo.sh.shlmcs2shmode, ulmo.sh.shmode2shlmcs,
-%   ulmo.nc.readShmodeVariable, ulmo.nc.writeShmodeVariable, convertgravity
+%   ulmo.hydrology.gldas2lonlatt, convertgravity
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
