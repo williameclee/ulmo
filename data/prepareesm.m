@@ -29,7 +29,7 @@
 %   file, then replaces the destination after successful validation/import.
 %   Duplicate/off-grid timestamps and missing harmonic rows are rejected.
 %   Formal errors are absent from ESAESM2; no redundant NaN array is stored.
-%   Refreshing a component removes its derived -T*.nc caches in all units.
+%   Refreshing a component removes its derived Stokes caches.
 %   Reimport the entire desired source collection when adding data; this
 %   replaces the prepared record rather than appending to it.
 %
@@ -107,7 +107,9 @@ function outPath = prepareesm(inFolder, comp, options)
 
     % Publish the completed input before removing derived caches that are now stale.
     movefile(tmpPath, outPath, 'f');
-    caches = dir(fullfile(outFolder, "ESAESM2_" + string(comp) + "-*-T*.nc"));
+    product = fullfile(outFolder, "ESAESM2_" + comp);
+    % Include earlier caches whose names contain the output quantity.
+    caches = [dir(product + "-T*.nc"); dir(product + "-*-T*.nc")];
 
     for k = 1:numel(caches)
         delete(fullfile(caches(k).folder, caches(k).name));

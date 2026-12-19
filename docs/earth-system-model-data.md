@@ -1,9 +1,9 @@
 # ESAESM2 Fields and Monthly Means
 
-`esm2plmt` returns six-hour ESAESM2 fields or calendar-month means, with time
-selection and the coefficient layout and units used by `grace2plmt_new`. Both
-the native inputs and monthly products use NetCDF files on disk. It supports land-only, ocean-only
-and combined synthetic recovery experiments.
+`esm2plmt` returns six-hour ESAESM2 fields or calendar-month means for
+land-only, ocean-only and combined synthetic recovery experiments. Both
+the prepared input and monthly cache store dimensionless Stokes coefficients.
+`Quantity` selects the physical quantity returned in memory.
 
 The [ESAESM2 archive](https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/)
 contains six-hour Stokes fields through degree/order 180 for 1995–2006. Component
@@ -90,7 +90,7 @@ pairs), `cs` (cosine then sine), and `time`. MATLAB arrays use this order:
 
 `equatorRadius` is a scalar global attribute in metres. The importer verifies
 that every source file uses the same reference radius. `coefficientUnit` is
-`GRAV` for native inputs and identifies the converted units in derived files.
+`GRAV` in both the prepared input and monthly cache.
 ESAESM2 has no formal errors, so prepared files omit `uncertainty`.
 Coefficients retain double precision.
 
@@ -137,7 +137,7 @@ char and string scalars.
 timeRange = [datetime(2003, 1, 1), datetime(2003, 1, 31, 23, 59, 59)];
 [raw, rawDates] = esm2plmt("O", timeRange);
 [esm, time] = esm2plmt("O", timeRange, "midmonth", ...
-    "Unit", "SD", "Loutput", 60);
+    Quantity="SD", Loutput=60);
 ```
 
 `timeRange` is an increasing two-element datetime or datenum vector, selecting
@@ -154,32 +154,29 @@ and skips the cache write.
 
 ### Averaged caches
 
-The reader reuses a monthly cache containing `time`, `degree`, `order` and
-`coefficients` unless `ForceNew=true`. If a required variable is missing, it
-recomputes the means from the prepared input.
-Cache hits also read time first and load only the selected dates/degrees.
-On a miss, it reads the prepared NetCDF file one epoch at a time, converts units,
-averages every epoch at native degree, saves, and then selects/formats output.
-**Averaged caches always cover all epochs at native degree**, regardless of
-`timeRange` or `Loutput`. Unit conversions of raw requests are in memory; the
-reader does not save additional full raw copies for each unit.
+Each component has one monthly cache in `$IFILES/ESM/ESAESM2/`. All output
+quantities share that cache.
 
-Files live in `$IFILES/ESM/ESAESM2/`. Examples:
-
-| Product | Filename |
+| Ocean product | Filename |
 | --- | --- |
-| Prepared native Stokes input | `ESAESM2_O.nc` |
-| Monthly Stokes | `ESAESM2_O-GRAV-Tmidmonth.nc` |
-| Monthly surface density | `ESAESM2_O-SD-Tmidmonth.nc` |
-| Monthly potential | `ESAESM2_O-POT-Tmidmonth.nc` |
+| Prepared six-hour Stokes coefficients | `ESAESM2_O.nc` |
+| Monthly mean Stokes coefficients | `ESAESM2_O-Tmidmonth.nc` |
 
-Monthly caches store the same compact coefficient layout as prepared inputs.
-They omit `uncertainty`. The reader ignores estimates stored in older monthly
-caches. Use `ForceNew=true` to rebuild an existing cache with midpoint selection.
-A cache hit works even when the prepared input is temporarily unavailable.
+The reader reuses a cache containing `time`, `degree`, `order` and `coefficients`
+unless `ForceNew=true`. If the cache or a required variable is missing, the
+loader averages the prepared Stokes coefficients one month at a time. It
+saves all epochs at native degree with the source `equatorRadius` when
+saving is enabled. The cache supports all output quantities even when the
+prepared input is unavailable.
 
-`prepareesm(..., "ForceNew", true)` replaces the prepared input and invalidates
-all its component's `-T*.nc` caches, across units.
+Raw and cached reads load only the selected dates and degrees. For newly
+computed means the loader applies `timeRange` and `Loutput` after saving the
+full record. All three paths convert only the selected coefficients in memory.
+
+The loader ignores older filenames that include a quantity, such as
+`ESAESM2_O-SD-Tmidmonth.nc`. A successful reimport with
+`prepareesm(..., "ForceNew", true)` replaces the prepared input and removes
+both current and older averaged caches for that component.
 `esm2plmt(..., "ForceNew", true)` only recomputes averages from the prepared
 NetCDF file. If replacing a NetCDF file manually, force a rebuild of affected
 averaged caches. `SaveData=false` prevents cache writes, while allowing reads;
@@ -209,14 +206,14 @@ M is `(Loutput+1)*(Loutput+2)/2`: 16,471 rows at degree 180 or 1,891 at degree
 60. Omitting `Loutput` retains the native degree. A larger requested degree pads
 coefficients with NaN, without changing the valid degree/order labels. Options
 also support `OutputFormat="traditional"` (M-by-4-by-N),
-`TimeFormat="datenum"`, and `Unit="GRAV"` or `"POT"`.
+`TimeFormat="datenum"`, and `Quantity="GRAV"`, `"POT"` or `"SD"` (default).
 
 `GRAV` returns dimensionless Stokes coefficients without requiring gravity
-conversion data. `SD` uses the existing `convertgravity` implementation, source
+conversion data. `SD` returns surface load using `convertgravity`, the source
 radius, project density of 5517 kg/m³, and ISSM load Love numbers
 with CF degree 1. Its units are kg/m², numerically equal to mm
-of fresh water. `POT` follows the existing radius-times-Stokes convention.
-The importer reads a positive finite source radius for unit conversion.
+of fresh water. `POT` returns geoid height in metres by multiplying the Stokes
+coefficients by the reference radius.
 Descriptive header metadata are not checked or returned; inputs are assumed
 to follow ESAESM2's fully normalized coefficient convention. The importer
 rejects missing or duplicate harmonic rows.
@@ -277,7 +274,7 @@ assertSuccess(runtests(["tests/esm2plmtTest.m", "tests/epochAveragingTest.m", ..
 
 They exercise inclusive time selection, calendar boundaries and leap years,
 prepared NetCDF and monthly cache reuse, full cache coverage before truncation, forced
-refresh and invalidation, disabled saving, missing months, unit conversion,
+refresh and invalidation, disabled saving, missing months, quantity conversion,
 low degrees, layouts, padding, malformed inputs and the GRACE epoch demo.
 NetCDF tests check stored integer labels, singleton
 dimensions, exact round trips for lmcosi and compact layouts, inferred labels,

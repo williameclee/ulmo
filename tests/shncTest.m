@@ -39,7 +39,7 @@ classdef shncTest < matlab.unittest.TestCase
             createshnc(path, testCase.Labels, dates, 'GRAV', 'Attributes', {'equatorRadius', 6378137});
             ncwrite(path, 'coefficients', c);
             testCase.recordReads();
-            [p, d] = esm2plmt('O', dates([3, 4]), '', 'Unit', 'GRAV', ...
+            [p, d] = esm2plmt('O', dates([3, 4]), '', 'Quantity', 'GRAV', ...
                 'Loutput', 1, 'TimeFormat', 'datetime');
             testCase.verifyEqual(p(:, :, 3:4), permute(c(1:3, :, 3:4), [3, 1, 2]));
             testCase.verifyEqual(d, dates(3:4));
@@ -49,12 +49,12 @@ classdef shncTest < matlab.unittest.TestCase
         function cacheHitReadsOnlySelectedEpochAndDegree(testCase)
             dates = [datetime(2003, 1, 16, 12, 0, 0); datetime(2003, 2, 15); datetime(2003, 3, 16, 12, 0, 0)];
             c = reshape(1:36, 6, 2, 3);
-            path = fullfile(testCase.Folder, 'ESAESM2_O-GRAV-Tmidmonth.nc');
-            % Older monthly caches may contain obsolete uncertainty estimates.
-            writeshnc(path, c, c / 10, dates, 'GRAV', 'Labels', testCase.Labels);
+            path = fullfile(testCase.Folder, 'ESAESM2_O-Tmidmonth.nc');
+            writeshnc(path, c, [], dates, "GRAV", Labels=testCase.Labels, ...
+                Attributes={'equatorRadius', 6378137});
             testCase.recordReads();
             [p, d] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
-                'midmonth', 'Unit', 'GRAV', 'Loutput', 1);
+                'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
             testCase.verifyEqual(p(:, :, 3:4), permute(c(1:3, :, 2), [3, 1, 2]));
             testCase.verifyEqual(d, dates(2));
             testCase.verifySlab('coefficients', [1, 1, 2], [3, 2, 1]);
@@ -65,7 +65,7 @@ classdef shncTest < matlab.unittest.TestCase
             date = datetime(2003, 1, 1);
             writeshnc(path, ones(6, 2), ones(6, 2), date, 'GRAV', 'Labels', testCase.Labels);
             testCase.recordReads();
-            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Unit', 'GRAV');
+            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Quantity', 'GRAV');
             testCase.verifySize(p, [0, 6, 4]);
             testCase.verifyEmpty(d);
             global ULMO_NC_READ_LOG
