@@ -39,8 +39,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
             [actual, actualBounds] = ulmo.nc.readTimeAxis(testCase.File);
             testCase.verifyEqual(actual, time);
             testCase.verifyEqual(actualBounds, bounds);
-            testCase.verifyEqual(ulmo.nc.readTimeBounds(testCase.File, 2, 2), bounds(2:3, :));
-            testCase.verifyEqual(ulmo.nc.readTimeBounds(testCase.File, 3, 1), bounds(3, :));
+            testCase.verifyEqual(ulmo.nc.readTimeBound(testCase.File, 2, 2), bounds(2:3, :));
+            testCase.verifyEqual(ulmo.nc.readTimeBound(testCase.File, 3, 1), bounds(3, :));
         end
 
         function convertsOneZonedEpochToUnzonedUtc(testCase)

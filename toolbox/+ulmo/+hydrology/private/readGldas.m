@@ -31,6 +31,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, timeBounds, times, lon, lat] = readGldas(filePaths, component)
 
@@ -50,7 +53,7 @@ end
 % Determine all epochs before reading any of the six fields.
 timeBounds = NaT(numel(filePaths), 2);
 for iFile = 1:numel(filePaths)
-    timeBounds(iFile, :) = readTimeBounds(filePaths(iFile));
+    timeBounds(iFile, :) = readTimeBound(filePaths(iFile));
 end
 [timeBounds, order] = sortrows(timeBounds, 1);
 assert(all(diff(timeBounds(:, 1)) > seconds(0)), 'ULMO:readGldas:DuplicateMonth', ...
@@ -91,7 +94,7 @@ end
 end
 
 %% Subfunctions
-function timeBound = readTimeBounds(filePath)
+function timeBound = readTimeBound(filePath)
 info = ncinfo(filePath, 'time');
 assert(isequal({info.Dimensions.Name}, {'time'}) && isequal(info.Size, 1), ...
     'ULMO:readGldas:Dimensions', 'Expected one monthly time in %s.', filePath);

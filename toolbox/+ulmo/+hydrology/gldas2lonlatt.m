@@ -118,7 +118,7 @@ if ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     [time, idxs] = selectTimeRange(time, timelim);
     timeBound = NaT(0, 2);
     if needBounds && ~isempty(idxs)
-        timeBound = ulmo.nc.readTimeBounds(outPath, idxs(1), numel(idxs));
+        timeBound = ulmo.nc.readTimeBound(outPath, idxs(1), numel(idxs));
     end
     % The selected epochs are contiguous in the chronological record.
     if isempty(idxs)

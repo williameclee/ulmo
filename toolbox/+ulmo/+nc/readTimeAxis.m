@@ -15,7 +15,7 @@
 %       Size: (nTimes, 2), or (0, 2) if time_bounds is absent.
 %
 % See also
-%   ulmo.nc.writeTimeAxis, ulmo.nc.readTimeBounds
+%   ulmo.nc.writeTimeAxis, ulmo.nc.readTimeBound
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -47,7 +47,7 @@ if nargout < 2
 end
 
 if ulmo.nc.hasVariables(path, "time_bounds")
-    timeBound = ulmo.nc.readTimeBounds(path, 1, numel(time));
+    timeBound = ulmo.nc.readTimeBound(path, 1, numel(time));
 else
     timeBound = NaT(0, 2);
 end
