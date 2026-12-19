@@ -1,11 +1,10 @@
 %% ESM2PLMT - Loads native or temporally resampled ESAESM2 fields.
-% Reads signed-order Stokes coefficients. Use PREPAREESM to import GFC files.
 %
 % Syntax
-%   [esm, time] = esm2plmt(comp)
-%   [esm, time] = esm2plmt(comp, timeRange, timeStep)
-%   [esm, time] = esm2plmt("H", timeRange, "GRACE", Quantity="GRAV", Loutput=60)
-%   [esm, time] = esm2plmt("O", [], days(1), Interpolation="mean")
+%   [esm, time] = ulmo.esm.esm2plmt(comp)
+%   [esm, time] = ulmo.esm.esm2plmt(comp, timeRange, timeStep)
+%   [esm, time] = ulmo.esm.esm2plmt("H", timeRange, "GRACE", Quantity="GRAV", Loutput=60)
+%   [esm, time] = ulmo.esm.esm2plmt("O", [], days(1), Interpolation="mean")
 %
 % Input arguments
 %   comp - ESAESM2 component identifier.
@@ -39,7 +38,7 @@
 %       Default option: 0.5 (report cache reads and writes).
 %
 % Input file content
-%   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT.nc, written by PREPAREESM:
+%   $IFILES/ESM/ESAESM2/ESAESM2_COMPONENT.nc, written by ulmo.esm.prepareesm:
 %   esm_stokes - Dimensionless Stokes coefficients in signed order.
 %       Size in file: (time, sh_mode).
 %   time - Timestamps.
@@ -63,7 +62,7 @@
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   PREPAREESM
+%   ulmo.esm.prepareesm
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -101,21 +100,21 @@ required = ["time", "esm_stokes", "equator_radius"];
 
 if isempty(timeStep)
     assert(isfile(inPath), 'ULMO:esm2plmt:MissingPreparedData', ...
-        'Prepared ESM file is missing: %s. Import the source folder with prepareesm first.', inPath);
+        'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.prepareesm first.', inPath);
     assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
-        'Required ESM variables are missing from %s. Convert the file or reimport with prepareesm.', inPath);
+        'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.prepareesm.', inPath);
     [esm, time, equatorRadius] = readCache(inPath, timeRange, options.Loutput);
 elseif ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', ...
-            callchaintext(mfilename), filehref(outPath, sprintf('ESAESM2 %s', comp)));
+            callchaintext('ulmo.esm.esm2plmt'), filehref(outPath, sprintf('ESAESM2 %s', comp)));
     end
     [esm, time, equatorRadius] = readCache(outPath, timeRange, options.Loutput);
 else
     assert(isfile(inPath), 'ULMO:esm2plmt:MissingPreparedData', ...
-        'Prepared ESM file is missing: %s. Import the source folder with prepareesm first.', inPath);
+        'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.prepareesm first.', inPath);
     assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
-        'Required ESM variables are missing from %s. Convert the file or reimport with prepareesm.', inPath);
+        'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.prepareesm.', inPath);
     inTime = ulmo.nc.readTimeAxis(inPath);
     equatorRadius = ncread(inPath, 'equator_radius');
     assert(all(mod(hours(inTime - datetime(2000, 1, 1)), 6) == 0), ...
@@ -132,7 +131,7 @@ else
         saveCache(outPath, esmShmode, time, timeBound, equatorRadius);
         if options.BeQuiet <= 0.5
             fprintf('[ULMO>%s] Saved %s\n', ...
-                callchaintext(mfilename), filehref(outPath, sprintf('ESAESM2 %s', comp)));
+                callchaintext('ulmo.esm.esm2plmt'), filehref(outPath, sprintf('ESAESM2 %s', comp)));
         end
     end
 

@@ -1,10 +1,10 @@
-%% PREPAREESM - Imports ESAESM2 Stokes coefficients into netCDF file.
-% Reads a source folder, including subdirectories, separately from ESM2PLMT.
+%% PREPAREESM - Imports ESAESM2 Stokes coefficients into a netCDF file.
+% Reads GFC files from a source folder and its subdirectories.
 % The source may reside on an external drive and is never modified.
 %
 % Syntax
-%   outPath = prepareesm(inFolder, comp)
-%   outPath = prepareesm(inFolder, comp, "ForceNew", true)
+%   outPath = ulmo.esm.prepareesm(inFolder, comp)
+%   outPath = ulmo.esm.prepareesm(inFolder, comp, "ForceNew", true)
 %
 % Input arguments
 %   inFolder - Folder containing mtmshc_COMPONENT_YYYYMMDD_HH.gfc files.
@@ -27,7 +27,7 @@
 %   creation_time - File creation time.
 %
 % See also
-%   ESM2PLMT
+%   ulmo.esm.esm2plmt
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)

@@ -20,10 +20,13 @@
 %   anomalies, not trends. The plotting grid has 0.5-degree spacing.
 %
 % See also
-%   ESM2PLMT_DEMO, ESM2PLMT
+%   ESM2PLMT_DEMO, ulmo.esm.esm2plmt
 %
 % Created by
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
 function plot_esm_epoch(fields, epoch, options)
 

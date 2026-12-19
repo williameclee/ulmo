@@ -114,8 +114,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             path = testCase.inputpath();
             rmdir(testCase.RawFolder, 's');
-            testCase.verifyEqual(nargout(@esm2plmt), 2);
-            [p, d] = esm2plmt('H', 'Quantity', 'GRAV');
+            testCase.verifyEqual(nargout(@ulmo.esm.esm2plmt), 2);
+            [p, d] = ulmo.esm.esm2plmt('H', 'Quantity', 'GRAV');
             testCase.verifyEqual(p, ulmo.nc.readShmodeVariable(path, "esm_stokes", ...
                 ShFormat = "lmcs", DimensionOrder = "timefirst"));
             testCase.verifyEqual(d, ulmo.nc.readTimeAxis(path));
@@ -123,7 +123,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
         function readerNeverImportsGfcFiles(testCase)
             testCase.fixture(0, 2);
-            testCase.verifyError(@() esm2plmt('H', 'Quantity', 'GRAV'), 'ULMO:esm2plmt:MissingPreparedData');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', 'Quantity', 'GRAV'), 'ULMO:esm2plmt:MissingPreparedData');
             testCase.verifyFalse(isfile(testCase.inputpath()));
         end
 
@@ -133,7 +133,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             folder = fileparts(testCase.inputpath());
             movefile(testCase.inputpath(), fullfile(folder, 'ESAESM2-H.nc'));
-            testCase.verifyError(@() esm2plmt('H', 'Quantity', 'GRAV'), 'ULMO:esm2plmt:MissingPreparedData');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', 'Quantity', 'GRAV'), 'ULMO:esm2plmt:MissingPreparedData');
         end
 
         function unsetDataRootUsesCurrentFolder(testCase)
@@ -143,33 +143,33 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(testCase.Scratch));
             setenv('IFILES', '');
-            [native, time] = esm2plmt("H", Quantity="GRAV");
+            [native, time] = ulmo.esm.esm2plmt("H", Quantity="GRAV");
             testCase.verifyEqual(time, testCase.Start);
             testCase.verifyEqual(native(1, 1, 3), 2e-10);
-            testCase.verifyEqual(esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
             testCase.verifyTrue(isfile(testCase.cachepath()));
             delete(testCase.inputpath());
-            testCase.verifyEqual(esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
-            testCase.verifyError(@() esm2plmt('O'), 'ULMO:esm2plmt:MissingPreparedData');
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
+            testCase.verifyError(@() ulmo.esm.esm2plmt('O'), 'ULMO:esm2plmt:MissingPreparedData');
         end
 
         function importerRequiresConfiguredRoot(testCase)
             setenv('IFILES', '');
-            testCase.verifyError(@() prepareesm(testCase.RawFolder, 'H'), 'ULMO:prepareesm:MissingDataRoot');
+            testCase.verifyError(@() ulmo.esm.prepareesm(testCase.RawFolder, 'H'), 'ULMO:prepareesm:MissingDataRoot');
         end
 
         function requiresComponent(testCase)
-            testCase.verifyError(@() esm2plmt(), 'MATLAB:minrhs');
+            testCase.verifyError(@() ulmo.esm.esm2plmt(), 'MATLAB:minrhs');
         end
 
         function componentAndDefaultOptions(testCase)
             testCase.fixture(0, 2);
             testCase.prepare();
             copyfile(testCase.inputpath(), fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc'));
-            default = esm2plmt('O');
-            explicit = esm2plmt("O", [], "", "Quantity", "SD");
+            default = ulmo.esm.esm2plmt('O');
+            explicit = ulmo.esm.esm2plmt("O", [], "", "Quantity", "SD");
             testCase.verifyEqual(default, explicit);
-            [p, d] = esm2plmt('O', [], '', 'Quantity', 'GRAV', 'OutputFormat', 'traditional');
+            [p, d] = ulmo.esm.esm2plmt('O', [], '', 'Quantity', 'GRAV', 'OutputFormat', 'traditional');
             testCase.verifyEqual(p(1, 3), 2e-10);
             testCase.verifyEqual(d, testCase.Start);
         end
@@ -184,7 +184,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
             for comp = ["O", "S"]
                 copyfile(testCase.inputpath(), fullfile(folder, "ESAESM2_" + comp + ".nc"));
-                [esm, time] = esm2plmt(comp, timeRange, Quantity="GRAV");
+                [esm, time] = ulmo.esm.esm2plmt(comp, timeRange, Quantity="GRAV");
                 testCase.verifyEqual(time, testCase.Start);
                 testCase.verifyEqual(esm(1, 1, 3), 2e-10);
             end
@@ -198,7 +198,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
 
             testCase.prepare();
             range = testCase.Start + hours([6, 18]);
-            [p, dates] = esm2plmt('H', range, '', 'Quantity', 'GRAV', 'Loutput', 2);
+            [p, dates] = ulmo.esm.esm2plmt('H', range, '', 'Quantity', 'GRAV', 'Loutput', 2);
             testCase.verifySize(p, [3, 6, 4]);
             testCase.verifyEqual(p(:, 1, 3), [2; 3; 4] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyEqual(p(:, 6, 3), [12; 18; 24] * 1e-10, 'RelTol', 1e-14);
@@ -215,7 +215,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             reads = recordNcReads(testCase);
-            [p, d] = esm2plmt('O', dates([3, 4]), '', 'Quantity', 'GRAV', 'Loutput', 1);
+            [p, d] = ulmo.esm.esm2plmt('O', dates([3, 4]), '', 'Quantity', 'GRAV', 'Loutput', 1);
             testCase.verifyEqual(p(:, :, 3), modes([1, 3, 2], 3:4).');
             testCase.verifyEqual(p(:, :, 4), [zeros(2, 2), modes(4, 3:4).']);
             testCase.verifyEqual(d, dates(3:4));
@@ -230,13 +230,13 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 180);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:181^2)');
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
-            native = esm2plmt("H", Quantity="GRAV");
+            native = ulmo.esm.esm2plmt("H", Quantity="GRAV");
             testCase.verifySize(native, [1, 16471, 4]);
             testCase.verifyEqual(native(1, end, 4), 181^2);
-            testCase.verifyEqual(esm2plmt("H", Quantity="GRAV", Loutput=180), native);
-            testCase.verifyEqual(esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", Quantity="GRAV", Loutput=180), native);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
             delete(path);
-            testCase.verifyEqual(esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV"), native);
         end
 
         function excessiveDegreeSkipsDataReads(testCase)
@@ -246,17 +246,17 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 1);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", ones(4, 1));
             reads = recordNcReads(testCase);
-            testCase.verifyError(@() esm2plmt("O", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
+            testCase.verifyError(@() ulmo.esm.esm2plmt("O", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
-            testCase.verifyError(@() esm2plmt("O", Loutput=181), 'MATLAB:validators:mustBeLessThanOrEqual');
-            testCase.verifyError(@() esm2plmt("O", [], "GRACE", Loutput=181), ...
+            testCase.verifyError(@() ulmo.esm.esm2plmt("O", Loutput=181), 'MATLAB:validators:mustBeLessThanOrEqual');
+            testCase.verifyError(@() ulmo.esm.esm2plmt("O", [], "GRACE", Loutput=181), ...
                 'MATLAB:validators:mustBeLessThanOrEqual');
             testCase.verifyEmpty(reads.names());
         end
 
         function rejectsInvalidDegreeBeforeFileLookup(testCase)
             % Argument validation applies even when the prepared file is absent.
-            read = @(degree) esm2plmt("H", Loutput=degree);
+            read = @(degree) ulmo.esm.esm2plmt("H", Loutput=degree);
             testCase.verifyError(@() read(-1), 'MATLAB:validators:mustBeNonnegative');
             testCase.verifyError(@() read(1.5), 'MATLAB:validators:mustBeInteger');
             testCase.verifyError(@() read(181), 'MATLAB:validators:mustBeLessThanOrEqual');
@@ -272,7 +272,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", modes);
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             reads = recordNcReads(testCase);
-            [p, d] = esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
+            [p, d] = ulmo.esm.esm2plmt('O', [datetime(2003, 2, 1), datetime(2003, 2, 28)], ...
                 'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
             testCase.verifyEqual(p(:, :, 3), modes([1, 3, 2], 2).');
             testCase.verifyEqual(p(:, :, 4), [0, 0, modes(4, 2)]);
@@ -289,7 +289,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 2] * 1e-10);
             ulmo.nc.writeVariable(path, "equator_radius", 6378000);
-            [p, d] = esm2plmt("H", [time(2), time(2)], "midmonth", Quantity="POT", ...
+            [p, d] = ulmo.esm.esm2plmt("H", [time(2), time(2)], "midmonth", Quantity="POT", ...
                 Loutput=0, OutputFormat="traditional");
             testCase.verifyEqual(p, [0, 0, 2e-10 * 6378000, 0], 'RelTol', 1e-14);
             testCase.verifyEqual(d, time(2));
@@ -301,14 +301,14 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, datetime(2003, 2, 15));
             ulmo.nc.writeShAxis(path, 1);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:4)');
-            testCase.verifyError(@() esm2plmt("H", [], "midmonth", Quantity="GRAV"), ...
+            testCase.verifyError(@() ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV"), ...
                 'ULMO:esm2plmt:MissingPreparedData');
-            testCase.verifyError(@() esm2plmt("H", [], "midmonth", Quantity="POT"), ...
+            testCase.verifyError(@() ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="POT"), ...
                 'ULMO:esm2plmt:MissingPreparedData');
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
-            p = esm2plmt("H", [], "midmonth", Quantity="GRAV");
+            p = ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV");
             testCase.verifyEqual(p(:, :, 3), [1, 3, 2]);
-            testCase.verifyError(@() esm2plmt("H", [], "midmonth", Quantity="GRAV", ForceNew=true), ...
+            testCase.verifyError(@() ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV", ForceNew=true), ...
                 'ULMO:esm2plmt:MissingPreparedData');
         end
 
@@ -319,7 +319,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, testCase.Start);
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
-            testCase.verifyError(@() esm2plmt("H", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
+            testCase.verifyError(@() ulmo.esm.esm2plmt("H", Quantity="GRAV"), 'ULMO:esm2plmt:InvalidPreparedData');
         end
 
         function monthlyCachesAllDatesAndNativeDegreesBeforeSelection(testCase)
@@ -328,7 +328,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fullmonth(1, 7);
             testCase.prepare();
             range = [datetime(2004, 2, 15), datetime(2004, 2, 16)];
-            [p, dates] = esm2plmt('H', range, 'midmonth', 'Quantity', 'GRAV', ...
+            [p, dates] = ulmo.esm.esm2plmt('H', range, 'midmonth', 'Quantity', 'GRAV', ...
                 'Loutput', 1, 'OutputFormat', 'traditional');
             testCase.verifySize(p, [3, 4]);
             testCase.verifyEqual(p(:, 3), 7e-10 * (1:3)', 'RelTol', 2e-14);
@@ -355,7 +355,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(cached.esmPlmt(:, 1, 3), [2; 7] * 1e-10, 'RelTol', 2e-14);
             delete(testCase.inputpath());
             rmdir(testCase.RawFolder, 's');
-            [p, d] = esm2plmt('H', [], "midmonth", 'Quantity', 'GRAV');
+            [p, d] = ulmo.esm.esm2plmt('H', [], "midmonth", 'Quantity', 'GRAV');
             testCase.verifyEqual(p, cached.esmPlmt);
             testCase.verifyEqual(d, cached.dates);
         end
@@ -364,7 +364,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             % A surface load request must leave the monthly Stokes means on disk.
             testCase.fullmonth(0, 2);
             testCase.prepare();
-            [p, d] = esm2plmt('H', [], 'midmonth');
+            [p, d] = ulmo.esm.esm2plmt('H', [], 'midmonth');
             degree = [0; 1; 1; 2; 2; 2];
             love = [0; 0.021; 0.021; 0; 0; 0];
             factor = 6378137 * 5517/3 .* (2 * degree + 1) ./ (1 + love);
@@ -378,11 +378,11 @@ classdef esm2plmtTest < matlab.unittest.TestCase
                 2e-10 * [1; 3; 2; 1; 6; 5; 4; 1; 2], 'RelTol', 2e-14);
 
             delete(testCase.inputpath());
-            [cached, cachedDates] = esm2plmt("H", [], "midmonth", Quantity="SD");
+            [cached, cachedDates] = ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="SD");
             testCase.verifyEqual(cached, p);
             testCase.verifyEqual(cachedDates, d);
-            stokes = esm2plmt("H", [], "midmonth", Quantity="GRAV");
-            geoid = esm2plmt("H", [], "midmonth", Quantity="POT");
+            stokes = ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="GRAV");
+            geoid = ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="POT");
             testCase.verifyEqual(geoid(:, :, 1:2), stokes(:, :, 1:2));
             testCase.verifyEqual(geoid(:, :, 3:4), stokes(:, :, 3:4) * 6378137);
             files = dir(fullfile(folder, '*.nc'));
@@ -397,7 +397,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(30 * 4, 7);
             testCase.prepare();
             range = testCase.Start + days([0, 1]);
-            [geoid, time] = esm2plmt("H", range, "midmonth", Quantity="POT", Loutput=1);
+            [geoid, time] = ulmo.esm.esm2plmt("H", range, "midmonth", Quantity="POT", Loutput=1);
             testCase.verifySize(geoid, [1, 3, 4]);
             testCase.verifyEqual(time, testCase.Start);
             testCase.verifyEqual(geoid(1, 1, 3), 3e-10 * 6378137, 'RelTol', 1e-14);
@@ -405,7 +405,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifySize(cached.esmPlmt, [2, 6, 4]);
             testCase.verifyEqual(cached.esmPlmt(:, 1, 3), [3; 7] * 1e-10, 'RelTol', 1e-14);
             delete(testCase.inputpath());
-            testCase.verifyEqual(esm2plmt("H", range, "midmonth", Quantity="POT", Loutput=1), geoid);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", range, "midmonth", Quantity="POT", Loutput=1), geoid);
         end
 
         function rebuildsMonthlyCacheMissingCoefficients(testCase)
@@ -416,10 +416,10 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             ulmo.nc.writeTimeAxis(testCase.cachepath(), testCase.Start);
             args = {'H', [], 'midmonth', 'Quantity', 'GRAV'};
-            p = esm2plmt(args{:}, 'SaveData', false);
+            p = ulmo.esm.esm2plmt(args{:}, 'SaveData', false);
             testCase.verifyEqual(p(1, 1, 3), 3e-10, 'RelTol', 1e-14);
             testCase.verifyFalse(ulmo.nc.hasVariables(testCase.cachepath(), "esm_stokes"));
-            testCase.verifyEqual(esm2plmt(args{:}), p);
+            testCase.verifyEqual(ulmo.esm.esm2plmt(args{:}), p);
             testCase.verifyTrue(ulmo.nc.hasVariables(testCase.cachepath(), "esm_stokes"));
         end
 
@@ -432,7 +432,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeTimeAxis(path, testCase.Start);
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", zeros(9, 1));
-            p = esm2plmt("H", [], "midmonth", Quantity="POT");
+            p = ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="POT");
             testCase.verifyEqual(p(1, 1, 3), 2e-10 * 6378137, 'RelTol', 1e-14);
             testCase.verifyEqual(ncread(path, 'equator_radius'), 6378137);
             testCase.verifyEqual(ncread(path, 'esm_stokes', [1, 1], [1, 1]), 2e-10);
@@ -441,12 +441,12 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         function forceNewReadsPreparedDataOnly(testCase)
             testCase.fullmonth(0, 1);
             testCase.prepare();
-            first = esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
+            first = ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
             ncwrite(testCase.inputpath(), 'esm_stokes', 125e-10, [1, 1]);
             rmdir(testCase.RawFolder, 's');
-            cached = esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
+            cached = ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
             testCase.verifyEqual(cached, first);
-            fresh = esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV', 'ForceNew', true);
+            fresh = ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV', 'ForceNew', true);
             testCase.verifyEqual(fresh(1, 1, 3), 2e-10, 'RelTol', 2e-14);
             testCase.verifyEqual(testCase.readfile(testCase.cachepath()).esmPlmt, fresh);
         end
@@ -457,30 +457,33 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(0, 2);
             testCase.prepare();
             args = {'H', [], 'midmonth', 'Quantity', 'GRAV'}; %#ok<NASGU> Used by evalc below.
-            saved = evalc('esm2plmt(args{:});');
-            loaded = evalc('esm2plmt(args{:});');
+            saved = evalc('ulmo.esm.esm2plmt(args{:});');
+            loaded = evalc('ulmo.esm.esm2plmt(args{:});');
+            caller = callchaintext('ulmo.esm.esm2plmt');
+            testCase.verifyTrue(contains(saved, caller));
+            testCase.verifyTrue(contains(loaded, caller));
             link = filehref(testCase.cachepath(), 'ESAESM2 H');
             testCase.verifyTrue(contains(saved, ['Saved ', link]));
             testCase.verifyTrue(contains(loaded, ['Loading ', link]));
-            testCase.verifyEmpty(evalc('esm2plmt(args{:}, BeQuiet=true);'));
-            testCase.verifyEmpty(evalc('esm2plmt(args{:}, ForceNew=true, BeQuiet=true);'));
+            testCase.verifyEmpty(evalc('ulmo.esm.esm2plmt(args{:}, BeQuiet=true);'));
+            testCase.verifyEmpty(evalc('ulmo.esm.esm2plmt(args{:}, ForceNew=true, BeQuiet=true);'));
         end
 
         function saveDataFalsePreservesInputAndCache(testCase)
             testCase.fullmonth(0, 1);
             testCase.prepare();
             original = testCase.readfile(testCase.inputpath());
-            esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV', 'SaveData', false);
+            ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV', 'SaveData', false);
             testCase.verifyFalse(isfile(testCase.cachepath()));
-            esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
+            ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
             cached = testCase.readfile(testCase.cachepath());
             ncwrite(testCase.inputpath(), 'esm_stokes', 125e-10, [1, 1]);
-            fresh = esm2plmt("H", [], "midmonth", Quantity="POT", ForceNew=true, SaveData=false);
+            fresh = ulmo.esm.esm2plmt("H", [], "midmonth", Quantity="POT", ForceNew=true, SaveData=false);
             testCase.verifyEqual(fresh(1, 1, 3), 2e-10 * 6378137, 'RelTol', 2e-14);
             testCase.verifyEqual(testCase.readfile(testCase.cachepath()), cached);
             % Raw force/read options never rewrite the prepared input.
             before = testCase.readfile(testCase.inputpath());
-            esm2plmt('H', [], '', 'Quantity', 'SD', 'ForceNew', true);
+            ulmo.esm.esm2plmt('H', [], '', 'Quantity', 'SD', 'ForceNew', true);
             testCase.verifyEqual(testCase.readfile(testCase.inputpath()), before);
             testCase.verifyEqual(before.dates, original.dates);
             testCase.verifyFalse(isfile(fullfile(fileparts(testCase.inputpath()), 'ESAESM2_H-SD.nc')));
@@ -511,7 +514,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 3, 5, 9]);
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             reads = recordNcReads(testCase);
-            [p, dates] = esm2plmt("O", [], "midmonth", Quantity="GRAV", Loutput=0, SaveData=false);
+            [p, dates] = ulmo.esm.esm2plmt("O", [], "midmonth", Quantity="GRAV", Loutput=0, SaveData=false);
             testCase.verifyEqual(dates, datetime(2004, [1; 2; 3], [16; 15; 16], 12, 0, 0));
             testCase.verifyEqual(p(:, 1, 3), [2; NaN; 5]);
             testCase.verifyEqual(reads.names(), ["time", "equator_radius", "esm_stokes"]);
@@ -526,11 +529,11 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(59 * 4, 7);
             testCase.prepare();
             args = {'H', [], 'midmonth', 'Quantity', 'GRAV'};
-            [p, time] = esm2plmt(args{:});
+            [p, time] = ulmo.esm.esm2plmt(args{:});
             testCase.verifyEqual(time, datetime(2003, [1; 2; 3], [16; 15; 16], [12; 0; 12], 0, 0));
             testCase.verifyEqual(p([1, 3], 1, 3), [3; 7] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyTrue(all(isnan(p(2, :, 3:4)), 'all'));
-            [cached, cachedTime] = esm2plmt(args{:});
+            [cached, cachedTime] = ulmo.esm.esm2plmt(args{:});
             testCase.verifyEqual(cached, p);
             testCase.verifyEqual(cachedTime, time);
         end
@@ -543,7 +546,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(29 * 4, 6);
             testCase.fixture(29 * 4 + 1, 20);
             testCase.prepare();
-            [p, time] = esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
+            [p, time] = ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV');
             testCase.verifyEqual(time, datetime(2004, 2, 15, 12, 0, 0));
             testCase.verifyEqual(p(1, 1, 3), 4e-10, 'RelTol', 1e-14);
             testCase.verifyEqual(ulmo.nc.readTimeAxis(testCase.cachepath()), time);
@@ -553,7 +556,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             % A single sample at the start of the month spans no midpoint.
             testCase.fixture(0, 1);
             testCase.prepare();
-            [p, time] = esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
+            [p, time] = ulmo.esm.esm2plmt('H', [], 'midmonth', 'Quantity', 'GRAV', 'Loutput', 1);
             testCase.verifySize(p, [0, 3, 4]);
             testCase.verifySize(time, [0, 1]);
             testCase.verifyFalse(isfile(testCase.cachepath()));
@@ -567,7 +570,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", ones(9, 1));
             ulmo.nc.writeVariable(path, "equator_radius", 6378137);
             reads = recordNcReads(testCase);
-            [p, d] = esm2plmt('O', date + days([1, 2]), '', 'Quantity', 'SD');
+            [p, d] = ulmo.esm.esm2plmt('O', date + days([1, 2]), '', 'Quantity', 'SD');
             testCase.verifySize(p, [0, 6, 4]);
             testCase.verifyEmpty(d);
             testCase.verifyEqual(reads.names(), ["time", "equator_radius"]);
@@ -576,7 +579,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         function emptySelectionRetainsShape(testCase)
             testCase.fixture(0, 1);
             testCase.prepare();
-            [p, d] = esm2plmt('H', testCase.Start + days([2, 3]), '', 'Quantity', 'GRAV', 'Loutput', 1);
+            [p, d] = ulmo.esm.esm2plmt('H', testCase.Start + days([2, 3]), '', 'Quantity', 'GRAV', 'Loutput', 1);
             testCase.verifySize(p, [0, 3, 4]);
             testCase.verifySize(d, [0, 1]);
             testCase.verifyClass(d, 'datetime');
@@ -586,12 +589,12 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(0, 2);
             testCase.fixture(1, 3);
             testCase.prepare();
-            p = esm2plmt('H');
+            p = ulmo.esm.esm2plmt('H');
             degree = [0; 1; 1; 2; 2; 2];
             love = [0; 0.021; 0.021; 0; 0; 0];
             factor = 6378137 * 5517/3 .* (2 * degree + 1) ./ (1 + love);
             testCase.verifyEqual(reshape(p(1, :, 3), [], 1), 2e-10 * (1:6)' .* factor, 'RelTol', 2e-14);
-            [p, d] = esm2plmt('H', [], '', 'Quantity', 'POT', 'Loutput', 1, ...
+            [p, d] = ulmo.esm.esm2plmt('H', [], '', 'Quantity', 'POT', 'Loutput', 1, ...
                 'OutputFormat', 'traditional');
             testCase.verifySize(p, [3, 4, 2]);
             testCase.verifyEqual(squeeze(p(1, 3, :)), [2 * 6378137; 3 * 6378137] * 1e-10, 'RelTol', 1e-14);
@@ -602,7 +605,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.fixture(0, 1);
             testCase.prepare();
             ncwriteatt(testCase.inputpath(), 'time', 'units', 'invalid');
-            testCase.verifyError(@() esm2plmt('H'), 'ULMO:readTimeAxis:InvalidTime');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H'), 'ULMO:readTimeAxis:InvalidTime');
         end
 
         function rejectDuplicateAndOffGridSources(testCase)
@@ -637,10 +640,10 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         function nativeSamplingAcceptsEmptySteps(testCase)
             testCase.fixture(0, 1);
             testCase.prepare();
-            native = esm2plmt("H", Quantity="GRAV");
-            testCase.verifyEqual(esm2plmt("H", [], [], Quantity="GRAV"), native);
-            testCase.verifyEqual(esm2plmt("H", [], "", Quantity="GRAV"), native);
-            testCase.verifyEqual(esm2plmt("H", [], '', Quantity="GRAV"), native);
+            native = ulmo.esm.esm2plmt("H", Quantity="GRAV");
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], [], Quantity="GRAV"), native);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], "", Quantity="GRAV"), native);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], '', Quantity="GRAV"), native);
         end
 
         function graceMeansUseReferenceWindowsAndFillGaps(testCase)
@@ -662,7 +665,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             bounds = testCase.Start + days([2, 33; 33, 61; 61, 90]);
             midpoints = mean(bounds, 2);
             limits = [midpoints(2), midpoints(2)];
-            [p, time] = esm2plmt("H", limits, "GRACE", Quantity="GRAV", Loutput=1);
+            [p, time] = ulmo.esm.esm2plmt("H", limits, "GRACE", Quantity="GRAV", Loutput=1);
             testCase.verifyEqual(time, midpoints(2));
             testCase.verifySize(p, [1, 3, 4]);
             testCase.verifyEqual(p(1, 1, 3), 7e-10, 'RelTol', 1e-14);
@@ -674,7 +677,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfile(testCase.cachepath()));
             delete(testCase.inputpath());
             rmdir(folder, 's');
-            cached = esm2plmt("H", [], "grace", Quantity="GRAV");
+            cached = ulmo.esm.esm2plmt("H", [], "grace", Quantity="GRAV");
             testCase.verifySize(cached, [3, 6, 4]);
             testCase.verifyEqual(cached(:, 1, 3), [3; 7; 10] * 1e-10, 'RelTol', 1e-14);
         end
@@ -686,7 +689,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             end
             testCase.prepare();
             limits = testCase.Start + hours([7, 11]);
-            [p, time] = esm2plmt("H", limits, hours(9), Quantity="GRAV", Loutput=0);
+            [p, time] = ulmo.esm.esm2plmt("H", limits, hours(9), Quantity="GRAV", Loutput=0);
             testCase.verifyEqual(time, testCase.Start + hours(9));
             testCase.verifyEqual(p(1, 1, 3), 4e-10, 'RelTol', 1e-14);
             folder = fileparts(testCase.inputpath());
@@ -695,7 +698,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyFalse(ismember('bounds', {ncinfo(path, 'time').Attributes.Name}));
             testCase.verifyFalse(ismember('cell_methods', {ncinfo(path, 'esm_stokes').Attributes.Name}));
             testCase.verifyEqual(ncinfo(path, 'esm_stokes').Size, [9, 3]);
-            [means, time] = esm2plmt("H", [], 0.375, Quantity="GRAV", Interpolation="mean");
+            [means, time] = ulmo.esm.esm2plmt("H", [], 0.375, Quantity="GRAV", Interpolation="mean");
             bounds = testCase.Start + hours([0, 9; 9, 18; 18, 27]);
             testCase.verifyEqual(time, mean(bounds, 2));
             testCase.verifyEqual(means(:, 1, 3), [2; 5; 8] * 1e-10, 'RelTol', 1e-14);
@@ -704,10 +707,10 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(storedBounds, bounds);
             testCase.verifyEqual(ncreadatt(meanPath, 'esm_stokes', 'cell_methods'), 'time: mean');
             delete(testCase.inputpath());
-            [cached, time] = esm2plmt("H", [], 0.375, Quantity="GRAV", Interpolation="LINEAR");
+            [cached, time] = ulmo.esm.esm2plmt("H", [], 0.375, Quantity="GRAV", Interpolation="LINEAR");
             testCase.verifyEqual(time, testCase.Start + hours([0; 9; 18]));
             testCase.verifyEqual(cached(:, 1, 3), [1; 4; 7] * 1e-10, 'RelTol', 1e-14);
-            testCase.verifyEqual(esm2plmt("H", [], hours(9), Quantity="GRAV", Interpolation="mean"), means);
+            testCase.verifyEqual(ulmo.esm.esm2plmt("H", [], hours(9), Quantity="GRAV", Interpolation="mean"), means);
         end
 
         function finerInterpolationUsesTheRequestedMethodWithoutSaving(testCase)
@@ -718,18 +721,18 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.prepare();
             testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
                 'ULMO:interpTemporal:InterpolationStepTooSmall'));
-            [p, time] = esm2plmt("H", [], hours(3), Interpolation="pchip", Quantity="GRAV", SaveData=false);
+            [p, time] = ulmo.esm.esm2plmt("H", [], hours(3), Interpolation="pchip", Quantity="GRAV", SaveData=false);
             testCase.verifyEqual(time, testCase.Start + hours((0:3:12)'));
             testCase.verifyEqual(p(:, 1, 3), [1; 4; 5; 4; 1] * 1e-10, 'RelTol', 1e-14);
             testCase.verifyFalse(isfile(fullfile(fileparts(testCase.inputpath()), 'ESAESM2_H-T10800s_pchip.nc')));
         end
 
         function rejectsInvalidTimeArguments(testCase)
-            testCase.verifyError(@() esm2plmt('H', [731582, 731583]), 'ULMO:esm2plmt:InvalidTimeRange');
-            testCase.verifyError(@() esm2plmt('H', [], 'annual'), 'ULMO:notValidTimeStep');
-            testCase.verifyError(@() esm2plmt('H', [], hours(0)), 'ULMO:notValidTimeStep');
-            testCase.verifyError(@() esm2plmt('H', [testCase.Start, NaT]), 'ULMO:notValidTimeRange');
-            testCase.verifyError(@() esm2plmt('H', repmat(testCase.Start, 2)), 'ULMO:notValidTimeRange');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', [731582, 731583]), 'ULMO:esm2plmt:InvalidTimeRange');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', [], 'annual'), 'ULMO:notValidTimeStep');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', [], hours(0)), 'ULMO:notValidTimeStep');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', [testCase.Start, NaT]), 'ULMO:notValidTimeRange');
+            testCase.verifyError(@() ulmo.esm.esm2plmt('H', repmat(testCase.Start, 2)), 'ULMO:notValidTimeRange');
         end
 
         function demoDisplaysWithoutSaving(testCase)
@@ -791,7 +794,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function prepare(testCase, varargin)
-            prepareesm(testCase.RawFolder, 'H', 'BeQuiet', true, varargin{:});
+            ulmo.esm.prepareesm(testCase.RawFolder, 'H', 'BeQuiet', true, varargin{:});
         end
 
         function fullmonth(testCase, offset, amplitude)
