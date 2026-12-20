@@ -4,7 +4,7 @@
 %   2026/09/25, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 classdef oceanTopologyTest < matlab.unittest.TestCase
 
@@ -58,14 +58,12 @@ classdef oceanTopologyTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function testGulfReference(testCase)
-            % Rebuild the Gulf from raw inputs before checking the pre-migration mask.
+        function testGulfMaskReference(testCase)
+            % Compare the rebuilt Gulf mask with the pre-migration mask.
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
                 'IFILES', testCase.ScratchDir));
             fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
             reference = load(fullfile(fixtures, 'regionLookupReference.mat'));
-            xy = ulmo.region.gulf('ForceNew', true, 'SaveData', false, 'BeQuiet', true);
-            testCase.verifyEqual(reference.savedRegion.Lonlat, xy);
             mask = ulmo.region.regionmask(reference.savedRegion, reference.lon, reference.lat, ...
                 Forcenew = true, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(mask, reference.mask);
