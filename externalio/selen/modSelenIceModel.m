@@ -13,7 +13,6 @@
 %       The model must be located in the DATA folder of the SELEN
 %       installation.
 %   icesheet (optional) - Name of the ice sheet to modify
-%       See ulmo.region.icesheetPoly for recognised ice sheet names.
 %       The default ice sheet to modify is "fennoscandian".
 %   newModel (optional) - Name of the new model to save
 %       If empty, the new name is programmatically generated based on the
@@ -38,8 +37,11 @@
 %       modeling. Geosci. Model Dev.
 %       https://doi.org/10.5194/gmd-12-5055-2019
 %
-% Author
+% Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function modSelenIceModel(model, icesheet, newModel, volumeChangeFrac, timeDelay)
 

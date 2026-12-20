@@ -32,7 +32,7 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.region.regionname` | Returns the abbreviated, short or long display name of a region as a scalar string. | none | none |
 | `ulmo.region.region2geopoly` | Converts a boundary to a polygon geoshape and returns its longitude and latitude. | MATLAB Mapping Toolbox | Boundary data for named regions |
 | `ulmo.region.regionspecs` | Normalises positional region and buffer arguments into a specification with scalar string region names. | none | none |
-| `ulmo.region.icesheetPoly` (formerly `icesheetPoly`) | Returns an approximate ice sheet polygon and its longitude–latitude vertices. | none | none |
+| `ulmo.region.icesheetPoly` | Returns an approximate ice sheet polygon and its longitude–latitude vertices. | none | none |
 | `gshhscoastline` | Returns the global coastline data. | | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/) |
 | `mass2weq` | Converts total mass change to water-equivalent height over the specified region or area. | | |
 | `ulmo.region.oceans` | Returns the boundary of the global analysis region for GMOM computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
@@ -186,4 +186,4 @@ and existing MAT files restore the saved name and region options.
 
 ---
 
-Last modified: 2026/12/17, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/20, [@williameclee](mailto:williameclee@gmail.com)
