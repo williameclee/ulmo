@@ -19,15 +19,15 @@
 %   flag - False: coordinates are already in their geographic orientation.
 %
 % Notes
-%   Subtracts the ocean mask and buffered Greenland domain from the globe.
-%   The Antarctic exclusion uses ICESHEETPOLY('AIS'): land south of 60 S,
-%   including nearby islands. This avoids rotated Antarctic coordinates. The name
-%   excludes the two ice-sheet domains, not all ice: mountain glaciers and
-%   other land ice remain included. Use as a LandDomain in GRACE2FINGERPRINT.
-%   Independent buffered domains need not form an exact additive partition.
+%   Subtracts the ocean mask and buffered Greenland region from the globe.
+%   Uses ulmo.region.icesheetPoly('AIS') to exclude all land south of 60° S,
+%   including nearby islands. This avoids rotated Antarctic coordinates.
+%   Mountain glaciers and other land ice outside these regions remain included.
+%   Use as a LandDomain in GRACE2FINGERPRINT. Independently buffered regions
+%   need not form an exact additive partition.
 %
 % See also
-%   ulmo.GeoRegion, ulmo.region.alloceans, GREENLAND, ICESHEETPOLY, GRACE2FINGERPRINT
+%   ulmo.GeoRegion, ulmo.region.alloceans, ulmo.region.icesheetPoly, GRACE2FINGERPRINT
 %
 % Created by
 %   2026/10/01, En-Chi Lee (williameclee@arizona.edu)
@@ -50,7 +50,7 @@ function varargout = nonicesheetland(varargin)
     greenlandDomain = ulmo.GeoRegion('greenland', 'Buffer', buf, 'Upscale', upscale);
     xy = greenlandDomain.Lonlat([]);
     polygon = subtract(polygon, geographicpolygon(xy, world));
-    antarctic = translate(icesheetPoly('AIS'), [lonOrigin-180,0]);
+    antarctic = translate(ulmo.region.icesheetPoly('AIS'), [lonOrigin-180,0]);
     polygon = subtract(polygon, antarctic);
     if isscalar(latlim), latlim = [-abs(latlim),abs(latlim)]; end
     clip = polyshape(lonOrigin + [-180,180,180,-180], latlim([1,1,2,2]));

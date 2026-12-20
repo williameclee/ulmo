@@ -1,10 +1,10 @@
-%% ICESHEETPOLY - Gets an approximate ice sheet polygon  
+%% ulmo.region.icesheetPoly - Returns an approximate ice sheet polygon.
 %
 % Syntax
-%   [icePoly, iceLonlat] = ICESHEETPOLY(icesheet)
+%   [icePoly, iceLonlat] = ulmo.region.icesheetPoly(icesheet)
 %
 % Input arguments
-%   icesheet - Name of the ice sheet
+%   icesheet - Name or abbreviation of the ice sheet.
 %       The following ice sheets are recognised (case-insensitive):
 %       - "Fennoscandian", "Fennoscandian Ice Sheet", "FIS"
 %       - "Laurentide", "Laurentide Ice Sheet", "LIS"
@@ -15,10 +15,20 @@
 %       - "East Antarctic", "East Antarctic Ice Sheet", "EAIS"
 %
 % Output arguments
-%   icePoly - Polyshape object of the ice sheet
-%   iceLonlat - Longitude-latitude vertices of the ice sheet polygon
+%   icePoly - Scalar polyshape in longitude and latitude.
+%   iceLonlat - Original vertices with columns [longitude, latitude].
+%       A row of NaNs separates the two parts of the Fennoscandian polygon.
+%       Size: (n, 2).
+%       Unit: degrees.
 %
-% Author
+% Notes
+%   Use ulmo.region.icesheetPoly in place of icesheetPoly. The vertices
+%   are defined here and require no external data or additional toolboxes.
+%
+% See also
+%   ulmo.region.nonicesheetland, modSelenIceModel
+%
+% Created by
 %   2026/04/07, En-Chi Lee (williameclee@arizona.edu)
 
 function [icePoly, iceLonlat] = icesheetPoly(icesheet)

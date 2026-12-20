@@ -13,7 +13,7 @@
 %       The model must be located in the DATA folder of the SELEN
 %       installation.
 %   icesheet (optional) - Name of the ice sheet to modify
-%       See ICESHEETPOLY for recognised ice sheet names.
+%       See ulmo.region.icesheetPoly for recognised ice sheet names.
 %       The default ice sheet to modify is "fennoscandian".
 %   newModel (optional) - Name of the new model to save
 %       If empty, the new name is programmatically generated based on the
@@ -29,7 +29,7 @@
 %       The default value is 0, meaning no time delay.
 %
 % See also
-%   ICESHEETPOLY
+%   ulmo.region.icesheetPoly
 %
 % References
 %   Spada, Giorgio & Melini, Daniele. (2019). SELEN4 (SELEN version 4.0): a
@@ -154,6 +154,6 @@ function isIcesheet = labelIceSheet(lonlat, icesheet)
         isIcesheet (:, 1) logical
     end
 
-    isIcesheet = isinterior(icesheetPoly(icesheet), lonlat(:, 1), lonlat(:, 2));
+    isIcesheet = isinterior(ulmo.region.icesheetPoly(icesheet), lonlat(:, 1), lonlat(:, 2));
 
 end
