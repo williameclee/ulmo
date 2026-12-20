@@ -61,6 +61,25 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             end
         end
 
+        function geometryUtilityVisibility(t)
+            % Check lookup outside the checkout with only the toolbox on the path.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            toolbox = fullfile(root, 'toolbox');
+            t.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(t.Root));
+            t.addTeardown(@path, path);
+            restoredefaultpath
+            addpath(toolbox)
+            for name = ["gshhscoastline", "icesheetPoly"]
+                file = fullfile(toolbox, '+ulmo', '+region', name + ".m");
+                t.verifyEqual(string(which("ulmo.region." + name)), file);
+                t.verifyEmpty(which(name));
+            end
+            for name = ["gshhsstruct", "gshhsfilename", "buffercoast"]
+                t.verifyEmpty(which(name));
+                t.verifyEmpty(which("ulmo.region." + name));
+            end
+        end
+
         function savedRegionArray(t)
             regions = ulmo.GeoRegion(["gulf", "greenland"], Buffer = [1, 2]);
             regions(1).Name = "indian";

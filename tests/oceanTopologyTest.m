@@ -58,6 +58,19 @@ classdef oceanTopologyTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function testGulfReference(testCase)
+            % Rebuild the Gulf from raw inputs before checking the pre-migration mask.
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                'IFILES', testCase.ScratchDir));
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            reference = load(fullfile(fixtures, 'regionLookupReference.mat'));
+            xy = ulmo.region.gulf('ForceNew', true, 'SaveData', false, 'BeQuiet', true);
+            testCase.verifyEqual(reference.savedRegion.Lonlat, xy);
+            mask = ulmo.region.regionmask(reference.savedRegion, reference.lon, reference.lat, ...
+                Forcenew = true, SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(mask, reference.mask);
+        end
+
         function testOceanTopology(testCase, buf, limit)
             % Verify ocean polygon topology, land non-overlap, and boundary consistency
             parts = {'Atlantic Ocean', 'Indian Ocean', ...
