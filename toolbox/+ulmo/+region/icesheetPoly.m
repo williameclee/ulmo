@@ -1,11 +1,10 @@
-%% ICESHEETPOLY - Gets an approximate ice sheet polygon  
+%% ulmo.region.icesheetPoly - Returns an approximate ice sheet polygon.
 %
 % Syntax
-%   [icePoly, iceLonlat] = ICESHEETPOLY(icesheet)
+%   [icePoly, iceLonlat] = ulmo.region.icesheetPoly(icesheet)
 %
 % Input arguments
-%   icesheet - Name of the ice sheet
-%       The following ice sheets are recognised (case-insensitive):
+%   icesheet - Name of the ice sheet.
 %       - "Fennoscandian", "Fennoscandian Ice Sheet", "FIS"
 %       - "Laurentide", "Laurentide Ice Sheet", "LIS"
 %       - "Greenland", "Greenland Ice Sheet", "GIS"
@@ -15,16 +14,24 @@
 %       - "East Antarctic", "East Antarctic Ice Sheet", "EAIS"
 %
 % Output arguments
-%   icePoly - Polyshape object of the ice sheet
-%   iceLonlat - Longitude-latitude vertices of the ice sheet polygon
+%   icePoly - Polygon of the ice sheet.
+%   iceLonlat - Polygon vertices with columns [longitude, latitude].
+%       Size: (n, 2).
+%       Unit: degrees.
 %
-% Author
+% See also
+%   ulmo.region.nonicesheetland
+%
+% Created by
 %   2026/04/07, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function [icePoly, iceLonlat] = icesheetPoly(icesheet)
 
     arguments (Input)
-        icesheet {mustBeTextScalar}
+        icesheet (1, 1) string
     end
 
     arguments (Output)
@@ -48,7 +55,7 @@ function [icePoly, iceLonlat] = icesheetPoly(icesheet)
         case {"east antarctic", "east antarctic ice sheet", "eais"}
             iceLonlat = [0, -90; 0, -60; 185, -60; 166, -78; 153, -83; 162, -85; 200, -87; 240, -85; 290, -85; 306, -83; 318, -83; 340, -74; 340, -60; 360, -60; 360, -90];
         otherwise
-            error("Unrecognised ice sheet name: %s", icesheet)
+            error("ULMO:icesheetPoly:UnknownRegionName", "Unrecognised ice sheet name: %s", icesheet)
     end
 
     icePoly = polyshape(iceLonlat(:, 1), iceLonlat(:, 2));

@@ -14,7 +14,6 @@ end
 function setupOnce(tc)
     root=fileparts(fileparts(mfilename('fullpath')));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(root));
-    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'domains')));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'toolbox')));
     tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'aux')));
     temp=tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);

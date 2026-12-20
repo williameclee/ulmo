@@ -7,23 +7,11 @@ The public functions in ULMO are organised into several categories based on thei
 Shared netCDF helpers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
 
 Many functions have been modified from their original versions in the dependent packages (notably [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) and [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git)).
-The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, e.g. circular caps.
+The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, eg circular caps.
 
 ## Functions by Category
 
 ### Region Processing
-
-Direct calls to the named region boundary functions below now use `ulmo.region.<name>`.
-For example, change `gulf(...)` to `ulmo.region.gulf(...)` and `@gulf` to
-`@ulmo.region.gulf`. Keep the short name in region specifications such as
-`ulmo.GeoRegion("gulf")`, `ulmo.region.regionmask("gulf", ...)` and `MoreBuffers = {'earthquakes', 10}`.
-For a name supplied at run time, use `feval(ulmo.region.regionFuncName(name), ...)`
-to support ULMO, upstream and user-supplied boundaries.
-
-Construct a named region with `region = ulmo.GeoRegion("gulf")`.
-Its class is `ulmo.region.GeoRegion`. Read or assign the boundary-function name
-through `region.Name`. The legacy constructor `GeoDomain` remains an alias,
-and existing MAT files restore the saved name and region options.
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
@@ -32,7 +20,12 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.region.regionname` | Returns the abbreviated, short or long display name of a region as a scalar string. | none | none |
 | `ulmo.region.region2geopoly` | Converts a boundary to a polygon geoshape and returns its longitude and latitude. | MATLAB Mapping Toolbox | Boundary data for named regions |
 | `ulmo.region.regionspecs` | Normalises positional region and buffer arguments into a specification with scalar string region names. | none | none |
-| `gshhscoastline` | Returns the global coastline data. | | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/) |
+| `ulmo.region.icesheetPoly` | Returns an approximate ice sheet polygon and its longitude–latitude vertices. | none | none |
+| `ulmo.region.gshhscoastline` | Returns coastline vertices, the clipped land polygon and individual coastline structures. | MATLAB Mapping Toolbox, slepian_alpha for optional spline interpolation | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/) |
+| `ulmo.region.geometry.bezier` | Interpolates each line segment with a cubic spline using cumulative great-circle distance. | MATLAB Mapping Toolbox, slepian_alpha (`grcdist`) | none |
+| `ulmo.region.geometry.splitxy` | Splits a two-column curve at rows of NaNs into a cell vector of segments. | MATLAB Mapping Toolbox | none |
+| `ulmo.region.geometry.joinxy` | Joins curve segments with one row of NaNs between successive segments. | none | none |
+| `ulmo.region.geometry.removeduplicatevertices` | Removes consecutive duplicate vertices while preserving segment separators and closed outlines. | none | none |
 | `mass2weq` | Converts total mass change to water-equivalent height over the specified region or area. | | |
 | `ulmo.region.oceans` | Returns the boundary of the global analysis region for GMOM computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
 | `ulmo.region.alloceans` | Returns the whole-ocean boundary used to solve the SLE in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
@@ -41,7 +34,7 @@ and existing MAT files restore the saved name and region options.
 | `ulmo.region.natlantic` | Returns the boundary of the North Atlantic Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
 | `ulmo.region.satlantic` | Returns the boundary of the South Atlantic Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
 | `ulmo.region.indian` | Returns the boundary of the Indian Ocean as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
-| `ulmo.region.earthquakes` | Returns the boundary of the megathrust earthquake mask as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
+| `ulmo.region.earthquakes` | Returns the boundary of the megathrust earthquake mask as used in Lee & Harig. | MATLAB Mapping Toolbox, slepian_alpha (`grcdist`) | none |
 | `ulmo.region.arctic` | Returns the boundary of the Arctic Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
 | `ulmo.region.pacific` | Returns the boundary of the Pacific Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
 | `ulmo.region.atlantic` | Returns the boundary of the Atlantic Ocean. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
@@ -112,7 +105,7 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
-| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers (ISSM by default). |
+| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers. |
 
 ### Altimetric/Steric Data Processing
 
@@ -185,4 +178,4 @@ and existing MAT files restore the saved name and region options.
 
 ---
 
-Last modified: 2026/12/17, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/20, [@williameclee](mailto:williameclee@gmail.com)

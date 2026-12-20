@@ -65,7 +65,7 @@
 %       doi: 10.1594/PANGAEA.777975
 %
 % See also
-%   OCEANPOLY, GSHHSCOASTLINE, BUFFER4OCEANS
+%   OCEANPOLY, ulmo.region.gshhscoastline, BUFFER4OCEANS
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@gmail.com)
@@ -124,7 +124,7 @@ function varargout = alloceans(varargin)
     oceanLatlim = [-90, 90];
     oceanLonlim = [-180, 180] + lonOrigin;
     % Find the coastline
-    [~, coastPoly] = gshhscoastline('l', 'Buffer', buf, ...
+    [~, coastPoly] = ulmo.region.gshhscoastline('l', 'Buffer', buf, ...
         'LatLim', oceanLatlim, 'LonLim', oceanLonlim, ...
         'LonOrigin', lonOrigin, 'BeQuiet', beQuiet);
     % Crop out more buffers

@@ -4,7 +4,7 @@
 %   2026/09/25, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 classdef oceanTopologyTest < matlab.unittest.TestCase
 
@@ -58,6 +58,17 @@ classdef oceanTopologyTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function testGulfMaskReference(testCase)
+            % Compare the rebuilt Gulf mask with the pre-migration mask.
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                'IFILES', testCase.ScratchDir));
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            reference = load(fullfile(fixtures, 'regionLookupReference.mat'));
+            mask = ulmo.region.regionmask(reference.savedRegion, reference.lon, reference.lat, ...
+                Forcenew = true, SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(mask, reference.mask);
+        end
+
         function testOceanTopology(testCase, buf, limit)
             % Verify ocean polygon topology, land non-overlap, and boundary consistency
             parts = {'Atlantic Ocean', 'Indian Ocean', ...
@@ -67,7 +78,7 @@ classdef oceanTopologyTest < matlab.unittest.TestCase
                         'MoreBuffers', {'earthquakes', 10}, 'BeQuiet', true};
             [xy, p] = ulmo.region.oceans(args{:}, 'SaveData', false);
             [op, ~, lo] = oceanpoly(parts, [-limit limit], 200, 'BeQuiet', true);
-            [~, land] = gshhscoastline('l', 'Buffer', buf, ...
+            [~, land] = ulmo.region.gshhscoastline('l', 'Buffer', buf, ...
                 'LatLim', [-90 90], 'LonLim', lo, 'LonOrigin', 200, ...
                 'SaveData', false, 'BeQuiet', true);
 

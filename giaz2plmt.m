@@ -311,7 +311,7 @@ function plotdispmap(wPlmt, dYear, model)
     [wXY, lon, lat] = plm2xyz(wPlmt, meshSize, "BeQuiet", true);
 
     % Get the coastlines
-    coastLonlat = gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
+    coastLonlat = ulmo.region.gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
 
     % Get the colour scheme and limits
     [cLim, cStep] = optimalclim(wXY, 'Percentile', 1);

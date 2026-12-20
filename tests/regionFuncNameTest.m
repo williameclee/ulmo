@@ -45,7 +45,8 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
         function lookupHelpersDoNotShadowBoundaryFunctions(t)
             % A user-defined boundary may share a short name with a package member.
             helperNames = ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec", ...
-                "regionmask", "regionname", "region2geopoly", "regionspecs"];
+                "regionmask", "regionname", "region2geopoly", "regionspecs", ...
+                "gshhscoastline", "icesheetPoly"];
             for name = helperNames
                 writelines(["function xy = " + name + "()"
                             "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
@@ -54,8 +55,36 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
             for name = helperNames
                 t.verifyFalse(ulmo.region.isRegion("ulmo.region." + name));
+                t.assertEqual(ulmo.region.regionFuncName(name), name);
                 mask = ulmo.region.regionmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
                 t.verifyEqual(mask, logical([1 0; 0 0]));
+            end
+        end
+
+        function geometryUtilityVisibility(t)
+            % Check lookup outside the checkout with only the toolbox on the path.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            toolbox = fullfile(root, 'toolbox');
+            t.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(t.Root));
+            t.addTeardown(@path, path);
+            restoredefaultpath
+            addpath(toolbox)
+            for name = ["gshhscoastline", "icesheetPoly"]
+                file = fullfile(toolbox, '+ulmo', '+region', name + ".m");
+                t.verifyEqual(string(which("ulmo.region." + name)), file);
+                t.verifyEmpty(which(name));
+            end
+            for name = ["splitxy", "joinxy", "bezier", "removeduplicatevertices"]
+                qualified = "ulmo.region.geometry." + name;
+                file = fullfile(toolbox, '+ulmo', '+region', '+geometry', name + ".m");
+                t.verifyEqual(string(which(qualified)), file);
+                t.verifyFalse(ulmo.region.isRegion(qualified));
+                t.verifyEmpty(which("ulmo.region." + name));
+                t.verifyEmpty(which(name));
+            end
+            for name = ["gshhsstruct", "gshhsfilename", "buffercoast"]
+                t.verifyEmpty(which(name));
+                t.verifyEmpty(which("ulmo.region." + name));
             end
         end
 

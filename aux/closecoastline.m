@@ -10,7 +10,7 @@ function varargout = closecoastline(varargin)
     lonlat = lonlat(all(isnan(lonlat), 2) | all(~isnan(lonlat), 2), :);
 
     % Split coastlines into separate segments based on NaNs
-    lonlatSplit = splitxy(lonlat);
+    lonlatSplit = ulmo.region.geometry.splitxy(lonlat);
 
     % Close each segment
     for iCell = 1:length(lonlatSplit)
@@ -23,7 +23,7 @@ function varargout = closecoastline(varargin)
     end
 
     % Join the segments back together
-    lonlatClosed = joinxy(lonlatSplit);
+    lonlatClosed = ulmo.region.geometry.joinxy(lonlatSplit);
 
     if nargout == 1
         varargout{1} = lonlatClosed;

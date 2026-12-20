@@ -40,7 +40,7 @@ function slep2plm_demo(varargin)
 
     %% Plotting
     % Load the coastline
-    coastLonlat = gshhscoastline('l');
+    coastLonlat = ulmo.region.gshhscoastline('l');
 
     % Colurmap settings
     cLim = [-150, 200];

@@ -308,7 +308,7 @@ function plotgiamap(model, plm, slept, deltaYear, domain, L)
     mesh = mesh * deltaYear;
     meshLcl = meshLcl * deltaYear;
 
-    coastLonlat = gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
+    coastLonlat = ulmo.region.gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
     domainLonlat = domain.Lonlat('LonOrigin', 180);
 
     [cLim, cStep] = optimalclim(meshLcl, 'Percentile', 1);
