@@ -11,10 +11,10 @@
 %       Default resolution: 'c'.
 %   LatLim, LonLim (optional) - Clipping limits [minimum, maximum] in degrees.
 %       Default limits: [-90, 90] and [0, 360].
-%   MinLandArea (optional) - Minimum area for the returned structures in km².
-%       The source polygons are first filtered at 8100 km².
+%   MinLandArea (optional) - Minimum area for the returned structures in km^2.
+%       The source polygons are first filtered at 8100 km^2.
 %       Default minimum area: 30 km².
-%   Upscale (optional) - Bézier interpolation factor for the source outlines.
+%   Upscale (optional) - Bezier interpolation factor for the source outlines.
 %       Default factor: 0 (no interpolation).
 %   Buffer (optional) - Width of the outward land buffer in degrees of arc.
 %       Default width: 0.
@@ -28,8 +28,6 @@
 %       Default value: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default value: false.
-%   CallChain (name-value) - Cell array of caller names for progress messages.
-%       Default value: {}.
 %
 % Output arguments
 %   xy - Closed outlines with columns [longitude, latitude] in degrees.
@@ -37,16 +35,11 @@
 %   polygon - Land polyshape clipped to LatLim and LonLim.
 %   coasts - Source structures with individual polygons before clipping.
 %
-% Notes
-%   Set GSHHS to the folder containing gshhs_<resolution>.b and the MAT
-%   caches. Requires Mapping Toolbox, slepian_alpha and the ULMO aux folder.
-%   With no outputs, the function plots the coastline.
-%
 % See also
 %   ulmo.region.region2geopoly, ulmo.region.alloceans
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gshhscoastline(varargin)
     %% Initialisation

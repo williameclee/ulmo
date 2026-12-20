@@ -13,22 +13,6 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ### Region Processing
 
-Direct calls to the named region boundary functions below now use `ulmo.region.<name>`.
-For example, change `gulf(...)` to `ulmo.region.gulf(...)` and `@gulf` to
-`@ulmo.region.gulf`. Keep the short name in region specifications such as
-`ulmo.GeoRegion("gulf")`, `ulmo.region.regionmask("gulf", ...)` and `MoreBuffers = {'earthquakes', 10}`.
-For a name supplied at run time, use `feval(ulmo.region.regionFuncName(name), ...)`
-to support ULMO, upstream and user-supplied boundaries.
-
-Replace direct calls to `gshhscoastline(...)` with `ulmo.region.gshhscoastline(...)`.
-Set `GSHHS` to the directory containing the raw `gshhs_<resolution>.b` files and
-the coastline caches. Keep `aux/` on the MATLAB path for shared polygon and logging functions.
-
-Construct a named region with `region = ulmo.GeoRegion("gulf")`.
-Its class is `ulmo.region.GeoRegion`. Read or assign the boundary-function name
-through `region.Name`. The legacy constructor `GeoDomain` remains an alias,
-and existing MAT files restore the saved name and region options.
-
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ulmo.region.GeoRegion` (class) | Stores geographical region parameters and provides boundary coordinates, area and cache identifiers. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), MATLAB Mapping Toolbox | none |
@@ -117,7 +101,7 @@ and existing MAT files restore the saved name and region options.
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
-| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers (ISSM by default). |
+| `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers. |
 
 ### Altimetric/Steric Data Processing
 
