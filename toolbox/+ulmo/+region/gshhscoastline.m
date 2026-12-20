@@ -14,7 +14,7 @@
 %   MinLandArea (optional) - Minimum area for the returned structures in km^2.
 %       The source polygons are first filtered at 8100 km^2.
 %       Default minimum area: 30 km².
-%   Upscale (optional) - Bezier interpolation factor for the source outlines.
+%   Upscale (optional) - Cubic spline interpolation factor for the source outlines.
 %       Default factor: 0 (no interpolation).
 %   Buffer (optional) - Width of the outward land buffer in degrees of arc.
 %       Default width: 0.

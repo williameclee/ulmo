@@ -14,7 +14,7 @@ function lonlat = buffercoast(lonlat, width)
         width (1, 1) double
     end
 
-    outlines = splitxy(lonlat);
+    outlines = ulmo.region.geometry.splitxy(lonlat);
     for iOutline = 1:numel(outlines)
         lon = outlines{iOutline}(:, 1);
         lat = outlines{iOutline}(:, 2);
@@ -37,7 +37,7 @@ function lonlat = buffercoast(lonlat, width)
         [lat, lon] = flatearthpoly(lat, lon);
         outlines{iOutline} = [lon(:), lat(:)];
     end
-    lonlat = joinxy(outlines);
+    lonlat = ulmo.region.geometry.joinxy(outlines);
 end
 
 function [lon, lat] = rotateCoast(lon, lat, angle)

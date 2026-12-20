@@ -1,7 +1,7 @@
 %% GSHHSSTRUCT - Retrieves the GSHHS coastline data and formats it into a struct.
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gshhsstruct(varargin)
     %% Initialisation
@@ -99,7 +99,7 @@ function varargout = gshhsstruct(varargin)
         if upscale > 1
 
             try
-                lonlat = bezier([lon(:), lat(:)], upscale);
+                lonlat = ulmo.region.geometry.bezier([lon(:), lat(:)], upscale);
             catch
                 warning(['Upscaling shape ' num2str(iShape), ' failed'])
                 lonlat = [lon, lat];

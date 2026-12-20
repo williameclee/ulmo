@@ -33,7 +33,7 @@
 %   >>  XY = ulmo.region.earthquakes(3, 10, epicentres);
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function XY = earthquakes(varargin)
     %% Initilisation
@@ -77,11 +77,7 @@ function XY = earthquakes(varargin)
 
     XY = closecoastline(XY);
 
-    if upscale > 3
-        XY = bezier(XY, upscale);
-    else
-        XY = bezier(XY, 3);
-    end
+    XY = ulmo.region.geometry.bezier(XY, max(3, upscale));
 
     %% Returning or plotting data
     if nargout > 0

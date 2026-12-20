@@ -17,7 +17,7 @@
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function tf = isRegion(name)
     arguments (Input)
@@ -25,6 +25,11 @@ function tf = isRegion(name)
     end
     arguments (Output)
         tf (1, 1) logical
+    end
+
+    if startsWith(name, "ulmo.region.geometry.")
+        tf = false;
+        return
     end
 
     if startsWith(name, "ulmo.region.") && count(name, ".") == 2
