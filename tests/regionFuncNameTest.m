@@ -74,6 +74,14 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
                 t.verifyEqual(string(which("ulmo.region." + name)), file);
                 t.verifyEmpty(which(name));
             end
+            for name = ["splitxy", "joinxy", "bezier"]
+                qualified = "ulmo.region.geometry." + name;
+                file = fullfile(toolbox, '+ulmo', '+region', '+geometry', name + ".m");
+                t.verifyEqual(string(which(qualified)), file);
+                t.verifyFalse(ulmo.region.isRegion(qualified));
+                t.verifyEmpty(which("ulmo.region." + name));
+                t.verifyEmpty(which(name));
+            end
             for name = ["gshhsstruct", "gshhsfilename", "buffercoast"]
                 t.verifyEmpty(which(name));
                 t.verifyEmpty(which("ulmo.region." + name));
