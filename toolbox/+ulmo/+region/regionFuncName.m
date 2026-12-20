@@ -12,7 +12,7 @@
 %
 % Notes
 %   For a short name, the lookup returns "ulmo.region." + name when MATLAB
-%   finds that member. Otherwise it returns the input name so MATLAB can
+%   finds a packaged boundary. Other names are unchanged so MATLAB can
 %   find upstream and user-supplied functions on the search path.
 %
 % See also
@@ -36,7 +36,8 @@ function name = regionFuncName(name)
 
     if isvarname(name) && ~any(strcmpi(name, ...
             ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec", ...
-             "regionmask", "regionname", "region2geopoly", "regionspecs"]))
+             "regionmask", "regionname", "region2geopoly", "regionspecs", ...
+             "gshhscoastline", "icesheetPoly"]))
         % Leave short helper and class names available to user-supplied boundaries.
         qualified = "ulmo.region." + name;
 
