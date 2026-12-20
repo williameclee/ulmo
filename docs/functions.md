@@ -7,7 +7,7 @@ The public functions in ULMO are organised into several categories based on thei
 Shared netCDF helpers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
 
 Many functions have been modified from their original versions in the dependent packages (notably [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) and [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git)).
-The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, e.g. circular caps.
+The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, eg circular caps.
 
 ## Functions by Category
 
@@ -25,6 +25,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.region.geometry.bezier` | Interpolates each line segment with a cubic spline using cumulative great-circle distance. | MATLAB Mapping Toolbox, slepian_alpha (`grcdist`) | none |
 | `ulmo.region.geometry.splitxy` | Splits a two-column curve at rows of NaNs into a cell vector of segments. | MATLAB Mapping Toolbox | none |
 | `ulmo.region.geometry.joinxy` | Joins curve segments with one row of NaNs between successive segments. | none | none |
+| `ulmo.region.geometry.removeduplicatevertices` | Removes consecutive duplicate vertices while preserving segment separators and closed outlines. | none | none |
 | `mass2weq` | Converts total mass change to water-equivalent height over the specified region or area. | | |
 | `ulmo.region.oceans` | Returns the boundary of the global analysis region for GMOM computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
 | `ulmo.region.alloceans` | Returns the whole-ocean boundary used to solve the SLE in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
