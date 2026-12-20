@@ -17,7 +17,8 @@
 %      latitudes.
 %  lon, lat - The longitudes and latitudes of the curve
 %
-% Last modified by
+% Last modified
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 %   2024/08/10, williameclee@arizona.edu (@williameclee)
 
 function [lonlat, lon, lat] = poly2xy(poly, varargin)
@@ -37,7 +38,7 @@ function [lonlat, lon, lat] = poly2xy(poly, varargin)
     % Make sure the polygon is clockwise
     [lon, lat] = poly2cw(lonlat(:, 1), lonlat(:, 2));
     % Remove duplicate vertices
-    lonlat = removeduplicatevertices([lon, lat]);
+    lonlat = ulmo.region.geometry.removeduplicatevertices([lon, lat]);
     % Make sure the minimum longitude is greater than 0
     lonlat(:, 1) = lonlat(:, 1) - floor(min(lonlat(:, 1)) / 360) * 360;
 

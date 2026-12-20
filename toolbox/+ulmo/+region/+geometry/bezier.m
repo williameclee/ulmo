@@ -29,7 +29,7 @@ end
 segments = ulmo.region.geometry.splitxy(xy);
 
 for iSeg = 1:numel(segments)
-    vtxs = removeduplicatevertices(segments{iSeg});
+    vtxs = ulmo.region.geometry.removeduplicatevertices(segments{iSeg});
     dists = grcdist(vtxs(1:end - 1, :), vtxs(2:end, :));
     knots = cumsum([0; dists]);
     knots = knots / knots(end);
