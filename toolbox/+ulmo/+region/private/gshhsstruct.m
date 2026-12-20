@@ -28,7 +28,7 @@ function varargout = gshhsstruct(varargin)
     forceNew = ip.Results.ForceNew;
     saveData = ip.Results.SaveData;
     beQuiet = ip.Results.Quiet;
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {[mfilename('fullpath'), '.m']}];
 
     %% Checking if the data already exists
     [matFileName, ~, matFileExists] = gshhsfilename( ...

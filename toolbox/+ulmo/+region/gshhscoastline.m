@@ -1,4 +1,49 @@
-%% GSHHSCOASTLINE - Retrieves the GSHHS coastline data and formats it.
+%% ulmo.region.gshhscoastline - Returns GSHHS coastline vertices and land polygons.
+%
+% Syntax
+%   xy = ulmo.region.gshhscoastline(dataQuality)
+%   [xy, polygon, coasts] = ulmo.region.gshhscoastline(__, 'Name', value)
+%   ulmo.region.gshhscoastline(__)
+%
+% Input arguments
+%   dataQuality (optional) - GSHHS resolution.
+%       Use 'c' (crude), 'l' (low), 'i' (intermediate), 'h' (high) or 'f' (full).
+%       Default resolution: 'c'.
+%   LatLim, LonLim (optional) - Clipping limits [minimum, maximum] in degrees.
+%       Default limits: [-90, 90] and [0, 360].
+%   MinLandArea (optional) - Minimum area for the returned structures in km².
+%       The source polygons are first filtered at 8100 km².
+%       Default minimum area: 30 km².
+%   Upscale (optional) - Bézier interpolation factor for the source outlines.
+%       Default factor: 0 (no interpolation).
+%   Buffer (optional) - Width of the outward land buffer in degrees of arc.
+%       Default width: 0.
+%   Tolerence (optional) - Legacy value used in the coastline cache filename.
+%       Default value: 0.2.
+%   LonOrigin (name-value) - Central meridian in degrees east.
+%       Default meridian: 180.
+%   ForceNew (name-value) - Whether to rebuild both products from raw data.
+%       Default value: false.
+%   SaveData (name-value) - Whether to save the structures and coastline.
+%       Default value: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default value: false.
+%   CallChain (name-value) - Cell array of caller names for progress messages.
+%       Default value: {}.
+%
+% Output arguments
+%   xy - Closed outlines with columns [longitude, latitude] in degrees.
+%       Rows of NaNs separate the outlines.
+%   polygon - Land polyshape clipped to LatLim and LonLim.
+%   coasts - Source structures with individual polygons before clipping.
+%
+% Notes
+%   Set GSHHS to the folder containing gshhs_<resolution>.b and the MAT
+%   caches. Requires Mapping Toolbox, slepian_alpha and the ULMO aux folder.
+%   With no outputs, the function plots the coastline.
+%
+% See also
+%   ulmo.region.region2geopoly, ulmo.region.alloceans
 %
 % Last modified
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -135,7 +180,7 @@ function varargout = parseinputs(inputArguments)
     forcenew = logical(ip.Results.ForceNew);
     saveData = logical(ip.Results.SaveData);
     beQuiet = logical(ip.Results.BeQuiet);
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {'ulmo.region.gshhscoastline'}];
 
     %% Additional parameters
     [gshhsFileName, ~, gshhsFileExists] = gshhsfilename( ...

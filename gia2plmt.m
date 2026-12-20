@@ -472,7 +472,7 @@ function plotgiamap(GIAt, time, deltaYear, model, outputField)
     [GIAmesh, lon, lat] = plm2xyz(GIAchange, "BeQuiet", true);
 
     % Get the coastlines
-    coastLonlat = gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
+    coastLonlat = ulmo.region.gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
 
     [cLim, cStep] = optimalclim(GIAmesh, 'Percentile', 1);
     GIAmesh = max(min(GIAmesh, cLim(2)), cLim(1));

@@ -9,6 +9,8 @@
 %   regionSpec - A region object, boundary name, boundary-call cell or
 %       N-by-2 outline with columns [longitude, latitude]. Separate
 %       longitude and latitude inputs must be column vectors in degrees.
+%       'coast', 'coasts', 'coastline' and 'coastlines' use the crude
+%       coastline from ulmo.region.gshhscoastline.
 %   tolerance (optional) - Angular tolerance for boundary reduction, in degrees.
 %       Default tolerance: 0.5.
 %   LonOrigin (name-value) - Central meridian in degrees.
@@ -36,7 +38,7 @@ function [p, lon, lat] = region2geopoly(varargin)
         case {'char', 'string'}
 
             if ismember(varargin{1}, {'coast', 'coasts', 'coastline', 'coastlines'})
-                lonlat = gshhscoastline('c');
+                lonlat = ulmo.region.gshhscoastline('c');
             else
                 regionSpec = varargin{1};
                 lonlat = feval(ulmo.region.regionFuncName(regionSpec));

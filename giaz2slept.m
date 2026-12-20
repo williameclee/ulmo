@@ -215,7 +215,7 @@ function plotdispmap(model, plm, slept, dYear, domain, L)
     mesh = mesh * dYear;
     meshLcl = meshLcl * dYear;
 
-    coastLonlat = gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
+    coastLonlat = ulmo.region.gshhscoastline('c', 'LonOrigin', 180, "BeQuiet", true);
     domainLonlat = domain.Lonlat('LonOrigin', 180);
 
     [cLim, cStep] = optimalclim(meshLcl, 'Percentile', 1);
