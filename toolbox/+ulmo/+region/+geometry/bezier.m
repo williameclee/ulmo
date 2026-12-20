@@ -15,9 +15,6 @@
 %   Adapted from bezier in slepian_alpha. The spline parameter is
 %   cumulative great-circle distance normalised to the interval [0, 1].
 %
-% See also
-%   ulmo.region.geometry.splitxy, ulmo.region.geometry.joinxy
-%
 % Last modified
 %   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 %   2015/04/24, Chris Harig (charig-at-princeton.edu)

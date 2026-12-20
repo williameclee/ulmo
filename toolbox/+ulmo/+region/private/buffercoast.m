@@ -7,6 +7,9 @@
 %
 % Output arguments
 %   lonlat - Buffered outlines in the original geographical coordinates.
+%
+% Last modified
+%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
 
 function lonlat = buffercoast(lonlat, width)
 arguments (Input)
