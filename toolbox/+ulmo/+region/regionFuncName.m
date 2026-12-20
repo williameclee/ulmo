@@ -12,7 +12,7 @@
 %
 % Notes
 %   For a short name, the lookup returns "ulmo.region." + name when MATLAB
-%   finds a packaged boundary. Other names are unchanged so MATLAB can
+%   finds a boundary. Other names are unchanged so MATLAB can
 %   find upstream and user-supplied functions on the search path.
 %
 % See also
