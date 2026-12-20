@@ -50,7 +50,7 @@ function varargout = nonicesheetland(varargin)
     ais = translate(ulmo.region.icesheetPoly('AIS'), [lonOrigin-180,0]);
     polygon = subtract(polygon, ais);
     if isscalar(latlim)
-        latlim = [-abs(latlim),abs(latlim)]; 
+        latlim = [-abs(latlim),abs(latlim)];
     end
     clip = polyshape(lonOrigin + [-180,180,180,-180], latlim([1,1,2,2]));
     polygon = intersect(polygon, clip);
