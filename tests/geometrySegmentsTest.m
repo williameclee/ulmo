@@ -18,6 +18,33 @@ classdef geometrySegmentsTest < matlab.unittest.TestCase
             t.verifyEqual(ulmo.region.geometry.joinxy({xy}), xy);
         end
 
+        function consecutiveDuplicates(t)
+            % Keep the closing vertex and the same point across a segment break.
+            outline = [10 50; 12 52; 14 50; 10 50];
+            xy = [outline([1 1 2 2 2 3 4 4], :); NaN NaN; outline];
+            expected = [outline; NaN NaN; outline];
+            t.verifyEqual(ulmo.region.geometry.removeduplicatevertices(xy), expected);
+        end
+
+        function twoVertexSegment(t)
+            % Two rows still describe two [longitude, latitude] pairs.
+            xy = [30 40; 35 45];
+            t.verifyEqual(ulmo.region.geometry.removeduplicatevertices(xy), xy);
+            fine = ulmo.region.geometry.bezier(xy, 3);
+            t.verifyEqual(fine([1 end], :), xy, 'AbsTol', 1e-12);
+        end
+
+        function vertexInputForms(t)
+            % Accept coordinate rows, separate vectors and polygon vertices.
+            xy = [10 50; 12 52; 12 52; 14 50];
+            expected = xy([1 2 4], :);
+            t.verifyEqual(ulmo.region.geometry.removeduplicatevertices(xy.'), expected);
+            [x, y] = ulmo.region.geometry.removeduplicatevertices(xy(:, 1).', xy(:, 2));
+            t.verifyEqual([x y], expected);
+            p = polyshape(expected);
+            t.verifyEqual(ulmo.region.geometry.removeduplicatevertices(p), p.Vertices);
+        end
+
         function interpolateSeparateOutlines(t)
             % Interpolate each outline independently after removing repeated vertices.
             first = [10 50; 12 52; 14 50; 10 50];

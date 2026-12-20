@@ -74,7 +74,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
                 t.verifyEqual(string(which("ulmo.region." + name)), file);
                 t.verifyEmpty(which(name));
             end
-            for name = ["splitxy", "joinxy", "bezier"]
+            for name = ["splitxy", "joinxy", "bezier", "removeduplicatevertices"]
                 qualified = "ulmo.region.geometry." + name;
                 file = fullfile(toolbox, '+ulmo', '+region', '+geometry', name + ".m");
                 t.verifyEqual(string(which(qualified)), file);
