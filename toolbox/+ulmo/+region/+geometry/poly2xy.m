@@ -1,24 +1,20 @@
 %% ulmo.region.geometry.poly2xy - Converts a polygon to closed clockwise outlines.
-% A row of NaNs separates successive outlines.
 %
 % Syntax
 %   lonlat = ulmo.region.geometry.poly2xy(p)
-%   lonlat = ulmo.region.geometry.poly2xy(p, addAnchors)
+%   lonlat = ulmo.region.geometry.poly2xy(p, AddAnchors = true)
 %   [lonlat, lon, lat] = ulmo.region.geometry.poly2xy(__)
 %
 % Input arguments
 %   p - Polygon specified as a polyshape with coordinates in degrees.
-%   addAnchors (optional) - Whether to add vertices to long, nearly
+%   AddAnchors (name-value) - Whether to add vertices to long, nearly
 %       horizontal or vertical segments of lonlat.
 %       Default value: false.
 %
 % Output arguments
-%   lonlat - Longitude and latitude pairs in degrees. Removes consecutive
-%       duplicates, shifts all longitudes by a common multiple of 360
-%       degrees so the minimum is in [0, 360), then adds optional anchors.
+%   lonlat - Longitude and latitude pairs.
 %       Size: (m, 2).
-%   lon, lat - Longitude and latitude columns in degrees before duplicate
-%       removal, longitude adjustment and anchor insertion.
+%   lon, lat - Longitude and latitude.
 %       Size: (n, 1) each.
 %
 % See also
