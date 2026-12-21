@@ -47,10 +47,9 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             end
             testCase.assertTrue(isfile([prefix, suffix, ext]));
 
-            % A missing spacing in a pair also leaves the centre in effect.
+            % An explicitly empty spacing reuses the centre-only cache.
             movefile([prefix, ext], [prefix, '.offline']);
-            cached = testCase.verifyWarning(@() Reader(MeshSize = [NaN, 0], BeQuiet = true), ...
-                'ULMO:InvalidMeshSize');
+            cached = Reader(MeshSize = [], LonOrigin = 0, BeQuiet = true);
             testCase.verifyEqual(cached, grid);
         end
 
@@ -152,10 +151,16 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyEqual(Reader(MeshSize = 90, LonOrigin = -90, BeQuiet = true), shifted);
         end
 
-        function ignoresNaNSpacingOnNativeGrid(testCase, Reader)
-            grid = testCase.verifyWarning(@() Reader(MeshSize = NaN, SaveData = false, BeQuiet = true), ...
-                'ULMO:InvalidMeshSize');
+        function keepsNativeGridWithEmptySpacing(testCase, Reader)
+            % Without a longitude centre, empty spacing preserves the native grid.
+            grid = Reader(MeshSize = [], SaveData = false, BeQuiet = true);
             testCase.verifyEqual(grid, cosd(0:90:270) + sind((-90:90:90).'));
+        end
+
+        function rejectsNaNSpacing(testCase, Reader)
+            % Both readers reject NaN even when the longitude centre is valid.
+            testCase.verifyError(@() Reader(MeshSize = NaN), 'MATLAB:validators:mustBeFinite');
+            testCase.verifyError(@() Reader(MeshSize = [NaN, 0]), 'MATLAB:validators:mustBeFinite');
         end
 
         function rejectsDuplicateCentre(testCase, Reader)
