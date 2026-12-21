@@ -31,6 +31,9 @@
 %
 % See also
 %   ulmo.time.averageTemporal, ulmo.time.buildEpochBounds
+%
+% Created by
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [step, relaxation] = evaluateEventWeights(time, options)
 
