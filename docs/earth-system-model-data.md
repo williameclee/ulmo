@@ -62,7 +62,7 @@ ulmo.esm.importEsm(sourceFolder, "O", ForceNew=true);
 
 ## Interpret the Fields
 
-- The fields are anomalies that retain C₀₀ and degree 1.
+- The fields are anomalies that retain $C_{0,0}$ and degree 1.
 - The ocean field includes a uniform mass-compensation layer.
 - The sum of `H`, `I` and `O` excludes the atmosphere and solid Earth and does not form a closed whole-Earth mass budget.
 - For the solid Earth, `"SD"` represents equivalent mass per unit area.
