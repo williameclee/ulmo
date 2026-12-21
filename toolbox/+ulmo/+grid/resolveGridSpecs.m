@@ -23,7 +23,7 @@
 function [gridSize, lonOrigin] = resolveGridSpecs(gridSize, lonOrigin)
 
 arguments (Input)
-    gridSize double {mustBeReal}
+    gridSize double {mustBeReal, mustBeFinite}
     lonOrigin double {mustBeReal, mustBeFinite, mustBeScalarOrEmpty}
 end
 

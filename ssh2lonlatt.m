@@ -98,11 +98,6 @@ function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
 
     % Resolve spatial interpolation configurations
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
-    if isnan(gridSize)
-        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
-        gridSize = [];
-    end
-
     if isempty(gridSize) && ~isempty(lonOrigin)
         gridSize = 1/6;
     elseif ~isempty(gridSize) && isempty(lonOrigin)
