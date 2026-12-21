@@ -49,5 +49,90 @@
         "purpose": "use default parameters"
       }
     ]
+  },
+  "ulmo.grace.aod1b2plmt": {
+    "inputs": [
+      {
+        "name": "Pcenter",
+        "kind": "required",
+        "type": [["char", "choices={'CSR', 'JPL', 'GFZ'}"], ["string", "choices={'CSR', 'JPL', 'GFZ'}"], ["cell"]],
+        "purpose": "data centre"
+      },
+      {
+        "name": "Rlevel",
+        "kind": "ordered",
+        "type": [["char", "choices={'RL06'}"], ["numeric", "scalar"]],
+        "purpose": "release level"
+      },
+      {
+        "name": "Product",
+        "kind": "ordered",
+        "type": [["char", "choices={'GAC', 'GAD'}"], ["string", "choices={'GAC', 'GAD'}"]],
+        "purpose": "product type"
+      },
+      {
+        "name": "L",
+        "kind": "ordered",
+        "type": ["numeric", "integer", "scalar", ">0"],
+        "purpose": "maximum SH degree/order"
+      },
+      {
+        "name": "Unit",
+        "kind": "ordered",
+        "type": [["char", "choices={'SD','POT'}"], ["string", "choices={'SD','POT'}"]],
+        "purpose": "unit of output"
+      },
+      {
+        "name": "TimeRange",
+        "kind": "ordered",
+        "type": [
+          ["numeric", "vector"],
+          ["datetime", "vector"]
+        ],
+        "purpose": "time range of data to read"
+      },
+      {
+        "name": "OutputFormat",
+        "kind": "namevalue",
+        "type": [["char", "choices={'timefirst','traditional'}"], ["string", "choices={'timefirst','traditional'}"]],
+        "purpose": "dimension order of output"
+      },
+      {
+        "name": "TimeFormat",
+        "kind": "namevalue",
+        "type": [["char", "choices={'datetime','datenum'}"], ["string", "choices={'datetime','datenum'}"]],
+        "purpose": "Type of the time vector"
+      },
+      {
+        "name": "RemoveOceanMean",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "unused option"
+      },
+      {
+        "name": "OceanDomain",
+        "kind": "namevalue",
+        "type": [["logical", "scalar"], ["numeric", "scalar"]],
+        "purpose": "unused option"
+      },
+      {
+        "name": "ForceNew",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "whether to force recomputation"
+      },
+      {
+        "name": "SaveData",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "whether to save computed data"
+      },
+      {
+        "name": "BeQuiet",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "whether to suppress output messages"
+      }
+    ]
   }
 }

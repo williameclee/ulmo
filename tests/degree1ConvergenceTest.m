@@ -23,14 +23,8 @@ classdef degree1ConvergenceTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
             temp = testCase.applyFixture(TemporaryFolderFixture); testCase.Folder = temp.Folder;
-            fixtures = fullfile(testFolder, 'fixtures', 'degree1convergence');
-            files = dir(fullfile(fixtures, '*.txt'));
-
-            for k = 1:numel(files)
-                copyfile(fullfile(fixtures, files(k).name), fullfile(temp.Folder, erase(files(k).name, '.txt')));
-            end
-
-            testCase.applyFixture(PathFixture(temp.Folder));
+            testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
+            installSolverFixtures(testCase, temp.Folder, "degree1convergence");
             old = getenv('GRACEDATA'); setenv('GRACEDATA', temp.Folder);
             testCase.addTeardown(@() setenv('GRACEDATA', old));
             testCase.addTeardown(@() clearFixture());

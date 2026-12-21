@@ -60,21 +60,14 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
             import matlab.unittest.fixtures.TemporaryFolderFixture
             testFolder = fileparts(mfilename('fullpath'));
             folder = testCase.applyFixture(TemporaryFolderFixture);
-            fixtures = fullfile(testFolder, 'fixtures', 'degree1convergence');
-            files = dir(fullfile(fixtures, '*.txt'));
-
-            for k = 1:numel(files)
-                copyfile(fullfile(fixtures, files(k).name), ...
-                    fullfile(folder.Folder, erase(files(k).name, '.txt')));
-            end
-
             fid = fopen(fullfile(folder.Folder, 'prepareoceanvariancekernel.m'), 'w');
             fprintf(fid, ['function Q = prepareoceanvariancekernel(K)\n' ...
                               'global DEGREE1_CONVERGENCE_FIXTURE\n' ...
                               'DEGREE1_CONVERGENCE_FIXTURE.builds = DEGREE1_CONVERGENCE_FIXTURE.builds + 1;\n' ...
                           'C = K - K(:,1)/K(1,1)*K(1,:); C(:,1)=0; Q=C.^2;\nend\n']);
             fclose(fid);
-            testCase.applyFixture(PathFixture(folder.Folder));
+            testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
+            installSolverFixtures(testCase, folder.Folder, "degree1convergence");
             previous = getenv('GRACEDATA');
             testCase.addTeardown(@() setenv('GRACEDATA', previous));
             setenv('GRACEDATA', folder.Folder);

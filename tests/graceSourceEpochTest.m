@@ -58,7 +58,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             visible = get(groot, 'DefaultFigureVisible');
             testCase.addTeardown(@() set(groot, 'DefaultFigureVisible', visible));
             set(groot, 'DefaultFigureVisible', 'off');
-            [gravity, uncertainty] = aod1b2plmt('JPL', 'RL06', 'GAC', 2, 'POT', [], ...
+            [gravity, uncertainty] = ulmo.grace.aod1b2plmt('JPL', 'RL06', 'GAC', 2, 'POT', [], ...
                 OutputFormat="traditional", SaveData=false, BeQuiet=true);
             testCase.verifyEqual(gravity(1:3, :), [0 0 1 0; 1 0 0 0; 1 1 0 0]);
             testCase.verifyEqual(uncertainty(1:3, :), [0 0 0 0; 1 0 0 0; 1 1 0 0]);

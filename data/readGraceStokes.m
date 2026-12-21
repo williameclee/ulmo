@@ -25,7 +25,7 @@
 %   for the remaining degree 0 and 1 coefficients and their uncertainties.
 %
 % See also
-%   GRACE2PLMT_NEW, AOD1B2PLMT
+%   GRACE2PLMT_NEW, ulmo.grace.aod1b2plmt
 %
 % Created by
 %   2025/05/20, En-Chi Lee (williameclee@arizona.edu)

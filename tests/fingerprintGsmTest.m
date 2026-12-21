@@ -30,18 +30,8 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             temp = testCase.applyFixture(TemporaryFolderFixture);
             testCase.Folder = temp.Folder;
 
-            for name = ["degree1convergence", "fingerprintgsm"]
-                source = fullfile(testFolder, 'fixtures', name);
-                files = dir(fullfile(source, '*.txt'));
-
-                for k = 1:numel(files)
-                    copyfile(fullfile(source, files(k).name), ...
-                        fullfile(temp.Folder, erase(files(k).name, '.txt')));
-                end
-
-            end
-
-            testCase.applyFixture(PathFixture(temp.Folder));
+            testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
+            installSolverFixtures(testCase, temp.Folder, ["degree1convergence", "fingerprintgsm"]);
             previous = getenv('IFILES');
             setenv('IFILES', temp.Folder);
             testCase.addTeardown(@() setenv('IFILES', previous));
