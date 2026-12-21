@@ -53,7 +53,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             stericSl = abs(lon) + 2 * lat + reshape(1:numel(dates), 1, 1, []);
             for iOrder = 1:2
                 save(testCase.nativePath, 'stericSl', 'lon', 'lat', 'dates');
-                [grid, ~, times, x, y] = steric2lonlatt('EN4c14', MeshSize = 45, ...
+                [grid, ~, times, x, y] = ulmo.steric.steric2lonlatt('EN4c14', MeshSize = 45, ...
                     LonOrigin = 0, SaveData = false, BeQuiet = true);
                 testCase.verifyEqual(x, -180:45:180);
                 testCase.verifyEqual(y, (-90:45:90).');
@@ -76,13 +76,13 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.data = data;
             testCase.writeNative();
 
-            deep = steric2lonlatt('EN4c14', Depth = 'deep', BeQuiet = true);
+            deep = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(reshape(deep(1, 1, :), [], 1), [0; 0; NaN; 0; 0]);
             testCase.verifyEqual(reshape(deep(1, 2, :), [], 1), [6; NaN; 6; 6; 6]);
             testCase.verifyEqual(reshape(deep(1, 3, :), [], 1), [NaN; NaN; NaN; NaN; 0]);
             testCase.verifyTrue(all(isnan(deep(1, 4, :)), 'all'));
             testCase.verifyEqual(deep(2, 1, 1), Inf);
-            residual = steric2lonlatt('EN4c14', Depth = 'deep', Component = 'non-halosteric', BeQuiet = true);
+            residual = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', Component = 'non-halosteric', BeQuiet = true);
             testCase.verifyEqual(residual(1, 1, 1), 0);
             testCase.verifyEqual(residual(1, 2, 1), 3);
             testCase.verifyTrue(isnan(residual(2, 2, 1)));
@@ -101,12 +101,12 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             % A shallow-water zero retains its weight while the intermittent
             % deep value removes the whole cell from the second epoch.
             request = ["full-depth", "shallow", "deep"];
-            means = steric2gmsl('EN4c14', repmat("total", size(request)), request, BeQuiet = true);
+            means = ulmo.steric.steric2gmsl('EN4c14', repmat("total", size(request)), request, BeQuiet = true);
             weights = [7; 6; 7; 7; 7];
             sums = [32, 28, 32, 32, 32; 14, 8, 14, 14, 14]';
             testCase.verifyEqual(means(:, 2:3), sums ./ weights, AbsTol = 1e-12);
             testCase.verifyEqual(means(:, 1), sum(means(:, 2:3), 2));
-            cached = steric2gmsl('EN4c14', repmat("total", size(request)), request, BeQuiet = true);
+            cached = ulmo.steric.steric2gmsl('EN4c14', repmat("total", size(request)), request, BeQuiet = true);
             testCase.verifyEqual(cached, means);
 
             stored = load(testCase.nativePath);
@@ -129,23 +129,23 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.data = data;
             testCase.writeNative();
 
-            deep = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'deep', BeQuiet = true);
-            full = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'full-depth', BeQuiet = true);
-            shallow = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'shallow', BeQuiet = true);
+            deep = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'deep', BeQuiet = true);
+            full = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'full-depth', BeQuiet = true);
+            shallow = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'shallow', BeQuiet = true);
             testCase.verifyEqual(full(1, 1), 2);
             testCase.verifyEqual(shallow(1, 1), 2);
             testCase.verifyTrue(isnan(deep(1, 1)));
             testCase.verifyEqual(deep(1, 2), 6);
 
             delete(testCase.nativePath);
-            cached = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'deep', BeQuiet = true);
+            cached = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(cached, deep);
         end
 
         function spatialMasksUseInterpolatedFields(testCase)
             % The midpoint beside shallow water has no finite interpolated
             % deep value. The adjacent midpoint retains intermittent coverage.
-            [spatial, ~, ~, lon, lat] = steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true);
+            [spatial, ~, ~, lon, lat] = ulmo.steric.steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true);
             cache = load(stericfilepath('EN4c14', [], 45, [], "linear"));
             shallowRow = lat == -45;
             shallowLon = lon == 45;
@@ -161,7 +161,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.verifyTrue(cache.deepOceanMask(deepRow, deepLon));
             testCase.verifyEqual(spatial(deepRow, deepLon, 1), 2.5, AbsTol = 1e-12);
             testCase.verifyTrue(isnan(spatial(deepRow, deepLon, 2)));
-            testCase.verifyEqual(steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true), spatial);
+            testCase.verifyEqual(ulmo.steric.steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true), spatial);
         end
 
         function spatialMasksWithTemporalProcessing(testCase)
@@ -170,12 +170,12 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.data = data;
             testCase.writeNative();
 
-            [averaged, ~, ~, lon, lat] = steric2lonlatt( ...
+            [averaged, ~, ~, lon, lat] = ulmo.steric.steric2lonlatt( ...
                 'EN4c14', TimeStep = 'midmonth', MeshSize = 45, Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(averaged(lat == -45, lon == 45), 0);
             testCase.verifyEqual(averaged(lat == 0, lon == 135), 2.5, AbsTol = 1e-12);
 
-            [interpolated, ~, dates, lon, lat] = steric2lonlatt( ...
+            [interpolated, ~, dates, lon, lat] = ulmo.steric.steric2lonlatt( ...
                 'EN4c14', TimeStep = days(1), MeshSize = 45, Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(dates(2), data.dates(1) + days(1));
             shallow = interpolated(lat == -45, lon == 45, :);
@@ -184,7 +184,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
 
         function fillingPrecedesTemporalInterpolationOnNativeGrid(testCase)
             % Interpolation uses the shallow-water zeros at the native dates.
-            [temporal, ~, dates] = steric2lonlatt('EN4c14', TimeStep = days(1), ...
+            [temporal, ~, dates] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = days(1), ...
                 Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(reshape(temporal(1, 1, :), [], 1), zeros(numel(dates), 1));
             testCase.verifyEqual(dates(2), testCase.data.dates(1) + days(1));
@@ -196,9 +196,9 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
         end
 
         function nativeCacheReadsAndForcedRefresh(testCase)
-            first = steric2lonlatt('EN4c14', Depth = 'deep', SaveData = false, BeQuiet = true);
+            first = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', SaveData = false, BeQuiet = true);
             testCase.verifyFalse(isfile(testCase.deepPath));
-            saved = steric2lonlatt('EN4c14', Depth = 'deep', BeQuiet = true);
+            saved = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', BeQuiet = true);
             testCase.verifyEqual(saved, first);
 
             creationDate = datetime(2000, 1, 1);
@@ -209,15 +209,15 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             data.stericSl(1, 1, :) = 3;
             testCase.data = data;
             testCase.writeNative();
-            testCase.verifyEqual(steric2lonlatt('EN4c14', Depth = 'deep', BeQuiet = true), saved);
+            testCase.verifyEqual(ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', BeQuiet = true), saved);
 
-            fresh = steric2lonlatt('EN4c14', Depth = 'deep', ...
+            fresh = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', ...
                 ForceNew = true, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(fresh(1, 1, 1), 1);
             testCase.verifyEqual(load(testCase.deepPath), oldCache);
             testCase.verifyEqual(load(testCase.nativePath), data);
 
-            refreshed = steric2lonlatt('EN4c14', Depth = 'deep', ForceNew = true, BeQuiet = true);
+            refreshed = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', ForceNew = true, BeQuiet = true);
             cache = load(testCase.deepPath);
             testCase.verifyEqual(refreshed, fresh);
             testCase.verifyGreaterThan(cache.creationDate, oldCache.creationDate);

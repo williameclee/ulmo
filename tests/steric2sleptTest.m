@@ -74,14 +74,14 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             % Decimal IDs must remain intact during automatic cache discovery.
             domain = ulmo.GeoRegion('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);
             t.assertTrue(contains(domain.Id, '0.5'));
-            expected = steric2slept('EN4c14', domain, 0, BeQuiet = 1);
+            expected = ulmo.steric.steric2slept('EN4c14', domain, 0, BeQuiet = 1);
             path = t.cachePath;
             original = readbinary(path);
             delete(t.NativePath);
             % Both explicit and inferred truncation must read the existing file.
-            explicit = steric2slept('EN4c14', domain, 0, truncation = 1, SaveData = false, BeQuiet = 1);
+            explicit = ulmo.steric.steric2slept('EN4c14', domain, 0, truncation = 1, SaveData = false, BeQuiet = 1);
             t.verifyEqual(explicit, expected);
-            [actual, dates] = steric2slept('EN4c14', domain, 0, SaveData = false, BeQuiet = 1);
+            [actual, dates] = ulmo.steric.steric2slept('EN4c14', domain, 0, SaveData = false, BeQuiet = 1);
             t.verifyEqual(actual, expected);
             t.verifyEqual(dates, t.Data.dates);
             t.verifyEqual(readbinary(path), original);
@@ -100,16 +100,16 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.writeNative;
             step = temporal{1}; method = temporal{2};
             args = {'EN4c14', t.Polygon, 1, 'TimeStep', step};
-            steric2slept(args{:}, truncation = 4, Interpolation = method, BeQuiet = 1);
+            ulmo.steric.steric2slept(args{:}, truncation = 4, Interpolation = method, BeQuiet = 1);
             schema = stericfieldschema(whos('-file', t.NativePath));
 
             for iField = find(schema.supported(:)).'
                 [iType, iDepth] = ind2sub(size(schema.supported), iField);
-                [c, dates, basis, h, constant] = steric2slept(args{:}, ...
+                [c, dates, basis, h, constant] = ulmo.steric.steric2slept(args{:}, ...
                     Component = schema.components(iType), Depth = schema.depths(iDepth), ...
                     truncation = 4, Interpolation = method, BeQuiet = 1);
                 fit = readCachedFit(t.cachePath, replace(schema.meanNames(iType, iDepth), 'Gmsl', 'Slept'));
-                [grid, ~, expectedDates, lon, lat, expectedH] = steric2lonlatt('EN4c14', TimeStep = step, ...
+                [grid, ~, expectedDates, lon, lat, expectedH] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = step, ...
                     Component = schema.components(iType), Depth = schema.depths(iDepth), Interpolation = method, ...
                     OutputFormat = 'ndgrid', SaveData = false, BeQuiet = 1);
                 [expected, expectedFit] = t.fitReference(grid, lon, lat, basis);
@@ -125,12 +125,12 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function projectsFromProcessedGridCacheWithoutNativeFile(t)
             % The gridded loader can supply a projection from an offline product.
-            [grid, ~, dates, lon, lat, halo] = steric2lonlatt('EN4c14', TimeStep = 'midmonth', ...
+            [grid, ~, dates, lon, lat, halo] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', ...
                 Component = 'non-halosteric', Depth = 'deep', OutputFormat = 'ndgrid', BeQuiet = true);
             delete(t.NativePath);
 
             basis = {eye(4), ones(4, 1), 4};
-            [coefficients, actualDates, ~, actualHalo] = steric2slept('EN4c14', ...
+            [coefficients, actualDates, ~, actualHalo] = ulmo.steric.steric2slept('EN4c14', ...
                 t.Polygon, 1, TimeStep = 'midmonth', Component = 'non-halosteric', Depth = 'deep', ...
                 GVN = basis, SaveData = false, BeQuiet = 1);
             t.verifyEqual(coefficients, t.fitReference(grid, lon, lat, basis), AbsTol = 2e-10);
@@ -141,7 +141,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function completeCacheAndFormats(t, refresh, ordering)
             % One selected output still creates every supported field/diagnostic.
             args = {'EN4c14', t.Polygon, 1};
-            first = steric2slept(args{:}, truncation = 4, BeQuiet = 1);
+            first = ulmo.steric.steric2slept(args{:}, truncation = 4, BeQuiet = 1);
             path = t.cachePath;
             info = ncinfo(path);
             names = string({info.Variables.Name});
@@ -159,7 +159,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
             original = readbinary(path);
             if ~refresh, delete(t.NativePath); end
-            [c, dates, basis, h, constant] = steric2slept(args{:}, ...
+            [c, dates, basis, h, constant] = ulmo.steric.steric2slept(args{:}, ...
                 t.Data.dates([5 15]), truncation = 4, ForceNew = refresh, ...
                 Unit = 'mm', TimeFormat = 'datenum', OutputFormat = ordering, BeQuiet = 1);
             expectedH = 1000 * ncread(path, 'halostericGmsl', 5, 11);
@@ -180,7 +180,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(constant, basis{1}(1, :).');
             % Empty and singleton time dimensions must survive formatting.
             for limits = {datetime(2010, [1 2], 1), t.Data.dates(5) + seconds([-1 1])}
-                [c, dates, ~, h] = steric2slept(args{:}, limits{1}, ...
+                [c, dates, ~, h] = ulmo.steric.steric2slept(args{:}, limits{1}, ...
                     truncation = 4, OutputFormat = ordering, BeQuiet = 1);
 
                 if strcmp(ordering, 'traditional')
@@ -197,7 +197,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function forceRefreshUpdatesAllFieldsAndMeans(t)
             args = {'EN4c14', t.Polygon, 0, 'TimeStep', 'midmonth'};
-            first = steric2slept(args{:}, BeQuiet = 1);
+            first = ulmo.steric.steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
             previous = ncread(path, 'deepHalostericSlept');
             oldMean = ncread(path, 'deepHalostericGmsl');
@@ -210,8 +210,8 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
             % Keep saved means stale to prove ForceNew reaches the native reader.
             save(t.NativePath, '-struct', 'data', '-append');
-            t.verifyEqual(steric2slept(args{:}, BeQuiet = 1), first);
-            actual = steric2slept(args{:}, ForceNew = true, BeQuiet = 1);
+            t.verifyEqual(ulmo.steric.steric2slept(args{:}, BeQuiet = 1), first);
+            actual = ulmo.steric.steric2slept(args{:}, ForceNew = true, BeQuiet = 1);
             t.verifyEqual(actual, 2 * first, AbsTol = 1e-11);
             t.verifyEqual(ncread(path, 'deepHalostericSlept'), 2 * previous, AbsTol = 1e-11);
             t.verifyEqual(ncread(path, 'deepHalostericGmsl'), 2 * oldMean, AbsTol = 1e-12);
@@ -222,34 +222,34 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function noWritesAndSuppliedBasis(t)
             args = {'EN4c14', t.Polygon, 1, 'TimeStep', days(7)};
             original = snapshot(t.Folder);
-            [c, ~, basis, h, constant] = steric2slept(args{:}, ...
+            [c, ~, basis, h, constant] = ulmo.steric.steric2slept(args{:}, ...
                 GVN = {eye(4), ones(4, 1), 4}, SaveData = false, ForceNew = true, BeQuiet = 1);
             t.verifyEqual(snapshot(t.Folder), original);
             % Reorder and flip signs; C00 must use exactly those columns.
             G = eye(4); G = G(:, [3 1 4 2]); G(:, 2) = -G(:, 2);
-            [other, ~, supplied, otherH, otherConstant] = steric2slept(args{:}, ...
+            [other, ~, supplied, otherH, otherConstant] = ulmo.steric.steric2slept(args{:}, ...
                 GVN = {G, (1:4).', 4}, SaveData = false, BeQuiet = 1);
             t.verifyEqual(other * supplied{1}.', c * basis{1}.', AbsTol = 1e-11);
             t.verifyEqual(otherH, h);
             t.verifyEqual(otherConstant, [0; -1; 0; 0]);
             t.verifyEqual(constant, [1; 0; 0; 0]);
             t.verifyEqual(snapshot(t.Folder), original);
-            t.verifyError(@() steric2slept(args{:}, GVN = {2 * eye(4), ones(4, 1), 4}, ...
+            t.verifyError(@() ulmo.steric.steric2slept(args{:}, GVN = {2 * eye(4), ones(4, 1), 4}, ...
                 SaveData = false, BeQuiet = 1), 'ULMO:prepareslepianbasis:Basis');
         end
 
         function noWritesComputedBasisAndCachedRebuild(t)
             args = {'EN4c14', t.Polygon, 1, 'TimeStep', 'midmonth'};
             original = snapshot(t.Folder);
-            c = steric2slept(args{:}, SaveData = false, truncation = 4, BeQuiet = 1);
+            c = ulmo.steric.steric2slept(args{:}, SaveData = false, truncation = 4, BeQuiet = 1);
             t.verifyEqual(snapshot(t.Folder), original);
-            saved = steric2slept(args{:}, truncation = 4, BeQuiet = 1);
+            saved = ulmo.steric.steric2slept(args{:}, truncation = 4, BeQuiet = 1);
             t.verifyEqual(c, saved, AbsTol = 1e-10);
             original = snapshot(t.Folder);
-            rebuilt = steric2slept(args{:}, ForceNew = true, SaveData = false, truncation = 4, BeQuiet = 1);
+            rebuilt = ulmo.steric.steric2slept(args{:}, ForceNew = true, SaveData = false, truncation = 4, BeQuiet = 1);
             t.verifyEqual(rebuilt, saved, AbsTol = 1e-10);
             t.verifyEqual(snapshot(t.Folder), original);
-            supplied = steric2slept(args{:}, GVN = {eye(4), ones(4, 1), 4}, SaveData = false, BeQuiet = 1);
+            supplied = ulmo.steric.steric2slept(args{:}, GVN = {eye(4), ones(4, 1), 4}, SaveData = false, BeQuiet = 1);
             t.verifyNotEqual(supplied, saved);
             t.verifyEqual(snapshot(t.Folder), original);
         end
@@ -263,16 +263,16 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.Data.deepStericSl(2:4, 1:2, 1:5) = NaN;
             t.writeNative;
             args = {'EN4c14', t.Polygon, 1};
-            [full, ~, basis, ~, constant] = steric2slept(args{:}, truncation = 4, BeQuiet = 1);
+            [full, ~, basis, ~, constant] = ulmo.steric.steric2slept(args{:}, truncation = 4, BeQuiet = 1);
             fullFit = readCachedFit(t.cachePath, "stericSlept");
-            [deep, ~] = steric2slept(args{:}, truncation = 4, Depth = 'deep', BeQuiet = 1);
+            [deep, ~] = ulmo.steric.steric2slept(args{:}, truncation = 4, Depth = 'deep', BeQuiet = 1);
             deepFit = readCachedFit(t.cachePath, "deepStericSlept");
-            shallow = steric2slept(args{:}, truncation = 4, Depth = 'shallow', BeQuiet = 1);
+            shallow = ulmo.steric.steric2slept(args{:}, truncation = 4, Depth = 'shallow', BeQuiet = 1);
             t.verifyLessThan(deepFit.nObs(1:5), fullFit.nObs(1:5));
             t.verifyEqual(deepFit.nObs(6:end), fullFit.nObs(6:end));
             t.verifyEqual(full(6:end, :), shallow(6:end, :) + deep(6:end, :), AbsTol = 1e-10);
             t.verifyEqual(constant, basis{1}(1, :).');
-            [grid, ~, ~, lon, lat] = steric2lonlatt('EN4c14', Depth = 'deep', ...
+            [grid, ~, ~, lon, lat] = ulmo.steric.steric2lonlatt('EN4c14', Depth = 'deep', ...
                 OutputFormat = 'ndgrid', SaveData = false, BeQuiet = 1);
             t.verifyTrue(all(isnan(grid(1:2, 2:4, 1:5)), 'all'));
             t.verifyEqual(deep, t.fitReference(grid, lon, lat, basis), AbsTol = 1e-10);
@@ -296,11 +296,11 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             args = {'EN4c14', t.Polygon, 1, 'TimeStep', 'midmonth'};
 
             for type = schema.components
-                [full, ~] = steric2slept(args{:}, Component = type, truncation = 4, BeQuiet = 1);
+                [full, ~] = ulmo.steric.steric2slept(args{:}, Component = type, truncation = 4, BeQuiet = 1);
                 fullFit = readCachedFit(t.cachePath, replace(schema.meanNames(schema.components == type, 1), 'Gmsl', 'Slept'));
-                [shallow, ~] = steric2slept(args{:}, Component = type, Depth = 'shallow', truncation = 4, BeQuiet = 1);
+                [shallow, ~] = ulmo.steric.steric2slept(args{:}, Component = type, Depth = 'shallow', truncation = 4, BeQuiet = 1);
                 shallowFit = readCachedFit(t.cachePath, replace(schema.meanNames(schema.components == type, 2), 'Gmsl', 'Slept'));
-                [deep, dates, basis, ~, constant] = steric2slept(args{:}, Component = type, Depth = 'deep', truncation = 4, BeQuiet = 1);
+                [deep, dates, basis, ~, constant] = ulmo.steric.steric2slept(args{:}, Component = type, Depth = 'deep', truncation = 4, BeQuiet = 1);
                 deepFit = readCachedFit(t.cachePath, replace(schema.meanNames(schema.components == type, 3), 'Gmsl', 'Slept'));
                 t.verifyEqual(full, shallow + deep, AbsTol = 1e-10);
                 t.verifyEqual(deepFit.nObs, fullFit.nObs);
@@ -313,7 +313,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             reference = t.Data.deepStericSl; reference(2:4, 1:2, :) = 0;
             reference = cat(3, mean(reference(:, :, 1:31), 3), mean(reference(:, :, 32:60), 3));
             reference = permute(reference, [2 1 3]);
-            actual = steric2slept(args{:}, Depth = 'deep', truncation = 4, BeQuiet = 1);
+            actual = ulmo.steric.steric2slept(args{:}, Depth = 'deep', truncation = 4, BeQuiet = 1);
             t.verifyEqual(actual, t.fitReference(reference, t.Data.lon, t.Data.lat, basis), AbsTol = 1e-10);
             % The supplied grids remain intact after fitting.
             stored = load(t.NativePath, 'deepStericSl');
@@ -326,7 +326,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.Data.stericSl(2, 2, 1:5) = NaN;
             t.Data.shallowStericSl(3, 3, 1:5) = NaN;
             t.writeNative;
-            [actual, ~, basis] = steric2slept('EN4c14', t.Polygon, 1, truncation = 4, Depth = 'deep', BeQuiet = 1);
+            [actual, ~, basis] = ulmo.steric.steric2slept('EN4c14', t.Polygon, 1, truncation = 4, Depth = 'deep', BeQuiet = 1);
             fit = readCachedFit(t.cachePath, "deepStericSlept");
             expectedGrid = permute(t.Data.deepStericSl, [2 1 3]);
             [expected, expectedFit] = t.fitReference(expectedGrid, t.Data.lon, t.Data.lat, basis);
@@ -338,7 +338,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             % Harmonic C00 projection differs from fitting ones regionally.
             G = [1; 1; 0; 0] / sqrt(2);
             args = {'EN4c14', t.Polygon, 1};
-            [~, ~, basis, ~, constant] = steric2slept(args{:}, GVN = {G, 1, 1}, SaveData = false, BeQuiet = 1);
+            [~, ~, basis, ~, constant] = ulmo.steric.steric2slept(args{:}, GVN = {G, 1, 1}, SaveData = false, BeQuiet = 1);
             t.verifyEqual(constant, 1 / sqrt(2), AbsTol = 1e-15);
             [x, y] = ndgrid(t.Data.lon, t.Data.lat);
             fitted = xyzs2slep(ones(numel(x), 1), x(:), y(:), t.Polygon, 1, ...
@@ -346,7 +346,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyGreaterThan(abs(fitted - constant), 0.001);
             t.Data.stericSl(2, 2, 1:6) = NaN;
             t.writeNative;
-            [~, ~, ~, ~, other] = steric2slept(args{:}, GVN = basis, SaveData = false, BeQuiet = 1);
+            [~, ~, ~, ~, other] = ulmo.steric.steric2slept(args{:}, GVN = basis, SaveData = false, BeQuiet = 1);
             t.verifyEqual(other, constant);
         end
 
@@ -359,7 +359,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
             t.writeNative;
             args = {'EN4c14', t.Polygon, 1};
-            [c, ~] = steric2slept(args{:}, truncation = 4, BeQuiet = 1);
+            [c, ~] = ulmo.steric.steric2slept(args{:}, truncation = 4, BeQuiet = 1);
             fit = readCachedFit(t.cachePath, "stericSlept");
             t.verifyTrue(all(isnan(c(1, :))));
             t.verifyEqual(fit.nObs(1), 0); t.verifyEqual(fit.areaFraction(1), 0);
@@ -368,7 +368,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             value = t.Data.stericSl(3, 2, 2);
             t.Data.stericSl(:, :, 2) = NaN; t.Data.stericSl(3, 2, 2) = value;
             t.writeNative;
-            t.verifyError(@() steric2slept(args{:}, truncation = 4, ForceNew = true, BeQuiet = 1), ...
+            t.verifyError(@() ulmo.steric.steric2slept(args{:}, truncation = 4, ForceNew = true, BeQuiet = 1), ...
             'ULMO:fitgriddedslepian:FitFailed');
             t.verifyEqual(readbinary(path), original);
             t.verifyNumElements(dir(fullfile(fileparts(path), '*.nc')), 1);
@@ -377,7 +377,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function failedWritePreservesCompleteCache(t)
             % Fail at the final timestamp so cleanup must remove a populated file.
             args = {'EN4c14', t.Polygon, 0};
-            steric2slept(args{:}, BeQuiet = 1);
+            ulmo.steric.steric2slept(args{:}, BeQuiet = 1);
             path = t.cachePath;
             original = readbinary(path);
             folder = fullfile(t.Folder, 'writeFailure');
@@ -388,7 +388,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                         "error('ULMO:test:WriteFailure','Injected NetCDF write failure.');"; "end"], ...
                 fullfile(package, 'writeCreationTime.m'));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
-            t.verifyError(@() steric2slept(args{:}, ForceNew = true, BeQuiet = 1), 'ULMO:test:WriteFailure');
+            t.verifyError(@() ulmo.steric.steric2slept(args{:}, ForceNew = true, BeQuiet = 1), 'ULMO:test:WriteFailure');
             t.verifyEqual(readbinary(path), original);
             t.verifyNumElements(dir(fullfile(fileparts(path), '*.nc')), 1);
         end
@@ -399,20 +399,20 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.Data.deepHalostericSl(:) = 0;
             t.Data.halostericSl = t.Data.shallowHalostericSl;
             t.writeNative;
-            [deep, ~, ~, h] = steric2slept('EN4c14', t.Polygon, 0, Depth = 'deep', BeQuiet = 1);
+            [deep, ~, ~, h] = ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, Depth = 'deep', BeQuiet = 1);
             fit = readCachedFit(t.cachePath, "deepStericSlept");
             t.verifyEqual(deep, zeros(60, 1)); t.verifyEqual(h, zeros(60, 1));
             t.verifyGreaterThan(min(fit.nObs), 0);
             % A distinct product with only total still projects without a halo diagnostic.
             data = struct('lon', t.Data.lon, 'lat', t.Data.lat, 'dates', t.Data.dates, 'stericSl', t.Data.stericSl);
             path = stericfilepath('SIO'); mkdir(fileparts(path)); save(path, '-struct', 'data', '-v7.3');
-            c = steric2slept('SIO', t.Polygon, 0, BeQuiet = 1);
-            t.verifyError(@() steric2slept('SIO', t.Polygon, 0, Depth = 'full-depth', BeQuiet = 1), ...
+            c = ulmo.steric.steric2slept('SIO', t.Polygon, 0, BeQuiet = 1);
+            t.verifyError(@() ulmo.steric.steric2slept('SIO', t.Polygon, 0, Depth = 'full-depth', BeQuiet = 1), ...
             'ULMO:steric2slept:UnsupportedField');
-            t.verifyEqual(steric2slept('SIO', t.Polygon, 0, Depth = 'shallow', BeQuiet = 1), c);
+            t.verifyEqual(ulmo.steric.steric2slept('SIO', t.Polygon, 0, Depth = 'shallow', BeQuiet = 1), c);
             t.verifySize(c, [60, 1]);
             t.verifyError(@() requestHalo('SIO', t.Polygon), 'ULMO:steric2slept:UnsupportedField');
-            t.verifyError(@() steric2slept('SIO', t.Polygon, 0, Depth = 'deep', BeQuiet = 1), ...
+            t.verifyError(@() ulmo.steric.steric2slept('SIO', t.Polygon, 0, Depth = 'deep', BeQuiet = 1), ...
             'ULMO:steric2slept:UnsupportedField');
         end
 
@@ -428,7 +428,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             end
 
             t.writeNative;
-            [c, ~] = steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
+            [c, ~] = ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
             fit = readCachedFit(t.cachePath, "stericSlept");
             [x, y] = ndgrid(t.Data.lon(1:end - 1), flip(t.Data.lat));
             mask = ulmo.region.regionmask(t.Polygon, x(:, 1), y(1, :), Format = 'ndgrid', SaveData = false, BeQuiet = true);
@@ -446,10 +446,10 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function textOptionsAcceptCharAndString(t)
             % Every text selector accepts either representation without conversion.
             args = {'EN4c14', t.Polygon, 0, 'TimeStep', days(7)};
-            [c, dates, ~, h] = steric2slept(args{:}, Component = 'halosteric', ...
+            [c, dates, ~, h] = ulmo.steric.steric2slept(args{:}, Component = 'halosteric', ...
                 Depth = 'shallow', Interpolation = 'LiNeAr', OutputFormat = 'traditional', ...
                 Unit = 'mm', TimeFormat = 'datenum', BeQuiet = true);
-            [actual, actualDates, ~, actualH] = steric2slept(args{:}, Component = "halosteric", ...
+            [actual, actualDates, ~, actualH] = ulmo.steric.steric2slept(args{:}, Component = "halosteric", ...
                 Depth = "shallow", Interpolation = "linear", OutputFormat = "traditional", ...
                 Unit = "mm", TimeFormat = "datenum", BeQuiet = 1, SaveData = 0);
             t.verifyEqual(actual, c);
@@ -462,12 +462,12 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function interpolationValidationBelongsToInterpolator(t)
             % Native sampling does not use the method; fixed steps delegate it.
             args = {'EN4c14', t.Polygon, 0};
-            steric2slept(args{:}, Interpolation = 'unused-method', BeQuiet = 1);
-            expected = steric2slept(args{:}, TimeStep = days(7), Interpolation = 'linear', BeQuiet = 1);
-            actual = steric2slept(args{:}, TimeStep = days(7), Interpolation = 'LiN', BeQuiet = 1);
+            ulmo.steric.steric2slept(args{:}, Interpolation = 'unused-method', BeQuiet = 1);
+            expected = ulmo.steric.steric2slept(args{:}, TimeStep = days(7), Interpolation = 'linear', BeQuiet = 1);
+            actual = ulmo.steric.steric2slept(args{:}, TimeStep = days(7), Interpolation = 'LiN', BeQuiet = 1);
             t.verifyEqual(actual, expected, AbsTol = 1e-12);
-            expected = steric2slept(args{:}, TimeStep = days(7), Interpolation = 'mean', BeQuiet = 1);
-            actual = steric2slept(args{:}, TimeStep = days(7), Interpolation = "MEAN", BeQuiet = 1);
+            expected = ulmo.steric.steric2slept(args{:}, TimeStep = days(7), Interpolation = 'mean', BeQuiet = 1);
+            actual = ulmo.steric.steric2slept(args{:}, TimeStep = days(7), Interpolation = "MEAN", BeQuiet = 1);
             t.verifyEqual(actual, expected);
 
             try
@@ -477,18 +477,18 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 expectedId = exception.identifier;
             end
 
-            t.verifyError(@() steric2slept(args{:}, TimeStep = days(7), ...
+            t.verifyError(@() ulmo.steric.steric2slept(args{:}, TimeStep = days(7), ...
                 Interpolation = 'invalid-method', BeQuiet = 1), expectedId);
         end
 
         function timeRangeUsesLoaderValidator(t)
             date = t.Data.dates(5);
-            [~, selected] = steric2slept('EN4c14', t.Polygon, 0, [date, date], ...
+            [~, selected] = ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, [date, date], ...
                 GVN = {1, 1, 1}, BeQuiet = 1);
             t.verifyEqual(selected, date);
 
             for limits = {t.Data.dates([6 5]), date, days(7), 7}
-                t.verifyError(@() steric2slept('EN4c14', t.Polygon, 0, limits{1}), ...
+                t.verifyError(@() ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, limits{1}), ...
                 'ULMO:notValidTimeRange');
             end
 
@@ -497,20 +497,20 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function rangeSelectsCompleteMonthlyMeans(t)
             % A range inside January must return January's complete monthly mean.
             args = {'EN4c14', t.Polygon, 0};
-            [c, dates, basis, h, constant] = steric2slept(args{:}, ...
+            [c, dates, basis, h, constant] = ulmo.steric.steric2slept(args{:}, ...
                 TimeStep = "midmonth", SaveData = false, BeQuiet = 1);
             t.assertNumElements(dates, 2);
             limits = repmat(dates(1), 1, 2);
             expected = {c(1, :), dates(1), basis, h(1), constant};
             actual = cell(1, 5);
-            [actual{:}] = steric2slept(args{:}, limits, TimeStep = "midmonth", BeQuiet = 1);
+            [actual{:}] = ulmo.steric.steric2slept(args{:}, limits, TimeStep = "midmonth", BeQuiet = 1);
             t.verifyEqual(actual, expected);
 
             delete(t.NativePath);
-            [actual{:}] = steric2slept(args{:}, convertTo(limits, 'datenum'), ...
+            [actual{:}] = ulmo.steric.steric2slept(args{:}, convertTo(limits, 'datenum'), ...
                 TimeStep = "midmonth", BeQuiet = 1);
             t.verifyEqual(actual, expected);
-            [actual{:}] = steric2slept(args{:}, TimeStep = "midmonth", BeQuiet = 1);
+            [actual{:}] = ulmo.steric.steric2slept(args{:}, TimeStep = "midmonth", BeQuiet = 1);
             t.verifyEqual(actual, {c, dates, basis, h, constant});
         end
 
@@ -524,10 +524,10 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             end
 
             t.writeNative;
-            [~, dates] = steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
+            [~, dates] = ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
             t.verifyEqual(dates, t.Data.dates);
-            steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90), BeQuiet = 1);
-            steric2slept('EN4c14', t.Polygon, 0, TimeStep = 90.25, BeQuiet = 1);
+            ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90), BeQuiet = 1);
+            ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, TimeStep = 90.25, BeQuiet = 1);
             files = dir(fullfile(fileparts(t.NativePath), 'SlepianExpansions', '*.nc'));
             t.verifyNumElements(files, 3);
 
@@ -543,7 +543,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 t.verifyTrue(isfile(fullfile(fileparts(t.NativePath), gridName)));
             end
 
-            steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90.25), BeQuiet = 1);
+            ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90.25), BeQuiet = 1);
             t.verifyNumElements(dir(fullfile(files(1).folder, '*.nc')), 3);
         end
 
@@ -594,7 +594,7 @@ function files = snapshot(folder)
 end
 
 function requestHalo(product, domain)
-    [~, ~, ~, h] = steric2slept(product, domain, 0, BeQuiet = 1); %#ok<ASGLU>
+    [~, ~, ~, h] = ulmo.steric.steric2slept(product, domain, 0, BeQuiet = 1); %#ok<ASGLU>
 end
 
 function expected = stericgmslExpected(data)
