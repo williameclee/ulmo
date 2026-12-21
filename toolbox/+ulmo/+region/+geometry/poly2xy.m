@@ -30,6 +30,12 @@ arguments (Input)
     options.AddAnchors (1, 1) logical = false
 end
 
+arguments (Output)
+    lonlat (:, 2) double
+    lon (:, 1) double
+    lat (:, 1) double
+end
+
 %% Converting the polygon to a curve
 % Make sure the polygon is closed
 lonlat = ulmo.region.geometry.closecoastline(poly.Vertices);
