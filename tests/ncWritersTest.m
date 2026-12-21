@@ -53,6 +53,43 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'steric', 'range'), int16([0 5]));
         end
 
+        function writesCompressedGridWithFillValue(testCase)
+            % Include the trailing singleton time axis in the chunk shape.
+            path = testCase.File;
+            values = single([1 2 3; 4 5 NaN]);
+            ulmo.nc.writeVariable(path, 'grid', values, Dimensions = {'lat', 'lon', 'time'}, ...
+                FillValue = single(NaN), ChunkSize = [2, 1, 1], DeflateLevel = 3, Shuffle = true);
+            info = ncinfo(path, 'grid');
+            testCase.verifyEqual(info.ChunkSize, [2, 1, 1]);
+            testCase.verifyEqual(info.DeflateLevel, 3);
+            testCase.verifyTrue(info.Shuffle);
+            testCase.verifyEqual(info.Datatype, 'single');
+            testCase.verifyEqual(ncreadatt(path, 'grid', '_FillValue'), single(NaN));
+            % ncread promotes single values to double when _FillValue is present.
+            testCase.verifyEqual(ncread(path, 'grid'), double(values));
+        end
+
+        function writesFillValueWithoutChunking(testCase)
+            % A custom fill value alone leaves the variable uncompressed.
+            path = testCase.File;
+            ulmo.nc.writeVariable(path, 'height', int16([1; 2]), Dimensions = {'time'}, ...
+                FillValue = int16(-999));
+            info = ncinfo(path, 'height');
+            testCase.verifyEqual(info.FillValue, int16(-999));
+            testCase.verifyEmpty(info.ChunkSize);
+            testCase.verifyFalse(info.Shuffle);
+        end
+
+        function rejectsInvalidVariableChunksBeforeCreation(testCase)
+            % Each chunk axis must fit its corresponding dimension.
+            for chunk = {2, [3, 1], [1, 4], [2, 3, 1]}
+                testCase.verifyError(@() ulmo.nc.writeVariable(testCase.File, 'grid', ones(2, 3), ...
+                    Dimensions = {'lat', 'lon'}, ChunkSize = chunk{1}), ...
+                    'ULMO:writeVariable:InvalidChunkSize');
+            end
+            testCase.verifyFalse(isfile(testCase.File));
+        end
+
         function rejectsInvalidInputsBeforeWriting(testCase)
             path = testCase.File;
             writeGrid = @(name) ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
@@ -86,7 +123,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'id'), 1);
         end
 
-        function rejectsFillValueBeforeWriting(testCase)
+        function rejectsFillValueInAttributesBeforeWriting(testCase)
             path = testCase.File;
             writeHeight = @(name) ulmo.nc.writeVariable(path, 'height', int16([1; -999]), ...
                 Dimensions = {'time'}, Attributes = {'units', 'm', name, int16(-999)});

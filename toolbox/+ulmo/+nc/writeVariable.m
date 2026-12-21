@@ -3,6 +3,7 @@
 % Syntax
 %   ulmo.nc.writeVariable(path, name, values)
 %   ulmo.nc.writeVariable(__, Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'})
+%   ulmo.nc.writeVariable(__, FillValue = NaN, ChunkSize = [1024, 8], DeflateLevel = 4, Shuffle = true)
 %
 % Input arguments
 %   path - Path to a new or existing netCDF-4 file.
@@ -12,8 +13,16 @@
 %   Dimensions (name-value) - Dimension names in MATLAB axis order.
 %       Default dimensions: {} (scalar variable).
 %   Attributes (name-value) - Alternating names and numeric or text values.
-%       The writer rejects the _FillValue attribute.
+%       Use FillValue to set the _FillValue attribute.
 %       Default attributes: {}.
+%   FillValue (name-value) - Scalar fill value of the same type as values.
+%       Omit to use the netCDF default.
+%   ChunkSize (name-value) - Number of elements per chunk along each dimension in MATLAB order.
+%       Default size: [] (netCDF default).
+%   DeflateLevel (name-value) - Compression level from 0 to 9.
+%       Default level: 0 (no compression).
+%   Shuffle (name-value) - Whether to shuffle bytes before compression.
+%       Default flag: false.
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -26,6 +35,10 @@ arguments (Input)
     values {mustBeNonempty}
     options.Dimensions (1, :) cell {mustBeNcDimensions} = {}
     options.Attributes (1, :) cell {mustBeNcAttributes} = {}
+    options.FillValue (1, 1) {mustBeReal}
+    options.ChunkSize double {mustBeInteger, mustBePositive}
+    options.DeflateLevel (1, 1) double {mustBeInteger, mustBeBetween(options.DeflateLevel, 0, 9)}
+    options.Shuffle (1, 1) logical
 end
 
 if isnumeric(values)
@@ -47,8 +60,19 @@ for iDim = 1:nDims
     dims{2 * iDim} = size(values, iDim);
 end
 
-nccreate(path, name, Dimensions = dims, Datatype = class(values), ...
-    Format = 'netcdf4');
+args = {};
+for argName = ["FillValue", "ChunkSize", "DeflateLevel", "Shuffle"]
+    if isfield(options, argName)
+        if argName == "ChunkSize"
+            assert(isequal(size(options.ChunkSize), [1, nDims]) && all(options.ChunkSize <= [dims{2:2:end}]), ...
+                'ULMO:writeVariable:InvalidChunkSize', 'Supply one chunk length within each dimension.');
+        end
+        args = [args, {argName, options.(argName)}]; %#ok<AGROW>
+    end
+end
+
+nccreate(path, name, "Dimensions", dims, ...
+    "Datatype", class(values), "Format", "netcdf4", args{:});
 ncwrite(path, name, values);
 
 for iAttr = 1:2:numel(options.Attributes)
@@ -76,7 +100,7 @@ for iAttr = 1:2:numel(attributes)
     mustBeNonzeroLengthText(name);
     if strcmp(name, '_FillValue')
         error('ULMO:writeVariable:InvalidAttributes', ...
-            'The writer does not support the _FillValue attribute.');
+            'Use the FillValue option to set _FillValue.');
     end
     value = attributes{iAttr + 1};
     if ~isvector(value) || ~(ischar(value) || isstring(value) || (isnumeric(value) && isreal(value)))
