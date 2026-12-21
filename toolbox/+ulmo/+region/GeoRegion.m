@@ -61,7 +61,7 @@
 %   SPHAREA
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef GeoRegion < matlab.mixin.CustomElementSerialization
 

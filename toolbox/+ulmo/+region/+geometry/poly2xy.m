@@ -26,7 +26,7 @@
 %   ulmo.region.geometry.addanchors
 %
 % Last modified
-%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 %   2024/08/10, williameclee@arizona.edu (@williameclee)
 
 function [lonlat, lon, lat] = poly2xy(poly, varargin)

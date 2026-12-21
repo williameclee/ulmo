@@ -33,7 +33,7 @@
 %   >>  XY = ulmo.region.earthquakes(3, 10, epicentres);
 %
 % Last modified
-%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function XY = earthquakes(varargin)
     %% Initilisation

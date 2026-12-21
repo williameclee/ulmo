@@ -181,4 +181,4 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ---
 
-Last modified: 2026/12/20, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/21, [@williameclee](mailto:williameclee@gmail.com)
