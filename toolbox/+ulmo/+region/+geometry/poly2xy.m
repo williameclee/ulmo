@@ -29,30 +29,30 @@
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [lonlat, lon, lat] = poly2xy(poly, varargin)
-    %% Initialisation
-    % Parse inputs
-    p = inputParser;
-    addRequired(p, 'Polygon', @(x) isa(x, 'polyshape'));
-    addOptional(p, 'AddAnchors', false, ...
-        @(x) islogical(x) || isnumeric(x));
-    parse(p, poly, varargin{:});
-    poly = p.Results.Polygon;
-    anc = p.Results.AddAnchors;
+%% Initialisation
+% Parse inputs
+p = inputParser;
+addRequired(p, 'Polygon', @(x) isa(x, 'polyshape'));
+addOptional(p, 'AddAnchors', false, ...
+    @(x) islogical(x) || isnumeric(x));
+parse(p, poly, varargin{:});
+poly = p.Results.Polygon;
+anc = p.Results.AddAnchors;
 
-    %% Converting the polygon to a curve
-    % Make sure the polygon is closed
-    lonlat = ulmo.region.geometry.closecoastline(poly.Vertices);
-    % Make sure the polygon is clockwise
-    [lon, lat] = poly2cw(lonlat(:, 1), lonlat(:, 2));
-    % Remove duplicate vertices
-    lonlat = ulmo.region.geometry.removeduplicatevertices([lon, lat]);
-    % Shift the minimum longitude into [0, 360) without splitting outlines.
-    lonlat(:, 1) = lonlat(:, 1) - floor(min(lonlat(:, 1)) / 360) * 360;
+%% Converting the polygon to a curve
+% Make sure the polygon is closed
+lonlat = ulmo.region.geometry.closecoastline(poly.Vertices);
+% Make sure the polygon is clockwise
+[lon, lat] = poly2cw(lonlat(:, 1), lonlat(:, 2));
+% Remove duplicate vertices
+lonlat = ulmo.region.geometry.removeduplicatevertices([lon, lat]);
+% Shift the minimum longitude into [0, 360) without splitting outlines.
+lonlat(:, 1) = lonlat(:, 1) - floor(min(lonlat(:, 1)) / 360) * 360;
 
-    % Add anchors to the curve
-    if anc == 0
-        return
-    end
+% Add anchors to the curve
+if anc == 0
+    return
+end
 
-    lonlat = ulmo.region.geometry.addanchors(lonlat);
+lonlat = ulmo.region.geometry.addanchors(lonlat);
 end
