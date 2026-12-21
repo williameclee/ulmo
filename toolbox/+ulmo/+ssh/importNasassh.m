@@ -1,6 +1,6 @@
 %% IMPORTNASASSH - Imports native weekly NASA-SSH anomaly maps into one netCDF file.
-% Keep the central timestamps and the overlapping observation windows.
-% Retain entirely missing maps and replace invalid cells with NaN.
+% Preserves the native 0.5-degree grid and applies no additional corrections.
+% Invalid cells become NaN. Entirely missing maps retain their timestamps.
 %
 % Syntax
 %   outPath = ulmo.ssh.importNasassh(inputFolder)
@@ -15,6 +15,7 @@
 %
 % Output arguments
 %   outPath - Path to the aggregate at $IFILES/SSH/NASASSH.nc.
+%       Set the IFILES environment variable to the ULMO data directory.
 %
 % Output file content
 %   ssh - Double-precision sea level anomaly relative to DTU21, in metres.
@@ -25,16 +26,23 @@
 %   time_bounds - Source coverage intervals, in the same units as time.
 %       Size: (time, bnds) in netCDF, (2, nTimes) in MATLAB.
 %   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   Global attributes record the product identifier, DOI, mean sea surface
+%   and source mapping parameters (gridding_method).
 %
 % Notes
-%   Use the central timestamps for sample averages. Adjacent maps share observations.
+%   Each weekly map spans ten days. Adjacent maps share observations.
+%   Use ssh2lonlatt to average maps by their central timestamps.
 %   Publishing a new file requires hard-link support on the destination filesystem.
+%
+%   When comparing altimetry products, align the anomaly reference, time span,
+%   spatial coverage and averaging procedure. Shared satellite observations
+%   limit the independence of the products.
 %
 % Data sources
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ulmo.nc.readTimeAxis, ulmo.time.averageTemporal
+%   ssh2lonlatt, ulmo.nc.readTimeAxis, ulmo.time.averageTemporal
 %
 % Created by
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)

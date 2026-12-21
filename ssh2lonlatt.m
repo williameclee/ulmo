@@ -9,8 +9,11 @@
 %   product (optional) - Name of SSH product.
 %       Default product: "NASASSH" (weekly reference-mission maps).
 %   timelim (optional) - Inclusive limits on output timestamps.
+%       For epoch means, these limits select midpoints after averaging.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - A number of days, duration, "midmonth" or "GRACE".
+%       "midmonth" averages calendar months. "GRACE" averages over solution
+%       epochs and requires the CSR RL06 degree-60 solution files.
 %       Default interval: [] (native timestamps).
 %   MeshSize (name-value) - Angular spacing or [spacing, longitudeCentre] in degrees.
 %       Default spacing: [] (native grid, or 1/6 degree when only LonOrigin is set).
@@ -26,6 +29,7 @@
 %       Default format: "datetime".
 %   Unit (name-value) - SSH unit, "m" or "mm". Default unit: "m".
 %   ForceNew (name-value) - Whether to rebuild a derived grid from the native file.
+%       Use true for each affected grid after replacing the native file.
 %       Default value: false.
 %   SaveData (name-value) - Whether to cache the resampled full record.
 %       Default value: true.
@@ -35,7 +39,7 @@
 %
 % Input file content
 %   IFILES/SSH/<product>.nc contains the native grid. Use ulmo.ssh.importNasassh
-%   to prepare NASASSH.nc. Its overlapping observation windows describe coverage.
+%   to prepare NASASSH.nc.
 %   ssh - Sea level anomalies in metres. Size in MATLAB: (nLat, nLon, nTime).
 %   ssh_std - Optional uncertainties in metres on the same grid.
 %   time - Central timestamps in seconds since 2000-01-01 00:00:00 UTC.

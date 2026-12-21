@@ -20,6 +20,8 @@
 %       Size: two elements.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - Calendar-month means from ssh2lonlatt.
+%       The reader includes a month if its midpoint falls within the range
+%       of weekly timestamps, even if coverage is incomplete.
 %       Default: "midmonth". An empty value also selects calendar months.
 %   unit (name-value) - Height unit for coefficients and residual RMS, "mm" or "m".
 %       Default unit: "mm".
