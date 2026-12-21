@@ -133,6 +133,7 @@
 % Notes
 %   Each fit excludes invalid times and nonfinite observations.
 %   Each series must retain more valid observations than fitted parameters.
+%   The design must have full column rank after selection and weighting.
 %   Coefficient covariance is scaled by residual variance, using the
 %   residual degrees of freedom. Weighted fits use weighted residual
 %   variance, so supplied sigma values act as relative uncertainty weights.
@@ -281,8 +282,19 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     relaxIndxs = eventIndxs(nJumps + 1:end);
     nParams = p + 1 + numel(harmonIndxs) + nEvents;
 
+    inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
     design = zeros(nTime, nParams);
     design(:, polyIdxs) = t .^ (0:p);
+
+    % Scale the polynomial once over FitRange. Scaling bounded event and
+    % harmonic columns separately can amplify roundoff at sampled zeros.
+    polyScales = ones(1, p + 1);
+    if any(inRange)
+        polyScales = max(abs(design(inRange, polyIdxs)), [], 1);
+        polyScales(polyScales == 0) = 1;
+        design(:, polyIdxs) = design(:, polyIdxs) ./ polyScales;
+    end
+
     for iPeriod = 1:numel(periods)
         phase = 2 * pi * t / periods(iPeriod);
         design(:, harmonIndxs(2 * iPeriod + (-1:0))) = [cos(phase), sin(phase)];
@@ -315,7 +327,6 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     xFit = nan(size(x));
 
     %% Fitting
-    inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
     for iSeries = 1:nSeries
         isValid = inRange & isfinite(x(:, iSeries));
         sigma_tofit = [];
@@ -332,12 +343,13 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         end
 
         [coeffs, covMtx] = fitOneSeries(design(isValid, :), x(isValid, iSeries), ...
-            sigma_tofit, nEvents > 0, iSeries);
+            sigma_tofit, iSeries);
         coeffSigmas = sqrt(diag(covMtx));
         xFit(:, iSeries) = design(:, reconIdxs) * coeffs(reconIdxs);
 
-        polys(:, iSeries) = coeffs(polyIdxs);
-        polyCov = covMtx(polyIdxs, polyIdxs);
+        % Restore polynomial units after reconstruction in the scaled basis.
+        polys(:, iSeries) = coeffs(polyIdxs) ./ polyScales.';
+        polyCov = covMtx(polyIdxs, polyIdxs) ./ polyScales.' ./ polyScales;
         if ~isempty(polyTrans)
             polys(:, iSeries) = polyTrans * polys(:, iSeries);
             polyCov = polyTrans * polyCov * polyTrans.';
@@ -404,30 +416,25 @@ function [step, relax] = eventWeights(t, options)
         RelaxationTimes = onsets, RelaxationTimeScales = scales, TimeBounds = bounds);
 end
 
-function [coeffs, covMtx] = fitOneSeries(X, x, sigma, hasEvents, iSeries)
+function [coeffs, covMtx] = fitOneSeries(X, x, sigma, iSeries)
     if ~isempty(sigma)
         X = X ./ sigma;
         x = x ./ sigma;
     end
 
-    % Check identifiability after selection and weighting. Scale the columns
-    % so that the units of the polynomial do not dominate the rank test.
-    columnScales = max(abs(X), [], 1);
-    columnScales(columnScales == 0) = 1;
-    X = X ./ columnScales;
+    % Check identifiability after selection and weighting for each series.
     [nObs, nParams] = size(X);
-    if hasEvents && rank(X) < nParams
+    if rank(X) < nParams
         error('ULMO:fittimeseries:RankDeficient', ...
             'Series %d has linearly dependent model columns after data selection.', iSeries);
     end
 
     % Use the same factorisation for the fit and its residual-scaled covariance.
     [Q, R] = qr(X, "econ");
-    scaledCoeffs = R \ (Q.' * x);
-    resid = x - X * scaledCoeffs;
+    coeffs = R \ (Q.' * x);
+    resid = x - X * coeffs;
     residVar = sum(resid .^ 2) / (nObs - nParams);
-    coeffs = scaledCoeffs ./ columnScales.';
-    inverseR = (R \ eye(nParams)) ./ columnScales.';
+    inverseR = R \ eye(nParams);
     covMtx = residVar * (inverseR * inverseR.');
 end
 
