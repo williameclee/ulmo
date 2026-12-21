@@ -2,6 +2,7 @@
 classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
     properties (TestParameter)
         weighted = {false, true}
+        startYear = {0, 2002}
         useBounds = {false, true}
         reconstruction = {"includeharmonics", "omitharmonics", "onlyharmonics"}
         timeType = {"numeric", "duration", "datetime"}
@@ -168,16 +169,18 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
                 'ULMO:fittimeseries:InsufficientData');
         end
 
-        function rejectsAliasedHarmonics(testCase, weighted)
+        function rejectsAliasedHarmonics(testCase, weighted, startYear)
             % Only the second series is sampled quarterly. Its semiannual
-            % sine vanishes at every retained time, up to roundoff.
+            % sine must vanish for both elapsed years and decimal years.
             month = (0:240).';
-            t = month / 12;
-            x = [sin(t), cos(t)];
+            elapsed = month / 12;
+            t = startYear + elapsed;
+            onset = startYear + 8;
+            x = [sin(elapsed), cos(elapsed)];
             missing = mod(month, 3) ~= 0;
             sigma = [];
             if weighted
-                sigma = [1 + t / 20, 2 - t / 20];
+                sigma = [1 + elapsed / 20, 2 - elapsed / 20];
                 sigma(missing, 2) = NaN;
             else
                 x(missing, 2) = NaN;
@@ -186,7 +189,9 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             id = 'ULMO:fittimeseries:RankDeficient';
             testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5]), id);
             testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
-                JumpTimes = 8, RelaxationTimes = 8, RelaxationTimeScales = 2), id);
+                JumpTimes = onset), id);
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
+                JumpTimes = onset, RelaxationTimes = onset, RelaxationTimeScales = 2), id);
         end
 
         function rejectsRankLossAfterSelection(testCase)
