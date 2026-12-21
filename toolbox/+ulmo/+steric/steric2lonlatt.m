@@ -202,10 +202,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
-    if isnan(gridSize)
-        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
-        gridSize = [];
-    end
 
     if ~isempty(timelim) && isnumeric(timelim)
         timelim = datetime(timelim, 'ConvertFrom', 'datenum');

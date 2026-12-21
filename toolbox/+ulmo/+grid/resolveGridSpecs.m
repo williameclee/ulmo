@@ -30,15 +30,13 @@ end
 
 if numel(gridSize) == 2 && isempty(lonOrigin)
     lonOrigin = gridSize(2);
-    mustBeFinite(lonOrigin);
     gridSize = gridSize(1);
 end
 
-if isempty(gridSize) || (isscalar(gridSize) && isnan(gridSize))
+if isempty(gridSize)
     return
 end
 
-mustBeFinite(gridSize);
 assert(isscalar(gridSize) && gridSize > 0, ...
     'ULMO:resolveGridSpecs:InvalidGridSize', ...
     'Specify a positive spacing or [spacing, longitudeCentre] with an empty LonOrigin.');
