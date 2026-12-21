@@ -114,9 +114,6 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ### Altimetric/Steric Data Processing
 
-For the three steric readers below, add `ulmo.steric.` to existing calls and function handles.
-For example, use `ulmo.steric.steric2lonlatt(product)` and `@ulmo.steric.steric2lonlatt`. Arguments, output order and cache paths are unchanged.
-
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ssh2lonlatt` | Reads and converts altimetric SSH data from different missions to gridded data. | | |
