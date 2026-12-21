@@ -1,7 +1,6 @@
 %% FITTIMESERIES - Fits polynomial, periodic, jump and relaxation terms to time series sharing a time axis.
 % Each series is fitted independently by ordinary or weighted least squares.
-% All terms in a series are fitted jointly. Jumps and exponential
-% relaxations can have independent or shared onsets.
+% All terms in a series are fitted jointly.
 % The polynomial can be returned as coefficients or interval-average
 % derivatives, with associated standard errors.
 %
@@ -13,7 +12,7 @@
 %   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 %       jumps, jumpSigmas] = fittimeseries(__, JumpTimes=eventTimes)
 %   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-%       jumps, jumpSigmas, relaxations, relaxationSigmas, eventCov] = ...
+%       jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = ...
 %       fittimeseries(__, JumpTimes=eventTimes, RelaxationTimes=onsets, ...
 %       RelaxationTimeScales=tau, TimeBounds=bounds)
 %   [__] = fittimeseries(__, "Name", Value)
@@ -68,7 +67,6 @@
 %   FitRange (name-value) - Inclusive time interval selecting observations for fitting.
 %       The default interval is [min(t), max(t)], omitting missing times.
 %       Data type: NUMERIC | DATETIME | DURATION (matching t)
-%       Dimension: [1 x 2]
 %   AverageRange (name-value) - Interval used for average-derivative outputs.
 %       In "average-derivatives" mode, endpoints must be finite and the
 %       interval must have positive length.
@@ -77,7 +75,6 @@
 %       The interval may extend beyond FitRange, implying extrapolation.
 %       This option has no effect in "coefficients" mode.
 %       Data type: NUMERIC | DATETIME | DURATION (matching t)
-%       Dimension: [1 x 2]
 %
 % Output arguments
 %   polys - Polynomial coefficients or average derivatives.
@@ -88,7 +85,7 @@
 %       b1+b2*(a+b), and the average acceleration is 2*b2.
 %       Unit: units of x / (time unit)^k; the time unit is years for
 %           datetime/duration input and the units of t for numeric input
-%       Dimension: [p+1 x M]
+%       Dimension: (p + 1, nSeries)
 %   harmons - Harmonic coefficients or amplitude/phase pairs.
 %       Each row corresponds to a supplied period, in the input order.
 %       The two columns follow PeriodicFormat. For datetime input,
@@ -97,54 +94,45 @@
 %       At exactly zero amplitude, phase is NaN.
 %       Unit: same as x for coefficients/amplitudes; days or radians for phase
 %       Data type: DOUBLE
-%       Dimension: [K x 2 x M] (or [K x 2] for one series)
-%           K = numel(periods); empty when periods is empty
+%       Dimension: (nPeriod, 2, nSeries)
 %   xFit - Reconstructed values at the original input times.
-%       Reconstruction uses raw fitted coefficients regardless of
-%       PolynomialFormat.
 %       Unit: same as x
-%       Data type: DOUBLE
-%       Dimension: same as x, including its original orientation and order
+%       Dimension: same as x
 %   polySigmas - Standard errors of polys.
 %       Average-derivative errors propagate the full fitted polynomial
 %       coefficient covariance, including off-diagonal terms.
 %       The units and dimensions are the same as polys.
-%       Data type: DOUBLE
 %   harmonSigmas - Standard errors of harmons.
 %       Amplitude/phase errors use first-order covariance propagation.
 %       At exactly zero amplitude, both transformed errors are NaN.
 %       The units and dimensions are the same as harmons.
-%       Data type: DOUBLE
 %   polyCovs - Polynomial coefficient covariance matrix.
 %       In ascending coefficient order.
-%       Dimension: [p+1 x p+1 x M]; scaled by residual variance like polySigmas.
+%       Unit: Scaled by residual variance like polySigmas.
+%       Dimension: (p+1, p+1, nSeries)
 %   jumps - Signed permanent step amplitudes.
 %       Rows follow JumpTimes order; columns follow the input series order,
 %       independently of x orientation. With no jumps, has zero event rows.
 %       Unit: same as x
-%       Dimension: [E x M]
+%       Dimension: (nJump, nSeries)
 %   jumpSigmas - Standard errors of jumps from the joint coefficient covariance.
 %       The units and dimensions are the same as jumps.
-%   relaxations - Signed asymptotic amplitudes of the relaxation terms.
+%   relaxs - Signed asymptotic amplitudes of the relaxation terms.
 %       Rows follow RelaxationTimes order. Columns follow the input series
 %       order regardless of x orientation. With no relaxations, R is zero.
 %       Unit: same as x
-%       Dimension: [R x M]
-%   relaxationSigmas - Standard errors of relaxations for the prescribed timescales.
+%       Dimension: (nRelax, nSeries)
+%   relaxSigmas - Standard errors of relaxations for the prescribed timescales.
 %       The units and dimensions are the same as relaxations.
 %   eventCov - Covariance of the event amplitudes scaled by residual variance.
 %       Both axes list jumps first, then relaxations, each in input order.
 %       With no event terms, the first two dimensions are zero.
 %       Unit: squared units of x
-%       Dimension: [(E+R) x (E+R) x M]
+%       Dimension: ((nJump + nRelax), (nJump + nRelax), nSeries)
 %
 % Notes
-%   N is the number of input times, M the number of series, K the number
-%   of harmonic periods, E the number of jumps and R the number of
-%   relaxations. Invalid times and nonfinite observations are excluded
-%   from each fit. Each series must retain more than p+1+2*K+E+R
-%   observations. With event terms, the selected design must have full
-%   column rank for each series.
+%   Invalid times and nonfinite observations are excluded
+%   from each fit. Each series must retain more observations than the degree of freedom.
 %   Coefficient covariance is scaled by residual variance, using the
 %   residual degrees of freedom. Weighted fits use weighted residual
 %   variance, so supplied sigma values act as relative uncertainty weights.
@@ -164,7 +152,7 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 
 function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-    jumps, jumpSigmas, relaxations, relaxationSigmas, eventCov] = fittimeseries( ...
+    jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = fittimeseries( ...
     t, x, sigma, p, periods, options)
 
     arguments (Input)
@@ -200,8 +188,8 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         polyCovs {mustBeNumeric}
         jumps (:, :) {mustBeNumeric}
         jumpSigmas (:, :) {mustBeNumeric}
-        relaxations (:, :) {mustBeNumeric}
-        relaxationSigmas (:, :) {mustBeNumeric}
+        relaxs (:, :) {mustBeNumeric}
+        relaxSigmas (:, :) {mustBeNumeric}
         eventCov {mustBeNumeric}
     end
 
@@ -284,13 +272,13 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 
     %% Shared design for fitting and reconstruction
     nJumps = numel(options.JumpTimes);
-    nRelaxations = numel(options.RelaxationTimes);
-    nEvents = nJumps + nRelaxations;
+    nRelaxs = numel(options.RelaxationTimes);
+    nEvents = nJumps + nRelaxs;
     polyIdxs = 1:p + 1;
     harmonIndxs = p + 1 + (1:2 * numel(periods));
     eventIndxs = p + 1 + numel(harmonIndxs) + (1:nEvents);
     jumpIndxs = eventIndxs(1:nJumps);
-    relaxationIndxs = eventIndxs(nJumps + 1:end);
+    relaxIndxs = eventIndxs(nJumps + 1:end);
     nParams = p + 1 + numel(harmonIndxs) + nEvents;
 
     design = zeros(nTime, nParams);
@@ -301,7 +289,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     end
 
     if nEvents > 0
-        [design(:, jumpIndxs), design(:, relaxationIndxs)] = eventWeights(eventTime, options);
+        [design(:, jumpIndxs), design(:, relaxIndxs)] = eventWeights(eventTime, options);
     end
 
     switch options.Reconstruction
@@ -321,8 +309,8 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     harmonSigmas = harmons;
     jumps = nan(nJumps, nSeries);
     jumpSigmas = jumps;
-    relaxations = nan(nRelaxations, nSeries);
-    relaxationSigmas = relaxations;
+    relaxs = nan(nRelaxs, nSeries);
+    relaxSigmas = relaxs;
     eventCov = nan(nEvents, nEvents, nSeries);
     xFit = nan(size(x));
 
@@ -363,8 +351,8 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 
         jumps(:, iSeries) = coeffs(jumpIndxs);
         jumpSigmas(:, iSeries) = coeffSigmas(jumpIndxs);
-        relaxations(:, iSeries) = coeffs(relaxationIndxs);
-        relaxationSigmas(:, iSeries) = coeffSigmas(relaxationIndxs);
+        relaxs(:, iSeries) = coeffs(relaxIndxs);
+        relaxSigmas(:, iSeries) = coeffSigmas(relaxIndxs);
         eventCov(:, :, iSeries) = covMtx(eventIndxs, eventIndxs);
     end
 
@@ -373,7 +361,6 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     if isTrans
         xFit = xFit.';
     end
-
 end
 
 %% Subfunctions
@@ -389,10 +376,9 @@ function [data, transposed] = normalisedata(data, nTimes, name)
         error('ULMO:fittimeseries:SizeMismatch', ...
             '%s must have a dimension matching the shared time axis (%d).', name, nTimes);
     end
-
 end
 
-function [step, relaxation] = eventWeights(t, options)
+function [step, relax] = eventWeights(t, options)
     jumps = options.JumpTimes;
     onsets = options.RelaxationTimes;
     scales = options.RelaxationTimeScales;
@@ -414,7 +400,7 @@ function [step, relaxation] = eventWeights(t, options)
         end
     end
 
-    [step, relaxation] = ulmo.time.evaluateEventWeights(t, JumpTimes = jumps, ...
+    [step, relax] = ulmo.time.evaluateEventWeights(t, JumpTimes = jumps, ...
         RelaxationTimes = onsets, RelaxationTimeScales = scales, TimeBounds = bounds);
 end
 
@@ -438,15 +424,15 @@ function [coeffs, covMtx] = fitOneSeries(X, x, sigma, hasEvents, iSeries)
     % Use the same factorisation for the fit and its residual-scaled covariance.
     [Q, R] = qr(X, "econ");
     scaledCoeffs = R \ (Q.' * x);
-    residual = x - X * scaledCoeffs;
-    residualVariance = sum(residual .^ 2) / (nObs - nParams);
+    resid = x - X * scaledCoeffs;
+    residVar = sum(resid .^ 2) / (nObs - nParams);
     coeffs = scaledCoeffs ./ columnScales.';
     inverseR = (R \ eye(nParams)) ./ columnScales.';
-    covMtx = residualVariance * (inverseR * inverseR.');
+    covMtx = residVar * (inverseR * inverseR.');
 end
 
 function [harmons, harmonSigmas] = formatHarmonics(coeffs, coeffSigmas, covMtx, ...
-        harmonIndxs, periods, harmonFmt, isTime)
+    harmonIndxs, periods, harmonFmt, isTime)
     harmons = coeffs(harmonIndxs);
     harmonSigmas = coeffSigmas(harmonIndxs);
 
@@ -499,9 +485,7 @@ function [harmons, harmonSigmas] = formatHarmonics(coeffs, coeffSigmas, covMtx, 
             % Clamp tiny negative variances caused by roundoff.
             harmonSigmas(iPeriod, :) = sqrt(max(diag(Cap), 0)).';
         end
-
     end
-
 end
 
 function mustBeCompatibleJumpTimes(value, t)
@@ -529,7 +513,6 @@ valid = (isnumeric(t) && isnumeric(value) && isreal(value)) ...
 end
 
 function mustBeRelaxationTimes(onsets, t)
-
 if isempty(onsets) && (isnumeric(onsets) || isdatetime(onsets) || isduration(onsets))
     return
 end
@@ -538,7 +521,6 @@ if ~matchesTimeType(onsets, t) || ~isvector(onsets) || any(~isfinite(onsets))
     error('ULMO:fittimeseries:InvalidRelaxationTimes', ...
         'RelaxationTimes must be a vector of finite onsets of the same time type as t.');
 end
-
 end
 
 function validateRelaxationTimeScales(scales, onsets, t)
@@ -572,7 +554,6 @@ if isscalar(scales) || height(unique(table(onsets(:), scales(:)))) < numel(onset
     error('ULMO:fittimeseries:DuplicateRelaxation', ...
         'Each relaxation onset and timescale pair must be distinct.');
 end
-
 end
 
 function mustBeTimeBounds(bounds, t)
