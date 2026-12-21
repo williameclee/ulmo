@@ -54,31 +54,37 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     methods (Test)
 
         function legacyEarthParameters(testCase)
-            % Verify parsing and processing of legacy GRACE source file formats (e.g., GFZ RL05),
-            % ensuring Earth parameters (GM, radius), dates, and POT unit scaling are correctly applied.
-            f = testCase.fixture('GFZ', 'RL05', 90, 1, 'legacy', 6378136.46);
-            [g, s, d, dr, gm, radius] = readGraceStokes(f);
-            testCase.verifySize(g, [4186, 4]);
-            testCase.verifySize(s, size(g));
-            testCase.verifyEqual(gm, 3.986004415e14);
-            testCase.verifyEqual(radius, 6378136.46);
-            testCase.verifyEqual(d, mean(dr));
-            [p, ~] = testCase.process('GFZ', 'RL05', 90, 'POT');
-            testCase.verifyEqual(p(1, 5, 3), g(5, 3) * radius, 'RelTol', 1e-12);
+            % The GFZ header supplies the radius for both C21 and its uncertainty.
+            radius = 6378136.46;
+            testCase.fixture('GFZ', 'RL05', 90, 1, 'legacy', radius);
+            product = {'GFZ', 'RL05', 90};
+            [values, sigma, time] = grace2plmt_new(product, 'POT', ...
+                TimeFormat="datetime", SaveData=true, BeQuiet=true);
+            constants = load(fullfile(testCase.Scratch, 'GFZ0590.mat'), 'gravityParam', 'equatorRadius');
+            testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
+            testCase.verifyEqual(constants.equatorRadius, radius);
+            testCase.verifyEqual(time, mean(graceepochs(product), 2));
+            testCase.verifySize(values, [1, 4186, 4]);
+            testCase.verifySize(sigma, size(values));
+            testCase.verifyEqual(values(1, 5, 3), 3e-10 * radius, 'RelTol', 1e-12);
+            testCase.verifyEqual(sigma(1, 5, 3), 1e-12 * radius, 'RelTol', 1e-12);
         end
 
         function yamlMetadataAndValidation(testCase)
-            % Verify YAML header parsing for RL06 metadata and confirm that invalid/corrupted
-            % header keys raise the expected parsing error.
+            % Force a fresh read after removing the GM value from the YAML header.
             f = testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
-            [~, ~, ~, ~, gm, radius] = readGraceStokes(f);
-            testCase.verifyEqual(gm, 3.986004415e14);
-            testCase.verifyEqual(radius, 6378136.3);
+            args = {{'CSR', 'RL06', 60}, 'GRAV', 'Deg1Correction', false, ...
+                'C2030Correction', 'none', 'ForceNew', true, 'BeQuiet', true};
+            grace2plmt_new(args{:}, SaveData=true);
+            constants = load(fullfile(testCase.Scratch, 'CSR0660.mat'), 'gravityParam', 'equatorRadius');
+            testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
+            testCase.verifyEqual(constants.equatorRadius, 6378136.3);
             text = fileread(f);
             % Do not accidentally use the next attribute's value as GM.
             text = strrep(text, 'value: 3.986004415e14', 'missing: 3.986004415e14');
             fid = fopen(f, 'w'); fprintf(fid, '%s', text); fclose(fid);
-            testCase.verifyError(@() sixOutputs(f), 'ULMO:readGraceStokes:InvalidHeader');
+            testCase.verifyError(@() grace2plmt_new(args{:}, SaveData=false), ...
+                'ULMO:readGraceStokes:InvalidHeader');
         end
 
         function mixedJplDegrees(testCase)
@@ -143,17 +149,19 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
         function masconReferenceAndCorrections(testCase)
             % Verify processing of CSR RL06 mascon (GSU) solutions with and without external Degree 1
             % (TN-13) and C20/C30 (TN-14) corrections applied to spherical harmonic coefficients and errors.
-            f = testCase.fixture('CSR mascon', 'RL06', 720, 1, 'yaml', 6378136.3);
-            raw = readGraceStokes(f);
+            testCase.fixture('CSR mascon', 'RL06', 720, 1, 'yaml', 6378136.3);
             [p, s] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV', ...
                 'Deg1Correction', false, 'C2030Correction', 'none');
-            raw(1, 3) = 0;
-            testCase.verifyEqual(squeeze(p), raw);
+            % The reader removes C00 and preserves all other GSU coefficients.
+            [order, degree] = addmon(720);
+            expected = [degree, order, (degree + 1) / 1e10, order / 1e11];
+            expected(1, 3) = 0;
+            testCase.verifyEqual(squeeze(p), expected);
             testCase.corrections();
             [p, correctedStd] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV');
             testCase.verifyEqual(p(1, 4, 3), 2e-10, 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 7, 3), 3e-10, 'AbsTol', 1e-19);
-            testCase.verifyEqual(p(1, 11, 3), raw(11, 3));
+            testCase.verifyEqual(p(1, 11, 3), expected(11, 3));
             testCase.verifyEqual(squeeze(p(1, 2:3, 3:4)), [1e-10 0; 2e-10 3e-10]);
             testCase.verifyEqual(correctedStd(1, 4, 3), 4e-12, 'AbsTol', 1e-25);
             testCase.verifyEqual(correctedStd(1, 7, 3), 5e-12, 'AbsTol', 1e-25);
@@ -162,11 +170,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
         function gsmWgs84C40(testCase)
             % Subtract the degree-4 reference from the coefficient and preserve its formal error.
-            file = testCase.fixture('CSR', 'RL05', 4, 1, 'legacy', 6378136.3);
-            [raw, rawStd] = readGraceStokes(file);
+            testCase.fixture('CSR', 'RL05', 4, 1, 'legacy', 6378136.3);
             [values, sigma] = testCase.process('CSR', 'RL05', 60, 'GRAV');
-            testCase.verifyEqual(values(1, 11, 3), raw(11, 3) - 7.9030373351e-7, 'AbsTol', 1e-21);
-            testCase.verifyEqual(sigma(1, 11, 3), rawStd(11, 3));
+            testCase.verifyEqual(values(1, 11, 3), 5e-10 - 7.9030373351e-7, 'AbsTol', 1e-21);
+            testCase.verifyEqual(sigma(1, 11, 3), 1e-12);
         end
 
         function rl06GsmKeepsFullFieldConvention(testCase)
@@ -590,8 +597,4 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
     end
 
-end
-
-function sixOutputs(f)
-    [~, ~, ~, ~, ~, ~] = readGraceStokes(f);
 end
