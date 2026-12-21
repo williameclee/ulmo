@@ -68,7 +68,7 @@
 %   OCEANPOLY, ulmo.region.gshhscoastline, BUFFER4OCEANS
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = indian(varargin)
     %% Initialisation
@@ -103,7 +103,7 @@ function varargout = indian(varargin)
         if lonOrigin ~= lonOriginD
             [Y, X] = flatearthpoly(XY(:, 2), XY(:, 1), lonOrigin);
             p = polyshape(X, Y);
-            XY = poly2xy(p);
+            XY = ulmo.region.geometry.poly2xy(p);
         end
 
         varargout = returncoastoutputs(nargout, XY, p);
@@ -127,7 +127,7 @@ function varargout = indian(varargin)
     p = subtract(oceanPoly, coastPoly);
 
     % Turn the polygon into a well-defined curve
-    XY = poly2xy(p, upscale);
+    XY = ulmo.region.geometry.poly2xy(p, AddAnchors = (upscale ~= 0));
 
     %% Save and return data
     varargout = returncoastoutputs(nargout, XY, p);

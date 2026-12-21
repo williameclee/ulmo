@@ -1,27 +1,36 @@
-%% ADDANCHORS
-% Add anchors to horizontal or vertical segments of a polygon to ensure that the segments are not too long.
-% This is useful when trying to plot the polygon on a map, as the segments are not displayed as great circle arcs.
+%% ulmo.region.geometry.addanchors - Adds vertices to long, nearly horizontal or vertical segments.
+% Interpolates a segment when one coordinate changes by more than 5 degrees
+% and the other by at most 1 degree. Rows of NaNs separate segments.
 %
 % Syntax
-%   p = addanchors(p)
-%   lonlat = addanchors(lonlat)
-%   [lon, lat] = addanchors(lon, lat)
+%   p = ulmo.region.geometry.addanchors(p)
+%   xy = ulmo.region.geometry.addanchors(xy)
+%   xy = ulmo.region.geometry.addanchors(lon, lat)
+%   [lon, lat] = ulmo.region.geometry.addanchors(__)
+%   ulmo.region.geometry.addanchors(__)
 %
 % Input arguments
-%   p - A polyshape object
-%   lonlat - A 2-column matrix of longitudes and latitudes
-%   lon, lat - Vectors of longitudes and latitudes
+%   p - Polygon specified as a polyshape.
+%   xy - Longitude and latitude pairs in degrees.
+%       Size: (n, 2) or (2, n). Each row is a point for a 2-by-2 matrix.
+%   lon, lat - Longitude and latitude vectors of equal length in degrees.
 %
 % Output arguments
-%   p - A polyshape object
-%   lonlat - A 2-column matrix of longitudes and latitudes
-%   lon, lat - Vectors of longitudes and latitudes
+%   p - Polygon with the additional vertices.
+%   xy - Longitude and latitude pairs with the additional vertices.
+%       Size: (m, 2).
+%   lon, lat - Longitude and latitude columns.
+%       Size: (m, 1) each.
 %
 % Notes
+%   With no output arguments, plots the curve if vertices were added.
 %   This function was originally part of the slepian_ulmo package.
 %
+% See also
+%   ulmo.region.geometry.closecoastline, ulmo.plot.plotqdm
+%
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = addanchors(varargin)
     isPoly = false;
@@ -32,7 +41,7 @@ function varargout = addanchors(varargin)
             isPoly = true;
             p = varargin{1};
             lonlat = p.Vertices;
-            lonlat = closecoastline(lonlat);
+            lonlat = ulmo.region.geometry.closecoastline(lonlat);
             lon = lonlat(:, 1);
             lat = lonlat(:, 2);
         elseif size(varargin{1}, 2) == 2

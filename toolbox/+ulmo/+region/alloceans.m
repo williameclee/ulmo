@@ -71,7 +71,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = alloceans(varargin)
     %% Initialisation
@@ -109,7 +109,7 @@ function varargout = alloceans(varargin)
             p = union([p1, p2]);
             bbox = polyshape([-180, 180, 180, -180] + lonOrigin, [-90, -90, 90, 90]);
             p = intersect(p, bbox);
-            XY = poly2xy(p);
+            XY = ulmo.region.geometry.poly2xy(p);
         end
 
         varargout = returncoastoutputs(nargout, XY, p);
@@ -136,7 +136,7 @@ function varargout = alloceans(varargin)
     p = subtract(oceanPoly, coastPoly);
 
     % Turn the polygon into a well-defined curve
-    XY = poly2xy(p, upscale);
+    XY = ulmo.region.geometry.poly2xy(p, AddAnchors = (upscale ~= 0));
 
     %% Save and return data
     varargout = returncoastoutputs(nargout, XY, p);

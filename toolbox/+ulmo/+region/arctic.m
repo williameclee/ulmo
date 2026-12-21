@@ -77,7 +77,7 @@
 %   OCEANPOLY, ulmo.region.gshhscoastline, BUFFER4OCEANS
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = arctic(varargin)
     %% Initialisation
@@ -114,7 +114,7 @@ function varargout = arctic(varargin)
         if lonOrigin ~= lonOriginD
             [Y, X] = flatearthpoly(XY(:, 2), XY(:, 1), lonOrigin);
             p = polyshape(X, Y);
-            XY = poly2xy(p);
+            XY = ulmo.region.geometry.poly2xy(p);
         end
 
         varargout = returncoastoutputs(nargout, XY, p);
@@ -143,7 +143,7 @@ function varargout = arctic(varargin)
     p = subtract(oceanPoly, coastPoly);
 
     % Turn the polygon into a well-defined curve
-    XY = poly2xy(p, upscale);
+    XY = ulmo.region.geometry.poly2xy(p, AddAnchors = (upscale ~= 0));
 
     % Rotate the coordinates if not asked to rotate back
     if ~rotateBack
@@ -201,5 +201,5 @@ function lonlatR = rotateXY(lonlat)
 
     lonlatR = [rad2deg(lonR), 90 - rad2deg(colR)];
     lonlatP = simplify(polyshape(lonlatR));
-    lonlatR = poly2xy(lonlatP);
+    lonlatR = ulmo.region.geometry.poly2xy(lonlatP);
 end

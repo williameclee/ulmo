@@ -22,12 +22,12 @@
 function writeArcticCoastlineFixture(coasts, polygon)
     XY = polygon;
     p = polyshape(XY);
-    XY = poly2xy(p);
+    XY = ulmo.region.geometry.poly2xy(p);
     save(fullfile(coasts, 'Arctic-rotb.mat'), 'XY', 'p');
     [col, lon] = rottp(deg2rad(90 - XY(:, 2)), ...
         deg2rad(XY(:, 1)), 0, -pi / 2, 0);
     XY = [mod(rad2deg(lon), 360), 90 - rad2deg(col)];
     p = polyshape(XY);
-    XY = poly2xy(p);
+    XY = ulmo.region.geometry.poly2xy(p);
     save(fullfile(coasts, 'Arctic.mat'), 'XY', 'p');
 end

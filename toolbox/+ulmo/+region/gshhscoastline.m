@@ -39,7 +39,7 @@
 %   ulmo.region.region2geopoly, ulmo.region.alloceans
 %
 % Last modified
-%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gshhscoastline(varargin)
     %% Initialisation
@@ -80,7 +80,7 @@ function varargout = gshhscoastline(varargin)
             segmentsToInclude(all(segmentsToInclude ~= [57, 77, 78]'));
         gshhsCoastPoly = union([GshhsCoasts(segmentsToInclude).Polygon]);
 
-        gshhsCoastXY = poly2xy(gshhsCoastPoly); %#ok<NASGU>
+        gshhsCoastXY = ulmo.region.geometry.poly2xy(gshhsCoastPoly); %#ok<NASGU>
 
         if ~beQuiet
             t = toc;
@@ -122,7 +122,7 @@ function varargout = gshhscoastline(varargin)
         latlim, lonlim, lonOrigin);
 
     % Make sure the coastline is closed
-    gshhsCoastXY = closecoastline(gshhsCoastPoly.Vertices);
+    gshhsCoastXY = ulmo.region.geometry.closecoastline(gshhsCoastPoly.Vertices);
 
     %% Returning requested data
     varargout = {gshhsCoastXY, gshhsCoastPoly, GshhsCoasts};
@@ -192,7 +192,7 @@ end
 %% Subfunctions
 function p = croptolims(p, latlim, lonlim, lonOrigin)
     %% Shifting
-    XY = poly2xy(p);
+    XY = ulmo.region.geometry.poly2xy(p);
     [Y, X] = ...
         flatearthpoly(XY(:, 2), XY(:, 1), lonOrigin);
 

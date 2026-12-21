@@ -32,8 +32,7 @@
 %   LIMITSOFOCEANSANDSEAS
 %
 % Last modified by
-%   2024/11/20, williameclee@arizona.edu (@williameclee)
-%   2024/08/12, williameclee@arizona.edu (@williameclee)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [p, latlim, lonmin] = oceanpoly(oceanNames, varargin)
     %% Initialisation
@@ -84,7 +83,7 @@ function [p, latlim, lonmin] = oceanpoly(oceanNames, varargin)
     [lon, lat] = poly2cw( ...
         p.Vertices(:, 1), p.Vertices(:, 2));
 
-    [lon, lat] = closecoastline(lon, lat);
+    [lon, lat] = ulmo.region.geometry.closecoastline(lon, lat);
     [lat, lon] = flatearthpoly(lat, lon, lonOrigin);
 
     lon = lon - 360 * floor(min(lon) / 360);
