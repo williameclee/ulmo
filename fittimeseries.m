@@ -300,8 +300,9 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     end
 
     for iPeriod = 1:numel(periods)
-        phase = 2 * pi * t / periods(iPeriod);
-        design(:, harmonIndxs(2 * iPeriod + (-1:0))) = [cos(phase), sin(phase)];
+        % Preserve exact zeros at half cycles so roundoff cannot mask rank loss.
+        halfCycles = 2 * t / periods(iPeriod);
+        design(:, harmonIndxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
     end
 
     if nEvents > 0
