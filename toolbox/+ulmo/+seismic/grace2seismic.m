@@ -157,7 +157,7 @@ if hasFitRange
     fitArgs = [fitArgs, {'FitRange', options.FitRange}];
 end
 
-[timeBound, synthetic, earthRadius] = graceepochs(product);
+[timeBound, synthetic, earthRadius] = ulmo.grace.graceepochs(product);
 timeBound = timeBound(~synthetic, :);
 time = mean(timeBound, 2);
 

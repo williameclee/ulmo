@@ -52,8 +52,7 @@
 %
 % Data sources
 %   Monthly NetCDF files in GLDASDATA/NOAH21 or, when GLDASDATA is unset,
-%   IFILES/GLDAS/GLDAS2.1/NOAH21. If IFILES is unset, both the fallback
-%   and cache paths are relative to the current folder. GRACE averaging uses graceepochs.
+%   IFILES/GLDAS/GLDAS2.1/NOAH21.
 %
 % Output file content
 %   The netCDF-4 cache under IFILES/GLDAS/<product> holds the full record.
@@ -71,7 +70,7 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
-%   graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ulmo.grace.graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)

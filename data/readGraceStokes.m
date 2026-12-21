@@ -23,11 +23,9 @@
 % Notes
 %   If the file starts at degree 2, the function inserts C00 = 1 and zeros
 %   for the remaining degree 0 and 1 coefficients and their uncertainties.
-%   Reading coefficients and epochs does not require the header constants.
-%   Requested reference parameters must have finite positive values.
 %
 % See also
-%   GRACE2PLMT_NEW, AOD1B2PLMT, GRACEEPOCHS
+%   GRACE2PLMT_NEW, AOD1B2PLMT
 %
 % Created by
 %   2025/05/20, En-Chi Lee (williameclee@arizona.edu)

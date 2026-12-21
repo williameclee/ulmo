@@ -36,7 +36,7 @@
 %       Dimension: [N x 1]
 %
 % See also
-%   GRACEEPOCHS
+%   ulmo.grace.graceepochs
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)

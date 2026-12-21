@@ -63,7 +63,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             constants = load(fullfile(testCase.Scratch, 'GFZ0590.mat'), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, radius);
-            testCase.verifyEqual(time, mean(graceepochs(product), 2));
+            testCase.verifyEqual(time, mean(ulmo.grace.graceepochs(product), 2));
             testCase.verifySize(values, [1, 4186, 4]);
             testCase.verifySize(sigma, size(values));
             testCase.verifyEqual(values(1, 5, 3), 3e-10 * radius, 'RelTol', 1e-12);

@@ -11,8 +11,7 @@
 %       Dimension: [M x 1] | [1 x M]
 %   timeStep - Averaging step size or epoch splitting method.
 %       "midmonth" uses calendar months.
-%       "GRACE" uses CSR RL06 degree-60 epochs, including gaps filled
-%       by graceepochs.
+%       "GRACE" uses CSR RL06 degree-60 epochs.
 %   timeRange - Inclusive time limits.
 %       Use [] for the interval from the earliest to the latest sample.
 %       The first fixed-step epoch starts at the lower limit.
@@ -23,7 +22,7 @@
 %       Dimension: [N x 2]
 %
 % See also
-%   ulmo.time.averageTemporal, graceepochs
+%   ulmo.time.averageTemporal, ulmo.grace.graceepochs
 %
 % Created by
 %   2026/11/01, En-Chi Lee (williameclee@arizona.edu)
@@ -63,13 +62,13 @@ if strcmpi(timeStep, 'GRACE')
         timeBound = NaT(0,2);
         return
     elseif inRange(1) == inRange(2)
-        % A single sample needs a nonzero range for graceepochs
+        % A single sample needs a nonzero range for ulmo.grace.graceepochs
         monthStart = dateshift(inRange(1), 'start', 'month');
         inRange = [monthStart, monthStart + calmonths(1)];
     end
 
     % Build gaps over the full native span before selecting midpoints.
-    timeBound = graceepochs({'CSR', 'RL06', 60}, inRange);
+    timeBound = ulmo.grace.graceepochs({'CSR', 'RL06', 60}, inRange);
     inTime = mean(timeBound, 2);
 elseif strcmpi(timeStep, 'midmonth')
     inTime = midmonth(inRange);

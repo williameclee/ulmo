@@ -41,7 +41,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
                 "GRCOF2 0 0 1 0 0 0 20020404.0000 20020501.0000 nnnn"], ...
                 fullfile(folder, 'GSM-2_april_BA01_0600'));
             product = {'CSR', 'RL06', 60};
-            testCase.verifyEqual(graceepochs(product), [datetime(2002, 4, 4), datetime(2002, 5, 1)]);
+            testCase.verifyEqual(ulmo.grace.graceepochs(product), [datetime(2002, 4, 4), datetime(2002, 5, 1)]);
             testCase.verifyError(@() grace2plmt_new(product, 'GRAV', Deg1Correction=false, ...
                 C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:readGraceStokes:InvalidHeader');
         end
@@ -96,7 +96,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             writelines([header; record], fullfile(folder, name));
 
             product = {'CSR', release, 60};
-            [bounds, synthetic, radius] = graceepochs(product);
+            [bounds, synthetic, radius] = ulmo.grace.graceepochs(product);
             expected = [datetime(2002, 4, 4, 11, 0, 0), datetime(2002, 5, 1)];
             testCase.verifyEqual(bounds, expected);
             testCase.verifyFalse(synthetic);

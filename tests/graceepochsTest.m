@@ -41,7 +41,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
         function discoversProductsAndPreservesActualWindows(testCase, product)
             testCase.writeFiles(product, testCase.Windows, [6378136.3; 6378136.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            [epochs, synthetic, radius] = graceepochs(product);
+            [epochs, synthetic, radius] = ulmo.grace.graceepochs(product);
             [expected, expectedSynthetic] = fillgraceepochs(testCase.Windows);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyEqual(synthetic, expectedSynthetic);
@@ -54,8 +54,8 @@ classdef graceepochsTest < matlab.unittest.TestCase
             spec = {'CSR', 'RL06', 60};
             testCase.writeFiles(spec, testCase.Windows, [0; 0], getenv('ORIGINALGRACEDATA'), false);
             expected = fillgraceepochs(testCase.Windows);
-            testCase.verifyEqual(graceepochs(spec), expected);
-            [epochs, synthetic] = graceepochs(spec);
+            testCase.verifyEqual(ulmo.grace.graceepochs(spec), expected);
+            [epochs, synthetic] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyEqual(epochs(~synthetic, :), testCase.Windows);
             testCase.verifyError(@() readreference(spec), 'ULMO:readGraceStokes:InvalidHeader');
@@ -66,7 +66,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.writeFiles(spec, testCase.Windows, [6378136.3; 6378137.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
             expected = fillgraceepochs(testCase.Windows);
-            [epochs, ~] = graceepochs(spec);
+            [epochs, ~] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyError(@() readreference(spec), 'ULMO:Epochs:Reference');
             testCase.verifyError(@() readreference(spec, ...
@@ -78,7 +78,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.writeFiles(spec, testCase.Windows, [6378136.3; 6378136.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
             range = [datetime(2003, 2, 1), datetime(2003, 2, 28)];
-            [epochs, synthetic, radius] = graceepochs(spec, datenum(range)); %#ok<DATNM>
+            [epochs, synthetic, radius] = ulmo.grace.graceepochs(spec, datenum(range)); %#ok<DATNM>
             testCase.verifyEqual(epochs, [datetime(2003, 2, 1), datetime(2003, 3, 1)]);
             testCase.verifyTrue(synthetic);
             testCase.verifyEqual(radius, 6378136.3);
@@ -87,10 +87,10 @@ classdef graceepochsTest < matlab.unittest.TestCase
         function aliasesAndFixedProductDegreesFollowTheLoader(testCase)
             testCase.writeFiles({'CSR', 'RL05', 60}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            testCase.verifyEqual(graceepochs({'csr', 5, 96}), fillgraceepochs(testCase.Windows));
+            testCase.verifyEqual(ulmo.grace.graceepochs({'csr', 5, 96}), fillgraceepochs(testCase.Windows));
             testCase.writeFiles({'CSR mascon', 'RL06', 720}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            testCase.verifyEqual(graceepochs({'csr mascon', 'rl06', 60}), fillgraceepochs(testCase.Windows));
+            testCase.verifyEqual(ulmo.grace.graceepochs({'csr mascon', 'rl06', 60}), fillgraceepochs(testCase.Windows));
         end
 
         function rootsUseTheExistingPriority(testCase)
@@ -105,21 +105,21 @@ classdef graceepochsTest < matlab.unittest.TestCase
                 testCase.writeFiles(spec, testCase.Windows, [iRoot; iRoot], roots{iRoot}, true);
             end
 
-            [~, ~, radius] = graceepochs(spec);
+            [~, ~, radius] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(radius, 1);
             setenv('ORIGINALGRACEDATA', '');
-            [~, ~, radius] = graceepochs(spec);
+            [~, ~, radius] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(radius, 2);
             setenv('GRACEDATA', '');
-            [~, ~, radius] = graceepochs(spec);
+            [~, ~, radius] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(radius, 3);
         end
 
         function missingAndUnsupportedProductsFailClearly(testCase)
-            testCase.verifyError(@() graceepochs({'CSR', 'RL06', 60}), 'ULMO:Epochs:MissingReference');
+            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'RL06', 60}), 'ULMO:Epochs:MissingReference');
 
             for spec = {{'CSR', 'RL04', 60}, {'CSR', 'RL06', 90}, {'CSR mascon', 'RL05', 720}}
-                testCase.verifyError(@() graceepochs(spec{1}), 'ULMO:Epochs:UnsupportedProduct');
+                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), 'ULMO:Epochs:UnsupportedProduct');
             end
 
         end
@@ -129,7 +129,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
             windows = [datetime(2003, 1, 1), datetime(2003, 1, 20); ...
                            datetime(2003, 1, 15), datetime(2003, 2, 1); testCase.Windows(2, :)];
             testCase.writeFiles(spec, windows, [1; 1; 1], getenv('ORIGINALGRACEDATA'), true);
-            [epochs, synthetic] = graceepochs(spec);
+            [epochs, synthetic] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs(~synthetic, :), windows);
         end
 
@@ -181,5 +181,5 @@ function radius = readreference(spec, range)
         range = []
     end
 
-    [~, ~, radius] = graceepochs(spec, range);
+    [~, ~, radius] = ulmo.grace.graceepochs(spec, range);
 end
