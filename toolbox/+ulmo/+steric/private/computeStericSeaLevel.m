@@ -1,7 +1,7 @@
 %% COMPUTESTERICSEALEVEL - Computes sea level anomalies from density and climatology
 %
 % Last modified
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/21, williameclee@arizona.edu (@williameclee)
 
 function computeStericSeaLevel(dataPath, climatologyPath, options)
     %% Validation and checks

@@ -4,7 +4,7 @@
 %	2026/02/15, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%	2026/09/25, En-Chi Lee (williameclee@arizona.edu)
+%	2026/12/21, En-Chi Lee (williameclee@arizona.edu)
 
 function processStericDataCmems(inputFolder, outputFolder, aggregatePath, climatologyTimeRange, options)
 

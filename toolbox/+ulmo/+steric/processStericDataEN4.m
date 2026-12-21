@@ -4,7 +4,7 @@
 %	2026/02/14, williameclee@arizona.edu (@williameclee)
 %
 % Last modified
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/21, williameclee@arizona.edu (@williameclee)
 
 function processStericDataEN4(inputFolder, outputFolder, aggregatePath, climatologyTimeRange, options)
 

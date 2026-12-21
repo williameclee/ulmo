@@ -1,7 +1,7 @@
 %% COMPUTESTERICCLIMATOLOGY - Computes climatology of temperature, salinity, and density
 %
 % Last modified
-%   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/21, En-Chi Lee (williameclee@arizona.edu)
 
 function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, options)
 
