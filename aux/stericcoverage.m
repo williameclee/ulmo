@@ -16,7 +16,7 @@
 %       A finite sample at any supplied timestamp establishes coverage.
 %
 % See also
-%   fillabsentdeepsteric, steric2lonlatt, steric2gmsl
+%   fillabsentdeepsteric, ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)

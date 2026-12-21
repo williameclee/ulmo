@@ -9,7 +9,7 @@
 %   product - Prepared product identifier accepted by StericProduct.
 %   timeStep (optional) - Temporal cache selector.
 %       Positive numeric scalar or duration, 'midmonth', or 'GRACE'.
-%       Uses the same temporal cache key as STERIC2SLEPT.
+%       Uses the same temporal cache key as ulmo.steric.steric2slept.
 %       Unit: days for numeric values.
 %       Default selector: [] (native timestamps).
 %   meshSize (optional) - Spatial grid spacing.
@@ -26,13 +26,14 @@
 %   outPath - MAT file path under the product folder in IFILES/STERIC.
 %
 % See also
-%   steric2lonlatt, steric2slept, steric2gmsl, normalisetimeconfig
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2slept,
+%   ulmo.steric.steric2gmsl, normalisetimeconfig
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = stericfilepath( ...
         product, timeStep, meshSize, lonOrigin, intpMthd)

@@ -114,12 +114,15 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ### Altimetric/Steric Data Processing
 
+For the three steric readers below, add `ulmo.steric.` to existing calls and function handles.
+For example, use `ulmo.steric.steric2lonlatt(product)` and `@ulmo.steric.steric2lonlatt`. Arguments, output order and cache paths are unchanged.
+
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | `ssh2lonlatt` | Reads and converts altimetric SSH data from different missions to gridded data. | | |
-| `steric2lonlatt` | Loads and interpolates gridded steric sea-level fields. | | |
-| `steric2gmsl` | Returns native global-mean steric sea level series for paired components and depths. | | Prepared native steric MAT file |
-| `steric2slept` | Fits steric fields to regional Slepian functions. | | |
+| [`ulmo.steric.steric2lonlatt`](../toolbox/+ulmo/+steric/steric2lonlatt.m) | Loads and resamples gridded steric sea level. The sixth output gives the global mean halosteric sea level. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Prepared steric MAT file. For GRACE epochs, CSR RL06 degree-60 solutions. |
+| [`ulmo.steric.steric2gmsl`](../toolbox/+ulmo/+steric/steric2gmsl.m) | Returns global mean steric sea level at native timestamps, with one column per component and depth pair. | | Prepared native steric MAT file |
+| [`ulmo.steric.steric2slept`](../toolbox/+ulmo/+steric/steric2slept.m) | Fits steric sea level to regional Slepian functions and returns uncorrected coefficients. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Grid reader inputs and boundary data for named regions. |
 
 #### Data Pre-Processing
 

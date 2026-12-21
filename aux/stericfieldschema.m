@@ -53,13 +53,13 @@
 %   Residuals have mean names but no native grid names.
 %
 % See also
-%   steric2lonlatt, steric2gmsl, stericproductinfo
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, stericproductinfo
 %
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/20, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function schema = stericfieldschema(metadata, nativeDepth)
 

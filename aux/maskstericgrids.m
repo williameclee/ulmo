@@ -13,7 +13,7 @@
 %   masks - Static ocean and, for split products, deep-ocean coverage masks.
 %
 % See also
-%   stericcoverage, fillabsentdeepsteric, steric2lonlatt, steric2slept
+%   stericcoverage, fillabsentdeepsteric, ulmo.steric.steric2lonlatt, ulmo.steric.steric2slept
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
