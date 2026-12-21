@@ -28,16 +28,11 @@
 % Last modified
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
-function [lonlat, lon, lat] = poly2xy(poly, varargin)
-%% Initialisation
-% Parse inputs
-p = inputParser;
-addRequired(p, 'Polygon', @(x) isa(x, 'polyshape'));
-addOptional(p, 'AddAnchors', false, ...
-    @(x) islogical(x) || isnumeric(x));
-parse(p, poly, varargin{:});
-poly = p.Results.Polygon;
-anc = p.Results.AddAnchors;
+function [lonlat, lon, lat] = poly2xy(poly, options)
+arguments (Input)
+    poly (1, 1) polyshape
+    options.AddAnchors (1, 1) logical = false
+end
 
 %% Converting the polygon to a curve
 % Make sure the polygon is closed
@@ -46,13 +41,11 @@ lonlat = ulmo.region.geometry.closecoastline(poly.Vertices);
 [lon, lat] = poly2cw(lonlat(:, 1), lonlat(:, 2));
 % Remove duplicate vertices
 lonlat = ulmo.region.geometry.removeduplicatevertices([lon, lat]);
-% Shift the minimum longitude into [0, 360) without splitting outlines.
+% Shift the minimum longitude into [0, 360) without splitting outlines
 lonlat(:, 1) = lonlat(:, 1) - floor(min(lonlat(:, 1)) / 360) * 360;
 
 % Add anchors to the curve
-if anc == 0
-    return
+if options.AddAnchors
+    lonlat = ulmo.region.geometry.addanchors(lonlat);
 end
-
-lonlat = ulmo.region.geometry.addanchors(lonlat);
 end
