@@ -33,8 +33,6 @@
 %
 % Last modified by
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
-%   2024/11/20, williameclee@arizona.edu (@williameclee)
-%   2024/08/12, williameclee@arizona.edu (@williameclee)
 
 function [p, latlim, lonmin] = oceanpoly(oceanNames, varargin)
     %% Initialisation
