@@ -28,7 +28,7 @@
 %       The weights are 1./sigma.^2.
 %       The default value is [], for ordinary least squares.
 %       Unit: same as x
-%       Dimension: (nSeries, nTime) | (nSeries, 1)
+%       Dimension: (nSeries, nTime) | (nTime, nSeries) | (nTime, 1) | (1, nTime)
 %   p (optional) - Polynomial degree.
 %       Default degree: 2.
 %   periods (optional) - Periods of the fitted harmonics.
@@ -119,7 +119,7 @@
 %       The units and dimensions are the same as jumps.
 %   relaxs - Signed asymptotic amplitudes of the relaxation terms.
 %       Rows follow RelaxationTimes order. Columns follow the input series
-%       order regardless of x orientation. With no relaxations, R is zero.
+%       order regardless of x orientation. With no relaxations, nRelax is zero.
 %       Unit: same as x
 %       Dimension: (nRelax, nSeries)
 %   relaxSigmas - Standard errors of relaxations for the prescribed timescales.
@@ -131,8 +131,8 @@
 %       Dimension: ((nJump + nRelax), (nJump + nRelax), nSeries)
 %
 % Notes
-%   Invalid times and nonfinite observations are excluded
-%   from each fit. Each series must retain more observations than the degree of freedom.
+%   Each fit excludes invalid times and nonfinite observations.
+%   Each series must retain more valid observations than fitted parameters.
 %   Coefficient covariance is scaled by residual variance, using the
 %   residual degrees of freedom. Weighted fits use weighted residual
 %   variance, so supplied sigma values act as relative uncertainty weights.
