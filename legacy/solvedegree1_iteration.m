@@ -118,7 +118,7 @@
 %       doi: 10.1002/2016JB013073.
 %
 % See also
-%   GRACE2PLMT_NEW, GRACE2FINGERPRINT, SOLVESLE
+%   ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE
 %
 % Created by
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
@@ -346,7 +346,7 @@ end
 % coefficients zeroed. GIA retains timefirst layout for restoration.
 function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
         prod, Lused, Lsle, giaMdl, coeffLocs, beQuiet)
-    [sdPlmt, sdStdPlmt, dates] = grace2plmt_new(prod, "SD", ...
+    [sdPlmt, sdStdPlmt, dates] = ulmo.grace.grace2plmt(prod, "SD", ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     % First truncate, then pad
@@ -611,7 +611,7 @@ function out = formatoutput( ...
     if ~isempty(timelim)
         rangeArgs = {'TimeRange', timelim};
     end
-    [gracePlmt, ~, graceDates] = grace2plmt_new(product, unit, rangeArgs{:}, ...
+    [gracePlmt, ~, graceDates] = ulmo.grace.grace2plmt(product, unit, rangeArgs{:}, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
 

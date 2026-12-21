@@ -53,12 +53,18 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function stokesReaderIsPrivate(testCase)
+            % Only readers in ulmo.grace can invoke the shared parser.
+            testCase.verifyEmpty(which('readGraceStokes'));
+            testCase.verifyEmpty(which('ulmo.grace.readGraceStokes'));
+        end
+
         function legacyEarthParameters(testCase)
             % The GFZ header supplies the radius for both C21 and its uncertainty.
             radius = 6378136.46;
             testCase.fixture('GFZ', 'RL05', 90, 1, 'legacy', radius);
             product = {'GFZ', 'RL05', 90};
-            [values, sigma, time] = grace2plmt_new(product, 'POT', ...
+            [values, sigma, time] = ulmo.grace.grace2plmt(product, 'POT', ...
                 TimeFormat="datetime", SaveData=true, BeQuiet=true);
             constants = load(fullfile(testCase.Scratch, 'GFZ0590.mat'), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
@@ -75,7 +81,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             f = testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
             args = {{'CSR', 'RL06', 60}, 'GRAV', 'Deg1Correction', false, ...
                 'C2030Correction', 'none', 'ForceNew', true, 'BeQuiet', true};
-            grace2plmt_new(args{:}, SaveData=true);
+            ulmo.grace.grace2plmt(args{:}, SaveData=true);
             constants = load(fullfile(testCase.Scratch, 'CSR0660.mat'), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, 6378136.3);
@@ -83,7 +89,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Do not accidentally use the next attribute's value as GM.
             text = strrep(text, 'value: 3.986004415e14', 'missing: 3.986004415e14');
             fid = fopen(f, 'w'); fprintf(fid, '%s', text); fclose(fid);
-            testCase.verifyError(@() grace2plmt_new(args{:}, SaveData=false), ...
+            testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, SaveData=false), ...
                 'ULMO:readGraceStokes:InvalidHeader');
         end
 
@@ -125,22 +131,22 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify the correction contract for RL05 data, ensuring default/disabled corrections behave
             % identically and requesting unsupported corrections (Degree 1, C20, C30) raises an error.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
-            expected = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', BeQuiet=true, SaveData=true);
+            expected = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', BeQuiet=true, SaveData=true);
             actual = testCase.process('CSR', 'RL05', 60, 'GRAV', ...
                 'Deg1Correction', false, 'C2030Correction', 'none');
             testCase.verifyEqual(actual, expected);
-            testCase.verifyError(@() grace2plmt_new({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
+            testCase.verifyError(@() ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
                 'MATLAB:validation:IncompatibleSize');
 
             args = {{'CSR', 'RL05', 60}, 'GRAV', 'ForceNew', false};
-            testCase.verifyError(@() grace2plmt_new(args{:}, Deg1Correction=true), ...
+            testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, Deg1Correction=true), ...
                 'ULMO:grace2plmt:UnsupportedCorrection');
             for series = ["TN14", "TN11e"]
-                testCase.verifyError(@() grace2plmt_new(args{:}, C2030Correction=series), ...
+                testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, C2030Correction=series), ...
                     'ULMO:grace2plmt:UnsupportedCorrection');
             end
             for retired = ["C20Correction", "C30Correction"]
-                testCase.verifyError(@() grace2plmt_new(args{:}, retired, false), ...
+                testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, retired, false), ...
                     'MATLAB:TooManyInputs');
             end
 
@@ -249,9 +255,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             args = {'LoveNumSource', source, ...
                 'BeQuiet', true, 'TimeFormat', 'datetime'};
             % Seed the base cache in one unit, then remove all raw input.
-            grace2plmt_new({'CSR', 'RL06', 60}, 'GRAV', args{:}, ForceNew=true, SaveData=true);
+            ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, 'GRAV', args{:}, ForceNew=true, SaveData=true);
             delete(january, february);
-            [values, sigma, dates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false);
+            [values, sigma, dates] = ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false);
 
             % Columns are C20 (relative to WGS84), C30, C21 and S21.
             stokes = [-4.841694573200e-4 + 2e-10 + 0.108262982131e-2 / sqrt(5), ...
@@ -287,7 +293,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             constants = load(fullfile(cache.folder, cache.name), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, radius);
-            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false, ...
+            [loaded, loadedStd, loadedDates] = ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false, ...
                 Loutput=3, TimeRange=dates([2 2]), OutputFormat="traditional");
             testCase.verifyEqual(loaded, squeeze(values(2, 1:10, :)));
             testCase.verifyEqual(loadedStd, squeeze(sigma(2, 1:10, :)));
@@ -310,7 +316,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             c30Std = [1e-12, 5e-12, 1e-12];
             for deg1 = [false, true]
                 for iSeries = 1:3
-                    grace2plmt_new({'CSR', 'RL06', 60}, 'POT', ForceNew=false, BeQuiet=true, ...
+                    ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, 'POT', ForceNew=false, BeQuiet=true, ...
                         Deg1Correction=deg1, C2030Correction=series(iSeries));
                     data = load(fullfile(testCase.Scratch, names(deg1+1, iSeries) + ".mat"));
                     testCase.verifyEqual(data.gracePlmt(1, [4 7], 3), [c20(iSeries), c30(iSeries)], 'AbsTol', 1e-19);
@@ -462,11 +468,11 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             cachePath = fullfile(testCase.Scratch, testCase.CacheName);
             gravityParam = 3.986004415e14; equatorRadius = 6378136.3;
             save(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
-            cached = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+            cached = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(cached, gracePlmt);
             before = datetime('now', 'TimeZone', 'UTC');
-            [p, sigma, dates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+            [p, sigma, dates] = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', true, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifySize(p, [1, 1891, 4]);
             stored = load(cachePath);
@@ -477,7 +483,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(stored.dates, dates);
             testCase.verifyNumElements(dir(fullfile(testCase.Scratch, '*.mat')), 1);
             rmdir(fullfile(testCase.Scratch, 'RL05'), 's');
-            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+            [loaded, loadedStd, loadedDates] = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(loaded, p);
             testCase.verifyEqual(loadedStd, sigma);
@@ -497,10 +503,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             complete.equatorRadius = 6378136.3;
             partial = rmfield(complete, missingVariable);
             save(cachePath, '-struct', 'partial');
-            grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
+            ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
             testCase.verifyEqual(load(cachePath), partial);
             [actual.gracePlmt, actual.graceStdPlmt, actual.dates] = ...
-                grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+                ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
 
             testCase.verifyEqual(actual, expected);
@@ -513,7 +519,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     methods
 
         function varargout = process(~, center, release, L, unit, varargin)
-            [varargout{1:nargout}] = grace2plmt_new({center, release, L}, unit, ...
+            [varargout{1:nargout}] = ulmo.grace.grace2plmt({center, release, L}, unit, ...
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
         end
 

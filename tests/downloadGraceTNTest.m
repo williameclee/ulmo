@@ -77,12 +77,12 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
 
         function downloadAcceptsStringAndCellCallers(testCase)
             writelines(["Product:"; "58849 0 1 0 0.04 3e-10 0 0.05 58880 0"], 'response.txt');
-            callers = ["grace2plmt_new", "ulmo.grace.gracedeg2"];
+            callers = ["ulmo.grace.grace2plmt", "ulmo.grace.gracedeg2"];
             folder = fileparts(which('ulmo.grace.gracedeg2'));
             downloader = string(fullfile(folder, 'private', 'downloadGraceTN14.m'));
             expected = callchaintext([callers, downloader]);
 
-            for chain = {callers, callers.', {'grace2plmt_new'; "ulmo.grace.gracedeg2"}}
+            for chain = {callers, callers.', {'ulmo.grace.grace2plmt'; "ulmo.grace.gracedeg2"}}
                 message = evalc('ulmo.grace.gracedeg2(ForceNew=true, CallChain=chain{1});');
                 testCase.verifySubstring(message, expected);
             end

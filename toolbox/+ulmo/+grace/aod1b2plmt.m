@@ -45,7 +45,7 @@
 %       - 'timefirst': Coefficients are ordered as [time, lmcosi]
 %       - 'traditional': Coefficients are ordered as [lmcosi, time]
 %       The default option is 'timefirst' (to be consistent with
-%       GRACE2PLMT).
+%       ulmo.grace.grace2plmt).
 %       Data type: char
 %   ForceNew - Logical flag to force reprocess of the data
 %       The default option is false.
@@ -77,7 +77,7 @@
 %       Dimension: [nmonths x 1]
 %
 % See also
-%   ulmo.grace.graceepochs, PLM2POT, GRACE2PLMT_NEW
+%   ulmo.grace.graceepochs, PLM2POT, ulmo.grace.grace2plmt
 %
 % Last modified
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
@@ -207,7 +207,7 @@ function varargout = parseinputs(varargin)
         @(x) ischar(validatestring(x, {'POT', 'SD'})));
     addOptional(ip, 'TimeRange', [], ...
         @(x) (isdatetime(x) || isnumeric(x)) || isempty(x));
-    addParameter(ip, 'OutputFormat', 'timefirst', ... % to be consistent with grace2plmt_new
+    addParameter(ip, 'OutputFormat', 'timefirst', ... % to be consistent with ulmo.grace.grace2plmt
         @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
     addParameter(ip, 'TimeFormat', 'datenum', ...
         @(x) ischar(validatestring(x, {'datetime', 'datenum'})));

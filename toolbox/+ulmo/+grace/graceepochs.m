@@ -16,7 +16,7 @@
 %       - release: 'RL05' or 'RL06', or numeric 5 or 6. Default is 'RL06'.
 %       - degree: RL06 GSM degree 60 or 96. RL05 uses CSR degree 60 and
 %           GFZ/JPL degree 90; CSR mascons use RL06 degree 720. These fixed
-%           product degrees override the supplied value, as in GRACE2PLMT_NEW.
+%           product degrees override the supplied value, as in ulmo.grace.grace2plmt.
 %           Default degree: 60.
 %       The default cell array is {'CSR', 'RL06', 60}.
 %       Data type: CELL
@@ -44,7 +44,7 @@
 %   Select epochs(~synthetic, :) to retain only actual solution windows.
 %
 % See also
-%   FILLGRACEEPOCHS, ulmo.time.buildEpochBounds, GRACE2PLMT_NEW
+%   FILLGRACEEPOCHS, ulmo.time.buildEpochBounds, ulmo.grace.grace2plmt
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)

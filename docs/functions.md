@@ -68,6 +68,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.graceepochs` | Returns GRACE and GRACE-FO epoch bounds, flags synthetic epochs and optionally reads the reference radius. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | GSM or CSR mascon GSU files | |
+| `ulmo.grace.grace2plmt` | Reads and corrects GRACE spherical harmonic time series and their standard deviations. | Slepian packages | GSM or CSR mascon GSU files, optional Technical Notes | |
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `ulmo.grace.aod1b2plmt` | Reads GRACE GAC or GAD spherical harmonic coefficients. | slepian_alpha, slepian_delta | GAC or GAD files | |

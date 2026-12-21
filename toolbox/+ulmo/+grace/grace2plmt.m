@@ -1,12 +1,12 @@
-%% GRACE2PLMT_NEW - Reads and corrects GRACE spherical harmonic time series.
+%% GRACE2PLMT - Reads and corrects GRACE spherical harmonic time series.
 % Reads CSR, GFZ and JPL Level-2 GSM products or CSR mascon GSU harmonics.
 % GSM fields use a WGS84 reference; GSU fields retain GGM05C. Coefficients
 % and formal standard deviations are cached in dimensionless Stokes units.
 %
 % Syntax
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new()
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, Unit)
-%   [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(__, ...
+%   [gracePlmt, graceStdPlmt, dates] = ulmo.grace.grace2plmt()
+%   [gracePlmt, graceStdPlmt, dates] = ulmo.grace.grace2plmt(product, Unit)
+%   [gracePlmt, graceStdPlmt, dates] = ulmo.grace.grace2plmt(__, ...
 %       "RecomputeDegree1", {"IncludeC21S21", true})
 %
 % Input arguments
@@ -16,7 +16,7 @@
 %       RL05 uses degree 60 for CSR and 90 for GFZ/JPL. CSR mascon uses 720.
 %       Default product: {'CSR', 'RL06', 60}.
 %   Unit (optional) - Output coefficient unit.
-%       'SD': surface mass density in kg/m^2, equivalent to mm of fresh
+%       'SD': surface load in kg/m^2, equivalent to mm of fresh
 %       water. 'GRAV' and 'POT' follow the CONVERTGRAVITY conventions.
 %       Default unit: 'SD'.
 %   TimeRange (name-value) - Inclusive start and end dates for the output.
@@ -90,12 +90,12 @@
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
 %
 % See also
-%   readGraceStokes, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, SOLVEDEGREE1, CONVERTGRAVITY
+%   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, SOLVEDEGREE1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/09, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/21, En-Chi Lee (williameclee@arizona.edu)
 
-function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, options)
+function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)
         product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
         unit (1,1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])} = "SD"
@@ -124,7 +124,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt_new(product, unit, option
     end
     forceNew = uint8(options.ForceNew * 2);
     beQuiet = uint8(options.BeQuiet * 2);
-    callChain = {mfilename};
+    callChain = {['ulmo.grace.', mfilename]};
     if isfield(options, 'CallChain')
         callChain = [options.CallChain, callChain];
     end

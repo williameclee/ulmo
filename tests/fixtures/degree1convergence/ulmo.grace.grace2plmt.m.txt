@@ -1,4 +1,4 @@
-function [p,s,dates]=grace2plmt_new(varargin)
+function [p,s,dates]=grace2plmt(varargin)
     global DEGREE1_CONVERGENCE_FIXTURE
     v=DEGREE1_CONVERGENCE_FIXTURE;
     [order,degree]=addmon(2);ko=kernelorder(2);

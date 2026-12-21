@@ -103,7 +103,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             end
 
             [actual, actualStd] = runFingerprint(args{:}, "SaveData", false);
-            [p, s, dates] = grace2plmt_new();
+            [p, s, dates] = ulmo.grace.grace2plmt();
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaModel, 'synthetic');
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaDates, dates);
             % Only degrees >= 2 are corrected; formal GRACE errors are unchanged.

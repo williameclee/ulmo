@@ -9,7 +9,7 @@
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
-%   product - GRACE {centre, release, degree} cell, as in GRACE2PLMT_NEW.
+%   product - GRACE {centre, release, degree} cell, as in ulmo.grace.grace2plmt.
 %       Supported releases are "RL05" and "RL06".
 %   eqs - Name, name vector, (nEvents, 2) [longitude, latitude]
 %       matrix, or cell vector mixing scalar names and coordinate pairs.
@@ -88,7 +88,7 @@
 %   treats GLDAS as fixed and assumes independent Slepian modes and events.
 %
 % See also
-%   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, grace2plmt_new
+%   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, ulmo.grace.grace2plmt
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -265,7 +265,7 @@ path = fullfile(folder, stem + ".nc");
 end
 
 function gsm = loadObservations(product, corrs, time, timeBound, equatorRadius, L, options)
-[gsmShlmcs, ~, expTimes] = grace2plmt_new(product, "GRAV", ...
+[gsmShlmcs, ~, expTimes] = ulmo.grace.grace2plmt(product, "GRAV", ...
     OutputFormat = "timefirst", TimeFormat = "datetime", ...
     Deg1Correction = corrs.Deg1Correction, ...
     C2030Correction = corrs.C2030Correction, ...

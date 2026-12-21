@@ -42,7 +42,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
                 fullfile(folder, 'GSM-2_april_BA01_0600'));
             product = {'CSR', 'RL06', 60};
             testCase.verifyEqual(ulmo.grace.graceepochs(product), [datetime(2002, 4, 4), datetime(2002, 5, 1)]);
-            testCase.verifyError(@() grace2plmt_new(product, 'GRAV', Deg1Correction=false, ...
+            testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', Deg1Correction=false, ...
                 C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:readGraceStokes:InvalidHeader');
         end
 
@@ -71,7 +71,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             records = compose("GRCOF2 2 %d 0.5 0 0.25 0 20020404.0000 20020501.0000 nnnn", (0:2)');
             writelines([testCase.YamlHeader; records], fullfile(folder, 'GSM-2_april_BA01_0600'));
 
-            [gravity, uncertainty] = grace2plmt_new({'JPL', 'RL06', 60}, 'GRAV', ...
+            [gravity, uncertainty] = ulmo.grace.grace2plmt({'JPL', 'RL06', 60}, 'GRAV', ...
                 Deg1Correction=false, C2030Correction="none", OutputFormat="traditional", ...
                 SaveData=false, BeQuiet=true);
             padded = [0 0 0 0; 1 0 0 0; 1 1 0 0];
@@ -102,7 +102,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             testCase.verifyFalse(synthetic);
             testCase.verifyEqual(radius, 6378136.3);
 
-            [gravity, uncertainty, midpoint] = grace2plmt_new(product, 'GRAV', ...
+            [gravity, uncertainty, midpoint] = ulmo.grace.grace2plmt(product, 'GRAV', ...
                 Deg1Correction=false, C2030Correction="none", OutputFormat="traditional", ...
                 TimeFormat="datetime", SaveData=true, BeQuiet=true);
             testCase.verifyEqual(midpoint, mean(expected));

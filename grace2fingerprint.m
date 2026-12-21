@@ -85,7 +85,7 @@
 %   represented in the cache filename. GIA uncertainty is not propagated.
 %
 % See also
-%   SOLVEDEGREE1, GRACE2PLMT_NEW, SOLVESLE, KERNELCP_NEW
+%   SOLVEDEGREE1, ulmo.grace.grace2plmt, SOLVESLE, KERNELCP_NEW
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
@@ -155,7 +155,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
     end
 
     [sdPlmt, sdStdPlmt, dates] = ...
-        grace2plmt_new(prod, "SD", "RecomputeDegree1", deg1Args, ...
+        ulmo.grace.grace2plmt(prod, "SD", "RecomputeDegree1", deg1Args, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     sdPlmt = ensureplmdegree(sdPlmt, Ldata);

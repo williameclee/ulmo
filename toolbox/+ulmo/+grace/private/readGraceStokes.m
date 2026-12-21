@@ -6,7 +6,7 @@
 %       readGraceStokes(dataPath)
 %
 % Input arguments
-%   dataPath - Path to a GSM, GAC, or GAD text file with an RL05 SHM or RL06 YAML header.
+%   dataPath - Path to a GSM, GSU, GAC or GAD text file with an RL05 SHM or RL06 YAML header.
 %
 % Output arguments
 %   gravSph - Stokes coefficients.
@@ -25,13 +25,13 @@
 %   for the remaining degree 0 and 1 coefficients and their uncertainties.
 %
 % See also
-%   GRACE2PLMT_NEW, ulmo.grace.aod1b2plmt
+%   ulmo.grace.grace2plmt, ulmo.grace.aod1b2plmt, ulmo.grace.graceepochs
 %
 % Created by
 %   2025/05/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [gravSph, gravStdSph, epochCentres, epochRange, gravParam, eqRad] = ...
         readGraceStokes(dataPath)
