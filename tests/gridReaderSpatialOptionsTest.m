@@ -9,7 +9,7 @@
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
     properties (TestParameter)
-        Reader = struct('SSH', @ssh2lonlatt, 'Steric', @steric2lonlatt)
+        Reader = struct('SSH', @ssh2lonlatt, 'Steric', @ulmo.steric.steric2lonlatt)
     end
 
     methods (TestMethodSetup)

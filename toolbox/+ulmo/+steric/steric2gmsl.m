@@ -1,9 +1,10 @@
-%% STERIC2GMSL - Returns a native global-mean steric sea level series.
+%% ulmo.steric.steric2gmsl - Returns global mean steric sea level at native timestamps.
+% Each component and depth pair gives one output column in the requested order.
 %
 % Syntax
-%   [gmsl, dates] = STERIC2GMSL(product, component)
-%   [gmsl, dates] = STERIC2GMSL(product, component, depth)
-%   [gmsl, dates] = STERIC2GMSL(__, "Name", value)
+%   [gmsl, dates] = ulmo.steric.steric2gmsl(product, component)
+%   [gmsl, dates] = ulmo.steric.steric2gmsl(product, component, depth)
+%   [gmsl, dates] = ulmo.steric.steric2gmsl(__, "Name", value)
 %
 % Input arguments
 %   product - Prepared product identifier accepted by StericProduct.
@@ -41,13 +42,13 @@
 %   dates - Datetime or datenum vector, strictly increasing.
 %       Size: vector with nDate elements.
 %       Unit: days for datenum values.
-%   stericSl, thermostericSl, halostericSl - Component rasters.
+%   stericSl, thermostericSl, halostericSl - Component grids.
 %       All grids must share an orientation. Square spatial grids are
 %       interpreted as (lat, lon, time), as in the native aggregate format.
 %       Missing or empty components are unavailable, not zero observations.
 %       Size: (nLat, nLon, nDate) or (nLon, nLat, nDate).
 %       Unit: m.
-%   shallow<Component>Sl, deep<Component>Sl - Depth-layer rasters.
+%   shallow<Component>Sl, deep<Component>Sl - Upper-ocean and deep-ocean grids.
 %       Component is Steric, Thermosteric, or Halosteric. Each split requires
 %       full-depth, shallow and deep grids.
 %       Size: same as the corresponding full-depth grid.
@@ -82,13 +83,13 @@
 %   Use ForceNew to refresh native means saved under earlier conventions.
 %
 % See also
-%   steric2lonlatt
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2slept
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [gmsl, dates] = steric2gmsl(product, component, depth, options)
 

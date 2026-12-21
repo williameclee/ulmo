@@ -5,10 +5,10 @@
 %	This is a dirty helper function not meant for rigorous scientific analysis.
 %
 % See also
-%	STERIC2LONLATT, SSH2LONLATT
+%	ulmo.steric.steric2lonlatt, SSH2LONLATT
 %
 % Last modified by
-%	2026/12/11, williameclee@arizona.edu (@williameclee)
+%	2026/12/21, williameclee@arizona.edu (@williameclee)
 
 function msl = plotsealeveltseries(dates, sl, lon, lat, product, unit, figtitle, options)
 

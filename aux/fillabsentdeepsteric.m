@@ -13,7 +13,7 @@
 %       Cells outside ocean coverage are missing.
 %
 % See also
-%   stericcoverage, steric2lonlatt, steric2gmsl
+%   stericcoverage, ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)

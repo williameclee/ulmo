@@ -1,9 +1,11 @@
-%% STERIC2SLEPT - Fits steric fields to regional Slepian functions.
+%% ulmo.steric.steric2slept - Fits steric sea level to regional Slepian functions.
+% The coefficients are uncorrected. The fourth and fifth outputs let the
+% caller remove the global mean halosteric sea level from the coefficients.
 %
 % Syntax
-%   [c, dates, GVN, h, constSlept] = STERIC2SLEPT(product, domain, L)
-%   [__] = STERIC2SLEPT(product, domain, L, timelim, TimeStep="midmonth")
-%   [__] = STERIC2SLEPT(__, OutputFormat="traditional", SaveData=false)
+%   [c, dates, GVN, h, constSlept] = ulmo.steric.steric2slept(product, domain, L)
+%   [__] = ulmo.steric.steric2slept(product, domain, L, timelim, TimeStep="midmonth")
+%   [__] = ulmo.steric.steric2slept(__, OutputFormat="traditional", SaveData=false)
 %
 % Input arguments
 %   product - Prepared StericProduct identifier.
@@ -13,13 +15,13 @@
 %       Unit: degrees east and north for polygon coordinates.
 %   L - Maximum spherical harmonic degree, a nonnegative integer.
 %   timelim (optional) - Inclusive datetime or datenum output limits.
-%       Increasing limits, applied after processing the complete record.
+%       The limits may be equal and apply after processing the complete record.
 %       Size: (1, 2) or (2, 1).
 %       Unit: days for numeric values.
 %       Default range: [] (complete record).
 %   Component (name-value) - total, thermosteric, halosteric, non-thermosteric
 %       (total minus thermosteric), or non-halosteric (total minus halosteric).
-%       Default type: total.
+%       Default component: total.
 %   Depth (name-value) - native, full-depth, shallow or deep.
 %       Native resolves to the prepared product coverage. Upper-ocean products
 %       reject full-depth and deep requests. Default depth: native.
@@ -30,7 +32,7 @@
 %         window midpoints.
 %       Unit: days for numeric values.
 %       Default step: [] (native timestamps).
-%   Interpolation (name-value) - Temporal method as in STERIC2LONLATT.
+%   Interpolation (name-value) - Temporal method as in ulmo.steric.steric2lonlatt.
 %       'mean' averages fixed-step windows; midmonth and GRACE always average.
 %       Interpolation methods are validated by INTERPTEMPORAL when used.
 %       Default method: linear.
@@ -47,7 +49,7 @@
 %       harmonic rows. Supplied columns retain their order and signs.
 %       Bypasses projection-cache reads/writes and uses all supplied columns
 %       by default for an already truncated basis.
-%       Default basis: {} (calculate the domain basis).
+%       Default basis: {} (calculate the regional basis).
 %   ForceNew (name-value) - Whether to rebuild all supported projections and
 %       native/processed means for this configuration, regardless of outputs.
 %       Does not regenerate source grids or other cache configurations.
@@ -59,7 +61,7 @@
 %       Default level: 0.5 (calculation/cache messages); 1 suppresses messages.
 %
 % Input file content
-%   Grids and means are read and processed by STERIC2LONLATT.
+%   Grids and means are read and processed by ulmo.steric.steric2lonlatt.
 %
 %   lon - Regular longitude coordinates spanning one complete cycle.
 %       A duplicated cyclic endpoint is allowed and counted only once.
@@ -85,13 +87,13 @@
 %       Size: (nTime, 1).
 %       Unit: days for datenum output.
 %   GVN - Cell array {G, V, N}: retained harmonic basis, concentration
-%       eigenvalues and full Shannon number. G uses the real 4*pi-normalized
+%       eigenvalues and full Shannon number. G uses the real 4*pi-normalised
 %       harmonic convention.
 %       Size: (1, 3); G is ((L+1)^2, J), V is (J, 1), N is scalar.
 %   haloGmsl - Selected depth's temporally processed halosteric GMSL.
-%       Independent of Component. For split products, full GMSL is the sum of the
-%       processed shallow/deep means. Unavailable halosteric means raise an
-%       error only when this output is requested.
+%       Independent of Component. For split products, the full-depth mean is
+%       the sum of the processed upper-ocean and deep-ocean means.
+%       If the mean is unavailable, requesting this output raises an error.
 %       Size: (nTime, 1) for timefirst; (1, nTime) for traditional.
 %       Unit: Unit.
 %   constSlept - Harmonic projection of unit C00: GVN{1}(1,:).'.
@@ -115,22 +117,22 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % Notes
-%   For timefirst, caller correction is c - h * constSlept.'; traditional
-%   uses c - constSlept * h.
+%   To remove the halosteric mean, use c - h * constSlept.' for timefirst
+%   or c - constSlept * h for traditional.
 %   On the native grid, absent deep-ocean contributions are filled before
-%   temporal processing by STERIC2LONLATT.
+%   temporal processing by ulmo.steric.steric2lonlatt.
 %   A missing observation in a cell with deep-ocean coverage remains missing
 %   at that step. Refresh projection caches after changing the source grids
 %   or the validity convention.
 %
 % See also
-%   steric2lonlatt, steric2gmsl
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -270,7 +272,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
 
 end
 
-%% LOADFIELDS - Reads processed grids and halosteric means from STERIC2LONLATT.
+%% LOADFIELDS - Reads processed grids and halosteric means from ulmo.steric.steric2lonlatt.
 function [fields, means, dates, lon, lat] = loadFields( ...
         product, timestep, options, schema, needMeans)
     fields = struct();
@@ -293,15 +295,15 @@ function [fields, means, dates, lon, lat] = loadFields( ...
             args = {product, 'TimeStep', timestep, 'Component', schema.components(iComp), 'Depth', depth, ...
                         'OutputFormat', 'meshgrid', 'Interpolation', options.Interpolation, ...
                         'ForceNew', forceNew, 'SaveData', options.SaveData, ...
-                        'BeQuiet', options.BeQuiet, 'CallChain', {mfilename}};
+                        'BeQuiet', options.BeQuiet, 'CallChain', {['ulmo.steric.', mfilename]}};
             readMean = needMeans && schema.components(iComp) == "halosteric";
 
             try
 
                 if readMean
-                    [grid, ~, fieldDates, fieldLon, fieldLat, msl] = steric2lonlatt(args{:});
+                    [grid, ~, fieldDates, fieldLon, fieldLat, msl] = ulmo.steric.steric2lonlatt(args{:});
                 else
-                    [grid, ~, fieldDates, fieldLon, fieldLat] = steric2lonlatt(args{:});
+                    [grid, ~, fieldDates, fieldLon, fieldLat] = ulmo.steric.steric2lonlatt(args{:});
                 end
 
             catch exception

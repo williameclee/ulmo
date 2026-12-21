@@ -138,9 +138,9 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
             data = rmfield(testCase.fixtureData, {'stericSl', 'halostericSl'});
             testCase.writeSchema(data);
             testCase.verifyError(@() stericproductinfo('EN4c14'), 'ULMO:LoadData:VariableNotFound');
-            gmsl = steric2gmsl('EN4c14', 'thermosteric', SaveData = false, BeQuiet = true);
+            gmsl = ulmo.steric.steric2gmsl('EN4c14', 'thermosteric', SaveData = false, BeQuiet = true);
             testCase.verifyEqual(gmsl, 2 * ones(3, 1), AbsTol = 1e-12);
-            grid = steric2lonlatt('EN4c14', Component = 'thermosteric', SaveData = false, BeQuiet = true);
+            grid = ulmo.steric.steric2lonlatt('EN4c14', Component = 'thermosteric', SaveData = false, BeQuiet = true);
             testCase.verifyEqual(grid, data.thermostericSl);
         end
 
@@ -156,7 +156,7 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
                 schema = testCase.writeSchema(data);
                 testCase.verifyTrue(schema.available(1, 1));
                 testCase.verifyWarningFree(@() stericproductinfo('EN4c14'));
-                testCase.verifyError(@() steric2gmsl('EN4c14', 'total', ...
+                testCase.verifyError(@() ulmo.steric.steric2gmsl('EN4c14', 'total', ...
                     SaveData = false, BeQuiet = true), 'ULMO:steric2gmsl:InvalidSchema');
             end
 
@@ -173,9 +173,9 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
 
         function verifyCallerSchemaErrors(testCase)
             testCase.verifyError(@() stericproductinfo('EN4c14'), 'ULMO:stericproductinfo:InvalidSchema');
-            testCase.verifyError(@() steric2gmsl('EN4c14', 'total', SaveData = false, ...
+            testCase.verifyError(@() ulmo.steric.steric2gmsl('EN4c14', 'total', SaveData = false, ...
                 BeQuiet = true), 'ULMO:steric2gmsl:InvalidSchema');
-            testCase.verifyError(@() steric2lonlatt('EN4c14', ForceNew = true, SaveData = false, ...
+            testCase.verifyError(@() ulmo.steric.steric2lonlatt('EN4c14', ForceNew = true, SaveData = false, ...
                 BeQuiet = true), 'ULMO:steric2lonlatt:InvalidSchema');
         end
 
