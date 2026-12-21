@@ -62,7 +62,7 @@ classdef regionmaskPolarTest < matlab.unittest.TestCase
             polygon = t.Polygon + [20 * numel(args), 0];
             coastFile = oceanfilename('arctic', args{:}, "RotateBack", true);
             p = polyshape(polygon);
-            XY = poly2xy(p);
+            XY = ulmo.region.geometry.poly2xy(p);
             save(coastFile, 'XY', 'p');
 
             % Sample grid centres away from the edges of the rectangle.

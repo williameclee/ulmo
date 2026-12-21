@@ -80,7 +80,7 @@ function varargout = gshhscoastline(varargin)
             segmentsToInclude(all(segmentsToInclude ~= [57, 77, 78]'));
         gshhsCoastPoly = union([GshhsCoasts(segmentsToInclude).Polygon]);
 
-        gshhsCoastXY = poly2xy(gshhsCoastPoly); %#ok<NASGU>
+        gshhsCoastXY = ulmo.region.geometry.poly2xy(gshhsCoastPoly); %#ok<NASGU>
 
         if ~beQuiet
             t = toc;
@@ -192,7 +192,7 @@ end
 %% Subfunctions
 function p = croptolims(p, latlim, lonlim, lonOrigin)
     %% Shifting
-    XY = poly2xy(p);
+    XY = ulmo.region.geometry.poly2xy(p);
     [Y, X] = ...
         flatearthpoly(XY(:, 2), XY(:, 1), lonOrigin);
 

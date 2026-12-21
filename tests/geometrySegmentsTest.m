@@ -1,4 +1,8 @@
 %% GEOMETRYSEGMENTSTEST - Checks vertex order and separators in curve segments.
+%
+% Last modified
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+
 classdef geometrySegmentsTest < matlab.unittest.TestCase
     methods (Test)
         function separateOutlines(t)
@@ -60,6 +64,34 @@ classdef geometrySegmentsTest < matlab.unittest.TestCase
             t.verifyEqual(anchored.NumHoles, 1);
             t.verifyEqual(area(anchored), area(p), 'AbsTol', 1e-12);
             t.verifyEqual(ulmo.region.geometry.addanchors(hole), hole);
+        end
+
+        function polygonCoordinateOutputs(t)
+            % Only the combined output shifts longitudes and adds anchors.
+            vertices = [-8 0; -8 2; -2 2; -2 0; -8 0];
+            p = polyshape(vertices);
+            [xy, lon, lat] = ulmo.region.geometry.poly2xy(p);
+            t.verifyEqual(xy, vertices + [360 0]);
+            t.verifyEqual(lon, vertices(:, 1));
+            t.verifyEqual(lat, vertices(:, 2));
+
+            [anchored, lon, lat] = ulmo.region.geometry.poly2xy(p, true);
+            top = [linspace(352, 358, 6).', 2 * ones(6, 1)];
+            bottom = [linspace(358, 352, 6).', zeros(6, 1)];
+            expected = [352 0; top; 358 2; bottom; 352 0];
+            t.verifyEqual(anchored, expected, 'AbsTol', 1e-12);
+            t.verifyEqual(lon, vertices(:, 1));
+            t.verifyEqual(lat, vertices(:, 2));
+        end
+
+        function polygonDuplicateVertices(t)
+            % Keep duplicates in the separate columns and preserve the seam crossing.
+            vertices = [358 0; 358 3; 358 3; 362 3; 362 0];
+            p = polyshape(vertices, Simplify = false);
+            [xy, lon, lat] = ulmo.region.geometry.poly2xy(p, false);
+            t.verifyEqual(xy, vertices([1 2 4 5 1], :));
+            t.verifyEqual(lon, vertices([1 2 3 4 5 1], 1));
+            t.verifyEqual(lat, vertices([1 2 3 4 5 1], 2));
         end
 
         function singleOutline(t)

@@ -27,6 +27,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.region.geometry.joinxy` | Joins curve segments with one row of NaNs between successive segments. | none | none |
 | `ulmo.region.geometry.closecoastline` | Closes each coastline segment separately. | MATLAB Mapping Toolbox | none |
 | `ulmo.region.geometry.addanchors` | Adds vertices to long, nearly horizontal or vertical segments. | MATLAB Mapping Toolbox | none |
+| `ulmo.region.geometry.poly2xy` | Converts a polygon to closed clockwise outlines with optional anchors. | MATLAB Mapping Toolbox | none |
 | `ulmo.region.geometry.removeduplicatevertices` | Removes consecutive duplicate vertices while preserving segment separators and closed outlines. | none | none |
 | `mass2weq` | Converts total mass change to water-equivalent height over the specified region or area. | | |
 | `ulmo.region.oceans` | Returns the boundary of the global analysis region for GMOM computation as used in Lee & Harig. | MATLAB Mapping Toolbox | [GSHHG](https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/), [Limits of oceans and seas](https://doi.pangaea.de/10.1594/PANGAEA.777975) |
