@@ -9,7 +9,7 @@
 %   creation_time - Scalar creation time in seconds since 1970-01-01 00:00:00 UTC.
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
@@ -22,7 +22,7 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     [~, ~, outputExt] = fileparts(outputPath);
 

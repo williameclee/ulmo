@@ -4,7 +4,7 @@
 %	2026/02/14, williameclee@arizona.edu (@williameclee)
 %
 % Last modified
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/21, williameclee@arizona.edu (@williameclee)
 
 function processStericDataEN4(inputFolder, outputFolder, aggregatePath, climatologyTimeRange, options)
 
@@ -22,7 +22,7 @@ function processStericDataEN4(inputFolder, outputFolder, aggregatePath, climatol
 
     forceNew = options.ForceNew;
     beQuiet = options.BeQuiet;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     % Unzip if needed
     zipPattern = 'EN.4.2.2.analyses.c14.*.zip';
@@ -98,7 +98,7 @@ function computeDensity(inputPath, outputFolder, options)
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     date = datetime(1800, 1, 1) + days(ncread(inputPath, 'time'));
 

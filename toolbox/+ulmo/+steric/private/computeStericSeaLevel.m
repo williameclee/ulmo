@@ -1,7 +1,7 @@
 %% COMPUTESTERICSEALEVEL - Computes sea level anomalies from density and climatology
 %
 % Last modified
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/21, williameclee@arizona.edu (@williameclee)
 
 function computeStericSeaLevel(dataPath, climatologyPath, options)
     %% Validation and checks
@@ -17,7 +17,7 @@ function computeStericSeaLevel(dataPath, climatologyPath, options)
 
     bottom = options.Bottom;
     hasDeepLayer = options.HasDeepLayer;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     ddata = load(dataPath, 'date');
     % Check if date variable exists and is in datetime format

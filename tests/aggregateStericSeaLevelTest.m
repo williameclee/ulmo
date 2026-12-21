@@ -1,12 +1,24 @@
 %% AGGREGATESTERICSEALEVELTEST - Checks steric grids, coordinates and cache reuse.
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef aggregateStericSeaLevelTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         nTimes = {1, 2}
+    end
+
+    methods (TestMethodSetup)
+
+        function setup(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            toolbox = fullfile(root, 'toolbox');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(toolbox));
+            folder = fullfile(toolbox, '+ulmo', '+steric', 'private');
+            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(folder));
+        end
+
     end
 
     methods (Test)

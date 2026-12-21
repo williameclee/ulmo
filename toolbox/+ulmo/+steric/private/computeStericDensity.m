@@ -1,7 +1,7 @@
 %% COMPUTESTERICDENSITY - Computes density from temperature and salinity
 %
 % Last modified
-%   2026/09/25, williameclee@arizona.edu (@williameclee)
+%   2026/12/21, williameclee@arizona.edu (@williameclee)
 
 function computeStericDensity(dataPath, options)
     %% Validation and checks
@@ -12,7 +12,7 @@ function computeStericDensity(dataPath, options)
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     ddata = load(dataPath, 'date');
     % Check if date variable exists and is in datetime format
