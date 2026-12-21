@@ -1,5 +1,7 @@
-%% FITTIMESERIES - Fits polynomial, periodic and jump terms to time series sharing a time axis.
+%% FITTIMESERIES - Fits polynomial, periodic, jump and relaxation terms to time series sharing a time axis.
 % Each series is fitted independently by ordinary or weighted least squares.
+% All terms in a series are fitted jointly. Jumps and exponential
+% relaxations can have independent or shared onsets.
 % The polynomial can be returned as coefficients or interval-average
 % derivatives, with associated standard errors.
 %
@@ -7,41 +9,46 @@
 %   polys = fittimeseries(t, x)
 %   [polys, harmons, xFit] = fittimeseries(t, x, sigma, p, periods)
 %   [polys, harmons, xFit, polySigmas, harmonSigmas] = fittimeseries(__)
-%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovariances] = fittimeseries(__)
-%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovariances, ...
+%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs] = fittimeseries(__)
+%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 %       jumps, jumpSigmas] = fittimeseries(__, JumpTimes=eventTimes)
+%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
+%       jumps, jumpSigmas, relaxations, relaxationSigmas, eventCov] = ...
+%       fittimeseries(__, JumpTimes=eventTimes, RelaxationTimes=onsets, ...
+%       RelaxationTimeScales=tau, TimeBounds=bounds)
 %   [__] = fittimeseries(__, "Name", Value)
 %
 % Input arguments
 %   t - Observation times.
-%       Data type: NUMERIC | DATETIME | DURATION
-%       Dimension: [N x 1] | [1 x N]
-%   x - Observations for M time series.
-%       The dimension matching N is treated as the observation dimension.
-%       If x is square, rows are observations. Nonfinite observations are
-%       excluded from fitting separately for each series.
-%       Dimension: [N x M] | [M x N]
+%   x - Observations.
+%       Nonfinite observations are excluded from fitting separately for each series.
+%       Dimension: (nSeries, nTime)
 %   sigma (optional) - Observation standard deviations used for weighting.
 %       A vector is shared by all series; a matrix supplies individual
-%       uncertainties. Nonmissing entries must be finite and positive.
-%       NaN entries exclude the corresponding observations from fitting.
-%       The weights are 1./sigma.^2; see Notes for covariance scaling.
+%       uncertainties.
+%       The weights are 1./sigma.^2.
 %       The default value is [], for ordinary least squares.
 %       Unit: same as x
-%       Dimension: [N x 1] | [1 x N] | [N x M] | [M x N]
+%       Dimension: (nSeries, nTime) | (nSeries, 1)
 %   p (optional) - Polynomial degree.
-%       The polynomial includes powers 0 through p.
-%       The default value is 2.
+%       Default degree: 2.
 %   periods (optional) - Periods of the fitted harmonics.
-%       Each period adds both a cosine and a sine term.
-%       The default value is [], for no periodic terms.
-%       Data type: NUMERIC | DURATION
-%       Dimension: [K x 1] | [1 x K]
+%       Default periods: none.
 %   JumpTimes (name-value) - Times of prescribed permanent jumps.
-%       Each event adds a step equal to double(t >= eventTime).
-%       All terms are fitted jointly.
-%       Default value: [], for no jumps.
-%       Dimension: [E x 1] | [1 x E]
+%       Default jump times: none.
+%   RelaxationTimes (name-value) - Onsets of exponential relaxations.
+%       Each term is zero through its onset and grows as
+%       1 - exp(-(t - onset)/tau) afterwards.
+%       Default relaxations: none.
+%   RelaxationTimeScales (name-value) - Prescribed relaxation timescales.
+%       Supply 1 timescale for all onsets or 1 per onset in RelaxationTimes order.
+%       Unit: units of t for numeric t.
+%       Default relaxations: none.
+%   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
+%       When provided, both fitting and reconstruction use epoch means for
+%       jumps and relaxations.
+%       Default bounds: none.
+%       Dimension: (nTimes, 2)
 %   PeriodicFormat (name-value) - Representation of the harmonic outputs.
 %       - "cos-sin": cosine and sine coefficients (default).
 %       - "sin-cos": sine and cosine coefficients.
@@ -52,8 +59,8 @@
 %           0 through p over AverageRange. Order 0 is the mean level,
 %           order 1 the mean trend, and order 2 the mean acceleration.
 %   Reconstruction (name-value) - Components included in xFit.
-%       - "includeharmonics": polynomial, periodic and jump terms (default).
-%       - "omitharmonics": polynomial and jump terms.
+%       - "includeharmonics": all fitted terms (default).
+%       - "omitharmonics": polynomial, jump and relaxation terms.
 %       - "onlyharmonics": periodic terms only; zero at valid times when
 %           periods is empty, and NaN at nonfinite times.
 %       All components are still included in the fit regardless of which
@@ -108,8 +115,8 @@
 %       At exactly zero amplitude, both transformed errors are NaN.
 %       The units and dimensions are the same as harmons.
 %       Data type: DOUBLE
-%   polyCovariances - Raw polynomial coefficient covariance for each series.
-%       Always in ascending coefficient order, independent of PolynomialFormat.
+%   polyCovs - Polynomial coefficient covariance matrix.
+%       In ascending coefficient order.
 %       Dimension: [p+1 x p+1 x M]; scaled by residual variance like polySigmas.
 %   jumps - Signed permanent step amplitudes.
 %       Rows follow JumpTimes order; columns follow the input series order,
@@ -118,12 +125,26 @@
 %       Dimension: [E x M]
 %   jumpSigmas - Standard errors of jumps from the joint coefficient covariance.
 %       The units and dimensions are the same as jumps.
+%   relaxations - Signed asymptotic amplitudes of the relaxation terms.
+%       Rows follow RelaxationTimes order. Columns follow the input series
+%       order regardless of x orientation. With no relaxations, R is zero.
+%       Unit: same as x
+%       Dimension: [R x M]
+%   relaxationSigmas - Standard errors of relaxations for the prescribed timescales.
+%       The units and dimensions are the same as relaxations.
+%   eventCov - Covariance of the event amplitudes scaled by residual variance.
+%       Both axes list jumps first, then relaxations, each in input order.
+%       With no event terms, the first two dimensions are zero.
+%       Unit: squared units of x
+%       Dimension: [(E+R) x (E+R) x M]
 %
 % Notes
 %   N is the number of input times, M the number of series, K the number
-%   of harmonic periods, and E the number of events. Invalid times and
-%   nonfinite observations are excluded from each fit. Each series must
-%   retain more than p+1+2*K+E observations.
+%   of harmonic periods, E the number of jumps and R the number of
+%   relaxations. Invalid times and nonfinite observations are excluded
+%   from each fit. Each series must retain more than p+1+2*K+E+R
+%   observations. With event terms, the selected design must have full
+%   column rank for each series.
 %   Coefficient covariance is scaled by residual variance, using the
 %   residual degrees of freedom. Weighted fits use weighted residual
 %   variance, so supplied sigma values act as relative uncertainty weights.
@@ -133,22 +154,29 @@
 %   can report an average derivative over a shorter interval, while a
 %   restricted fit can report over its own or a different averaging interval.
 %
+% See also
+%   ulmo.time.evaluateEventWeights
+%
 % Author
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified by
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 
-function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpSigmas] = fittimeseries( ...
-        t, x, sigma, p, periods, options)
+function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
+    jumps, jumpSigmas, relaxations, relaxationSigmas, eventCov] = fittimeseries( ...
+    t, x, sigma, p, periods, options)
 
     arguments (Input)
-        t {mustBeA(t, {'numeric', 'datetime', 'duration'}), mustBeVector, mustBeNonempty}
-        x {mustBeNumeric, mustBeReal, mustBeMatrix, mustBeNonempty}
+        t (:, 1) {mustBeA(t, {'numeric', 'datetime', 'duration'}), mustBeNonempty}
+        x (:, :) {mustBeNumeric, mustBeReal, mustBeNonempty}
         sigma {mustBeNumeric, mustBeReal, mustBeMatrix} = []
         p (1, 1) double {mustBeInteger, mustBeNonnegative} = 2
-        periods {mustBeA(periods, {'numeric', 'duration'}), mustBeVectorOrEmpty} = []
+        periods (1, :) {mustBeA(periods, {'numeric', 'duration'})} = []
         options.JumpTimes {mustBeCompatibleJumpTimes(options.JumpTimes, t)} = []
+        options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
+        options.RelaxationTimeScales (1, :) = []
+        options.TimeBounds {mustBeTimeBounds(options.TimeBounds, t)} = []
         options.PeriodicFormat (1, 1) string ...
             {mustBeMember(options.PeriodicFormat, ["sin-cos", "cos-sin", "amp-phase"])} ...
             = "cos-sin"
@@ -172,6 +200,9 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
         polyCovs {mustBeNumeric}
         jumps (:, :) {mustBeNumeric}
         jumpSigmas (:, :) {mustBeNumeric}
+        relaxations (:, :) {mustBeNumeric}
+        relaxationSigmas (:, :) {mustBeNumeric}
+        eventCov {mustBeNumeric}
     end
 
     %% Input sanitisation
@@ -179,7 +210,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
         options.AverageRange = options.FitRange;
     end
 
-    t = t(:);
+    validateRelaxationTimeScales(options.RelaxationTimeScales, options.RelaxationTimes, t);
     nTime = numel(t);
     [x, isTrans] = normalisedata(double(x), nTime, 'x');
     nSeries = size(x, 2);
@@ -191,24 +222,19 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
             sigma = repmat(sigma, 1, nSeries);
         elseif size(sigma, 2) ~= nSeries
             error('ULMO:fittimeseries:SizeMismatch', ...
-            'sigma must have the same size as x.');
+                'sigma must have the same size as x.');
         end
 
         if any(isinf(sigma) | sigma <= 0, 'all')
             error('ULMO:fittimeseries:InvalidSigma', ...
-            'Nonmissing sigma values must be finite and positive.');
+                'Nonmissing sigma values must be finite and positive.');
         end
 
     end
 
     fitRange = options.FitRange(:);
     avgRange = options.AverageRange(:);
-    jumpTimes = options.JumpTimes(:).';
-
-    if isempty(jumpTimes)
-        jumpTimes = [];
-    end
-
+    eventTime = t;
     isTime = isdatetime(t);
 
     if isTime
@@ -222,22 +248,11 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
         t = years(t - tRef);
         fitRange = years(fitRange - tRef);
         avgRange = years(avgRange - tRef);
-
-        if ~isempty(jumpTimes)
-            jumpTimes = years(jumpTimes - tRef);
-        end
-
     elseif isduration(t)
         t = years(t);
         fitRange = years(fitRange);
         avgRange = years(avgRange);
-
-        if ~isempty(jumpTimes)
-            jumpTimes = years(jumpTimes);
-        end
-
     else
-
         if ~isreal(t)
             error('fittimeseries:InvalidTime', 'Times must be real.');
         end
@@ -247,19 +262,10 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
         avgRange = double(avgRange);
     end
 
-    jumpTimes = double(jumpTimes);
-
-    if any(~isfinite(jumpTimes)) || numel(unique(jumpTimes)) ~= numel(jumpTimes)
-        error('ULMO:fittimeseries:InvalidJumpTimes', ...
-        'JumpTimes must contain finite, distinct event times.');
-    end
-
     if isduration(periods)
         periods = years(periods);
     end
-
-    periods = double(periods(:).');
-
+    periods = double(periods);
     if ~isreal(periods) || any(~isfinite(periods) | periods <= 0)
         error('fittimeseries:InvalidPeriods', 'Periods must be finite, real, and positive.');
     end
@@ -270,10 +276,41 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
 
         if any(~isfinite(avgRange)) || avgRange(2) <= avgRange(1)
             error('ULMO:fittimeseries:InvalidAverageRange', ...
-            'AverageRange must have finite endpoints and positive length.');
+                'AverageRange must have finite endpoints and positive length.');
         end
 
         polyTrans = averagederivativematrix(p, avgRange);
+    end
+
+    %% Shared design for fitting and reconstruction
+    nJumps = numel(options.JumpTimes);
+    nRelaxations = numel(options.RelaxationTimes);
+    nEvents = nJumps + nRelaxations;
+    polyIdxs = 1:p + 1;
+    harmonIndxs = p + 1 + (1:2 * numel(periods));
+    eventIndxs = p + 1 + numel(harmonIndxs) + (1:nEvents);
+    jumpIndxs = eventIndxs(1:nJumps);
+    relaxationIndxs = eventIndxs(nJumps + 1:end);
+    nParams = p + 1 + numel(harmonIndxs) + nEvents;
+
+    design = zeros(nTime, nParams);
+    design(:, polyIdxs) = t .^ (0:p);
+    for iPeriod = 1:numel(periods)
+        phase = 2 * pi * t / periods(iPeriod);
+        design(:, harmonIndxs(2 * iPeriod + (-1:0))) = [cos(phase), sin(phase)];
+    end
+
+    if nEvents > 0
+        [design(:, jumpIndxs), design(:, relaxationIndxs)] = eventWeights(eventTime, options);
+    end
+
+    switch options.Reconstruction
+        case "includeharmonics"
+            reconIdxs = 1:nParams;
+        case "omitharmonics"
+            reconIdxs = [polyIdxs, eventIndxs];
+        case "onlyharmonics"
+            reconIdxs = harmonIndxs;
     end
 
     polys = nan(p + 1, nSeries);
@@ -282,13 +319,17 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
 
     harmons = nan(numel(periods), 2, nSeries);
     harmonSigmas = harmons;
-    jumps = nan(numel(jumpTimes), nSeries);
+    jumps = nan(nJumps, nSeries);
     jumpSigmas = jumps;
+    relaxations = nan(nRelaxations, nSeries);
+    relaxationSigmas = relaxations;
+    eventCov = nan(nEvents, nEvents, nSeries);
     xFit = nan(size(x));
 
     %% Fitting
+    inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
     for iSeries = 1:nSeries
-        isValid = isfinite(t) & isfinite(x(:, iSeries)) & (t >= fitRange(1) & t <= fitRange(2));
+        isValid = inRange & isfinite(x(:, iSeries));
         sigma_tofit = [];
 
         if ~isempty(sigma)
@@ -296,21 +337,38 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, jumps, jumpS
             sigma_tofit = sigma(isValid, iSeries);
         end
 
-        nMinValids = p + 1 + 2 * numel(periods) + numel(jumpTimes);
-
-        if nnz(isValid) <= nMinValids
+        if nnz(isValid) <= nParams
             error('ULMO:fittimeseries:InsufficientData', ...
-                ['Series %d needs more valid observations than fitted parameters.', ...
-             '%d observations is needed, but only got %d valid ones.'], ...
-                iSeries, nMinValids, nnz(isValid));
+                'Series %d needs more than %d valid observations but has %d.', ...
+                iSeries, nParams, nnz(isValid));
         end
 
-        [polys(:, iSeries), harmons(:, :, iSeries), xFit(:, iSeries), ...
-             polySigmas(:, iSeries), harmonSigmas(:, :, iSeries), polyCovs(:, :, iSeries), ...
-             jumps(:, iSeries), jumpSigmas(:, iSeries)] = fitsingleseries( ...
-            t(isValid), x(isValid, iSeries), sigma_tofit, p, periods, ...
-            options.PeriodicFormat, isTime, t, options.Reconstruction, polyTrans, jumpTimes, iSeries);
+        [coeffs, covMtx] = fitOneSeries(design(isValid, :), x(isValid, iSeries), ...
+            sigma_tofit, nEvents > 0, iSeries);
+        coeffSigmas = sqrt(diag(covMtx));
+        xFit(:, iSeries) = design(:, reconIdxs) * coeffs(reconIdxs);
+
+        polys(:, iSeries) = coeffs(polyIdxs);
+        polyCov = covMtx(polyIdxs, polyIdxs);
+        if ~isempty(polyTrans)
+            polys(:, iSeries) = polyTrans * polys(:, iSeries);
+            polyCov = polyTrans * polyCov * polyTrans.';
+            polyCov = (polyCov + polyCov.') / 2;
+        end
+        polyCovs(:, :, iSeries) = polyCov;
+        polySigmas(:, iSeries) = sqrt(max(diag(polyCov), 0));
+
+        [harmons(:, :, iSeries), harmonSigmas(:, :, iSeries)] = formatHarmonics( ...
+            coeffs, coeffSigmas, covMtx, harmonIndxs, periods, options.PeriodicFormat, isTime);
+
+        jumps(:, iSeries) = coeffs(jumpIndxs);
+        jumpSigmas(:, iSeries) = coeffSigmas(jumpIndxs);
+        relaxations(:, iSeries) = coeffs(relaxationIndxs);
+        relaxationSigmas(:, iSeries) = coeffSigmas(relaxationIndxs);
+        eventCov(:, :, iSeries) = covMtx(eventIndxs, eventIndxs);
     end
+
+    xFit(~isfinite(t), :) = NaN;
 
     if isTrans
         xFit = xFit.';
@@ -334,66 +392,63 @@ function [data, transposed] = normalisedata(data, nTimes, name)
 
 end
 
-function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCov, jumps, jumpSigmas] = fitsingleseries( ...
-        t, x, sigma, p, periods, harmonFmt, isTime, tFit, fitMethod, polyTrans, jumpTimes, iSeries)
-    %% Fitting
-    N = numel(t);
-    polyIdxs = 1:p + 1;
-    harmonIndices = p + 1 + (1:2 * numel(periods));
-    jumpIndxs = p + 1 + 2 * numel(periods) + (1:numel(jumpTimes));
-    X = zeros([N, p + 1 + 2 * numel(periods) + numel(jumpTimes)]);
-    X(:, polyIdxs) = t .^ (0:p);
+function [step, relaxation] = eventWeights(t, options)
+    jumps = options.JumpTimes;
+    onsets = options.RelaxationTimes;
+    scales = options.RelaxationTimeScales;
+    bounds = options.TimeBounds;
 
-    for iPeriod = 1:numel(periods)
-        X(:, p + 1 + (iPeriod - 1) * 2 + [1, 2]) = ...
-            [cos(2 * pi * t / periods(iPeriod)), sin(2 * pi * t / periods(iPeriod))];
-    end
-
-    if ~isempty(jumpTimes)
-        X(:, jumpIndxs) = double(t >= jumpTimes);
-        % Scale columns so differing polynomial units do not dominate rank.
-        columnScales = max(abs(X), [], 1);
-        columnScales(columnScales == 0) = 1;
-
-        if rank(X ./ columnScales) < size(X, 2)
-            error('ULMO:fittimeseries:RankDeficient', ...
-                ['Series %d has an unidentifiable design after data selection. ', ...
-             'Jumps need observations on both sides and independent model columns.'], iSeries);
+    % Numeric axes have arbitrary units. Represent one unit as one second
+    % throughout so the evaluator preserves elapsed time divided by timescale.
+    if isnumeric(t)
+        t = seconds(double(t));
+        if ~isempty(jumps)
+            jumps = seconds(double(jumps));
         end
-
+        if ~isempty(onsets)
+            onsets = seconds(double(onsets));
+            scales = seconds(double(scales));
+        end
+        if ~isempty(bounds)
+            bounds = seconds(double(bounds));
+        end
     end
 
+    [step, relaxation] = ulmo.time.evaluateEventWeights(t, JumpTimes = jumps, ...
+        RelaxationTimes = onsets, RelaxationTimeScales = scales, TimeBounds = bounds);
+end
+
+function [coeffs, covMtx] = fitOneSeries(X, x, sigma, hasEvents, iSeries)
     if ~isempty(sigma)
-        W = diag(1 ./ sigma .^ 2);
-        coeffs = (X' * W * X) \ (X' * W * x);
-        res = x - X * coeffs;
-        wghtResVar = sum((res ./ sigma) .^ 2) / (N - size(X, 2));
-        covMtx = wghtResVar * inv(X' * W * X);
-        coeffSigmas = sqrt(diag(covMtx));
-    else
-        coeffs = X \ x;
-        % Estimate uncertainties of coeffs when sigma is not provided
-        res = x - X * coeffs;
-        res_var = sum(res .^ 2) / (N - size(X, 2));
-        covMtx = res_var * inv(X' * X);
-        coeffSigmas = sqrt(diag(covMtx));
+        X = X ./ sigma;
+        x = x ./ sigma;
     end
 
-    polyCov = covMtx(polyIdxs, polyIdxs);
-    polys = coeffs(polyIdxs);
-    polySigmas = coeffSigmas(polyIdxs);
-    jumps = coeffs(jumpIndxs);
-    jumpSigmas = coeffSigmas(jumpIndxs);
-
-    if ~isempty(polyTrans)
-        polys = polyTrans * polys;
-        polyCov = polyTrans * polyCov * polyTrans.';
-        polyCov = (polyCov + polyCov.') / 2;
-        polySigmas = sqrt(max(diag(polyCov), 0));
+    % Check identifiability after selection and weighting. Scale the columns
+    % so that the units of the polynomial do not dominate the rank test.
+    columnScales = max(abs(X), [], 1);
+    columnScales(columnScales == 0) = 1;
+    X = X ./ columnScales;
+    [nObs, nParams] = size(X);
+    if hasEvents && rank(X) < nParams
+        error('ULMO:fittimeseries:RankDeficient', ...
+            'Series %d has linearly dependent model columns after data selection.', iSeries);
     end
 
-    harmons = coeffs(harmonIndices);
-    harmonSigmas = coeffSigmas(harmonIndices);
+    % Use the same factorisation for the fit and its residual-scaled covariance.
+    [Q, R] = qr(X, "econ");
+    scaledCoeffs = R \ (Q.' * x);
+    residual = x - X * scaledCoeffs;
+    residualVariance = sum(residual .^ 2) / (nObs - nParams);
+    coeffs = scaledCoeffs ./ columnScales.';
+    inverseR = (R \ eye(nParams)) ./ columnScales.';
+    covMtx = residualVariance * (inverseR * inverseR.');
+end
+
+function [harmons, harmonSigmas] = formatHarmonics(coeffs, coeffSigmas, covMtx, ...
+        harmonIndxs, periods, harmonFmt, isTime)
+    harmons = coeffs(harmonIndxs);
+    harmonSigmas = coeffSigmas(harmonIndxs);
 
     harmons = reshape(harmons, [2, numel(periods)])';
     harmonSigmas = reshape(harmonSigmas, [2, numel(periods)])';
@@ -409,7 +464,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCov, jumps, jumpSi
 
         for iPeriod = 1:nPeriods
             % Indices in the original coefficient vector and full covariance.
-            idx = harmonIndices(2 * (iPeriod - 1) + [1, 2]);
+            idx = harmonIndxs(2 * (iPeriod - 1) + [1, 2]);
             c = coeffs(idx(1));
             s = coeffs(idx(2));
             Ccs = covMtx(idx, idx);
@@ -425,7 +480,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCov, jumps, jumpSi
             phi = mod(atan2(s, c), 2 * pi);
 
             J = [c / A, s / A;
-                 -s / A ^ 2, c / A ^ 2];
+                -s / A ^ 2, c / A ^ 2];
 
             Cap = J * Ccs * J.';
             Cap = (Cap + Cap.') / 2; % Remove roundoff asymmetry
@@ -447,41 +502,6 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCov, jumps, jumpSi
 
     end
 
-    %% Reconstruction
-    N = numel(tFit);
-
-    if strcmpi(fitMethod, "onlyharmonics")
-        X = zeros(N, 2 * numel(periods));
-
-        for iPeriod = 1:numel(periods)
-            X(:, (iPeriod - 1) * 2 + [1, 2]) = ...
-                [cos(2 * pi * tFit / periods(iPeriod)), sin(2 * pi * tFit / periods(iPeriod))];
-        end
-
-        xFit = X * coeffs(harmonIndices);
-        xFit(~isfinite(tFit)) = NaN;
-        return
-    elseif strcmpi(fitMethod, "omitharmonics")
-        X = zeros([N, p + 1]);
-        X(:, 1:p + 1) = tFit .^ (0:p);
-        reconIdxs = polyIdxs;
-    else
-        X = zeros([N, p + 1 + 2 * numel(periods)]);
-        X(:, 1:p + 1) = tFit .^ (0:p);
-
-        for iPeriod = 1:numel(periods)
-            X(:, p + 1 + (iPeriod - 1) * 2 + [1, 2]) = ...
-                [cos(2 * pi * tFit / periods(iPeriod)), sin(2 * pi * tFit / periods(iPeriod))];
-        end
-
-        reconIdxs = [polyIdxs, harmonIndices];
-    end
-
-    if ~isempty(jumpTimes)
-        X = [X, double(tFit >= jumpTimes)];
-    end
-
-    xFit = X * coeffs([reconIdxs, jumpIndxs]);
 end
 
 function mustBeCompatibleJumpTimes(value, t)
@@ -493,17 +513,88 @@ function mustBeCompatibleJumpTimes(value, t)
     if ~validType || (~isempty(value) && (~sameType || ~isvector(value))) ...
             || (isnumeric(value) && ~isreal(value))
         error('ULMO:fittimeseries:InvalidJumpTimes', ...
-        'JumpTimes must be a real vector of the same time type as t, or empty.');
+            'JumpTimes must be a real vector of the same time type as t, or empty.');
     end
+
+    if any(~isfinite(value(:))) || numel(unique(value)) ~= numel(value)
+        error('ULMO:fittimeseries:InvalidJumpTimes', ...
+            'JumpTimes must contain finite, distinct event times.');
+    end
+end
+
+function valid = matchesTimeType(value, t)
+valid = (isnumeric(t) && isnumeric(value) && isreal(value)) ...
+    || (isdatetime(t) && isdatetime(value)) ...
+    || (isduration(t) && isduration(value));
+end
+
+function mustBeRelaxationTimes(onsets, t)
+
+if isempty(onsets) && (isnumeric(onsets) || isdatetime(onsets) || isduration(onsets))
+    return
+end
+
+if ~matchesTimeType(onsets, t) || ~isvector(onsets) || any(~isfinite(onsets))
+    error('ULMO:fittimeseries:InvalidRelaxationTimes', ...
+        'RelaxationTimes must be a vector of finite onsets of the same time type as t.');
+end
 
 end
 
-function mustBeVectorOrEmpty(value)
+function validateRelaxationTimeScales(scales, onsets, t)
+if isempty(onsets) && isempty(scales) && (isnumeric(scales) || isduration(scales))
+    return
+end
 
-    if ~isempty(value) && ~isvector(value)
-        error('ULMO:fittimeseries:InvalidShape', 'Input must be a vector or empty.');
+if ~isvector(scales) || isempty(onsets) || ...
+        ~(isscalar(scales) || numel(scales) == numel(onsets))
+    error('ULMO:fittimeseries:InvalidRelaxationTimeScales', ...
+        'Supply one shared timescale or one per relaxation onset.');
+end
+
+if ~isnumeric(t) && isduration(scales)
+    scales = seconds(scales);
+elseif ~isnumeric(t) || ~isnumeric(scales) || ~isreal(scales)
+    error('ULMO:fittimeseries:InvalidRelaxationTimeScales', ...
+        'Use real numeric timescales for numeric t and durations for datetime or duration t.');
+end
+
+if any(~isfinite(scales) | scales <= 0)
+    error('ULMO:fittimeseries:InvalidRelaxationTimeScales', ...
+        'Relaxation timescales must be finite and positive.');
+end
+
+if numel(unique(onsets)) == numel(onsets)
+    return
+end
+
+if isscalar(scales) || height(unique(table(onsets(:), scales(:)))) < numel(onsets)
+    error('ULMO:fittimeseries:DuplicateRelaxation', ...
+        'Each relaxation onset and timescale pair must be distinct.');
+end
+
+end
+
+function mustBeTimeBounds(bounds, t)
+    if isempty(bounds) && (isnumeric(bounds) || isdatetime(bounds) || isduration(bounds))
+        return
     end
 
+    if ~matchesTimeType(bounds, t) || ~isequal(size(bounds), [numel(t), 2])
+        error('ULMO:fittimeseries:InvalidTimeBounds', ...
+            'Supply one pair of epoch bounds per observation using the same time type as t.');
+    end
+
+    if isnumeric(bounds)
+        width = diff(double(bounds), 1, 2);
+    else
+        width = seconds(bounds(:, 2) - bounds(:, 1));
+    end
+
+    if any(~isfinite(width) | width <= 0)
+        error('ULMO:fittimeseries:InvalidTimeBounds', ...
+            'Epochs must have finite, positive widths.');
+    end
 end
 
 % Make sure the input time range is valid
@@ -514,12 +605,11 @@ function mustBeCompatibleRange(value, t)
 
     if ~sameType || (isnumeric(value) && ~isreal(value)) || any(ismissing(value), 'all')
         error('ULMO:fittimeseries:InvalidRange', ...
-        'Ranges must contain real, nonmissing endpoints of the same time type as t.');
+            'Ranges must contain real, nonmissing endpoints of the same time type as t.');
     end
 
     if value(1) > value(2)
         error('ULMO:fittimeseries:InvalidRange', ...
-        'Range endpoints must be in ascending order.');
+            'Range endpoints must be in ascending order.');
     end
-
 end
