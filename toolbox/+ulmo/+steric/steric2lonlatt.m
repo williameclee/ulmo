@@ -194,7 +194,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     unit = options.Unit;
     options.BeQuiet = uint8(double(options.BeQuiet) * 2);
     saveData = options.SaveData;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
     if isnan(gridSize)
@@ -363,7 +363,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
             end
 
             [meanComponents, meanDepths] = find(cachedComponents);
-            [values, nativeDates] = steric2gmsl(product, components(meanComponents), depths(meanDepths), ...
+            [values, nativeDates] = ulmo.steric.steric2gmsl(product, components(meanComponents), depths(meanDepths), ...
                 ForceNew = options.ForceNew, SaveData = saveData, ...
                 BeQuiet = double(options.BeQuiet) / 2);
 

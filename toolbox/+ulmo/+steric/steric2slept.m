@@ -293,15 +293,15 @@ function [fields, means, dates, lon, lat] = loadFields( ...
             args = {product, 'TimeStep', timestep, 'Component', schema.components(iComp), 'Depth', depth, ...
                         'OutputFormat', 'meshgrid', 'Interpolation', options.Interpolation, ...
                         'ForceNew', forceNew, 'SaveData', options.SaveData, ...
-                        'BeQuiet', options.BeQuiet, 'CallChain', {mfilename}};
+                        'BeQuiet', options.BeQuiet, 'CallChain', {['ulmo.steric.', mfilename]}};
             readMean = needMeans && schema.components(iComp) == "halosteric";
 
             try
 
                 if readMean
-                    [grid, ~, fieldDates, fieldLon, fieldLat, msl] = steric2lonlatt(args{:});
+                    [grid, ~, fieldDates, fieldLon, fieldLat, msl] = ulmo.steric.steric2lonlatt(args{:});
                 else
-                    [grid, ~, fieldDates, fieldLon, fieldLat] = steric2lonlatt(args{:});
+                    [grid, ~, fieldDates, fieldLon, fieldLat] = ulmo.steric.steric2lonlatt(args{:});
                 end
 
             catch exception
