@@ -9,6 +9,18 @@ classdef aggregateStericSeaLevelTest < matlab.unittest.TestCase
         nTimes = {1, 2}
     end
 
+    methods (TestMethodSetup)
+
+        function setup(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            toolbox = fullfile(root, 'toolbox');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(toolbox));
+            folder = fullfile(toolbox, '+ulmo', '+steric', 'private');
+            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(folder));
+        end
+
+    end
+
     methods (Test)
 
         function aggregatesStericEpochs(testCase, nTimes)
