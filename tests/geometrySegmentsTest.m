@@ -29,6 +29,39 @@ classdef geometrySegmentsTest < matlab.unittest.TestCase
             t.verifyEqual(closedLat, [50; 52; 50; 50]);
         end
 
+        function anchorThresholds(t)
+            % Interpolate at 1 degree of crosswise change and keep the repeated endpoint.
+            xy = [0 0; 6 1];
+            expected = [0 0; 1.2 0.2; 2.4 0.4; 3.6 0.6; 4.8 0.8; 6 1; 6 1];
+            t.verifyEqual(ulmo.region.geometry.addanchors(xy), expected, 'AbsTol', 1e-12);
+
+            % Leave 5-degree segments and changes over 1 degree in both axes alone.
+            short = [0 0; 5 0; 5 5; 11 6.1; 12.1 13];
+            t.verifyEqual(ulmo.region.geometry.addanchors(short), short);
+        end
+
+        function anchorSeparateSegments(t)
+            % Keep the separator and return columns for row-vector inputs.
+            xy = [0 0; 0 6; NaN NaN; 20 10; 24 10];
+            expected = [zeros(6, 1), linspace(0, 6, 6).'; xy(2:end, :)];
+            [lon, lat] = ulmo.region.geometry.addanchors(xy(:, 1).', xy(:, 2).');
+            t.verifyEqual([lon lat], expected, 'AbsTol', 1e-12);
+            t.verifyEqual(ulmo.region.geometry.addanchors(xy.'), expected, 'AbsTol', 1e-12);
+        end
+
+        function anchorPolygon(t)
+            % Retain the hole and the polygon output when adding vertices.
+            outer = polyshape([0 0; 0 12; 12 12; 12 0]);
+            hole = polyshape([4 4; 4 8; 8 8; 8 4]);
+            p = subtract(outer, hole);
+            anchored = ulmo.region.geometry.addanchors(p);
+            t.verifyClass(anchored, 'polyshape');
+            t.verifyGreaterThan(size(anchored.Vertices, 1), size(p.Vertices, 1));
+            t.verifyEqual(anchored.NumHoles, 1);
+            t.verifyEqual(area(anchored), area(p), 'AbsTol', 1e-12);
+            t.verifyEqual(ulmo.region.geometry.addanchors(hole), hole);
+        end
+
         function singleOutline(t)
             % Joining one outline must preserve the final vertex without a separator.
             xy = [10 50; 12 52; 14 50; 10 50];

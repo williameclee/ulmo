@@ -90,6 +90,6 @@ function [p, lon, lat] = region2geopoly(varargin)
     end
 
     [lat, lon] = flatearthpoly(lat, lon, lonOrigin);
-    [lat, lon] = addanchors(lat, lon);
+    [lat, lon] = ulmo.region.geometry.addanchors(lat, lon);
     p = geoshape(lat, lon, 'Geometry', 'polygon');
 end

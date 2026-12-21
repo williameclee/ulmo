@@ -47,5 +47,5 @@ function [lonlat, lon, lat] = poly2xy(poly, varargin)
         return
     end
 
-    lonlat = addanchors(lonlat);
+    lonlat = ulmo.region.geometry.addanchors(lonlat);
 end

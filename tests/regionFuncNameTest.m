@@ -46,7 +46,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
             % A user-defined boundary may share a short name with a package member.
             helperNames = ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec", ...
                 "regionmask", "regionname", "region2geopoly", "regionspecs", ...
-                "gshhscoastline", "icesheetPoly", "closecoastline"];
+                "gshhscoastline", "icesheetPoly", "closecoastline", "addanchors"];
             for name = helperNames
                 writelines(["function xy = " + name + "()"
                             "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
@@ -74,7 +74,8 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
                 t.verifyEqual(string(which("ulmo.region." + name)), file);
                 t.verifyEmpty(which(name));
             end
-            for name = ["splitxy", "joinxy", "bezier", "removeduplicatevertices", "closecoastline"]
+            for name = ["splitxy", "joinxy", "bezier", "removeduplicatevertices", ...
+                    "closecoastline", "addanchors"]
                 qualified = "ulmo.region.geometry." + name;
                 file = fullfile(toolbox, '+ulmo', '+region', '+geometry', name + ".m");
                 t.verifyEqual(string(which(qualified)), file);

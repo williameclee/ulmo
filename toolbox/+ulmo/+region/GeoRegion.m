@@ -206,7 +206,7 @@ classdef GeoRegion < matlab.mixin.CustomElementSerialization
             end
 
             if options.Anchors
-                lonlat = addanchors(lonlat);
+                lonlat = ulmo.region.geometry.addanchors(lonlat);
             end
 
             lon = lonlat(:, 1);
