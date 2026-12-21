@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef esm2plmtTest < matlab.unittest.TestCase
 
@@ -36,7 +36,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             mkdir(fullfile(testCase.Scratch, 'LOVENUMS'));
             loadinggravitationalpotential = zeros(181, 1);
             save(fullfile(testCase.Scratch, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
-            'loadinggravitationalpotential');
+                'loadinggravitationalpotential');
         end
 
     end
@@ -53,7 +53,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(sort(string({info.Dimensions.Name})), ["sh_mode", "time"]);
             testCase.verifyEqual(sort(string({info.Variables.Name})), ...
                 sort(["time", "sh_mode", "sh_degree", "sh_order", "max_sh_degree", ...
-                      "esm_stokes", "equator_radius", "creation_time"]));
+                "esm_stokes", "equator_radius", "creation_time"]));
             testCase.verifyEqual(ulmo.nc.readTimeAxis(path), testCase.Start + hours([0; 6]));
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9)'));
             testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
@@ -191,7 +191,6 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function inclusiveRawSelectionAtNativeDegree(testCase)
-
             for k = 0:4
                 testCase.fixture(k, k + 1);
             end
@@ -508,7 +507,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             % January and March have samples. The April boundary is outside the last epoch.
             path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc');
             time = [datetime(2004, 1, 1); datetime(2004, 1, 31, 18, 0, 0); ...
-                    datetime(2004, 3, 1); datetime(2004, 4, 1)];
+                datetime(2004, 3, 1); datetime(2004, 4, 1)];
             ulmo.nc.writeTimeAxis(path, time);
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 3, 5, 9]);
@@ -881,8 +880,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             fid = fopen(file, 'w');
             cleanup = onCleanup(@() fclose(fid));
             fprintf(fid, ['product_type gravity_field\nmodelname %s\n', ...
-                              'earth_gravity_constant 3.986005D14\nradius 6378137\n', ...
-                          'max_degree 2\nerror no\nnorm fully_normalized\nend_of_head\n'], name);
+                'earth_gravity_constant 3.986005D14\nradius 6378137\n', ...
+                'max_degree 2\nerror no\nnorm fully_normalized\nend_of_head\n'], name);
             % Deliberately reverse the coefficient rows to check harmonic sorting.
             labels = [0, 0; 1, 0; 1, 1; 2, 0; 2, 1; 2, 2];
 

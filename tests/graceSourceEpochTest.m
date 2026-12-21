@@ -1,68 +1,117 @@
-%% graceSourceEpochTest - Check GRACE source epochs across header formats.
+%% GRACESOURCEEPOCHTEST - Checks GRACE source epochs across header formats.
 %
 % Created by
-%   2026/11/01
+%   2026/11/01, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceSourceEpochTest < matlab.unittest.TestCase
+    properties (Constant, Access = private)
+        YamlHeader = ["header:"; "  earth_gravity_param:"; "    value: 3.986004415e14"; ...
+            "  mean_equator_radius:"; "    value: 6378136.3"; "# End of YAML header"]
+    end
 
     properties (TestParameter)
         invalidYaml = struct( ...
             'missingGM', ["  earth_gravity_param:"; "    units: m^3/s^2"; ...
-                          "  mean_equator_radius:"; "    value: 6378136.3"], ...
+            "  mean_equator_radius:"; "    value: 6378136.3"], ...
             'missingRadius', ["  earth_gravity_param:"; "    value: 3.986004415e14"; ...
-                              "  mean_equator_radius:"; "  other_attribute:"; "    value: 42"], ...
+            "  mean_equator_radius:"; "  other_attribute:"; "    value: 42"], ...
             'invalidGM', ["  earth_gravity_param:"; "    value: NaN"; ...
-                          "  mean_equator_radius:"; "    value: 6378136.3"])
-        header = struct( ...
-            'legacy', ["FIRST GRACE SHM"; "EARTH 3.986004415D+14 6.3781363D+06"; "SHM 0 0"], ...
-            'yaml', ["header:"; "  earth_gravity_param:"; "    value: 3.986004415e14"; ...
-                     "  mean_equator_radius:"; "    value: 6378136.3"; "# End of YAML header"])
+            "  mean_equator_radius:"; "    value: 6378136.3"])
+        release = {'RL05', 'RL06'}
+    end
+
+    methods (TestMethodSetup)
+        function isolateGraceFiles(testCase)
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            for name = ["GRACEDATA", "ORIGINALGRACEDATA"]
+                testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture(name, folder.Folder));
+            end
+        end
     end
 
     methods (Test)
         function rejectsInvalidYamlReferenceParameters(testCase, invalidYaml)
-            % Each requested parameter needs a finite positive value in its own block.
-            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
-            sourceFile = fullfile(folder.Folder, 'GSM.txt');
+            % Epoch discovery needs no constants, but the gravity reader requires both.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(folder);
             writelines(["header:"; invalidYaml; "# End of YAML header"; ...
-                        "GRCOF2 0 0 1 0 0 0 20020404.0000 20020501.0000 nnnn"], sourceFile);
-            testCase.verifyError(@() readReferenceParameters(sourceFile), ...
-                'ULMO:readGraceStokes:InvalidHeader');
+                "GRCOF2 0 0 1 0 0 0 20020404.0000 20020501.0000 nnnn"], ...
+                fullfile(folder, 'GSM-2_april_BA01_0600'));
+            product = {'CSR', 'RL06', 60};
+            testCase.verifyEqual(graceepochs(product), [datetime(2002, 4, 4), datetime(2002, 5, 1)]);
+            testCase.verifyError(@() grace2plmt_new(product, 'GRAV', Deg1Correction=false, ...
+                C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:readGraceStokes:InvalidHeader');
         end
 
         function padsJplFullField(testCase)
-            % A JPL file starting at degree 2 needs a unit C00 and zero uncertainties below degree 2.
-            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
-            sourceFile = fullfile(folder.Folder, 'GSM.txt');
-            records = compose("GRCOF2 2 %d 0.5 0 0.25 0 20020404.0000 20020501.0000 nnnn", (0:2)');
-            writelines(["# End of YAML header"; records], sourceFile);
+            % GAC retains the unit C00 inserted for a source starting at degree 2.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'JPL');
+            mkdir(folder);
+            [order, degree] = addmon(180);
+            records = compose("GRCOF2 %d %d 0.5 0 0.25 0 20020404.0000 20020501.0000 nnnn", ...
+                degree(4:end), order(4:end));
+            writelines([testCase.YamlHeader; records], fullfile(folder, 'GAC-2_april_BC01_0600'));
 
-            [gravity, uncertainty] = readGraceStokes(sourceFile);
+            visible = get(groot, 'DefaultFigureVisible');
+            testCase.addTeardown(@() set(groot, 'DefaultFigureVisible', visible));
+            set(groot, 'DefaultFigureVisible', 'off');
+            [gravity, uncertainty] = aod1b2plmt('JPL', 'RL06', 'GAC', 2, 'POT', [], ...
+                OutputFormat="traditional", SaveData=false, BeQuiet=true);
             testCase.verifyEqual(gravity(1:3, :), [0 0 1 0; 1 0 0 0; 1 1 0 0]);
             testCase.verifyEqual(uncertainty(1:3, :), [0 0 0 0; 1 0 0 0; 1 1 0 0]);
         end
 
-        function readsEpochAndReferenceParameters(testCase, header)
-            % Exercise the four-output epoch call and the six-output gravity call.
-            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
-            sourceFile = fullfile(folder.Folder, 'GSM.txt');
-            record = "GRCOF2 0 0 1 0 0.25 0 20020404.1100 20020501.0000 nnnn";
-            writelines([header; record], sourceFile);
+        function padsJplGsm(testCase)
+            % GSM removes C00. Check the padded rows and the first non-zonal coefficient.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'JPL');
+            mkdir(folder);
+            records = compose("GRCOF2 2 %d 0.5 0 0.25 0 20020404.0000 20020501.0000 nnnn", (0:2)');
+            writelines([testCase.YamlHeader; records], fullfile(folder, 'GSM-2_april_BA01_0600'));
 
-            [~, ~, midpoint, bounds] = readGraceStokes(sourceFile);
+            [gravity, uncertainty] = grace2plmt_new({'JPL', 'RL06', 60}, 'GRAV', ...
+                Deg1Correction=false, C2030Correction="none", OutputFormat="traditional", ...
+                SaveData=false, BeQuiet=true);
+            padded = [0 0 0 0; 1 0 0 0; 1 1 0 0];
+            testCase.verifyEqual(gravity(1:3, :), padded);
+            testCase.verifyEqual(uncertainty(1:3, :), padded);
+            testCase.verifyEqual(gravity(5, :), [2 1 0.5 0]);
+            testCase.verifyEqual(uncertainty(5, :), [2 1 0.25 0]);
+        end
+
+        function readsEpochAndReferenceParameters(testCase, release)
+            % The epoch starts at 11:00. Both readers must preserve the sub-day offset.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), release, 'CSR');
+            mkdir(folder);
+            if strcmp(release, 'RL05')
+                header = ["FIRST GRACE SHM"; "EARTH 3.986004415D+14 6.3781363D+06"; "SHM 0 0"];
+                name = 'GSM-2_2002094-2002120_TEST_UTCSR_0060_0005';
+            else
+                header = testCase.YamlHeader;
+                name = 'GSM-2_2002094-2002120_TEST_BA01_0600';
+            end
+            record = "GRCOF2 0 0 1 0 0.25 0 20020404.1100 20020501.0000 nnnn";
+            writelines([header; record], fullfile(folder, name));
+
+            product = {'CSR', release, 60};
+            [bounds, synthetic, radius] = graceepochs(product);
             expected = [datetime(2002, 4, 4, 11, 0, 0), datetime(2002, 5, 1)];
             testCase.verifyEqual(bounds, expected);
-            testCase.verifyEqual(midpoint, mean(expected));
-
-            [gravity, uncertainty, ~, ~, gm, radius] = readGraceStokes(sourceFile);
-            testCase.verifyEqual(gravity, [0, 0, 1, 0]);
-            testCase.verifyEqual(uncertainty, [0, 0, 0.25, 0]);
-            testCase.verifyEqual(gm, 3.986004415e14);
+            testCase.verifyFalse(synthetic);
             testCase.verifyEqual(radius, 6378136.3);
+
+            [gravity, uncertainty, midpoint] = grace2plmt_new(product, 'GRAV', ...
+                Deg1Correction=false, C2030Correction="none", OutputFormat="traditional", ...
+                TimeFormat="datetime", SaveData=true, BeQuiet=true);
+            testCase.verifyEqual(midpoint, mean(expected));
+            testCase.verifyEqual(gravity(1, :), [0, 0, 0, 0]);
+            testCase.verifyEqual(uncertainty(1, :), [0, 0, 0.25, 0]);
+            cache = fullfile(getenv('GRACEDATA'), ['CSR', release(3:4), '60.mat']);
+            constants = load(cache, 'gravityParam', 'equatorRadius');
+            testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
+            testCase.verifyEqual(constants.equatorRadius, radius);
         end
     end
-end
-
-function readReferenceParameters(sourceFile)
-    [~, ~, ~, ~, ~, ~] = readGraceStokes(sourceFile);
 end

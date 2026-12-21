@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -46,7 +46,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             mkdir(fullfile(testCase.Scratch, 'LOVENUMS'));
             loadinggravitationalpotential = zeros(721, 1);
             save(fullfile(testCase.Scratch, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
-            'loadinggravitationalpotential');
+                'loadinggravitationalpotential');
         end
 
     end
@@ -111,7 +111,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % input data degree issues a warning and specifying Loutput pads higher degrees appropriately.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
             testCase.verifyWarning(@() testCase.process('CSR', 'RL05', 96, 'SD'), ...
-            'ULMO:grace2plmt:InvalidLdata');
+                'ULMO:grace2plmt:InvalidLdata');
             [p, s] = testCase.process('CSR', 'RL05', 60, 'SD', 'Loutput', 96);
             testCase.verifySize(p, [1, 4753, 4]);
             testCase.verifySize(s, size(p));
@@ -302,7 +302,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 fullfile(testCase.Scratch, 'Degree2', 'TN11E.txt'));
             series = ["none", "TN14", "TN11e"];
             names = ["CSR0660", "CSR0660-TN14", "CSR0660-TN11e"
-                     "CSR0660-TN13", "CSR0660-TN13_TN14", "CSR0660-TN13_TN11e"];
+                "CSR0660-TN13", "CSR0660-TN13_TN14", "CSR0660-TN13_TN11e"];
             offset = 0.108262982131e-2 / sqrt(5);
             c20 = [3e-10, -4.841694573200e-4 + 2e-10, -0.00047] + offset;
             c30 = [4e-10, 9.571647583412e-7 + 3e-10, 4e-10];
@@ -326,10 +326,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             folder = getGraceFolderPath('Degree1', EnsureExists=true);
             path = fullfile(folder, 'TN-13_GEOC_CSR_RL0603.txt');
             writelines(["TN13 test data"
-                        "end of header ==============================================================================="
-                        "GRCOF2 1 1 4e-10 -5e-10 4e-12 5e-12 20200201.0030 20200301.0130 0"
-                        "GRCOF2 1 1 -2e-10 3e-10 2e-12 3e-12 20200101.0000 20200201.0000 0"
-                        "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], path);
+                "end of header ==============================================================================="
+                "GRCOF2 1 1 4e-10 -5e-10 4e-12 5e-12 20200201.0030 20200301.0130 0"
+                "GRCOF2 1 1 -2e-10 3e-10 2e-12 3e-12 20200101.0000 20200201.0000 0"
+                "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], path);
             [values, sigma, dates] = ulmo.grace.gracedeg1(SaveData=false, BeQuiet=true);
 
             expected = zeros(2, 2, 4);
@@ -359,11 +359,11 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
             % Each row contains the positional inputs and the expected centre index.
             cases = {{},                  1
-                     {"JPL"},             3
-                     {'GFZ', 'RL06'},     2
-                     {"JPL", 6.3},        3
-                     {{'CSR', 'RL06'}},   1
-                     {{"GFZ", 6.3, 60}},  2};
+                {"JPL"},             3
+                {'GFZ', 'RL06'},     2
+                {"JPL", 6.3},        3
+                {{'CSR', 'RL06'}},   1
+                {{"GFZ", 6.3, 60}},  2};
             for iCase = 1:size(cases, 1)
                 args = cases{iCase, 1};
                 iCentre = cases{iCase, 2};
@@ -549,16 +549,16 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 fprintf(fid, 'FIRST synthetic GRACE fixture\nEARTH 3.986004415D+14 %.10E\nSHM %d %d\n', radius, L, L);
             else
                 fprintf(fid, ['header:\n  non-standard_attributes:\n' ...
-                                  '    earth_gravity_param:\n      value: 3.986004415e14\n' ...
-                              '    mean_equator_radius:\n      value: %.10E\n# End of YAML header\n'], radius);
+                    '    earth_gravity_param:\n      value: 3.986004415e14\n' ...
+                    '    mean_equator_radius:\n      value: %.10E\n# End of YAML header\n'], radius);
             end
 
             [order, degree] = addmon(L);
             first = 1;
             if strcmp(center, 'JPL'), first = 4; end
             records = [degree(first:end), order(first:end), ...
-                           1e-10 * (degree(first:end) + 1), 1e-11 * order(first:end), ...
-                           repmat([1e-12 2e-12], numel(order) - first + 1, 1)]';
+                1e-10 * (degree(first:end) + 1), 1e-11 * order(first:end), ...
+                repmat([1e-12 2e-12], numel(order) - first + 1, 1)]';
             fmt = sprintf('GRCOF2 %%d %%d %%.14e %%.14e %%.14e %%.14e %s.0000 %s.0000 nnnn\n', ...
                 string(startDate), string(endDate));
             fprintf(fid, fmt, records);
