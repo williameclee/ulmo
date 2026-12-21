@@ -32,7 +32,7 @@ function varargout = addanchors(varargin)
             isPoly = true;
             p = varargin{1};
             lonlat = p.Vertices;
-            lonlat = closecoastline(lonlat);
+            lonlat = ulmo.region.geometry.closecoastline(lonlat);
             lon = lonlat(:, 1);
             lat = lonlat(:, 2);
         elseif size(varargin{1}, 2) == 2

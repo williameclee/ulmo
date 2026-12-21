@@ -75,7 +75,7 @@ function XY = earthquakes(varargin)
     p = union(p{:});
     XY = p.Vertices;
 
-    XY = closecoastline(XY);
+    XY = ulmo.region.geometry.closecoastline(XY);
 
     XY = ulmo.region.geometry.bezier(XY, max(3, upscale));
 

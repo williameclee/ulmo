@@ -17,14 +17,14 @@ classdef geometrySegmentsTest < matlab.unittest.TestCase
             second = [30 40; 35 45; 34 39; 30 40];
             xy = [first; NaN NaN; second];
             expected = [first; first(1, :); NaN NaN; second];
-            t.verifyEqual(closecoastline(xy), expected);
+            t.verifyEqual(ulmo.region.geometry.closecoastline(xy), expected);
         end
 
         function discardIncompleteVertices(t)
             % A single missing coordinate must not split the outline.
             lon = [10; NaN; 12; 13; 14];
             lat = [50; 51; 52; NaN; 50];
-            [closedLon, closedLat] = closecoastline(lon, lat);
+            [closedLon, closedLat] = ulmo.region.geometry.closecoastline(lon, lat);
             t.verifyEqual(closedLon, [10; 12; 14; 10]);
             t.verifyEqual(closedLat, [50; 52; 50; 50]);
         end

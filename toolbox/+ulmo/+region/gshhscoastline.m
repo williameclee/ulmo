@@ -122,7 +122,7 @@ function varargout = gshhscoastline(varargin)
         latlim, lonlim, lonOrigin);
 
     % Make sure the coastline is closed
-    gshhsCoastXY = closecoastline(gshhsCoastPoly.Vertices);
+    gshhsCoastXY = ulmo.region.geometry.closecoastline(gshhsCoastPoly.Vertices);
 
     %% Returning requested data
     varargout = {gshhsCoastXY, gshhsCoastPoly, GshhsCoasts};

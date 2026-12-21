@@ -37,7 +37,7 @@ function landRegion = ...
 
     if ~isPolygon
         landRegion = landRegion.Vertices;
-        landRegion = closecoastline(landRegion);
+        landRegion = ulmo.region.geometry.closecoastline(landRegion);
     end
 
 end

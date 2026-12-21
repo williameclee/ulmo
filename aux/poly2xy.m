@@ -34,7 +34,7 @@ function [lonlat, lon, lat] = poly2xy(poly, varargin)
 
     %% Converting the polygon to a curve
     % Make sure the polygon is closed
-    lonlat = closecoastline(poly.Vertices);
+    lonlat = ulmo.region.geometry.closecoastline(poly.Vertices);
     % Make sure the polygon is clockwise
     [lon, lat] = poly2cw(lonlat(:, 1), lonlat(:, 2));
     % Remove duplicate vertices

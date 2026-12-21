@@ -84,7 +84,7 @@ function [p, latlim, lonmin] = oceanpoly(oceanNames, varargin)
     [lon, lat] = poly2cw( ...
         p.Vertices(:, 1), p.Vertices(:, 2));
 
-    [lon, lat] = closecoastline(lon, lat);
+    [lon, lat] = ulmo.region.geometry.closecoastline(lon, lat);
     [lat, lon] = flatearthpoly(lat, lon, lonOrigin);
 
     lon = lon - 360 * floor(min(lon) / 360);
