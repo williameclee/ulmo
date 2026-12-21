@@ -28,13 +28,13 @@
 %       Size: (nEpochs, 1).
 %
 % See also
-%   ulmo.time.buildEpochBounds, SSH2LONLATT, STERIC2LONLATT, INTERPTEMPORAL
+%   ulmo.time.buildEpochBounds, SSH2LONLATT, ulmo.steric.steric2lonlatt, INTERPTEMPORAL
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [values, time] = averageTemporal(inTime, inValues, timeBound)
 

@@ -18,13 +18,13 @@
 %       application policy is inferred from the product name.
 %
 % See also
-%   steric2lonlatt, steric2gmsl, stericfilepath, stericfieldschema
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, stericfilepath, stericfieldschema
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/20, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function info = stericproductinfo(product)
 
@@ -42,7 +42,7 @@ function info = stericproductinfo(product)
     end
 
     % Inspect variable names and sizes without loading the large grid arrays.
-    % Numerical geometry, support and layer closure are checked by steric2gmsl.
+    % Numerical geometry, support and layer closure are checked by ulmo.steric.steric2gmsl.
     metadata = whos('-file', info.path);
     info.fields = {metadata.name}';
     nonempty = {metadata(arrayfun(@(x) all(x.size > 0), metadata)).name};

@@ -91,7 +91,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
 
         function testReadersRejectPositionalSampling(testCase)
             % The second positional input must be a range. Sampling is named.
-            readers = {@ssh2lonlatt, @steric2lonlatt};
+            readers = {@ssh2lonlatt, @ulmo.steric.steric2lonlatt};
             products = {'MEaSUREs', 'EN4c14'};
 
             for iReader = 1:numel(readers)
@@ -176,16 +176,16 @@ classdef epochAveragingTest < matlab.unittest.TestCase
                 'dates', 'lon', 'lat', 'stericSl', 'halostericSl');
             limits = datetime(2020, 1, [16, 17]);
             args = {'Component', 'non-halosteric', 'BeQuiet', true};
-            subset = steric2lonlatt('EN4c14', limits, args{:}, TimeStep = 'GRACE', MeshSize = 90);
+            subset = ulmo.steric.steric2lonlatt('EN4c14', limits, args{:}, TimeStep = 'GRACE', MeshSize = 90);
             testCase.verifyEqual(subset(2, 2), 142);
-            total = steric2lonlatt('EN4c14', limits, TimeStep = 'GRACE', MeshSize = 90, ...
+            total = ulmo.steric.steric2lonlatt('EN4c14', limits, TimeStep = 'GRACE', MeshSize = 90, ...
                 Component = 'total', BeQuiet = true);
             testCase.verifyEqual(total(2, 2), 145);
 
             % The wider request must succeed using only the shared configuration cache.
             delete(rawPath);
             delete(refFile);
-            [steric, sigma, labels, x, y] = steric2lonlatt('EN4c14', args{:}, TimeStep = "GRACE", MeshSize = 90);
+            [steric, sigma, labels, x, y] = ulmo.steric.steric2lonlatt('EN4c14', args{:}, TimeStep = "GRACE", MeshSize = 90);
             testCase.verifyEqual(labels, datetime(2020, [1; 2], [16; 15], 12, 0, 0));
             testCase.verifyEqual(squeeze(steric(2, 2, :)), [142; 115]);
             testCase.verifyEqual(x, 0:90:360);
@@ -213,7 +213,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             save(fullfile(stericFolder, 'EN4c14-StericSeaLevel.mat'), 'dates', 'lon', 'lat', 'stericSl');
 
             args = {'Component', 'total', 'BeQuiet', true};
-            [fullGrid, ~, labels] = steric2lonlatt('EN4c14', args{:}, TimeStep = 'GRACE');
+            [fullGrid, ~, labels] = ulmo.steric.steric2lonlatt('EN4c14', args{:}, TimeStep = 'GRACE');
             testCase.verifyEqual(labels, dates([1, 3]));
             testCase.verifyEqual(squeeze(fullGrid(1, 1, :)), [4; 10]);
             ranges = [datetime(2022, 1, 1), datetime(2022, 3, 1); ...
@@ -223,7 +223,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             for iRange = 1:size(ranges, 1)
                 limits = ranges(iRange, :);
                 keep = labels >= limits(1) & labels <= limits(2);
-                [grid, ~, selected] = steric2lonlatt('EN4c14', limits, args{:}, TimeStep = 'GRACE');
+                [grid, ~, selected] = ulmo.steric.steric2lonlatt('EN4c14', limits, args{:}, TimeStep = 'GRACE');
                 testCase.verifyEqual(selected, labels(keep));
                 testCase.verifyEqual(grid, fullGrid(:, :, keep));
             end
@@ -285,7 +285,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             save(fullfile(sshFolder, 'MEaSUREs-Tmidmonth-nearest.mat'), 'sshs', 'dates', 'lon', 'lat');
 
             [ssh, ~, sshDate] = ssh2lonlatt('MEaSUREs', TimeStep = 'midmonth', Interpolation = 'nearest', BeQuiet = true);
-            [steric, ~, stericDate] = steric2lonlatt('EN4c14', TimeStep = 'midmonth', Component = 'total', BeQuiet = true);
+            [steric, ~, stericDate] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', Component = 'total', BeQuiet = true);
             testCase.verifyEqual(sshDate, dates);
             testCase.verifyEqual(stericDate, dates);
             testCase.verifyEqual(ssh, 6 * ones(3, 2));

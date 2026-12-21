@@ -1,11 +1,14 @@
-%% STERIC2LONLATT - Loads and interpolates gridded steric sea-level fields.
+%% ulmo.steric.steric2lonlatt - Loads and resamples gridded steric sea level.
+% With no output arguments, the function plots a global mean time series.
 %
 % Syntax
-%   [steric, stericSigma, dates] = STERIC2LONLATT(product)
-%   [steric, stericSigma, dates] = STERIC2LONLATT(product, timelim)
-%   [steric, stericSigma, dates] = STERIC2LONLATT(product, timelim, TimeStep="midmonth", MeshSize=1)
-%   [steric, stericSigma, dates] = STERIC2LONLATT(__, "Name", value)
-%   [steric, stericSigma, dates, lon, lat, halostericGmsl] = STERIC2LONLATT(__)
+%   steric = ulmo.steric.steric2lonlatt()
+%   [steric, stericSigma, dates] = ulmo.steric.steric2lonlatt(product)
+%   [steric, stericSigma, dates] = ulmo.steric.steric2lonlatt(product, timelim)
+%   [steric, stericSigma, dates] = ulmo.steric.steric2lonlatt( ...
+%       product, timelim, TimeStep="midmonth", MeshSize=1)
+%   [steric, stericSigma, dates] = ulmo.steric.steric2lonlatt(__, "Name", value)
+%   [steric, stericSigma, dates, lon, lat, halostericGmsl] = ulmo.steric.steric2lonlatt(__)
 %
 % Input arguments
 %   product (optional) - Prepared product: SIO, EN4c14, CMEMS, NOAA, ORAS5,
@@ -118,7 +121,7 @@
 %   creationDate - Datetime when the cached grids were saved.
 %
 %   <component>Gmsl - Processed total, thermosteric and halosteric means when
-%       requested or forced, with the names defined by STERIC2GMSL.
+%       requested or forced, with the names defined by ulmo.steric.steric2gmsl.
 %       Difference-component means are never saved.
 %       Size: (N, 1), aligned with saved dates.
 %       Unit: m.
@@ -133,18 +136,20 @@
 %   Corrected native deep grids are cached beside the prepared file with the
 %   '-deep' suffix. Native source grids remain unchanged.
 %   Difference components are derived after processing when requested.
-%   Ordinary grid-only requests do not calculate means. GMSL requests reuse
-%   STERIC2GMSL caches and process all applicable series separately from grids.
+%   Request the sixth output to obtain the global mean halosteric sea level.
+%   The reader resamples native means from ulmo.steric.steric2gmsl independently
+%   of the grids. With fewer outputs, it skips the means unless ForceNew is true.
 %   Full-depth means of split components are sums of the processed layer means.
 %
 % See also
-%   steric2gmsl, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept,
+%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -194,7 +199,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     unit = options.Unit;
     options.BeQuiet = uint8(double(options.BeQuiet) * 2);
     saveData = options.SaveData;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
     if isnan(gridSize)
@@ -351,7 +356,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
 
         names = cellstr(meanNames(cachedComponents));
         % Derived diagnostics can be reused as a complete set. Native-file
-        % reuse still goes through steric2gmsl, which owns its cache checks.
+        % reuse still goes through ulmo.steric.steric2gmsl, which owns its cache checks.
         meansHit = cacheHit && cachecontains(outPath, names);
 
         if meansHit
@@ -363,7 +368,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
             end
 
             [meanComponents, meanDepths] = find(cachedComponents);
-            [values, nativeDates] = steric2gmsl(product, components(meanComponents), depths(meanDepths), ...
+            [values, nativeDates] = ulmo.steric.steric2gmsl(product, components(meanComponents), depths(meanDepths), ...
                 ForceNew = options.ForceNew, SaveData = saveData, ...
                 BeQuiet = double(options.BeQuiet) / 2);
 
@@ -413,8 +418,8 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
 
     end
 
-    % steric2gmsl alone appends native means; never overwrite the native grids
-    % with processed data. A grid-cache hit lacking means needs only an append.
+    % Only ulmo.steric.steric2gmsl appends means to the native file.
+    % Append missing means to an existing derived grid cache.
     if saveData && isDerived
 
         if ~cacheHit
