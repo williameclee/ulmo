@@ -22,7 +22,7 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     [~, ~, outputExt] = fileparts(outputPath);
 

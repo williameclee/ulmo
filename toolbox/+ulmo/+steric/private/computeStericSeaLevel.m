@@ -17,7 +17,7 @@ function computeStericSeaLevel(dataPath, climatologyPath, options)
 
     bottom = options.Bottom;
     hasDeepLayer = options.HasDeepLayer;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     ddata = load(dataPath, 'date');
     % Check if date variable exists and is in datetime format

@@ -15,7 +15,7 @@ function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, opt
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     vars = {'consTempClim', 'salinityClim', 'densityClim'};
 

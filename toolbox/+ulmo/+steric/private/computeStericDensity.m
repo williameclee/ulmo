@@ -12,7 +12,7 @@ function computeStericDensity(dataPath, options)
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {[mfilename('fullpath'), '.m']}];
 
     ddata = load(dataPath, 'date');
     % Check if date variable exists and is in datetime format

@@ -24,7 +24,7 @@ function processStericDataCmems(inputFolder, outputFolder, aggregatePath, climat
 
     forceNew = options.ForceNew;
     beQuiet = options.BeQuiet;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     commonArgs = {"ForceNew", forceNew, "BeQuiet", beQuiet, "CallChain", callChain};
 
@@ -137,7 +137,7 @@ function outputFiles = breakAggregatedInput(inputFolder, outputFolder, options)
     end
 
     forceNew = options.ForceNew;
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     % Define input file paths for CMEMS data
     salinityFilePattern = "cmems_mod_glo_phy_my_0.083deg_P1M-m_so*.nc";
@@ -227,7 +227,7 @@ function convertTSvars(dataPath, options)
         options.CallChain (1, :) cell = {}
     end
 
-    callChain = [options.CallChain, {mfilename}];
+    callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     % Load data from .mat file
     inputVars = {'salinityPsu', 'potTemp', 'lat', 'lon', 'depth', 'date'};
