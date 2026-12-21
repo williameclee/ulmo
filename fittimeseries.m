@@ -20,8 +20,10 @@
 % Input arguments
 %   t - Observation times.
 %   x - Observations.
+%       The dimension of length numel(t) corresponds to time.
+%       If x is square, rows correspond to times and columns to series.
 %       Nonfinite observations are excluded from fitting separately for each series.
-%       Dimension: (nSeries, nTime)
+%       Dimension: (nTime, nSeries) | (nSeries, nTime)
 %   sigma (optional) - Observation standard deviations used for weighting.
 %       A vector is shared by all series; a matrix supplies individual
 %       uncertainties.
@@ -40,9 +42,11 @@
 %       1 - exp(-(t - onset)/tau) afterwards.
 %       Default relaxations: none.
 %   RelaxationTimeScales (name-value) - Prescribed relaxation timescales.
-%       Supply 1 timescale for all onsets or 1 per onset in RelaxationTimes order.
-%       Unit: units of t for numeric t.
-%       Default relaxations: none.
+%       Supply one finite, positive timescale for all onsets or one per
+%       onset in RelaxationTimes order.
+%       For numeric t, supply numeric values in the same units as t.
+%       For datetime or duration t, supply durations.
+%       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
 %       When provided, both fitting and reconstruction use epoch means for
 %       jumps and relaxations.
