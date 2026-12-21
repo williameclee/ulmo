@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/09, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -46,39 +46,51 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             mkdir(fullfile(testCase.Scratch, 'LOVENUMS'));
             loadinggravitationalpotential = zeros(721, 1);
             save(fullfile(testCase.Scratch, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
-            'loadinggravitationalpotential');
+                'loadinggravitationalpotential');
         end
 
     end
 
     methods (Test)
 
+        function stokesReaderIsPrivate(testCase)
+            % Only readers in ulmo.grace can invoke the shared parser.
+            testCase.verifyEmpty(which('readGraceStokes'));
+            testCase.verifyEmpty(which('ulmo.grace.readGraceStokes'));
+        end
+
         function legacyEarthParameters(testCase)
-            % Verify parsing and processing of legacy GRACE source file formats (e.g., GFZ RL05),
-            % ensuring Earth parameters (GM, radius), dates, and POT unit scaling are correctly applied.
-            f = testCase.fixture('GFZ', 'RL05', 90, 1, 'legacy', 6378136.46);
-            [g, s, d, dr, gm, radius] = readGraceStokes(f);
-            testCase.verifySize(g, [4186, 4]);
-            testCase.verifySize(s, size(g));
-            testCase.verifyEqual(gm, 3.986004415e14);
-            testCase.verifyEqual(radius, 6378136.46);
-            testCase.verifyEqual(d, mean(dr));
-            [p, ~] = testCase.process('GFZ', 'RL05', 90, 'POT');
-            testCase.verifyEqual(p(1, 5, 3), g(5, 3) * radius, 'RelTol', 1e-12);
+            % The GFZ header supplies the radius for both C21 and its uncertainty.
+            radius = 6378136.46;
+            testCase.fixture('GFZ', 'RL05', 90, 1, 'legacy', radius);
+            product = {'GFZ', 'RL05', 90};
+            [values, sigma, time] = ulmo.grace.grace2plmt(product, 'POT', ...
+                TimeFormat="datetime", SaveData=true, BeQuiet=true);
+            constants = load(fullfile(testCase.Scratch, 'GFZ0590.mat'), 'gravityParam', 'equatorRadius');
+            testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
+            testCase.verifyEqual(constants.equatorRadius, radius);
+            testCase.verifyEqual(time, mean(ulmo.grace.graceepochs(product), 2));
+            testCase.verifySize(values, [1, 4186, 4]);
+            testCase.verifySize(sigma, size(values));
+            testCase.verifyEqual(values(1, 5, 3), 3e-10 * radius, 'RelTol', 1e-12);
+            testCase.verifyEqual(sigma(1, 5, 3), 1e-12 * radius, 'RelTol', 1e-12);
         end
 
         function yamlMetadataAndValidation(testCase)
-            % Verify YAML header parsing for RL06 metadata and confirm that invalid/corrupted
-            % header keys raise the expected parsing error.
+            % Force a fresh read after removing the GM value from the YAML header.
             f = testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
-            [~, ~, ~, ~, gm, radius] = readGraceStokes(f);
-            testCase.verifyEqual(gm, 3.986004415e14);
-            testCase.verifyEqual(radius, 6378136.3);
+            args = {{'CSR', 'RL06', 60}, 'GRAV', 'Deg1Correction', false, ...
+                'C2030Correction', 'none', 'ForceNew', true, 'BeQuiet', true};
+            ulmo.grace.grace2plmt(args{:}, SaveData=true);
+            constants = load(fullfile(testCase.Scratch, 'CSR0660.mat'), 'gravityParam', 'equatorRadius');
+            testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
+            testCase.verifyEqual(constants.equatorRadius, 6378136.3);
             text = fileread(f);
             % Do not accidentally use the next attribute's value as GM.
             text = strrep(text, 'value: 3.986004415e14', 'missing: 3.986004415e14');
             fid = fopen(f, 'w'); fprintf(fid, '%s', text); fclose(fid);
-            testCase.verifyError(@() sixOutputs(f), 'ULMO:readGraceStokes:InvalidHeader');
+            testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, SaveData=false), ...
+                'ULMO:readGraceStokes:InvalidHeader');
         end
 
         function mixedJplDegrees(testCase)
@@ -105,7 +117,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % input data degree issues a warning and specifying Loutput pads higher degrees appropriately.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
             testCase.verifyWarning(@() testCase.process('CSR', 'RL05', 96, 'SD'), ...
-            'ULMO:grace2plmt:InvalidLdata');
+                'ULMO:grace2plmt:InvalidLdata');
             [p, s] = testCase.process('CSR', 'RL05', 60, 'SD', 'Loutput', 96);
             testCase.verifySize(p, [1, 4753, 4]);
             testCase.verifySize(s, size(p));
@@ -119,22 +131,22 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Verify the correction contract for RL05 data, ensuring default/disabled corrections behave
             % identically and requesting unsupported corrections (Degree 1, C20, C30) raises an error.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
-            expected = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', BeQuiet=true, SaveData=true);
+            expected = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', BeQuiet=true, SaveData=true);
             actual = testCase.process('CSR', 'RL05', 60, 'GRAV', ...
                 'Deg1Correction', false, 'C2030Correction', 'none');
             testCase.verifyEqual(actual, expected);
-            testCase.verifyError(@() grace2plmt_new({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
+            testCase.verifyError(@() ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, Deg1Correction=[]), ...
                 'MATLAB:validation:IncompatibleSize');
 
             args = {{'CSR', 'RL05', 60}, 'GRAV', 'ForceNew', false};
-            testCase.verifyError(@() grace2plmt_new(args{:}, Deg1Correction=true), ...
+            testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, Deg1Correction=true), ...
                 'ULMO:grace2plmt:UnsupportedCorrection');
             for series = ["TN14", "TN11e"]
-                testCase.verifyError(@() grace2plmt_new(args{:}, C2030Correction=series), ...
+                testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, C2030Correction=series), ...
                     'ULMO:grace2plmt:UnsupportedCorrection');
             end
             for retired = ["C20Correction", "C30Correction"]
-                testCase.verifyError(@() grace2plmt_new(args{:}, retired, false), ...
+                testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, retired, false), ...
                     'MATLAB:TooManyInputs');
             end
 
@@ -143,17 +155,19 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
         function masconReferenceAndCorrections(testCase)
             % Verify processing of CSR RL06 mascon (GSU) solutions with and without external Degree 1
             % (TN-13) and C20/C30 (TN-14) corrections applied to spherical harmonic coefficients and errors.
-            f = testCase.fixture('CSR mascon', 'RL06', 720, 1, 'yaml', 6378136.3);
-            raw = readGraceStokes(f);
+            testCase.fixture('CSR mascon', 'RL06', 720, 1, 'yaml', 6378136.3);
             [p, s] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV', ...
                 'Deg1Correction', false, 'C2030Correction', 'none');
-            raw(1, 3) = 0;
-            testCase.verifyEqual(squeeze(p), raw);
+            % The reader removes C00 and preserves all other GSU coefficients.
+            [order, degree] = addmon(720);
+            expected = [degree, order, (degree + 1) / 1e10, order / 1e11];
+            expected(1, 3) = 0;
+            testCase.verifyEqual(squeeze(p), expected);
             testCase.corrections();
             [p, correctedStd] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV');
             testCase.verifyEqual(p(1, 4, 3), 2e-10, 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 7, 3), 3e-10, 'AbsTol', 1e-19);
-            testCase.verifyEqual(p(1, 11, 3), raw(11, 3));
+            testCase.verifyEqual(p(1, 11, 3), expected(11, 3));
             testCase.verifyEqual(squeeze(p(1, 2:3, 3:4)), [1e-10 0; 2e-10 3e-10]);
             testCase.verifyEqual(correctedStd(1, 4, 3), 4e-12, 'AbsTol', 1e-25);
             testCase.verifyEqual(correctedStd(1, 7, 3), 5e-12, 'AbsTol', 1e-25);
@@ -162,11 +176,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
         function gsmWgs84C40(testCase)
             % Subtract the degree-4 reference from the coefficient and preserve its formal error.
-            file = testCase.fixture('CSR', 'RL05', 4, 1, 'legacy', 6378136.3);
-            [raw, rawStd] = readGraceStokes(file);
+            testCase.fixture('CSR', 'RL05', 4, 1, 'legacy', 6378136.3);
             [values, sigma] = testCase.process('CSR', 'RL05', 60, 'GRAV');
-            testCase.verifyEqual(values(1, 11, 3), raw(11, 3) - 7.9030373351e-7, 'AbsTol', 1e-21);
-            testCase.verifyEqual(sigma(1, 11, 3), rawStd(11, 3));
+            testCase.verifyEqual(values(1, 11, 3), 5e-10 - 7.9030373351e-7, 'AbsTol', 1e-21);
+            testCase.verifyEqual(sigma(1, 11, 3), 1e-12);
         end
 
         function rl06GsmKeepsFullFieldConvention(testCase)
@@ -242,9 +255,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             args = {'LoveNumSource', source, ...
                 'BeQuiet', true, 'TimeFormat', 'datetime'};
             % Seed the base cache in one unit, then remove all raw input.
-            grace2plmt_new({'CSR', 'RL06', 60}, 'GRAV', args{:}, ForceNew=true, SaveData=true);
+            ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, 'GRAV', args{:}, ForceNew=true, SaveData=true);
             delete(january, february);
-            [values, sigma, dates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false);
+            [values, sigma, dates] = ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false);
 
             % Columns are C20 (relative to WGS84), C30, C21 and S21.
             stokes = [-4.841694573200e-4 + 2e-10 + 0.108262982131e-2 / sqrt(5), ...
@@ -280,7 +293,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             constants = load(fullfile(cache.folder, cache.name), 'gravityParam', 'equatorRadius');
             testCase.verifyEqual(constants.gravityParam, 3.986004415e14);
             testCase.verifyEqual(constants.equatorRadius, radius);
-            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false, ...
+            [loaded, loadedStd, loadedDates] = ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, unit, args{:}, ForceNew=false, ...
                 Loutput=3, TimeRange=dates([2 2]), OutputFormat="traditional");
             testCase.verifyEqual(loaded, squeeze(values(2, 1:10, :)));
             testCase.verifyEqual(loadedStd, squeeze(sigma(2, 1:10, :)));
@@ -295,7 +308,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 fullfile(testCase.Scratch, 'Degree2', 'TN11E.txt'));
             series = ["none", "TN14", "TN11e"];
             names = ["CSR0660", "CSR0660-TN14", "CSR0660-TN11e"
-                     "CSR0660-TN13", "CSR0660-TN13_TN14", "CSR0660-TN13_TN11e"];
+                "CSR0660-TN13", "CSR0660-TN13_TN14", "CSR0660-TN13_TN11e"];
             offset = 0.108262982131e-2 / sqrt(5);
             c20 = [3e-10, -4.841694573200e-4 + 2e-10, -0.00047] + offset;
             c30 = [4e-10, 9.571647583412e-7 + 3e-10, 4e-10];
@@ -303,7 +316,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             c30Std = [1e-12, 5e-12, 1e-12];
             for deg1 = [false, true]
                 for iSeries = 1:3
-                    grace2plmt_new({'CSR', 'RL06', 60}, 'POT', ForceNew=false, BeQuiet=true, ...
+                    ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, 'POT', ForceNew=false, BeQuiet=true, ...
                         Deg1Correction=deg1, C2030Correction=series(iSeries));
                     data = load(fullfile(testCase.Scratch, names(deg1+1, iSeries) + ".mat"));
                     testCase.verifyEqual(data.gracePlmt(1, [4 7], 3), [c20(iSeries), c30(iSeries)], 'AbsTol', 1e-19);
@@ -319,10 +332,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             folder = getGraceFolderPath('Degree1', EnsureExists=true);
             path = fullfile(folder, 'TN-13_GEOC_CSR_RL0603.txt');
             writelines(["TN13 test data"
-                        "end of header ==============================================================================="
-                        "GRCOF2 1 1 4e-10 -5e-10 4e-12 5e-12 20200201.0030 20200301.0130 0"
-                        "GRCOF2 1 1 -2e-10 3e-10 2e-12 3e-12 20200101.0000 20200201.0000 0"
-                        "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], path);
+                "end of header ==============================================================================="
+                "GRCOF2 1 1 4e-10 -5e-10 4e-12 5e-12 20200201.0030 20200301.0130 0"
+                "GRCOF2 1 1 -2e-10 3e-10 2e-12 3e-12 20200101.0000 20200201.0000 0"
+                "GRCOF2 1 0 1e-10 0 1e-12 0 20200101.0000 20200201.0000 0"], path);
             [values, sigma, dates] = ulmo.grace.gracedeg1(SaveData=false, BeQuiet=true);
 
             expected = zeros(2, 2, 4);
@@ -352,11 +365,11 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
             % Each row contains the positional inputs and the expected centre index.
             cases = {{},                  1
-                     {"JPL"},             3
-                     {'GFZ', 'RL06'},     2
-                     {"JPL", 6.3},        3
-                     {{'CSR', 'RL06'}},   1
-                     {{"GFZ", 6.3, 60}},  2};
+                {"JPL"},             3
+                {'GFZ', 'RL06'},     2
+                {"JPL", 6.3},        3
+                {{'CSR', 'RL06'}},   1
+                {{"GFZ", 6.3, 60}},  2};
             for iCase = 1:size(cases, 1)
                 args = cases{iCase, 1};
                 iCentre = cases{iCase, 2};
@@ -455,11 +468,11 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             cachePath = fullfile(testCase.Scratch, testCase.CacheName);
             gravityParam = 3.986004415e14; equatorRadius = 6378136.3;
             save(cachePath, 'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
-            cached = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+            cached = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(cached, gracePlmt);
             before = datetime('now', 'TimeZone', 'UTC');
-            [p, sigma, dates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+            [p, sigma, dates] = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', true, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifySize(p, [1, 1891, 4]);
             stored = load(cachePath);
@@ -470,7 +483,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(stored.dates, dates);
             testCase.verifyNumElements(dir(fullfile(testCase.Scratch, '*.mat')), 1);
             rmdir(fullfile(testCase.Scratch, 'RL05'), 's');
-            [loaded, loadedStd, loadedDates] = grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+            [loaded, loadedStd, loadedDates] = ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'TimeFormat', 'datetime', 'BeQuiet', true);
             testCase.verifyEqual(loaded, p);
             testCase.verifyEqual(loadedStd, sigma);
@@ -490,10 +503,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             complete.equatorRadius = 6378136.3;
             partial = rmfield(complete, missingVariable);
             save(cachePath, '-struct', 'partial');
-            grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
+            ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ForceNew=false, SaveData=false, BeQuiet=true);
             testCase.verifyEqual(load(cachePath), partial);
             [actual.gracePlmt, actual.graceStdPlmt, actual.dates] = ...
-                grace2plmt_new({'CSR', 'RL05', 60}, 'GRAV', ...
+                ulmo.grace.grace2plmt({'CSR', 'RL05', 60}, 'GRAV', ...
                 'ForceNew', false, 'SaveData', true, 'TimeFormat', 'datetime', 'BeQuiet', true);
 
             testCase.verifyEqual(actual, expected);
@@ -506,7 +519,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     methods
 
         function varargout = process(~, center, release, L, unit, varargin)
-            [varargout{1:nargout}] = grace2plmt_new({center, release, L}, unit, ...
+            [varargout{1:nargout}] = ulmo.grace.grace2plmt({center, release, L}, unit, ...
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
         end
 
@@ -542,16 +555,16 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 fprintf(fid, 'FIRST synthetic GRACE fixture\nEARTH 3.986004415D+14 %.10E\nSHM %d %d\n', radius, L, L);
             else
                 fprintf(fid, ['header:\n  non-standard_attributes:\n' ...
-                                  '    earth_gravity_param:\n      value: 3.986004415e14\n' ...
-                              '    mean_equator_radius:\n      value: %.10E\n# End of YAML header\n'], radius);
+                    '    earth_gravity_param:\n      value: 3.986004415e14\n' ...
+                    '    mean_equator_radius:\n      value: %.10E\n# End of YAML header\n'], radius);
             end
 
             [order, degree] = addmon(L);
             first = 1;
             if strcmp(center, 'JPL'), first = 4; end
             records = [degree(first:end), order(first:end), ...
-                           1e-10 * (degree(first:end) + 1), 1e-11 * order(first:end), ...
-                           repmat([1e-12 2e-12], numel(order) - first + 1, 1)]';
+                1e-10 * (degree(first:end) + 1), 1e-11 * order(first:end), ...
+                repmat([1e-12 2e-12], numel(order) - first + 1, 1)]';
             fmt = sprintf('GRCOF2 %%d %%d %%.14e %%.14e %%.14e %%.14e %s.0000 %s.0000 nnnn\n', ...
                 string(startDate), string(endDate));
             fprintf(fid, fmt, records);
@@ -590,8 +603,4 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
     end
 
-end
-
-function sixOutputs(f)
-    [~, ~, ~, ~, ~, ~] = readGraceStokes(f);
 end

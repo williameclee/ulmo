@@ -26,6 +26,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             import matlab.unittest.fixtures.TemporaryFolderFixture
             testCase.Repo = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(PathFixture(testCase.Repo));
+            testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'toolbox')));
+            testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'tests', 'fixtures')));
             testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'aux')));
             temp = testCase.applyFixture(TemporaryFolderFixture);
             testCase.Folder = temp.Folder;
@@ -73,8 +75,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
         function rejectsNoncanonicalTextOptions(testCase)
             id = 'MATLAB:validators:mustBeMember';
-            testCase.verifyError(@() grace2plmt_new(TimeFormat="DATENUM"), id);
-            testCase.verifyError(@() grace2plmt_new(OutputFormat="trad"), id);
+            testCase.verifyError(@() ulmo.grace.grace2plmt(TimeFormat="DATENUM"), id);
+            testCase.verifyError(@() ulmo.grace.grace2plmt(OutputFormat="trad"), id);
             testCase.verifyError(@() grace2slept_new(TimeFormat="DATENUM"), id);
             testCase.verifyError(@() grace2slept_new(OutputFormat="trad"), id);
             testCase.verifyError(@() solvedegree1(Method="uni"), id);
@@ -86,8 +88,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             emptyError = 'MATLAB:validators:mustBeNonempty';
             testCase.verifyError(@() solvedegree1({'CSR', 'RL06', 60}, []), sizeError);
             testCase.verifyError(@() solvedegree1(OceanKernel=[]), emptyError);
-            testCase.verifyError(@() grace2plmt_new({'CSR', 'RL06', 60}, []), sizeError);
-            testCase.verifyError(@() grace2plmt_new(TimeRange=[]), emptyError);
+            testCase.verifyError(@() ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, []), sizeError);
+            testCase.verifyError(@() ulmo.grace.grace2plmt(TimeRange=[]), emptyError);
             testCase.verifyError(@() grace2slept_new(SaveData=[]), sizeError);
             testCase.verifyError(@() grace2slept_new(RecomputeDegree1=[]), 'ULMO:mustBeGraceRecomputation:InvalidInput');
             testCase.verifyError(@() grace2trend('greenland', 3, datetime(2003, [1 2], 15), []), emptyError);
@@ -99,7 +101,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
             badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
-            testCase.verifyError(@() grace2plmt_new(product{:}), 'MATLAB:TooManyInputs');
+            testCase.verifyError(@() ulmo.grace.grace2plmt(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() solvedegree1(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() grace2slept_new(product{:}), badProduct);
             testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
@@ -112,7 +114,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 {'unknown','RL06',60}, 'MATLAB:unrecognizedStringChoice'};
             for iProduct = 1:size(invalidCases, 1)
                 invalid = invalidCases{iProduct, 1};
-                calls = {@() grace2plmt_new(invalid), @() solvedegree1(invalid), ...
+                calls = {@() ulmo.grace.grace2plmt(invalid), @() solvedegree1(invalid), ...
                     @() grace2slept_new(invalid), @() grace2trend(domain, 3, dates, 1, invalid)};
                 for iCall = 1:numel(calls)
                     testCase.verifyError(calls{iCall}, invalidCases{iProduct, 2});
@@ -161,7 +163,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(actual, coeffs);
 
             id = 'ULMO:grace2plmt:UnsupportedCorrection';
-            testCase.verifyError(@() grace2plmt_new(product, Deg1Correction=true), id);
+            testCase.verifyError(@() ulmo.grace.grace2plmt(product, Deg1Correction=true), id);
             testCase.verifyError(@() grace2slept_new(product, domain, 3, Deg1Correction=true), id);
             testCase.verifyError(@() grace2trend(domain, 3, G2T.TimeRange, 1, product, Deg1Correction=true), id);
         end
@@ -198,7 +200,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 coeffs = iModel * JOINT_LOW_DEGREE_FIXTURE.coeffs(:, 1:3);
                 name = sprintf('CSR063_TN14-%s-Ld3_Ls180-%s-SLFrot-SD.mat', models(iModel), domain.Id);
                 save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
-                field = grace2plmt_new({"CSR", "RL06", 3}, RecomputeDegree1=presets{iModel}, ...
+                field = ulmo.grace.grace2plmt({"CSR", "RL06", 3}, RecomputeDegree1=presets{iModel}, ...
                     ForceNew=false, SaveData=false, BeQuiet=true);
                 testCase.verifyEqual(field(:, 2, 3), coeffs(:, 1));
                 testCase.verifyEqual(field(:, 3, 3:4), reshape(coeffs(:, 2:3), [], 1, 2));
@@ -272,7 +274,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function insertsCoefficientsByDate(testCase, dateCase)
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreereader');
-            testCase.assertEqual(which('grace2plmt_new'), fullfile(testCase.Repo, 'grace2plmt_new.m'));
+            testCase.assertEqual(which('ulmo.grace.grace2plmt'), ...
+                fullfile(testCase.Repo, 'toolbox', '+ulmo', '+grace', 'grace2plmt.m'));
             testCase.seedGraceCache();
             f = JOINT_LOW_DEGREE_FIXTURE;
 
@@ -495,7 +498,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             global JOINT_LOW_DEGREE_FIXTURE
             % Use the real reader and solver together, backed only by synthetic caches.
             testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
-            testCase.assertEqual(which('grace2plmt_new'), fullfile(testCase.Repo, 'grace2plmt_new.m'));
+            testCase.assertEqual(which('ulmo.grace.grace2plmt'), ...
+                fullfile(testCase.Repo, 'toolbox', '+ulmo', '+grace', 'grace2plmt.m'));
             testCase.seedGraceCache();
             [locs, degrees] = expectedLocations(includeC2030);
             n = size(locs, 1);
@@ -554,21 +558,10 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 'coeffs', 'coeffStds', 'dates');
         end
 
-        function installFixtures(testCase, group, names)
-            import matlab.unittest.fixtures.PathFixture
+        function installFixtures(testCase, group, varargin)
             folder = fullfile(testCase.Folder, group);
             mkdir(folder);
-            source = fullfile(fileparts(mfilename('fullpath')), 'fixtures', group);
-            files = dir(fullfile(source, '*.txt'));
-            if nargin == 3
-                files = files(ismember({files.name}, strcat(names, '.m.txt')));
-            end
-
-            for k = 1:numel(files)
-                copyfile(fullfile(source, files(k).name), fullfile(folder, erase(files(k).name, '.txt')));
-            end
-
-            testCase.applyFixture(PathFixture(folder));
+            installSolverFixtures(testCase, folder, string(group), varargin{:});
         end
 
         function seedGraceCache(testCase)
@@ -595,7 +588,7 @@ end
 
 function varargout = readJoint()
     opts = solverOptions(true);
-    [varargout{1:nargout}] = grace2plmt_new({'CSR', 'RL06', 3}, 'SD', ...
+    [varargout{1:nargout}] = ulmo.grace.grace2plmt({'CSR', 'RL06', 3}, 'SD', ...
         'RecomputeDegree1', opts, 'TimeFormat', 'datetime', ...
         'ForceNew', false, 'SaveData', false, 'BeQuiet', true);
 end

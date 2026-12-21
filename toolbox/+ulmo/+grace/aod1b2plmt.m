@@ -1,8 +1,8 @@
-%% AOD1B2PLMT - Fetches the AOD1B modelled GRACE geoid (or surface mass density) coefficient time series.
+%% AOD1B2PLMT - Reads GRACE GAC or GAD spherical harmonic time series.
 %
 % Syntax
-%   [plmt, stdPlmt, dates] = aod1b2plmt(Pcenter, Rlevel, product, L, unit)
-%   [plmt, stdPlmt, dates] = aod1b2plmt(__, 'Name', Value)
+%   [plmt, stdPlmt, dates] = ulmo.grace.aod1b2plmt(Pcenter, Rlevel, product, L, unit)
+%   [plmt, stdPlmt, dates] = ulmo.grace.aod1b2plmt(__, 'Name', Value)
 %
 % Inputs
 %   Pcenter - Data centre
@@ -24,10 +24,10 @@
 %       The default product is 'GAC'.
 %       Data type: char
 %   L - The bandwidth of the output product
-%       The default L is 60.
+%       By default, return all available degrees.
 %   unit - Unit of the output
-%       - 'POT': Geopotential field.
-%       - 'SD': Surface mass density.
+%       - 'POT': Source Stokes coefficients without conversion.
+%       - 'SD': Surface load.
 %       The default field is 'SD'.
 %   TimeRange - Time range of the output
 %       When specified, the output will be truncated to the specified time
@@ -39,13 +39,13 @@
 %   TimeFormat - Format of the output time
 %       - 'datetime': Matlab DATETIME object
 %       - 'datenum': Matlab double in DATENUM format
-%       The default option is 'datetime'.
+%       The default option is 'datenum'.
 %       Data type: char
 %   OutputFormat - Format of the output coefficients
 %       - 'timefirst': Coefficients are ordered as [time, lmcosi]
 %       - 'traditional': Coefficients are ordered as [lmcosi, time]
 %       The default option is 'timefirst' (to be consistent with
-%       GRACE2PLMT).
+%       ulmo.grace.grace2plmt).
 %       Data type: char
 %   ForceNew - Logical flag to force reprocess of the data
 %       The default option is false.
@@ -63,7 +63,7 @@
 %
 % Outputs
 %   plmt - SH coefficients of the gravity field
-%       Units: m/s^2 (POT) | kg/m^2 (SD)
+%       Units: dimensionless (POT) | kg/m^2 (SD)
 %       Data type: DOUBLE
 %       Dimension: [nmonths x addmup(L) x 4] | [addmup(L) x 4 x nmonths]
 %           (depending on the OutputFormat input)
@@ -77,10 +77,10 @@
 %       Dimension: [nmonths x 1]
 %
 % See also
-%   readGraceStokes, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, PLM2POT, GRACE2PLMT (GRACE2PLMT_NEW)
+%   ulmo.grace.graceepochs, PLM2POT, ulmo.grace.grace2plmt
 %
 % Last modified
-%   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 %   2014/02/27, Chris Harig (charig@princeton.edu)
 %   2011/05/17, F J Simons (fjsimons@alum.mit.edu)
 
@@ -207,7 +207,7 @@ function varargout = parseinputs(varargin)
         @(x) ischar(validatestring(x, {'POT', 'SD'})));
     addOptional(ip, 'TimeRange', [], ...
         @(x) (isdatetime(x) || isnumeric(x)) || isempty(x));
-    addParameter(ip, 'OutputFormat', 'timefirst', ... % to be consistent with grace2plmt_new
+    addParameter(ip, 'OutputFormat', 'timefirst', ... % to be consistent with ulmo.grace.grace2plmt
         @(x) ischar(validatestring(x, {'timefirst', 'traditional'})));
     addParameter(ip, 'TimeFormat', 'datenum', ...
         @(x) ischar(validatestring(x, {'datetime', 'datenum'})));
@@ -242,7 +242,7 @@ function varargout = parseinputs(varargin)
     forceNew = logical(ip.Results.ForceNew);
     saveData = logical(ip.Results.SaveData);
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.grace.', mfilename]}];
 
     if isnumeric(Rlevel)
         Rlevel = sprintf('RL%02d', floor(Rlevel));

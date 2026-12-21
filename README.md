@@ -14,7 +14,7 @@ See the [Functions](docs/functions.md) page for a list of public functions in th
 
 See [Linear sea-level and low-degree solvers](docs/linear-sle.md) for the shared matrices, response maps, uncertainty propagation and cache reuse.
 
-See [ESAESM2 fields and monthly means](docs/earth-system-model-data.md) for downloading and processing the synthetic fields and plotting a GRACE epoch.
+See [ESAESM2 fields and monthly means](docs/earth-system-model-data.md) for instructions on downloading the data, reading six-hour fields and computing monthly means.
 
 ## Installation
 
@@ -25,12 +25,6 @@ See [ESAESM2 fields and monthly means](docs/earth-system-model-data.md) for down
 ## Tests
 
 After configuring the dependencies, run the MATLAB suite from the repository root with `runtests("tests", IncludeSubfolders=true)`.
-
-## Cached data
-
-ULMO uses unversioned cache filenames and does not store or validate a cache version in the file. A reader can reuse a cache when it contains all the variables that reader needs. If any required variable is missing, the reader regenerates the data and saves them at the same path when saving is enabled.
-
-Users are responsible for clearing outdated caches, including after a change in processing. Functions such as `grace2plmt_new` also provide a `ForceNew` option to control when data are refreshed.
 
 ## Dependencies
 
@@ -44,4 +38,4 @@ Functions in this repository may call or overwrite functions from the following 
 
 ---
 
-Last modified: 2026/12/10, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)
+Last modified: 2026/12/21, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)

@@ -69,10 +69,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ULMO_SEISMIC_FIXTURE.sigma = ULMO_SEISMIC_FIXTURE.plmt;
             ULMO_SEISMIC_FIXTURE.sigma(:, :, 3:4) = 1e-13;
             testCase.addTeardown(@() clearfixture());
-            copyfile(fullfile(testCase.Root, 'tests', 'fixtures', 'seismic', ...
-                'grace2plmt_new.m.txt'), fullfile(testCase.Scratch, 'grace2plmt_new.m'));
-            clear grace2plmt_new
-            testCase.addTeardown(@() clearloader());
+            installSolverFixtures(testCase, fullfile(testCase.Scratch, 'loader'), "seismic");
 
             for iDate = 1:numel(starts)
                 path = fullfile(raw, sprintf('GSM-2_%03d_BA01_0600', iDate));
@@ -193,8 +190,10 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function realLoaderConsumesSyntheticSourceFiles(testCase)
-            delete(fullfile(testCase.Scratch, 'grace2plmt_new.m'));
-            clear grace2plmt_new
+            % Remove the substitute namespace so MATLAB resolves the production reader.
+            rmpath(fullfile(testCase.Scratch, 'loader'));
+            testCase.assertEqual(which('ulmo.grace.grace2plmt'), ...
+                fullfile(testCase.Root, 'toolbox', '+ulmo', '+grace', 'grace2plmt.m'));
             mkdir(getenv('GRACEDATA'));
             [p, sigma, dates] = testCase.call('Sumatra', 60, testCase.Events(1), ...
                 Quantity = 'GRAV', Deg1Correction = false, C2030Correction = "none", ...
@@ -700,10 +699,6 @@ end
 
 function clearfixture()
 clear global ULMO_SEISMIC_FIXTURE
-end
-
-function clearloader()
-clear grace2plmt_new
 end
 
 function data = readbytes(path)

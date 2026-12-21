@@ -50,15 +50,8 @@ classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             folder = testCase.applyFixture(TemporaryFolderFixture);
-            fixtures = fullfile(testFolder, 'fixtures', 'jointlowdegreesolver');
-            files = dir(fullfile(fixtures, '*.txt'));
-
-            for k = 1:numel(files)
-                copyfile(fullfile(fixtures, files(k).name), ...
-                    fullfile(folder.Folder, erase(files(k).name, '.txt')));
-            end
-
-            testCase.applyFixture(PathFixture(folder.Folder));
+            testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
+            installSolverFixtures(testCase, folder.Folder, "jointlowdegreesolver");
 
             for name = {'IFILES', 'GRACEDATA'}
                 previous = getenv(name{1});

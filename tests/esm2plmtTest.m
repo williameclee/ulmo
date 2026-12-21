@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef esm2plmtTest < matlab.unittest.TestCase
 
@@ -36,7 +36,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             mkdir(fullfile(testCase.Scratch, 'LOVENUMS'));
             loadinggravitationalpotential = zeros(181, 1);
             save(fullfile(testCase.Scratch, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
-            'loadinggravitationalpotential');
+                'loadinggravitationalpotential');
         end
 
     end
@@ -53,7 +53,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(sort(string({info.Dimensions.Name})), ["sh_mode", "time"]);
             testCase.verifyEqual(sort(string({info.Variables.Name})), ...
                 sort(["time", "sh_mode", "sh_degree", "sh_order", "max_sh_degree", ...
-                      "esm_stokes", "equator_radius", "creation_time"]));
+                "esm_stokes", "equator_radius", "creation_time"]));
             testCase.verifyEqual(ulmo.nc.readTimeAxis(path), testCase.Start + hours([0; 6]));
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9)'));
             testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
@@ -191,7 +191,6 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function inclusiveRawSelectionAtNativeDegree(testCase)
-
             for k = 0:4
                 testCase.fixture(k, k + 1);
             end
@@ -508,7 +507,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             % January and March have samples. The April boundary is outside the last epoch.
             path = fullfile(fileparts(testCase.inputpath()), 'ESAESM2_O.nc');
             time = [datetime(2004, 1, 1); datetime(2004, 1, 31, 18, 0, 0); ...
-                    datetime(2004, 3, 1); datetime(2004, 4, 1)];
+                datetime(2004, 3, 1); datetime(2004, 4, 1)];
             ulmo.nc.writeTimeAxis(path, time);
             ulmo.nc.writeShAxis(path, 2);
             ulmo.nc.writeShmodeVariable(path, "esm_stokes", (1:9)' * [1, 3, 5, 9]);
@@ -647,23 +646,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function graceMeansUseReferenceWindowsAndFillGaps(testCase)
-            % The missing February window must meet the two irregular CSR windows.
-            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
-                'ORIGINALGRACEDATA', testCase.Scratch));
-            folder = fullfile(testCase.Scratch, 'RL06', 'CSR');
-            mkdir(folder);
-            writelines(["# End of YAML header"; "GRCOF2 0 0 1 0 0 0 20030103.0000 20030203.0000 0"], ...
-                fullfile(folder, 'GSM-2_jan_BA01_0600'));
-            writelines(["# End of YAML header"; "GRCOF2 0 0 1 0 0 0 20030303.0000 20030401.0000 0"], ...
-                fullfile(folder, 'GSM-2_mar_BA01_0600'));
-            offsets = [0, 2, 31, 33, 59, 61, 90];
-            amplitudes = [99, 2, 4, 6, 8, 10, 99];
-            for iTime = 1:numel(offsets)
-                testCase.fixture(4 * offsets(iTime), amplitudes(iTime));
-            end
-            testCase.prepare();
-            bounds = testCase.Start + days([2, 33; 33, 61; 61, 90]);
-            midpoints = mean(bounds, 2);
+            [midpoints, bounds, folder] = testCase.prepareGraceEpochs();
             limits = [midpoints(2), midpoints(2)];
             [p, time] = ulmo.esm.esm2plmt("H", limits, "GRACE", Quantity="GRAV", Loutput=1);
             testCase.verifyEqual(time, midpoints(2));
@@ -736,48 +719,129 @@ classdef esm2plmtTest < matlab.unittest.TestCase
         end
 
         function demoDisplaysWithoutSaving(testCase)
+            % The January epoch extends into February. Select only its midpoint.
+            midpoints = testCase.prepareGraceEpochs();
+            testCase.verifyDemoMaps(midpoints(1), false);
+        end
 
-            for k = 0:3
-                testCase.fixture(k, k + 1);
-            end
+        function demoDisplaysCachedGap(testCase)
+            % The February mean must remain available without the native inputs.
+            midpoints = testCase.prepareGraceEpochs();
+            testCase.verifyDemoMaps(midpoints(2), true);
+        end
 
-            testCase.prepare();
-            sample = ulmo.nc.readShmodeVariable(testCase.inputpath(), "esm_stokes", ...
-                TimeSlice = [1, 1], ShFormat = "lmcs", DimensionOrder = "timefirst");
-            labels = sample(1, :, 1:2);
-            folder = fileparts(testCase.inputpath());
+        function demoRejectsEmptyAndMultipleEpochs(testCase)
+            midpoints = testCase.prepareGraceEpochs();
+            limits = midpoints(1:2);
+            testCase.verifyError(@() esm2plmt_demo(limits + days([1; -1])), ...
+                'ULMO:esm2plmt_demo:NoEpoch');
+            testCase.verifyError(@() esm2plmt_demo(limits), ...
+                'ULMO:esm2plmt_demo:MultipleEpochs');
+        end
 
-            for component = ["I", "O"]
-                copyfile(testCase.inputpath(), fullfile(folder, "ESAESM2_" + component + ".nc"));
-            end
-
-            graceFile = fullfile(testCase.Scratch, 'GSM-fixture');
-            fid = fopen(graceFile, 'w');
-
-            for row = 1:6
-                fprintf(fid, 'GRCOF2 %d %d 1 0 0 0 20030101.0100 20030101.1300 nnnn\n', ...
-                    labels(1, row, :));
-            end
-
-            fclose(fid);
-            before = dir(fullfile(testCase.Scratch, '**', '*'));
-            figuresBefore = findall(groot, 'Type', 'figure');
-            testCase.addTeardown(@() close(setdiff(findall(groot, 'Type', 'figure'), figuresBefore)));
-            esm2plmt_demo(graceFile, 'Loutput', 1);
-            after = dir(fullfile(testCase.Scratch, '**', '*'));
-            testCase.verifyEqual({after.name}, {before.name});
-            testCase.verifyEqual([after.bytes], [before.bytes]);
-            fig = setdiff(findall(groot, 'Type', 'figure'), figuresBefore);
-            testCase.assertNumElements(fig, 1);
-            testCase.verifyEqual(string(fig.Visible), "on");
-            testCase.verifyNumElements(findall(fig, 'Type', 'axes'), 6);
-            testCase.verifyNumElements(findall(fig, 'Type', 'image'), 6);
-
+        function demoRejectsDifferentMidpoints(testCase)
+            % H uses the original cache. I uses a different January window.
+            [~, ~, folder] = testCase.prepareGraceEpochs();
+            limits = testCase.Start + days([0, 30]);
+            ulmo.esm.esm2plmt("H", limits, "GRACE", BeQuiet=true);
+            copyfile(testCase.inputpath(), fullfile(fileparts(testCase.inputpath()), 'ESAESM2_I.nc'));
+            testCase.rewrite(fullfile(folder, 'GSM-2_jan_BA01_0600'), '20030103', '20030105');
+            testCase.verifyError(@() esm2plmt_demo(limits, Loutput=1), ...
+                'ULMO:esm2plmt_demo:InconsistentEpochs');
         end
 
     end
 
     methods (Access = private)
+
+        function [midpoints, bounds, folder] = prepareGraceEpochs(testCase)
+            % The missing February window must meet the two irregular CSR windows.
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                'ORIGINALGRACEDATA', testCase.Scratch));
+            folder = fullfile(testCase.Scratch, 'RL06', 'CSR');
+            mkdir(folder);
+            writelines(["# End of YAML header"; "GRCOF2 0 0 1 0 0 0 20030103.0000 20030203.0000 0"], ...
+                fullfile(folder, 'GSM-2_jan_BA01_0600'));
+            writelines(["# End of YAML header"; "GRCOF2 0 0 1 0 0 0 20030303.0000 20030401.0000 0"], ...
+                fullfile(folder, 'GSM-2_mar_BA01_0600'));
+            offsets = [0, 2, 31, 33, 59, 61, 90];
+            amplitudes = [99, 2, 4, 6, 8, 10, 99];
+            for iTime = 1:numel(offsets)
+                testCase.fixture(4 * offsets(iTime), amplitudes(iTime));
+            end
+            testCase.prepare();
+            bounds = testCase.Start + days([2, 33; 33, 61; 61, 90]);
+            midpoints = mean(bounds, 2);
+        end
+
+        function verifyDemoMaps(testCase, midpoint, useCache)
+            limits = [midpoint, midpoint];
+            components = ["H", "I", "O"];
+            names = ["Terrestrial hydrology", "Land ice", "Ocean"];
+            colourLimits = [100, 200, 300];
+            folder = fileparts(testCase.inputpath());
+            % Distinct amplitudes expose swapped components in the six maps.
+            stokes = ncread(testCase.inputpath(), 'esm_stokes');
+            for iComp = 2:3
+                path = fullfile(folder, "ESAESM2_" + components(iComp) + ".nc");
+                copyfile(testCase.inputpath(), path);
+                ncwrite(path, 'esm_stokes', iComp * stokes);
+            end
+
+            expected = cell(3, 1);
+            for iComp = 1:3
+                comp = components(iComp);
+                [expected{iComp}, time] = ulmo.esm.esm2plmt(comp, limits, "GRACE", ...
+                    OutputFormat="traditional", SaveData=useCache, BeQuiet=true);
+                testCase.assertEqual(time, midpoint);
+                if useCache
+                    delete(fullfile(folder, "ESAESM2_" + comp + ".nc"));
+                end
+            end
+
+            before = testCase.snapshotFiles();
+            figuresBefore = findall(groot, 'Type', 'figure');
+            testCase.addTeardown(@() close(setdiff(findall(groot, 'Type', 'figure'), figuresBefore)));
+            esm2plmt_demo(limits, Loutput=1, ColorLimits=colourLimits);
+            testCase.verifyEqual(testCase.snapshotFiles(), before);
+            fig = setdiff(findall(groot, 'Type', 'figure'), figuresBefore);
+            testCase.assertNumElements(fig, 1);
+            testCase.verifyEqual(string(fig.Visible), "on");
+            testCase.verifyNumElements(findall(fig, 'Type', 'image'), 6);
+            heading = sprintf('ESAESM2 component mass anomalies (%s)', string(midpoint, 'MMM yyyy'));
+            testCase.verifyNotEmpty(findall(fig, 'String', heading));
+
+            maps = findall(fig, 'Type', 'axes');
+            testCase.assertNumElements(maps, 6);
+            titles = arrayfun(@(ax) string(ax.Title.String), maps);
+            for iComp = 1:3
+                for degree = [2, 1]
+                    ax = maps(startsWith(titles, names(iComp)) & endsWith(titles, " " + degree + ")"));
+                    testCase.assertNumElements(ax, 1);
+                    testCase.verifyEqual(ax.CLim, [-1, 1] * colourLimits(iComp));
+                    coeffs = expected{iComp};
+                    grid = plm2xyz(coeffs(coeffs(:, 1) <= degree, :), ...
+                        0.5, [-180, 90, 180, -90], 'BeQuiet', true);
+                    map = findall(ax, 'Type', 'image');
+                    testCase.verifyEqual(map.CData, grid);
+                end
+            end
+        end
+
+        function files = snapshotFiles(testCase)
+            % Compare file contents even when a rewrite preserves the file size.
+            entries = dir(fullfile(testCase.Scratch, '**', '*'));
+            entries = entries(~[entries.isdir]);
+            files = cell(numel(entries), 2);
+            for iFile = 1:numel(entries)
+                path = fullfile(entries(iFile).folder, entries(iFile).name);
+                files{iFile, 1} = path;
+                fid = fopen(path, 'rb');
+                cleanup = onCleanup(@() fclose(fid));
+                files{iFile, 2} = fread(fid, Inf, '*uint8');
+                clear cleanup
+            end
+        end
 
         function data = readfile(~, path)
             plmt = ulmo.nc.readShmodeVariable(path, "esm_stokes", ...
@@ -816,8 +880,8 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             fid = fopen(file, 'w');
             cleanup = onCleanup(@() fclose(fid));
             fprintf(fid, ['product_type gravity_field\nmodelname %s\n', ...
-                              'earth_gravity_constant 3.986005D14\nradius 6378137\n', ...
-                          'max_degree 2\nerror no\nnorm fully_normalized\nend_of_head\n'], name);
+                'earth_gravity_constant 3.986005D14\nradius 6378137\n', ...
+                'max_degree 2\nerror no\nnorm fully_normalized\nend_of_head\n'], name);
             % Deliberately reverse the coefficient rows to check harmonic sorting.
             labels = [0, 0; 1, 0; 1, 1; 2, 0; 2, 1; 2, 2];
 

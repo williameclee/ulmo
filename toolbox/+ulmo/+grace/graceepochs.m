@@ -4,11 +4,11 @@
 % calendar month starts.
 %
 % Syntax
-%   epochs = GRACEEPOCHS
-%   epochs = GRACEEPOCHS(product)
-%   epochs = GRACEEPOCHS(product, timelim)
-%   [epochs, synthetic] = GRACEEPOCHS(__)
-%   [epochs, synthetic, eqRad] = GRACEEPOCHS(__)
+%   epochs = ulmo.grace.graceepochs()
+%   epochs = ulmo.grace.graceepochs(product)
+%   epochs = ulmo.grace.graceepochs(product, timelim)
+%   [epochs, synthetic] = ulmo.grace.graceepochs(__)
+%   [epochs, synthetic, eqRad] = ulmo.grace.graceepochs(__)
 %
 % Input arguments
 %   product - Product specification cell array {centre, release, degree}
@@ -16,7 +16,7 @@
 %       - release: 'RL05' or 'RL06', or numeric 5 or 6. Default is 'RL06'.
 %       - degree: RL06 GSM degree 60 or 96. RL05 uses CSR degree 60 and
 %           GFZ/JPL degree 90; CSR mascons use RL06 degree 720. These fixed
-%           product degrees override the supplied value, as in GRACE2PLMT_NEW.
+%           product degrees override the supplied value, as in ulmo.grace.grace2plmt.
 %           Default degree: 60.
 %       The default cell array is {'CSR', 'RL06', 60}.
 %       Data type: CELL
@@ -44,13 +44,13 @@
 %   Select epochs(~synthetic, :) to retain only actual solution windows.
 %
 % See also
-%   FILLGRACEEPOCHS, SSH2LONLATT, STERIC2LONLATT, GRACE2PLMT, readGraceStokes
+%   FILLGRACEEPOCHS, ulmo.time.buildEpochBounds, ulmo.grace.grace2plmt
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
 

@@ -44,7 +44,7 @@
 %   dates - Epoch midpoints.
 %
 % See also
-%   ulmo.grace.gracedeg2, GRACE2PLMT_NEW, SOLVEDEGREE1
+%   ulmo.grace.gracedeg2, ulmo.grace.grace2plmt, SOLVEDEGREE1
 %
 % Data sources
 %   For CSR RL 6.3, the GRACE/GRACE-FO Technical Note 13 is available at

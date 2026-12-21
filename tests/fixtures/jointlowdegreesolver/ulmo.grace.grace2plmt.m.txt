@@ -1,9 +1,9 @@
-%% GRACE2PLMT_NEW - Supplies degree-3 fields for the real joint solver.
+%% GRACE2PLMT - Supplies degree-3 fields for the real joint solver.
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
 
-function [p, s, dates] = grace2plmt_new(varargin)
+function [p, s, dates] = grace2plmt(varargin)
     global JOINT_LOW_DEGREE_FIXTURE
     if isfield(JOINT_LOW_DEGREE_FIXTURE, 'readSelections')
         deg1 = varargin{find(cellfun(@(arg) isequal(arg, "Deg1Correction"), varargin), 1) + 1};

@@ -1,9 +1,9 @@
-%% GRACE2PLMT_NEW - Supplies synthetic GRACE data and observes recomputation options.
+%% GRACE2PLMT - Supplies synthetic GRACE data and observes recomputation options.
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
 
-function [p, s, dates] = grace2plmt_new(varargin)
+function [p, s, dates] = grace2plmt(varargin)
     global DEGREE1_CONVERGENCE_FIXTURE
     v = DEGREE1_CONVERGENCE_FIXTURE;
     if ~isempty(varargin)

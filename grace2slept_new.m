@@ -1,4 +1,4 @@
-%% GRACE2SLEPT_NEW - Takes GRACE data created by GRACE2PLMT and projects onto a Slepian basis.
+%% GRACE2SLEPT_NEW - Projects GRACE data onto a Slepian basis.
 %
 % Syntax
 %   [slept, stdSlept, dates] = GRACE2SLEPT_NEW(product, region, L)
@@ -73,10 +73,10 @@
 %   creationDate - UTC datetime when the cache was written.
 %
 % See also
-%   GRACE2PLMT (GRACE2PLMT_NEW), PLM2SLEP
+%   ulmo.grace.grace2plmt, PLM2SLEP
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
 
@@ -185,9 +185,9 @@ function varargout = grace2slept_new(product, region, L, phi, theta, omega, opti
     end
 
     %% Processing GRACE data
-    % Use GRACE2PLMT to get the GRACE data
+    % Use ulmo.grace.grace2plmt to get the GRACE data
     [plmt, stdPlmt, dates] = ...
-        grace2plmt_new(product, options.Unit, "LoveNumSource", options.LoveNumSource, ...
+        ulmo.grace.grace2plmt(product, options.Unit, "LoveNumSource", options.LoveNumSource, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "Deg1Correction", corrections.Deg1Correction, "C2030Correction", corrections.C2030Correction, ...
         "RecomputeDegree1", options.RecomputeDegree1, "SaveData", options.SaveData, ...

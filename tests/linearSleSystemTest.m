@@ -36,15 +36,8 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             temp = testCase.applyFixture(TemporaryFolderFixture);
             testCase.Folder = temp.Folder;
-            fixtures = fullfile(testFolder, 'fixtures', 'jointlowdegreesolver');
-            files = dir(fullfile(fixtures, '*.txt'));
-
-            for j = 1:numel(files)
-                copyfile(fullfile(fixtures, files(j).name), ...
-                    fullfile(temp.Folder, erase(files(j).name, '.txt')));
-            end
-
-            testCase.applyFixture(PathFixture(temp.Folder));
+            testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
+            installSolverFixtures(testCase, temp.Folder, "jointlowdegreesolver");
 
             for name = {'IFILES', 'GRACEDATA'}
                 previous = getenv(name{1});
