@@ -742,28 +742,24 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             end
 
             testCase.prepare();
-            sample = ulmo.nc.readShmodeVariable(testCase.inputpath(), "esm_stokes", ...
-                TimeSlice = [1, 1], ShFormat = "lmcs", DimensionOrder = "timefirst");
-            labels = sample(1, :, 1:2);
             folder = fileparts(testCase.inputpath());
 
             for component = ["I", "O"]
                 copyfile(testCase.inputpath(), fullfile(folder, "ESAESM2_" + component + ".nc"));
             end
 
-            graceFile = fullfile(testCase.Scratch, 'GSM-fixture');
-            fid = fopen(graceFile, 'w');
-
-            for row = 1:6
-                fprintf(fid, 'GRCOF2 %d %d 1 0 0 0 20030101.0100 20030101.1300 nnnn\n', ...
-                    labels(1, row, :));
-            end
-
-            fclose(fid);
+            % Select the 07:00 midpoint without including either six-hour sample.
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                'ORIGINALGRACEDATA', testCase.Scratch));
+            graceFolder = fullfile(testCase.Scratch, 'RL06', 'CSR');
+            mkdir(graceFolder);
+            writelines("GRCOF2 0 0 1 0 0 0 20030101.0100 20030101.1300 nnnn", ...
+                fullfile(graceFolder, 'GSM-2_jan_BA01_0600'));
+            midpoint = testCase.Start + hours(7);
             before = dir(fullfile(testCase.Scratch, '**', '*'));
             figuresBefore = findall(groot, 'Type', 'figure');
             testCase.addTeardown(@() close(setdiff(findall(groot, 'Type', 'figure'), figuresBefore)));
-            esm2plmt_demo(graceFile, 'Loutput', 1);
+            esm2plmt_demo([midpoint, midpoint], 'Loutput', 1);
             after = dir(fullfile(testCase.Scratch, '**', '*'));
             testCase.verifyEqual({after.name}, {before.name});
             testCase.verifyEqual([after.bytes], [before.bytes]);

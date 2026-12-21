@@ -60,16 +60,6 @@ ulmo.esm.importEsm(sourceFolder, "O", ForceNew=true);
 [monthly, monthlyDates] = ulmo.esm.esm2plmt("O", [], "midmonth", ForceNew=true, Loutput=60);
 ```
 
-## Plot a GRACE Epoch
-
-Set `GRACE_FILE` to a GRACE file whose reporting interval falls within the prepared record.
-
-```matlab
-esm2plmt_demo(getenv("GRACE_FILE"));
-```
-
-The demo averages `H`, `I` and `O` over the file’s exact reporting interval and compares native fields with fields truncated to degree 60.
-
 ## Interpret the Fields
 
 - The fields are anomalies that retain C₀₀ and degree 1.
