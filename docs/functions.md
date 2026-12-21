@@ -59,7 +59,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `plm2xyz` | Projects spherical harmonics onto latitude-longitude grids/points. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `plm2xyz` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git). |
 | `slep2plm_new` | Reconstructs spherical harmonic coefficients from the Slepian basis for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slep2plm` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
 | `xyzs2slep` | Fits scalar fields on shared coordinates to a Slepian basis for a polar cap or geographical region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | | |
-| `ssh2slept` | Fits SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | [Prepared monthly NASA-SSH maps](nasa-ssh-processing.md#prepare-calendar-month-means) | |
+| `ssh2slept` | Fits SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | [NASA-SSH monthly means](nasa-ssh-processing.md#average-and-project-observations) | |
 | `slep2xyz` | Reconstructs a longitude–latitude grid from Slepian coefficients for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | WIP |
 | `slept2resid_new` | Fits Slepian coefficient time series and integrates them over the specified region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slept2resid` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `ulmo.GeoRegion` objects. |
 | `sphgaussfilt` | Apply Gaussian filter to spherical harmonics | none | none | |
@@ -116,7 +116,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ssh2lonlatt` | Reads and converts altimetric SSH data from different missions to gridded data. | | |
+| `ssh2lonlatt` | Reads netCDF SSH grids and averages samples over target epochs. | | [NASA-SSH](nasa-ssh-processing.md) |
 | `steric2lonlatt` | Loads and interpolates gridded steric sea-level fields. | | |
 | `steric2gmsl` | Returns native global-mean steric sea level series for paired components and depths. | | Prepared native steric MAT file |
 | `steric2slept` | Fits steric fields to regional Slepian functions. | | |
@@ -126,8 +126,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | [`download_steric_cmems.py`](../tools/download_steric_cmems.py) (Python script) | Downloads global monthly 3D temperature and salinity subsets from CMEMS. | `copernicusmarine` (Python) | [CMEMS](https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/) |
-| `processSSHDataNasa` | Converts weekly reference-mission sea level anomalies to the native ULMO grid file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
-| `processSSHMonthlyNasa` | Computes calendar-month means and coverage counts on the weekly NASA-SSH grid. | | [Prepared weekly maps](nasa-ssh-processing.md) |
+| `ulmo.ssh.importNasassh` | Imports native weekly NASA-SSH maps into one netCDF file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
 | `ulmo.steric.processStericDataCmems` | Processes steric sea level, density variations, and thermosteric/halosteric components from CMEMS ocean reanalysis data. | [Gibbs Seawater Toolbox (GSW)](https://www.teos-10.org/software.htm), MATLAB Parallel Computing Toolbox (optional) | [CMEMS](https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/) |
 | `ulmo.steric.processStericDataEN4` | Same as above, but for the Met Office EN4 objective analyses. | [Gibbs Seawater Toolbox (GSW)](https://www.teos-10.org/software.htm), MATLAB Parallel Computing Toolbox (optional) | [Met Office EN4](https://www.metoffice.gov.uk/hadobs/en4/) · [EN4 c14 download URLs](../tools/steric-EN4c14.txt) |
 

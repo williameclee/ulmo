@@ -38,6 +38,9 @@ classdef importNasasshTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, '/', 'doi'), '10.5067/NSREF-SG0V1');
             testCase.verifyEqual(ncreadatt(path, '/', 'mean_sea_surface'), 'DTU21');
             testCase.verifyEqual(ncreadatt(path, '/', 'gridding_method'), 'test method');
+            % Keep local source paths and file inventories out of the aggregate.
+            testCase.verifyEqual(sort(string({ncinfo(path).Attributes.Name})), ...
+                ["doi", "gridding_method", "mean_sea_surface", "product_short_name"]);
             testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
             testCase.verifyGreaterThan(ncread(path, 'creation_time'), 0);
         end
@@ -55,6 +58,35 @@ classdef importNasasshTest < matlab.unittest.TestCase
             testCase.verifyEqual(bounds, [time - days(5), time + days(5)]);
             testCase.verifyEqual(ncread(path, 'ssh'), ...
                 cat(3, [1 3 5; 2 4 6], nan(2, 3), [1 2 3; NaN NaN NaN]));
+        end
+
+        function readsImportedLeapFebruary(testCase)
+            % Four weekly maps produce one monthly grid. The small residual needs double precision.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux'), ...
+                IncludingSubfolders = true));
+            dates = datetime(2000, 2, [7; 14; 21; 28]);
+            values = repmat([0, 2; 1, -9999; 3, 4], 1, 1, 4);
+            values(1, 1, :) = [8, 2^-35, -8, 0];
+            values(2, 1, 4) = -9999;
+            for i = 1:numel(dates)
+                writeMap(dates(i), values(:, :, i));
+            end
+            ulmo.ssh.importNasassh("input", BeQuiet = true);
+
+            args = {'OutputFormat', 'ndgrid', 'SaveData', false, 'BeQuiet', true};
+            [weekly, sigma, time] = ssh2lonlatt("NASASSH", args{:}, Unit = "mm");
+            values(values == -9999) = NaN;
+            testCase.verifyEqual(weekly, 1000 * values);
+            testCase.verifyEmpty(sigma);
+            testCase.verifyEqual(time, dates);
+
+            [monthly, sigma, time] = ssh2lonlatt("NASASSH", args{:}, TimeStep = "midmonth");
+            testCase.verifyEqual(monthly, [2^-37, 2; 1, NaN; 3, 4]);
+            testCase.verifyEmpty(sigma);
+            testCase.verifyEqual(time, datetime(2000, 2, 15, 12, 0, 0));
+            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
         end
 
         function protectsExistingFileAndCleansUp(testCase)
@@ -75,6 +107,26 @@ classdef importNasasshTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'ssh'), cat(3, zeros(2, 3), ones(2, 3)));
         end
 
+        function preservesConcurrentOutput(testCase)
+            % Simulate another writer publishing just before the aggregate is linked.
+            writeMap(datetime(2000, 1, 3), ones(3, 2));
+            folder = fullfile('otherWriter', '+ulmo', '+nc');
+            mkdir(folder);
+            writelines(["function writeCreationTime(path)"
+                        "writelines('first', fullfile(fileparts(path), 'NASASSH.nc'));"
+                        "end"], fullfile(folder, 'writeCreationTime.m'));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(pwd, 'otherWriter')));
+            try
+                ulmo.ssh.importNasassh('input');
+                testCase.verifyFail('The importer replaced a concurrent output.');
+            catch exception
+                testCase.assertClass(exception, 'matlab.exception.JavaException');
+                testCase.verifyClass(exception.ExceptionObject, 'java.nio.file.FileAlreadyExistsException');
+            end
+            testCase.verifyEqual(readlines(fullfile('SSH', 'NASASSH.nc'), EmptyLineRule = 'skip'), "first");
+            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
+        end
+
         function rejectsInconsistentSource(testCase)
             % Check the metadata and grid of every map, including later inputs.
             writeMap(datetime(2000, 1, 3), ones(3, 2));
@@ -92,6 +144,9 @@ classdef importNasasshTest < matlab.unittest.TestCase
             ncwriteatt(path, '/', 'time_coverage_end', '2000-01-09T00:00:00');
             testCase.verifyError(runImport, 'ULMO:importNasassh:InvalidTime');
             testCase.verifyEmpty(dir(fullfile('SSH', '*.nc')));
+            ncwriteatt(path, '/', 'time_coverage_end', '2000-01-15T00:00:00');
+            testCase.verifyEqual(ncread(runImport(), 'ssh'), ones(2, 3, 2));
+            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
         end
 
         function rejectsMissingInputsAndDirectoryTarget(testCase)

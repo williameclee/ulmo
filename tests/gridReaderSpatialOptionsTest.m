@@ -4,7 +4,7 @@
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
@@ -15,6 +15,8 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
     methods (TestMethodSetup)
 
         function createNativeGrids(testCase)
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
             mkdir(fullfile(folder.Folder, 'SSH'));
@@ -24,7 +26,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             lon = (0:90:270).';
             lat = [-90; 0; 90];
             sshs = cosd(lon) + sind(lat.');
-            save(fullfile(folder.Folder, 'SSH', 'MEaSUREs.mat'), 'sshs', 'dates', 'lon', 'lat');
+            writeSSHGridFixture(fullfile(folder.Folder, 'SSH', 'NASASSH.nc'), dates, lon, lat, sshs);
             stericSl = sshs.';
             save(stericfilepath('EN4c14'), 'stericSl', 'dates', 'lon', 'lat');
         end
@@ -34,90 +36,118 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
     methods (Test)
 
         function usesReaderSpacingWithCentreOnly(testCase, Reader)
-            [prefix, spacing] = gridInfo(Reader);
+            [prefix, spacing, ext] = gridInfo(Reader);
             [grid, ~, ~, lon, lat] = Reader(LonOrigin = 0, BeQuiet = true);
             testCase.verifyEqual(lon, -180:spacing:180);
             testCase.verifyEqual(lat, (-90:spacing:90).');
-            testCase.assertTrue(isfile([prefix, '-O0-linear.mat']));
+            if isequal(Reader, @ssh2lonlatt)
+                suffix = ['-H', num2filename(spacing), 'O0_linear'];
+            else
+                suffix = '-O0-linear';
+            end
+            testCase.assertTrue(isfile([prefix, suffix, ext]));
 
             % A missing spacing in a pair also leaves the centre in effect.
-            movefile([prefix, '.mat'], [prefix, '.offline']);
+            movefile([prefix, ext], [prefix, '.offline']);
             cached = testCase.verifyWarning(@() Reader(MeshSize = [NaN, 0], BeQuiet = true), ...
                 'ULMO:InvalidMeshSize');
             testCase.verifyEqual(cached, grid);
         end
 
         function resamplesSSHAndUncertaintyOnTheSameGrid(testCase)
-            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.mat');
-            data = load(path);
-            data.sshErrors = 10 + 2 * data.sshs;
-            save(path, '-struct', 'data');
-
-            [ssh, sigma, ~, lon, lat] = ssh2lonlatt(MeshSize = 45, BeQuiet = true);
-            testCase.verifyEqual(lon, 0:45:360);
-            testCase.verifyEqual(lat, (-90:45:90).');
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            lon = (0:90:270).';
+            lat = [-90; 0; 90];
+            ssh = cosd(lon) + sind(lat.');
+            writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, ssh, 10 + 2 * ssh);
+            [ssh, sigma, ~, lon, lat] = ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
             % Linear interpolation halfway between adjacent native samples.
-            expected = single([1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5, 1] + (-1:0.5:1).');
+            expected = [1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5, 1] + (-1:0.5:1).';
             testCase.verifyEqual(ssh, expected);
             testCase.verifyEqual(sigma, 10 + 2 * expected);
 
-            cached = load(fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs-H45-linear.mat'));
-            testCase.verifyEqual(cached.lon, lon);
-            testCase.verifyEqual(cached.lat, lat.');
-            testCase.verifyEqual(cached.sshs, ssh.');
-            testCase.verifyEqual(cached.sshErrors, sigma.');
+            cached = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs-H45O180_linear.nc');
+            testCase.verifyEqual(ncread(cached, 'lon'), lon.');
+            testCase.verifyEqual(ncread(cached, 'lat'), lat);
+            testCase.verifyEqual(ncread(cached, 'ssh'), ssh);
+            testCase.verifyEqual(ncread(cached, 'ssh_std'), sigma);
+
+            % An empty selection keeps both spatial axes on a cache hit.
+            limits = datetime(2021, 1, [1 2]);
+            [ssh, sigma, time] = ssh2lonlatt('MEaSUREs', limits, MeshSize = 45, ...
+                OutputFormat = "ndgrid", BeQuiet = true);
+            testCase.verifyEmpty(time);
+            testCase.verifySize(ssh, [9, 5, 0]);
+            testCase.verifySize(sigma, [9, 5, 0]);
+        end
+
+        function storesOneMapPerChunkForBothSSHVariables(testCase)
+            % Verify the storage settings on a cache with multiple timestamps.
+            folder = fullfile(getenv('IFILES'), 'SSH');
+            lon = (0:90:270).';
+            lat = [-90; 0; 90];
+            values = reshape(1:24, 4, 3, 2);
+            writeSSHGridFixture(fullfile(folder, 'MEaSUREs.nc'), datetime(2020, 1, [1; 2]), ...
+                lon, lat, values, values + 10);
+            [ssh, sigma] = ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
+            files = dir(fullfile(folder, 'MEaSUREs-*.nc'));
+            testCase.assertNumElements(files, 1);
+            cached = fullfile(folder, files.name);
+            for name = ["ssh", "ssh_std"]
+                info = ncinfo(cached, name);
+                testCase.verifyEqual(info.ChunkSize, [5, 9, 1]);
+                testCase.verifyEqual(info.DeflateLevel, 4);
+                testCase.verifyTrue(info.Shuffle);
+                testCase.verifyTrue(isnan(info.FillValue));
+                testCase.verifyEqual(ncreadatt(cached, name, 'units'), 'm');
+            end
+            testCase.verifyEqual(ncread(cached, 'ssh'), ssh);
+            testCase.verifyEqual(ncread(cached, 'ssh_std'), sigma);
         end
 
         function keepsPrecisionWhenSSHCoordinatesMatch(testCase)
-            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.mat');
-            data = load(path);
-            data.lon = (0:90:360).';
-            data.sshs = data.lon + data.lat.' + 1e-9;
-            data.sshErrors = data.sshs + 100;
-            save(path, '-struct', 'data');
-
-            [ssh, sigma] = ssh2lonlatt(MeshSize = 90, OutputFormat = "ndgrid", ...
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            lon = (0:90:360).';
+            lat = [-90; 0; 90];
+            expected = lon + lat.' + 1e-9;
+            writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, expected, expected + 100);
+            [ssh, sigma] = ssh2lonlatt('MEaSUREs', MeshSize = 90, OutputFormat = "ndgrid", ...
                 SaveData = false, BeQuiet = true);
-            testCase.verifyEqual(ssh, data.sshs);
-            testCase.verifyEqual(sigma, data.sshErrors);
+            testCase.verifyEqual(ssh, expected);
+            testCase.verifyEqual(sigma, expected + 100);
         end
 
         function usesLinearSpatialInterpolationForSSHMeans(testCase)
-            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.mat');
-            data = load(path);
-            data.dates = datetime(2020, 1, [1; 2]);
-            data.sshs = cat(3, data.sshs, data.sshs + 2);
-            save(path, '-struct', 'data');
-
+            path = fullfile(getenv('IFILES'), 'SSH', 'NASASSH.nc');
+            lon = (0:90:270).';
+            lat = [-90; 0; 90];
+            values = cosd(lon) + sind(lat.');
+            writeSSHGridFixture(path, datetime(2020, 1, [1; 2]), lon, lat, cat(3, values, values + 2));
             [ssh, sigma] = ssh2lonlatt(TimeStep = 2, Interpolation = "mean", ...
                 MeshSize = 45, SaveData = false, BeQuiet = true);
-            testCase.verifyEqual(ssh(3, 2), single(1.5));
+            testCase.verifyEqual(ssh(3, 2), 1.5);
             testCase.verifyEmpty(sigma);
         end
 
-        function centreOnlyResamplesMonthlySSH(testCase)
-            % Only native monthly grids carry partial-month flags.
-            folder = fullfile(getenv('IFILES'), 'SSH');
-            data = load(fullfile(folder, 'MEaSUREs.mat'));
-            data.partialMonths = true;
-            save(fullfile(folder, 'NASASSHMonthly.mat'), '-struct', 'data');
-            [~, ~, ~, lon, ~, partial] = ssh2lonlatt('NASASSHMonthly', ...
-                LonOrigin = 0, SaveData = false, BeQuiet = true);
-            testCase.verifyEqual(lon, -180:1/6:180);
-            testCase.verifyEmpty(partial);
-        end
-
         function keepsSpacingAndCentreSuffixesDistinct(testCase, Reader)
-            prefix = gridInfo(Reader);
+            [prefix, ~, ext] = gridInfo(Reader);
             [grid, ~, ~, lon] = Reader(MeshSize = 90, BeQuiet = true);
             testCase.verifyEqual(lon, 0:90:360);
-            testCase.assertTrue(isfile([prefix, '-H90-linear.mat']));
+            if isequal(Reader, @ssh2lonlatt)
+                testCase.assertTrue(isfile([prefix, '-H90O180_linear.nc']));
+            else
+                testCase.assertTrue(isfile([prefix, '-H90-linear.mat']));
+            end
 
             [shifted, ~, ~, lon] = Reader(MeshSize = [90, -90], BeQuiet = true);
             testCase.verifyEqual(lon, -270:90:90);
-            testCase.assertTrue(isfile([prefix, '-H90O-90-linear.mat']));
+            if isequal(Reader, @ssh2lonlatt)
+                testCase.assertTrue(isfile([prefix, '-H90On90_linear.nc']));
+            else
+                testCase.assertTrue(isfile([prefix, '-H90O-90-linear.mat']));
+            end
 
-            movefile([prefix, '.mat'], [prefix, '.offline']);
+            movefile([prefix, ext], [prefix, '.offline']);
             testCase.verifyEqual(Reader(MeshSize = 90, BeQuiet = true), grid);
             testCase.verifyEqual(Reader(MeshSize = 90, LonOrigin = -90, BeQuiet = true), shifted);
         end
@@ -137,11 +167,13 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
 end
 
-function [prefix, spacing] = gridInfo(reader)
+function [prefix, spacing, ext] = gridInfo(reader)
 if isequal(reader, @ssh2lonlatt)
-    prefix = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs');
+    ext = '.nc';
+    prefix = fullfile(getenv('IFILES'), 'SSH', 'NASASSH');
     spacing = 1/6;
 else
+    ext = '.mat';
     prefix = fullfile(getenv('IFILES'), 'STERIC', 'EN4c14', 'EN4c14-StericSeaLevel');
     spacing = 0.5;
 end
