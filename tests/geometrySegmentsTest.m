@@ -75,7 +75,7 @@ classdef geometrySegmentsTest < matlab.unittest.TestCase
             t.verifyEqual(lon, vertices(:, 1));
             t.verifyEqual(lat, vertices(:, 2));
 
-            [anchored, lon, lat] = ulmo.region.geometry.poly2xy(p, true);
+            [anchored, lon, lat] = ulmo.region.geometry.poly2xy(p, AddAnchors = true);
             top = [linspace(352, 358, 6).', 2 * ones(6, 1)];
             bottom = [linspace(358, 352, 6).', zeros(6, 1)];
             expected = [352 0; top; 358 2; bottom; 352 0];
@@ -88,7 +88,7 @@ classdef geometrySegmentsTest < matlab.unittest.TestCase
             % Keep duplicates in the separate columns and preserve the seam crossing.
             vertices = [358 0; 358 3; 358 3; 362 3; 362 0];
             p = polyshape(vertices, Simplify = false);
-            [xy, lon, lat] = ulmo.region.geometry.poly2xy(p, false);
+            [xy, lon, lat] = ulmo.region.geometry.poly2xy(p, AddAnchors = false);
             t.verifyEqual(xy, vertices([1 2 4 5 1], :));
             t.verifyEqual(lon, vertices([1 2 3 4 5 1], 1));
             t.verifyEqual(lat, vertices([1 2 3 4 5 1], 2));

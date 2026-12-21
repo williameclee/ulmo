@@ -143,7 +143,7 @@ function varargout = arctic(varargin)
     p = subtract(oceanPoly, coastPoly);
 
     % Turn the polygon into a well-defined curve
-    XY = ulmo.region.geometry.poly2xy(p, upscale);
+    XY = ulmo.region.geometry.poly2xy(p, AddAnchors = (upscale ~= 0));
 
     % Rotate the coordinates if not asked to rotate back
     if ~rotateBack

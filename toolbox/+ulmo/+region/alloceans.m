@@ -136,7 +136,7 @@ function varargout = alloceans(varargin)
     p = subtract(oceanPoly, coastPoly);
 
     % Turn the polygon into a well-defined curve
-    XY = ulmo.region.geometry.poly2xy(p, upscale);
+    XY = ulmo.region.geometry.poly2xy(p, AddAnchors = (upscale ~= 0));
 
     %% Save and return data
     varargout = returncoastoutputs(nargout, XY, p);
