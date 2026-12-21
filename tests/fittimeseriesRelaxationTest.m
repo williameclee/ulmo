@@ -168,6 +168,27 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
                 'ULMO:fittimeseries:InsufficientData');
         end
 
+        function rejectsAliasedHarmonics(testCase, weighted)
+            % Only the second series is sampled quarterly. Its semiannual
+            % sine vanishes at every retained time, up to roundoff.
+            month = (0:240).';
+            t = month / 12;
+            x = [sin(t), cos(t)];
+            missing = mod(month, 3) ~= 0;
+            sigma = [];
+            if weighted
+                sigma = [1 + t / 20, 2 - t / 20];
+                sigma(missing, 2) = NaN;
+            else
+                x(missing, 2) = NaN;
+            end
+
+            id = 'ULMO:fittimeseries:RankDeficient';
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5]), id);
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
+                JumpTimes = 8, RelaxationTimes = 8, RelaxationTimeScales = 2), id);
+        end
+
         function rejectsRankLossAfterSelection(testCase)
             % Removing all samples after onset leaves a zero relaxation column.
             t = (0:10).';
