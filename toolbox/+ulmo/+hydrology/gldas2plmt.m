@@ -132,7 +132,7 @@ else
             fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
         end
         if ~isempty(timeRange)
-            [time, idxs] = selectTimeRange(time, timeRange);
+            [time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
             gldas = gldas(idxs, :, :);
         end
     end
@@ -212,7 +212,7 @@ end
 %% Subfunctions
 function [gldasShlmcs, time] = readHarmonicCache(path, timeRange)
 time = ulmo.nc.readTimeAxis(path);
-[time, idxs] = selectTimeRange(time, timeRange);
+[time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
 
 if isempty(idxs)
     timeSlice = [1, 0];

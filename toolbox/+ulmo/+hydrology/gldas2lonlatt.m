@@ -120,7 +120,7 @@ if ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
     time = ulmo.nc.readTimeAxis(outPath);
-    [time, idxs] = selectTimeRange(time, timelim);
+    [time, idxs] = ulmo.time.selectTimeRange(time, timelim);
     timeBound = NaT(0, 2);
     if needBounds && ~isempty(idxs)
         timeBound = ulmo.nc.readTimeBound(outPath, idxs(1), numel(idxs));
@@ -151,7 +151,7 @@ else
     end
 
     if ~isempty(timelim)
-        [time, idxs] = selectTimeRange(time, timelim);
+        [time, idxs] = ulmo.time.selectTimeRange(time, timelim);
         gldas = gldas(:, :, idxs);
         if needBounds
             timeBound = timeBound(idxs, :);
