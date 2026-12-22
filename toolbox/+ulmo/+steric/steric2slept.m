@@ -126,13 +126,13 @@
 %   or the validity convention.
 %
 % See also
-%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, ulmo.time.selectTimeRange
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -157,10 +157,6 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     end
 
     [timestep, options.Interpolation] = normalisetimeconfig(options.TimeStep, options.Interpolation);
-
-    if ~isempty(timelim) && isnumeric(timelim)
-        timelim = datetime(timelim, 'ConvertFrom', 'datenum');
-    end
 
     if iscell(domain)
         domain = ulmo.GeoRegion(domain{:});
@@ -261,9 +257,8 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
             product, domainId, L, defaultJ, buf, wghtMthd, config);
     end
 
-    rows = selectDates(dates, timeRange);
+    [dates, rows] = ulmo.time.selectTimeRange(dates, timeRange);
     stericSlept = coeffs.(field)(rows, :);
-    dates = dates(rows);
     haloGmsl = zeros(0, 1);
 
     if needHaloGmsl
@@ -476,9 +471,7 @@ function [coeffs, dates, halo, const] = loadCache( ...
             availGmsls, haloName);
     end
 
-    dates = ulmo.nc.readTimeAxis(path);
-    dateIds = find(selectDates(dates, limits));
-    dates = dates(dateIds);
+    [dates, dateIds] = ulmo.time.selectTimeRange(ulmo.nc.readTimeAxis(path), limits);
     J = ncreadatt(path, '/', 'truncation');
     nEpochs = numel(dateIds);
     coeffs = zeros(nEpochs, J);
@@ -503,17 +496,5 @@ function [coeffs, dates, halo, const] = loadCache( ...
     if outCnt >= 5
         const = reshape(ncread(path, 'constantSlept'), [], 1);
     end
-
-end
-
-%% SELECTDATES - Finds time steps that are inside the specified time range.
-function mask = selectDates(dates, timelim)
-    mask = true(size(dates));
-
-    if isempty(timelim)
-        return
-    end
-
-    mask = dates >= timelim(1) & dates <= timelim(2);
 
 end

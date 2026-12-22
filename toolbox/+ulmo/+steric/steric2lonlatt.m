@@ -143,13 +143,13 @@
 %
 % See also
 %   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept,
-%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial, ulmo.time.selectTimeRange
 %
 % Created by
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -205,10 +205,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     if isnan(gridSize)
         warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
         gridSize = [];
-    end
-
-    if ~isempty(timelim) && isnumeric(timelim)
-        timelim = datetime(timelim, 'ConvertFrom', 'datenum');
     end
 
     [timestep, intpMthd, useMean] = normalisetimeconfig(timestep, intpMthd);
@@ -400,22 +396,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
             saveMeans = true;
         end
 
-        % Keep cached diagnostics in metres on the entire processed date axis.
-        % Only the selected public vector is filtered and converted to mm.
-        if nargout >= 6
-            halostericGmsl = means.(meanNames(3, iDepth));
-
-            if ~isempty(timelim)
-                keep = coord.dates >= timelim(1) & coord.dates <= timelim(2);
-                halostericGmsl = halostericGmsl(keep);
-            end
-
-            if unit == "mm"
-                halostericGmsl = 1e3 * halostericGmsl;
-            end
-
-        end
-
     end
 
     % Only ulmo.steric.steric2gmsl appends means to the native file.
@@ -452,13 +432,24 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         steric = selectsteric(data, gridNames, iComp, iDepth);
     end
 
+    % Select the grid and the halosteric mean on the same processed time axis.
+    [dates, idxs] = ulmo.time.selectTimeRange(coord.dates, timelim);
+    if ~isempty(timelim)
+        steric = steric(:, :, idxs);
+    end
+    if nargout >= 6
+        halostericGmsl = means.(meanNames(3, iDepth))(idxs);
+        if unit == "mm"
+            halostericGmsl = 1e3 * halostericGmsl;
+        end
+    end
+
     if nargout == 0
         timeFmt = 'datetime';
     end
 
     [steric, stericSigma, dates, lon, lat] = formatoutput( ...
-        steric, coord.dates, coord.lon, coord.lat, ...
-        timelim, timeFmt, outFmt, unit);
+        steric, dates, coord.lon, coord.lat, timeFmt, outFmt, unit);
 
     if nargout > 0
         return
@@ -622,13 +613,7 @@ end
 
 % Format output
 function [steric, stericSigma, dates, lon, lat] = formatoutput( ...
-        steric, dates, lon, lat, timelim, timeFmt, outFmt, unit)
-
-    if ~isempty(timelim)
-        isValidTime = (dates >= timelim(1)) & (dates <= timelim(2));
-        steric = steric(:, :, isValidTime);
-        dates = dates(isValidTime);
-    end
+        steric, dates, lon, lat, timeFmt, outFmt, unit)
 
     if strcmpi(timeFmt, 'datenum')
         dates = datenum(dates); %#ok<DATNM>
