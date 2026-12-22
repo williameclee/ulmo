@@ -42,19 +42,16 @@ classdef aggregateStericSeaLevelTest < matlab.unittest.TestCase
             path = fullfile(tmp.Folder, 'grids.nc');
             % Replace an incomplete aggregate, then reuse it with the source offline.
             ulmo.nc.writeVariable(path, 'steric', single(0));
-            before = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            before = datetime('now', 'TimeZone', 'UTC');
             aggregateStericSeaLevel(tmp.Folder, files, path, BeQuiet = true);
-            after = posixtime(datetime('now', 'TimeZone', 'UTC'));
-            testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
-            created = ncread(path, 'creation_time');
-            testCase.verifyClass(created, 'double');
-            testCase.verifyGreaterThanOrEqual(created, before);
-            testCase.verifyLessThanOrEqual(created, after);
-            testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
-                'seconds since 1970-01-01 00:00:00 UTC');
+            after = datetime('now', 'TimeZone', 'UTC');
+            stamp = ncreadatt(path, '/', 'date_created');
+            created = ulmo.nc.readCreationTime(path);
+            testCase.verifyGreaterThanOrEqual(created, before - milliseconds(1));
+            testCase.verifyLessThanOrEqual(created, after + milliseconds(1));
             delete(fullfile(tmp.Folder, 'month*.mat'));
             aggregateStericSeaLevel(tmp.Folder, files, path, BeQuiet = true);
-            testCase.verifyEqual(ncread(path, 'creation_time'), created);
+            testCase.verifyEqual(ncreadatt(path, '/', 'date_created'), stamp);
 
             coordinates = {'lat', 'lon', 'time'};
             names = {'latitude', 'longitude', 'time'};

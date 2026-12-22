@@ -152,6 +152,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
             testCase.verifyEqual(info.Datatype, 'double');
             testCase.verifyEqual(ncreadatt(file, '/', 'product'), 'NOAH21');
+            testCase.verifyNotEmpty(ncreadatt(file, '/', 'date_created'));
             testCase.verifyEqual(ncreadatt(file, '/', 'component'), 'total');
             testCase.verifyEqual(ncreadatt(file, 'gldas_load', 'long_name'), ...
                 'water mass per unit area over land from GLDAS');

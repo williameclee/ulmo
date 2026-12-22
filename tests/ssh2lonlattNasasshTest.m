@@ -82,7 +82,7 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyEqual(savedTime, midpoints);
             t.verifyEqual(savedBounds, bounds);
             t.verifyEqual(ncreadatt(cache, 'ssh', 'cell_methods'), 'time: mean');
-            t.verifyTrue(ulmo.nc.hasVariables(cache, "creation_time"));
+            t.verifyNotEmpty(ncreadatt(cache, '/', 'date_created'));
 
             delete(t.Source);
             [allMonths, ~, time, x, y] = ssh2lonlatt("NASASSH", args{:});

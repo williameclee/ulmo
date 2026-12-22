@@ -28,7 +28,7 @@
 %       Unit: seconds since 2000-01-01 00:00:00 UTC.
 %   time_bounds - Numeric bounds supplied by JPL in the same units as time.
 %       netCDF size: (nTime, 2).
-%   creation_time - File creation time.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %   Global attributes record the product identifier, DOI and gridding method.
 %
 % Notes

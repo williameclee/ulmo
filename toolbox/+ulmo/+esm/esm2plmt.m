@@ -56,7 +56,7 @@
 %   coefficients for the full record at native degree, with the same layout
 %   and reference radius as the prepared input.
 %   time_bounds - Start and exclusive end of each epoch, for means only.
-%   creation_time - Cache creation time.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Data sources
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/

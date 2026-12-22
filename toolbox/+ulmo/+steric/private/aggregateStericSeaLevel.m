@@ -6,7 +6,7 @@
 %   steric, thermosteric, halosteric - Sea level anomalies in metres.
 %       The _shallow and _deep fields give the upper-ocean and deep-ocean
 %       contributions. Each grid uses MATLAB dimension order (lat, lon, time).
-%   creation_time - Scalar creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Last modified
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)

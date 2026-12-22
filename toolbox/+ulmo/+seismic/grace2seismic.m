@@ -76,7 +76,7 @@
 %   sh_mode, sh_degree, sh_order - Mode index, degree and signed order.
 %   max_sh_degree, max_slep_mode, shannon_number - Maximum degree, retained
 %       mode count and Shannon number of the restricted cap basis.
-%   creation_time - File creation time in seconds since 1970-01-01 UTC.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %   Attributes record the epicentre, radius, background, fit dates and GLDAS.
 %
 % Notes

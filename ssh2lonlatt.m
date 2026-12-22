@@ -57,7 +57,7 @@
 %
 % Output file content
 %   Resampled netCDF grids use the input layout and units.
-%   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Data sources
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1

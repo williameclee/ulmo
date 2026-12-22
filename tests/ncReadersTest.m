@@ -23,6 +23,41 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function readsDateCreatedInUTC(testCase)
+            path = testCase.File;
+            nccreate(path, 'time');
+            ncwriteatt(path, '/', 'date_created', '2024-02-29T23:59:58.427Z');
+            created = ulmo.nc.readCreationTime(path);
+            testCase.verifyEqual(created.TimeZone, 'UTC');
+            testCase.verifyEqual(created, datetime(2024, 2, 29, 23, 59, 58, 427, 'TimeZone', 'UTC'));
+        end
+
+        function rejectsInvalidDateCreated(testCase)
+            path = testCase.File;
+            nccreate(path, 'time');
+            ncwriteatt(path, '/', 'date_created', '2023-02-29T12:00:00.000Z');
+            testCase.verifyError(@() ulmo.nc.readCreationTime(path), 'MATLAB:datetime:ParseErr');
+            for value = {123, 'NaT'}
+                ncwriteatt(path, '/', 'date_created', value{1});
+                testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
+                    'ULMO:readCreationTime:InvalidDateCreated');
+            end
+        end
+
+        function requiresGlobalDateCreated(testCase)
+            path = testCase.File;
+            nccreate(path, 'time');
+            testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
+                'MATLAB:imagesci:netcdf:libraryFailure');
+
+            % Other global attributes and variable attributes do not supply it.
+            ncwriteatt(path, '/', 'product', 'example');
+            ncwriteatt(path, 'time', 'date_created', '2024-02-29T23:59:58.427Z');
+            testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
+                'MATLAB:imagesci:netcdf:libraryFailure');
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, "time"));
+        end
+
         function selectsTimesAndDegreesIndependently(testCase)
             path = testCase.File;
             ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:5).'));

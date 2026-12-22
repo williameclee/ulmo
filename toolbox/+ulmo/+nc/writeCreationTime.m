@@ -1,4 +1,4 @@
-%% WRITECREATIONTIME - Records the current UTC time in a netCDF file.
+%% WRITECREATIONTIME - Records the current UTC time in a netCDF cache.
 %
 % Syntax
 %   ulmo.nc.writeCreationTime(path)
@@ -7,18 +7,30 @@
 %   path - Path to a new or existing netCDF-4 file.
 %
 % Output file content
-%   creation_time - Scalar creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   date_created - Global ISO 8601 text attribute in UTC with milliseconds.
+%
+% See also
+%   ulmo.nc.readCreationTime
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function writeCreationTime(path)
 
 arguments (Input)
-    path (1, 1) string
+    path (1, 1) string {mustBeNonzeroLengthText}
 end
 
-creationTime = posixtime(datetime('now', 'TimeZone', 'UTC'));
-ulmo.nc.writeVariable(path, 'creation_time', creationTime, ...
-    Attributes = {'long_name', 'cache creation time', 'units', 'seconds since 1970-01-01 00:00:00 UTC'});
+% Create an empty file if doesn't exist already
+% such that NCWRITEATT can work
+if ~isfile(path)
+    mode = bitor(netcdf.getConstant('NETCDF4'), netcdf.getConstant('NOCLOBBER'));
+    netcdf.close(netcdf.create(path, mode));
+end
+
+creationTime = datetime('now', 'TimeZone', 'UTC', 'Format', "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+ncwriteatt(path, '/', 'date_created', char(creationTime));
 end

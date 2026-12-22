@@ -65,7 +65,7 @@
 %   time - Monthly midpoints in seconds since 2000-01-01 00:00:00.
 %   nObs, areaFraction, condNum, residualRms - One value per
 %       source month, with residualRms in metres.
-%   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Notes
 %   An empty month has NaN coefficients, condition number and residual RMS.
