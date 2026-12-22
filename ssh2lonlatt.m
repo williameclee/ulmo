@@ -25,7 +25,7 @@
 %       'midmonth' uses the native epochs and the same grid cache as [],
 %       including when spatial interpolation is requested.
 %       Default interval: [] (native epochs)
-%   MeshSize (name-value) - Positive, finite grid spacing or [spacing, longitudeCentre].
+%   MeshSize (name-value) - Grid size or [size, longitudeCentre].
 %       Unit: degrees.
 %       Default spacing: [] (native grid unless LonOrigin is supplied)
 %   LonOrigin (name-value) - Longitude at the centre of the output grid.

@@ -26,7 +26,7 @@
 %         window midpoints.
 %       Unit: days for numeric values.
 %       Default step: [] (native timestamps).
-%   MeshSize (name-value) - Positive, finite grid spacing.
+%   MeshSize (name-value) - Grid size.
 %       A two-element [spacing, longitudeCentre] vector also sets LonOrigin
 %       when that option is empty.
 %       With LonOrigin alone, the spacing is 0.5 degrees.
