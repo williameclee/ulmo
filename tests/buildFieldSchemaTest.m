@@ -1,7 +1,7 @@
-%% STERICFIELDSCHEMATEST - Test shared steric metadata and caller requirements.
+%% buildFieldSchemaTest - Tests shared steric metadata and caller requirements.
 %
 % Syntax
-%   results = runtests('tests/stericFieldSchemaTest.m')
+%   results = runtests('tests/buildFieldSchemaTest.m')
 %
 % Notes
 %   Uses temporary MAT files under an isolated IFILES folder. Tests distinguish
@@ -13,9 +13,9 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/20, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
-classdef stericFieldSchemaTest < matlab.unittest.TestCase
+classdef buildFieldSchemaTest < matlab.unittest.TestCase
 
     properties
         nativePath
@@ -29,7 +29,7 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
             fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
-            testCase.nativePath = ulmo.steric.stericfilepath('EN4c14');
+            testCase.nativePath = ulmo.steric.buildFilePath('EN4c14');
             mkdir(fileparts(testCase.nativePath));
             testCase.fixtureData = struct('lon', [0, 120, 240], 'lat', [-30; 30], ...
                 'dates', datetime(2020, 1, (1:3)'), 'stericSl', 6 * ones(2, 3, 3), ...
@@ -40,8 +40,21 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function missingNativeFile(testCase)
+            testCase.verifyError(@() ulmo.steric.inspectProduct('EN4c14'), ...
+                'ULMO:inspectProduct:FileNotFound');
+        end
+
+        function emptyRequiredVariable(testCase)
+            data = testCase.fixtureData;
+            data.stericSl = [];
+            save(testCase.nativePath, '-struct', 'data', '-v7.3');
+            testCase.verifyError(@() ulmo.steric.inspectProduct('EN4c14'), ...
+                'ULMO:inspectProduct:VariableNotFound');
+        end
+
         function namesWithoutMetadata(testCase)
-            schema = stericSchemaForTests();
+            schema = buildFieldSchemaForTests();
             testCase.verifyEqual(schema.components, ...
                 ["total", "thermosteric", "halosteric", "non-thermosteric", "non-halosteric"]);
             testCase.verifyEqual(schema.depths, ["full-depth", "shallow", "deep"]);
@@ -66,7 +79,7 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
             testCase.verifyEqual(schema.available, logical([1, 1, 1; 0, 0, 0; 0, 0, 0]));
             testCase.verifyEqual(schema.supported, logical([1, 1, 1; zeros(4, 3)]));
             testCase.verifyFalse(schema.incompleteSplit || schema.incompatibleSplits);
-            info = ulmo.steric.stericproductinfo('EN4c14');
+            info = ulmo.steric.inspectProduct('EN4c14');
             testCase.verifyTrue(info.hasDeep && info.hasShallowField && info.hasDeepField);
             testCase.verifyFalse(info.hasHalosteric);
         end
@@ -100,7 +113,7 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
 
         function shallowNativeFieldsHaveNoFullDepthSupport(testCase)
             testCase.writeSchema(testCase.fixtureData);
-            schema = stericSchemaForTests(whos('-file', testCase.nativePath), "shallow");
+            schema = buildFieldSchemaForTests(whos('-file', testCase.nativePath), "shallow");
             testCase.verifyEqual(schema.available, logical([0, 1, 0; 0, 1, 0; 0, 1, 0]));
             testCase.verifyTrue(all(schema.supported(:, 2)));
             testCase.verifyFalse(any(schema.supported(:, [1, 3]), 'all'));
@@ -139,7 +152,7 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
         function componentOnlyCallerRequirements(testCase)
             data = rmfield(testCase.fixtureData, {'stericSl', 'halostericSl'});
             testCase.writeSchema(data);
-            testCase.verifyError(@() ulmo.steric.stericproductinfo('EN4c14'), 'ULMO:LoadData:VariableNotFound');
+            testCase.verifyError(@() ulmo.steric.inspectProduct('EN4c14'), 'ULMO:inspectProduct:VariableNotFound');
             gmsl = ulmo.steric.steric2gmsl('EN4c14', 'thermosteric', SaveData = false, BeQuiet = true);
             testCase.verifyEqual(gmsl, 2 * ones(3, 1), AbsTol = 1e-12);
             grid = ulmo.steric.steric2lonlatt('EN4c14', Component = 'thermosteric', SaveData = false, BeQuiet = true);
@@ -157,7 +170,7 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
                 data.halostericSl = data.halostericSl(:, :, 1);
                 schema = testCase.writeSchema(data);
                 testCase.verifyTrue(schema.available(1, 1));
-                testCase.verifyWarningFree(@() ulmo.steric.stericproductinfo('EN4c14'));
+                testCase.verifyWarningFree(@() ulmo.steric.inspectProduct('EN4c14'));
                 testCase.verifyError(@() ulmo.steric.steric2gmsl('EN4c14', 'total', ...
                     SaveData = false, BeQuiet = true), 'ULMO:steric2gmsl:InvalidSchema');
             end
@@ -170,11 +183,11 @@ classdef stericFieldSchemaTest < matlab.unittest.TestCase
 
         function schema = writeSchema(testCase, data)
             save(testCase.nativePath, '-struct', 'data', '-v7.3');
-            schema = stericSchemaForTests(whos('-file', testCase.nativePath));
+            schema = buildFieldSchemaForTests(whos('-file', testCase.nativePath));
         end
 
         function verifyCallerSchemaErrors(testCase)
-            testCase.verifyError(@() ulmo.steric.stericproductinfo('EN4c14'), 'ULMO:stericproductinfo:InvalidSchema');
+            testCase.verifyError(@() ulmo.steric.inspectProduct('EN4c14'), 'ULMO:inspectProduct:InvalidSchema');
             testCase.verifyError(@() ulmo.steric.steric2gmsl('EN4c14', 'total', SaveData = false, ...
                 BeQuiet = true), 'ULMO:steric2gmsl:InvalidSchema');
             testCase.verifyError(@() ulmo.steric.steric2lonlatt('EN4c14', ForceNew = true, SaveData = false, ...

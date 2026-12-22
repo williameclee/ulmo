@@ -1,7 +1,7 @@
-%% STERICFILEPATHTEST - Checks native and derived steric cache filenames.
+%% buildFilePathTest - Checks native and derived steric cache filenames.
 %
 % Syntax
-%   results = runtests('tests/stericFilePathTest.m')
+%   results = runtests('tests/buildFilePathTest.m')
 %
 % Notes
 %   Checks exact native, temporal and spatial
@@ -12,9 +12,9 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
-classdef stericFilePathTest < matlab.unittest.TestCase
+classdef buildFilePathTest < matlab.unittest.TestCase
 
     methods (Test)
 
@@ -22,8 +22,8 @@ classdef stericFilePathTest < matlab.unittest.TestCase
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
             prefix = fullfile(folder.Folder, 'STERIC', 'EN4c14');
-            testCase.verifyEqual(ulmo.steric.stericfilepath('EN4c14'), fullfile(prefix, 'EN4c14-StericSeaLevel.mat'));
-            resolvePath = @ulmo.steric.stericfilepath;
+            testCase.verifyEqual(ulmo.steric.buildFilePath('EN4c14'), fullfile(prefix, 'EN4c14-StericSeaLevel.mat'));
+            resolvePath = @ulmo.steric.buildFilePath;
             fixedPath = fullfile(prefix, 'EN4c14-StericSeaLevel-T864000s_linear.mat');
             testCase.verifyEqual(resolvePath('EN4c14', days(10)), fixedPath);
             testCase.verifyEqual(resolvePath('EN4c14', 10, [], [], 'LINEAR'), fixedPath);

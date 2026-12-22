@@ -13,7 +13,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2gmslTest < matlab.unittest.TestCase
 
@@ -27,7 +27,7 @@ classdef steric2gmslTest < matlab.unittest.TestCase
         function prepareNativeFile(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
-            testCase.nativePath = ulmo.steric.stericfilepath('EN4c14');
+            testCase.nativePath = ulmo.steric.buildFilePath('EN4c14');
             mkdir(fileparts(testCase.nativePath));
             data.lon = [0, 120, 240];
             data.lat = [0; 60];
@@ -110,7 +110,7 @@ classdef steric2gmslTest < matlab.unittest.TestCase
             data = testCase.data;
             names = string(fieldnames(data));
             data = rmfield(data, cellstr(names(startsWith(names, ["shallow", "deep"]))));
-            path = ulmo.steric.stericfilepath('SIO');
+            path = ulmo.steric.buildFilePath('SIO');
             mkdir(fileparts(path));
             save(path, '-struct', 'data', '-v7.3');
             expected = ulmo.steric.steric2gmsl('SIO', 'total', 'shallow', BeQuiet = true);

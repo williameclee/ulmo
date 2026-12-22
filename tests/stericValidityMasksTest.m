@@ -6,7 +6,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericValidityMasksTest < matlab.unittest.TestCase
 
@@ -21,7 +21,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
         function prepare(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
-            testCase.nativePath = ulmo.steric.stericfilepath('EN4c14');
+            testCase.nativePath = ulmo.steric.buildFilePath('EN4c14');
             [parent, name] = fileparts(testCase.nativePath);
             testCase.deepPath = fullfile(parent, [name, '-deep.mat']);
             mkdir(parent);
@@ -146,7 +146,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             % The midpoint beside shallow water has no finite interpolated
             % deep value. The adjacent midpoint retains intermittent coverage.
             [spatial, ~, ~, lon, lat] = ulmo.steric.steric2lonlatt('EN4c14', MeshSize = 45, Depth = 'deep', BeQuiet = true);
-            cache = load(ulmo.steric.stericfilepath('EN4c14', [], 45, [], "linear"));
+            cache = load(ulmo.steric.buildFilePath('EN4c14', [], 45, [], "linear"));
             shallowRow = lat == -45;
             shallowLon = lon == 45;
             deepRow = lat == 0;
@@ -189,7 +189,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.verifyEqual(reshape(temporal(1, 1, :), [], 1), zeros(numel(dates), 1));
             testCase.verifyEqual(dates(2), testCase.data.dates(1) + days(1));
             testCase.verifyTrue(all(isnan(temporal(1, 4, :)), 'all'));
-            processedPath = ulmo.steric.stericfilepath('EN4c14', days(1), [], [], "linear");
+            processedPath = ulmo.steric.buildFilePath('EN4c14', days(1), [], [], "linear");
             cache = load(processedPath, 'oceanMask', 'deepOceanMask', 'creationDate');
             testCase.verifyTrue(isdatetime(cache.creationDate));
             testCase.verifyFalse(cache.deepOceanMask(1, 1));
