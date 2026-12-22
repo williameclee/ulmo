@@ -183,11 +183,11 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 
     validateRelaxationTimeScales(options.RelaxationTimeScales, options.RelaxationTimes, t);
     nTime = numel(t);
-    [x, isTrans] = normalisedata(double(x), nTime, 'x');
+    [x, isTrans] = normaliseData(double(x), nTime, 'x');
     nSeries = size(x, 2);
 
     if ~isempty(sigma)
-        sigma = normalisedata(double(sigma), nTime, 'sigma');
+        sigma = normaliseData(double(sigma), nTime, 'sigma');
 
         if size(sigma, 2) == 1
             sigma = repmat(sigma, 1, nSeries);
@@ -258,11 +258,11 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     nRelaxs = numel(options.RelaxationTimes);
     nEvents = nJumps + nRelaxs;
     polyIdxs = 1:p + 1;
-    harmonIndxs = p + 1 + (1:2 * numel(periods));
-    eventIndxs = p + 1 + numel(harmonIndxs) + (1:nEvents);
-    jumpIndxs = eventIndxs(1:nJumps);
-    relaxIndxs = eventIndxs(nJumps + 1:end);
-    nParams = p + 1 + numel(harmonIndxs) + nEvents;
+    harmonIdxs = p + 1 + (1:2 * numel(periods));
+    eventIdxs = p + 1 + numel(harmonIdxs) + (1:nEvents);
+    jumpIdxs = eventIdxs(1:nJumps);
+    relaxIdxs = eventIdxs(nJumps + 1:end);
+    nParams = p + 1 + numel(harmonIdxs) + nEvents;
 
     inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
     design = zeros(nTime, nParams);
@@ -280,20 +280,20 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     for iPeriod = 1:numel(periods)
         % Preserve exact zeros at half cycles so roundoff cannot mask rank loss.
         halfCycles = 2 * t / periods(iPeriod);
-        design(:, harmonIndxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
+        design(:, harmonIdxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
     end
 
     if nEvents > 0
-        [design(:, jumpIndxs), design(:, relaxIndxs)] = eventWeights(eventTime, options);
+        [design(:, jumpIdxs), design(:, relaxIdxs)] = eventWeights(eventTime, options);
     end
 
     switch options.Reconstruction
         case "includeharmonics"
             reconIdxs = 1:nParams;
         case "omitharmonics"
-            reconIdxs = [polyIdxs, eventIndxs];
+            reconIdxs = [polyIdxs, eventIdxs];
         case "onlyharmonics"
-            reconIdxs = harmonIndxs;
+            reconIdxs = harmonIdxs;
     end
 
     polys = nan(p + 1, nSeries);
@@ -342,13 +342,13 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         polySigmas(:, iSeries) = sqrt(max(diag(polyCov), 0));
 
         [harmons(:, :, iSeries), harmonSigmas(:, :, iSeries)] = formatHarmonics( ...
-            coeffs, coeffSigmas, covMtx, harmonIndxs, periods, options.PeriodicFormat, isTime);
+            coeffs, coeffSigmas, covMtx, harmonIdxs, periods, options.PeriodicFormat, isTime);
 
-        jumps(:, iSeries) = coeffs(jumpIndxs);
-        jumpSigmas(:, iSeries) = coeffSigmas(jumpIndxs);
-        relaxs(:, iSeries) = coeffs(relaxIndxs);
-        relaxSigmas(:, iSeries) = coeffSigmas(relaxIndxs);
-        eventCov(:, :, iSeries) = covMtx(eventIndxs, eventIndxs);
+        jumps(:, iSeries) = coeffs(jumpIdxs);
+        jumpSigmas(:, iSeries) = coeffSigmas(jumpIdxs);
+        relaxs(:, iSeries) = coeffs(relaxIdxs);
+        relaxSigmas(:, iSeries) = coeffSigmas(relaxIdxs);
+        eventCov(:, :, iSeries) = covMtx(eventIdxs, eventIdxs);
     end
 
     xFit(~isfinite(t), :) = NaN;
@@ -359,14 +359,14 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 end
 
 %% Subfunctions
-function [data, transposed] = normalisedata(data, nTimes, name)
-    transposed = false;
+function [data, isTrans] = normaliseData(data, nTimes, name)
+    isTrans = false;
 
     if size(data, 1) == nTimes
         return
     elseif size(data, 2) == nTimes
         data = data.';
-        transposed = true;
+        isTrans = true;
     else
         error('ULMO:fittimeseries:SizeMismatch', ...
             '%s must have a dimension matching the shared time axis (%d).', name, nTimes);
