@@ -20,17 +20,15 @@
 % Input arguments
 %   t - Observation times.
 %   x - Observations.
-%       The dimension of length numel(t) corresponds to time.
-%       If x is square, rows correspond to times and columns to series.
 %       Nonfinite observations are excluded from fitting separately for each series.
-%       Dimension: (nTime, nSeries) | (nSeries, nTime)
+%       Dimension: (nTime, nSeries)
 %   sigma (optional) - Observation standard deviations used for weighting.
 %       A vector is shared by all series; a matrix supplies individual
 %       uncertainties.
 %       The weights are 1./sigma.^2.
 %       The default value is [], for ordinary least squares.
 %       Unit: same as x
-%       Dimension: (nSeries, nTime) | (nTime, nSeries) | (nTime, 1) | (1, nTime)
+%       Dimension: (nTime, nSeries) | (nTime, 1)
 %   p (optional) - Polynomial degree.
 %       Default degree: 2.
 %   periods (optional) - Periods of the fitted harmonics.
@@ -42,10 +40,7 @@
 %       1 - exp(-(t - onset)/tau) afterwards.
 %       Default relaxations: none.
 %   RelaxationTimeScales (name-value) - Prescribed relaxation timescales.
-%       Supply one finite, positive timescale for all onsets or one per
-%       onset in RelaxationTimes order.
-%       For numeric t, supply numeric values in the same units as t.
-%       For datetime or duration t, supply durations.
+%       Supply one timescale for all onsets or one per onset.
 %       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
 %       When provided, both fitting and reconstruction use epoch means for
@@ -66,19 +61,14 @@
 %       - "omitharmonics": polynomial, jump and relaxation terms.
 %       - "onlyharmonics": periodic terms only; zero at valid times when
 %           periods is empty, and NaN at nonfinite times.
-%       All components are still included in the fit regardless of which
-%       components are reconstructed in xFit.
 %   FitRange (name-value) - Inclusive time interval selecting observations for fitting.
-%       The default interval is [min(t), max(t)], omitting missing times.
-%       Data type: NUMERIC | DATETIME | DURATION (matching t)
+%       Default interval: [min(t), max(t)]
 %   AverageRange (name-value) - Interval used for average-derivative outputs.
 %       In "average-derivatives" mode, endpoints must be finite and the
 %       interval must have positive length.
-%       The default interval is FitRange, independently of missing
-%       observations in x or sigma or shorter input-time coverage.
 %       The interval may extend beyond FitRange, implying extrapolation.
+%       Default interval: same as FitRange.
 %       This option has no effect in "coefficients" mode.
-%       Data type: NUMERIC | DATETIME | DURATION (matching t)
 %
 % Output arguments
 %   polys - Polynomial coefficients or average derivatives.
@@ -91,13 +81,11 @@
 %           datetime/duration input and the units of t for numeric input
 %       Dimension: (p + 1, nSeries)
 %   harmons - Harmonic coefficients or amplitude/phase pairs.
-%       Each row corresponds to a supplied period, in the input order.
 %       The two columns follow PeriodicFormat. For datetime input,
 %       amplitude/phase output expresses the phase lag in days; otherwise
 %       it is in radians. Phase is referenced to the converted time origin.
 %       At exactly zero amplitude, phase is NaN.
 %       Unit: same as x for coefficients/amplitudes; days or radians for phase
-%       Data type: DOUBLE
 %       Dimension: (nPeriod, 2, nSeries)
 %   xFit - Reconstructed values at the original input times.
 %       Unit: same as x
@@ -111,41 +99,31 @@
 %       At exactly zero amplitude, both transformed errors are NaN.
 %       The units and dimensions are the same as harmons.
 %   polyCovs - Polynomial coefficient covariance matrix.
-%       In ascending coefficient order.
 %       Unit: Scaled by residual variance like polySigmas.
 %       Dimension: (p+1, p+1, nSeries)
 %   jumps - Signed permanent step amplitudes.
-%       Rows follow JumpTimes order; columns follow the input series order,
-%       independently of x orientation. With no jumps, has zero event rows.
 %       Unit: same as x
 %       Dimension: (nJump, nSeries)
 %   jumpSigmas - Standard errors of jumps from the joint coefficient covariance.
 %       The units and dimensions are the same as jumps.
 %   relaxs - Signed asymptotic amplitudes of the relaxation terms.
-%       Rows follow RelaxationTimes order. Columns follow the input series
-%       order regardless of x orientation. With no relaxations, nRelax is zero.
 %       Unit: same as x
 %       Dimension: (nRelax, nSeries)
 %   relaxSigmas - Standard errors of relaxations for the prescribed timescales.
 %       The units and dimensions are the same as relaxations.
 %   eventCov - Covariance of the event amplitudes scaled by residual variance.
 %       Both axes list jumps first, then relaxations, each in input order.
-%       With no event terms, the first two dimensions are zero.
 %       Unit: squared units of x
 %       Dimension: ((nJump + nRelax), (nJump + nRelax), nSeries)
 %
 % Notes
 %   Each fit excludes invalid times and nonfinite observations.
 %   Each series must retain more valid observations than fitted parameters.
-%   The design must have full column rank after selection and weighting.
 %   Coefficient covariance is scaled by residual variance, using the
 %   residual degrees of freedom. Weighted fits use weighted residual
 %   variance, so supplied sigma values act as relative uncertainty weights.
-%   Reported uncertainties are standard errors, not confidence intervals;
+%   Reported uncertainties are standard errors;
 %   the fit does not model temporal correlation in residuals.
-%   FitRange and AverageRange serve separate purposes: a full-record fit
-%   can report an average derivative over a shorter interval, while a
-%   restricted fit can report over its own or a different averaging interval.
 %
 % See also
 %   ulmo.time.evaluateEventWeights
@@ -153,8 +131,8 @@
 % Author
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
 %
-% Last modified by
-%   2026/12/21, En-Chi Lee (williameclee@arizona.edu)
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@arizona.edu)
 
 function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = fittimeseries( ...
