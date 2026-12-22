@@ -127,8 +127,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             folder = fullfile(getenv('GRACEDATA'), 'Seismic');
             mkdir(folder);
             path = fullfile(folder, 'grace2seismic-CSR0660-Sumatra_60.nc');
-            ulmo.nc.writeTimeAxis(path, testCase.Events(1));
-            ulmo.nc.writeShAxis(path, 60);
+            ulmo.nc.writeTimeCoordinate(path, testCase.Events(1));
+            ulmo.nc.writeShCoordinate(path, 60);
             % The first and last modes of degree 60 are C60,60 and S60,60.
             values = zeros(61^2, 1);
             values([60^2 + 1, end]) = [2; -3];
@@ -412,8 +412,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             errors = [1, 4; 3, 2];
             for iEvent = 1:2
                 path = paths(iEvent);
-                ulmo.nc.writeTimeAxis(path, testCase.Events(iEvent));
-                ulmo.nc.writeShAxis(path, testCase.L);
+                ulmo.nc.writeTimeCoordinate(path, testCase.Events(iEvent));
+                ulmo.nc.writeShCoordinate(path, testCase.L);
                 values = zeros((testCase.L + 1)^2, 1);
                 values([5, 9]) = jumps(:, iEvent);
                 ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, ...
@@ -451,8 +451,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function incompleteCacheRegeneratesInPlace(testCase)
             mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
             path = testCase.cache('Sumatra_60-L4');
-            ulmo.nc.writeTimeAxis(path, testCase.Events(1));
-            ulmo.nc.writeShAxis(path, testCase.L);
+            ulmo.nc.writeTimeCoordinate(path, testCase.Events(1));
+            ulmo.nc.writeShCoordinate(path, testCase.L);
             ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', zeros((testCase.L + 1)^2, 1), ...
                 LongName = 'seismic Stokes coefficients', Units = '1');
             contents = readbytes(path);
@@ -674,8 +674,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             folder = fullfile(testCase.Scratch, 'GLDAS', 'NOAH21', 'SH');
             mkdir(folder);
             path = fullfile(folder, sprintf('NOAH21-total-Tgrace-L%d.nc', testCase.L));
-            ulmo.nc.writeTimeAxis(path, mean(bounds, 2), bounds);
-            ulmo.nc.writeShAxis(path, testCase.L);
+            ulmo.nc.writeTimeCoordinate(path, mean(bounds, 2), bounds);
+            ulmo.nc.writeShCoordinate(path, testCase.L);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
             gldas = convertgravity(gldas, 'GRAV', 'SD', EquatorRadius = 6378136.3);
             values = reshape(gldas(:, :, 3:4), size(bounds, 1), []);

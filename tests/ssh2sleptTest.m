@@ -61,7 +61,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
     methods (Test)
 
         function descendingNonuniformCyclicSource(t)
-            % The source is lon-by-lat even when both spatial axes descend.
+            % The source is lon-by-lat even when both coordinate vectors are in descending order.
             lon = (360:-30:0).'; lat = [50; 15; -10; -40];
             dates = datetime(2020, 1, 15); partialMonths = false;
             [x, y] = ndgrid(lon, lat); sshs = 2 + x / 100 + y / 80;
@@ -373,7 +373,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(when);
             t.verifyEqual(height(emptyFit), 0);
             ncwriteatt(path, 'time', 'units', 'days since 2000-01-01');
-            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeAxis:InvalidTime');
+            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeCoordinate:InvalidTime');
         end
 
         function partialMonthSelectionPreservesCache(t, forceNew)

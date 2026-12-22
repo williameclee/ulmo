@@ -19,7 +19,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function distinguishesScalarsFromSingletonAxes(testCase)
+        function distinguishesScalarsFromSingletonDimensions(testCase)
             path = testCase.File;
             ulmo.nc.writeVariable(path, 'degree', int32(0));
             ulmo.nc.writeVariable(path, 'flag', uint8(1), Dimensions = {'time'});
@@ -119,7 +119,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
             path = testCase.File;
             origin = datetime(2000, 1, 1);
             bounds = [0, 10; 10, 30; 30, 60];
-            ulmo.nc.writeTimeAxis(path, origin + seconds([5; 20; 45]), origin + seconds(bounds));
+            ulmo.nc.writeTimeCoordinate(path, origin + seconds([5; 20; 45]), origin + seconds(bounds));
             testCase.verifyEqual(ncread(path, 'time'), [5; 20; 45]);
             testCase.verifyEqual(ncreadatt(path, 'time', 'units'), 'seconds since 2000-01-01 00:00:00');
             testCase.verifyEqual(ncreadatt(path, 'time', 'calendar'), 'proleptic_gregorian');
@@ -132,7 +132,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function preservesTimeDimensionForOneEpoch(testCase)
             path = testCase.File;
             origin = datetime(2000, 1, 1);
-            ulmo.nc.writeTimeAxis(path, origin + seconds(5), origin + seconds([0 10]));
+            ulmo.nc.writeTimeCoordinate(path, origin + seconds(5), origin + seconds([0 10]));
             info = ncinfo(path, 'time_bounds');
             testCase.verifyEqual({info.Dimensions.Name}, {'bnds', 'time'});
             testCase.verifyEqual(info.Size, [2 1]);
@@ -142,7 +142,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function omitsBoundsForSamplesAndConvertsToUtc(testCase)
             path = testCase.File;
             time = datetime(2000, 1, 1, 8, 0, 0, 'TimeZone', '+08:00');
-            ulmo.nc.writeTimeAxis(path, time);
+            ulmo.nc.writeTimeCoordinate(path, time);
             testCase.verifyEqual(ncread(path, 'time'), 0);
             info = ncinfo(path);
             testCase.verifyEqual({info.Variables.Name}, {'time'});
@@ -151,14 +151,14 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsMismatchedBoundsBeforeWriting(testCase)
             time = datetime(2000, 1, [1; 2; 3]);
-            testCase.verifyError(@() ulmo.nc.writeTimeAxis(testCase.File, time, time(1:2).'), ...
-                'ULMO:writeTimeAxis:InvalidBounds');
+            testCase.verifyError(@() ulmo.nc.writeTimeCoordinate(testCase.File, time, time(1:2).'), ...
+                'ULMO:writeTimeCoordinate:InvalidBounds');
             testCase.verifyFalse(isfile(testCase.File));
         end
 
         function writesSignedOrdersInDegreeMajorOrder(testCase)
             path = testCase.File;
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9).'));
             testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
             testCase.verifyEqual(ncread(path, 'sh_order'), int32([0; -1; 0; 1; -2; -1; 0; 1; 2]));
@@ -169,7 +169,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function writesDegreeZeroAndCreationTime(testCase)
             path = testCase.File;
-            ulmo.nc.writeShAxis(path, 0);
+            ulmo.nc.writeShCoordinate(path, 0);
             before = posixtime(datetime('now', 'TimeZone', 'UTC'));
             ulmo.nc.writeCreationTime(path);
             after = posixtime(datetime('now', 'TimeZone', 'UTC'));
@@ -188,17 +188,17 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function checksOnlyRequestedVariables(testCase)
             path = testCase.File;
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "time"));
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
             testCase.verifyTrue(ulmo.nc.hasVariables(path, "time"));
             testCase.verifyFalse(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyTrue(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
         end
 
         function writesOneColumnPerTime(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, [1; 2]));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, [1; 2]));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = reshape(1:18, 9, 2);
             values(4, 2) = NaN;
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, ...
@@ -215,8 +215,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function writesOnlySuppliedHarmonicAttributes(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = (1:9).';
 
             ulmo.nc.writeShmodeVariable(path, 'gldas_load', values);
@@ -238,8 +238,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function writesCompressedBatchesAndFillsUnwrittenTimes(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:5).'));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:5).'));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = reshape(1:45, 9, 5);
             ulmo.nc.createShmodeVariable(path, 'gsm_stokes', LongName = 'GSM Stokes coefficients', Units = '1', ...
                 ChunkSize = [4, 2], DeflateLevel = 4, Shuffle = true);
@@ -263,8 +263,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsInvalidChunksBeforeCreation(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(path, 2);
             for chunk = {4, [10, 1], [4, 2]}
                 testCase.verifyError(@() ulmo.nc.createShmodeVariable(path, 'gsm_stokes', ...
                     ChunkSize = chunk{1}), ...
@@ -275,8 +275,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsTransposedCoefficientsBeforeWriting(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyError(@() ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', ...
                 zeros(1, 9)), 'ULMO:writeShmodeVariable:InvalidSize');
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "gsm_stokes"));

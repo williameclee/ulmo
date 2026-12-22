@@ -230,7 +230,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             folder = fullfile(getenv('IFILES'), 'GLDAS', 'NOAH21', 'SH');
             mkdir(folder);
             file = fullfile(folder, 'NOAH21-total-L2.nc');
-            ulmo.nc.writeTimeAxis(file, testCase.Dates);
+            ulmo.nc.writeTimeCoordinate(file, testCase.Dates);
             nccreate(file, 'gldas_load', Dimensions = {'sh_mode', 9, 'time', 2});
             ncwrite(file, 'gldas_load', [nan(9, 1), [NaN; (2:9).']]);
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));

@@ -293,7 +293,7 @@ classdef gldas2lonlattTest < matlab.unittest.TestCase
             file = testCase.cacheFile();
             % Simulate an otherwise complete cache without epoch bounds.
             delete(file);
-            ulmo.nc.writeTimeAxis(file, testCase.Dates);
+            ulmo.nc.writeTimeCoordinate(file, testCase.Dates);
             ulmo.nc.writeCoordinate(file, 'lon', testCase.Lon);
             ulmo.nc.writeCoordinate(file, 'lat', testCase.Lat);
             cached = zeros(size(testCase.Total));
