@@ -52,7 +52,7 @@ nTimes = numel(inPaths);
 time = NaT(nTimes, 1);
 timeBound = NaT(nTimes, 2);
 
-tmpPath = string(tempname(outFolder)) + ".nc";
+tmpPath = string(tempname(fileparts(outPath))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
 createOutputGrid(tmpPath, lon, lat, nTimes, method);
@@ -78,7 +78,7 @@ assert(~isempty(inFiles), 'ULMO:importNasassh:MissingData', ...
     'No raw NASA-SSH files found in %s.', inFolder);
 
 inFiles = sort(string({inFiles.name}).');
-inPaths = fullfile(string(inFiles(1).folder), inFiles);
+inPaths = fullfile(inFolder, inFiles);
 
 outFolder = fullfile(getenv('IFILES'), "SSH");
 if ~isfolder(outFolder)
