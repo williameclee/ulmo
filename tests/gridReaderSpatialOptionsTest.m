@@ -80,6 +80,36 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifySize(sigma, [9, 5, 0]);
         end
 
+        function keepsCubicInterpolationOnMeasuresGrid(testCase)
+            % Use the single-precision 1/6-degree cell centres of a MEaSUREs latitude band.
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            lon = single((0.5:2159.5).' / 6);
+            lat = single((-29.5:29.5) / 6);
+            values = zeros(numel(lon), numel(lat), 'single');
+            values(:, abs(lat) < 1/6) = 1;
+            writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, values, 2 * values);
+
+            [ssh, sigma, ~, x, y] = ssh2lonlatt('MEaSUREs', MeshSize = 1, ...
+                Interpolation = "cubic", SaveData = false, BeQuiet = true);
+            % At the equator the two central rows each have cubic weight 9/16.
+            testCase.verifyEqual(ssh(y == 0, x == 180), single(9/8), AbsTol = single(1e-6));
+            testCase.verifyEqual(sigma(y == 0, x == 180), single(9/4), AbsTol = single(1e-6));
+            testCase.verifyTrue(all(isnan(ssh(abs(y) > max(lat), :)), 'all'));
+            testCase.verifyTrue(all(isnan(sigma(abs(y) > max(lat), :)), 'all'));
+        end
+
+        function keepsDoublePrecisionOnCubicNasasshGrid(testCase)
+            % NASA-SSH half-degree centres are exact in both precisions.
+            path = fullfile(getenv('IFILES'), 'SSH', 'NASASSH.nc');
+            lon = single((0.25:0.5:359.75).');
+            lat = single(-1.75:0.5:1.75);
+            values = repmat(1 + 2^-35, numel(lon), numel(lat));
+            writeSSHGridFixture(path, datetime(2020, 1, 6), lon, lat, values);
+            [ssh, ~, ~, x, y] = ssh2lonlatt('NASASSH', MeshSize = 1, ...
+                Interpolation = "cubic", SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(ssh(y == 0, x == 180), 1 + 2^-35);
+        end
+
         function storesOneMapPerChunkForBothSSHVariables(testCase)
             % Verify the storage settings on a cache with multiple timestamps.
             folder = fullfile(getenv('IFILES'), 'SSH');
