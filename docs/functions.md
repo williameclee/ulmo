@@ -59,7 +59,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `plm2xyz` | Projects spherical harmonics onto latitude-longitude grids/points. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `plm2xyz` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git). |
 | `slep2plm_new` | Reconstructs spherical harmonic coefficients from the Slepian basis for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slep2plm` in [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), with support for `ulmo.GeoRegion` objects. |
 | `xyzs2slep` | Fits scalar fields on shared coordinates to a Slepian basis for a polar cap or geographical region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | | |
-| `ssh2slept` | Fits SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | [Prepared monthly NASA-SSH maps](nasa-ssh-processing.md#prepare-calendar-month-means) | |
+| [`ssh2slept`](../ssh2slept.m) | Fits monthly NASA-SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Monthly means from [`ssh2lonlatt`](../ssh2lonlatt.m) | |
 | `slep2xyz` | Reconstructs a longitude–latitude grid from Slepian coefficients for a concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | WIP |
 | `slept2resid_new` | Fits Slepian coefficient time series and integrates them over the specified region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | Replacement for `slept2resid` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), with support for `ulmo.GeoRegion` objects. |
 | `sphgaussfilt` | Apply Gaussian filter to spherical harmonics | none | none | |
@@ -116,7 +116,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ssh2lonlatt` | Reads and converts altimetric SSH data from different missions to gridded data. | | |
+| [`ssh2lonlatt`](../ssh2lonlatt.m) | Reads netCDF SSH grids and averages samples over target epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Native SSH grid, such as `NASASSH.nc` from [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m). For GRACE epochs, CSR RL06 degree-60 solutions. |
 | [`ulmo.steric.buildFilePath`](../toolbox/+ulmo/+steric/buildFilePath.m) | Returns the path to a native or derived steric MAT file without creating files or folders. | | |
 | [`ulmo.steric.inspectProduct`](../toolbox/+ulmo/+steric/inspectProduct.m) | Reports the native depth range, available fields and depth splits without loading the grids. | | Prepared native steric MAT file |
 | [`ulmo.steric.steric2lonlatt`](../toolbox/+ulmo/+steric/steric2lonlatt.m) | Loads and resamples gridded steric sea level. The sixth output gives the global mean halosteric sea level. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Prepared steric MAT file. For GRACE epochs, CSR RL06 degree-60 solutions. |
@@ -130,8 +130,6 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | [`download_steric_cmems.py`](../tools/download_steric_cmems.py) (Python script) | Downloads global monthly 3D temperature and salinity subsets from CMEMS. | `copernicusmarine` (Python) | [CMEMS](https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/) |
 | [`ulmo.ssh.importMeasures`](../toolbox/+ulmo/+ssh/importMeasures.m) | Imports native sea level anomalies and kriging standard errors into one netCDF file. | | [JPL MEaSUREs v2205](https://doi.org/10.5067/SLREF-CDRV3) |
 | [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m) | Imports native NASA-SSH grids into one netCDF file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
-| `processSSHDataNasa` | Converts weekly reference-mission sea level anomalies to the native ULMO grid file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
-| `processSSHMonthlyNasa` | Computes calendar-month means and coverage counts on the weekly NASA-SSH grid. | | [Prepared weekly maps](nasa-ssh-processing.md) |
 | `ulmo.steric.processStericDataCmems` | Processes steric sea level, density variations, and thermosteric/halosteric components from CMEMS ocean reanalysis data. | [Gibbs Seawater Toolbox (GSW)](https://www.teos-10.org/software.htm), MATLAB Parallel Computing Toolbox (optional) | [CMEMS](https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/) |
 | `ulmo.steric.processStericDataEN4` | Same as above, but for the Met Office EN4 objective analyses. | [Gibbs Seawater Toolbox (GSW)](https://www.teos-10.org/software.htm), MATLAB Parallel Computing Toolbox (optional) | [Met Office EN4](https://www.metoffice.gov.uk/hadobs/en4/) · [EN4 c14 download URLs](../tools/steric-EN4c14.txt) |
 

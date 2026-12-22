@@ -1,15 +1,15 @@
 %% SSH2SLEPT - Fits monthly sea surface height anomalies to regional Slepian functions.
 %
 % Syntax
-%   [sshSlept, dates, fit, GVN] = ssh2slept("NASASSHMonthly", domain, L)
+%   [sshSlept, dates, fit, GVN] = ssh2slept("NASASSH", domain, L)
 %   [__] = ssh2slept(__, timelim, unit="m", truncation=J)
 %   [__] = ssh2slept(__, TimeStep="midmonth")
-%   [__] = ssh2slept(__, GVN={G, V, N}, dropPartialMonths=true)
+%   [__] = ssh2slept(__, GVN={G, V, N})
 %   [__] = ssh2slept(__, OutputFormat="traditional")
 %
 % Input arguments
-%   product - "NASASSHMonthly" or SSHProduct.NASASSHMonthly, prepared by
-%       processSSHMonthlyNasa.
+%   product - "NASASSH" or SSHProduct.NASASSH, prepared by
+%       ulmo.ssh.importNasassh.
 %   domain - ulmo.GeoRegion, region name, cell of ulmo.GeoRegion constructor arguments,
 %       or a two-column polygon of longitude and latitude in degrees.
 %   L - Nonnegative integer maximum spherical harmonic degree.
@@ -19,9 +19,10 @@
 %       serial date numbers in chronological order. Equal bounds select one epoch.
 %       Size: two elements.
 %       Default range: [] (full record).
-%   TimeStep (name-value) - Requested epochs, [] or "midmonth". Both use
-%       the native NASASSHMonthly epochs and share the same projection cache.
-%       Default timestep: [].
+%   TimeStep (name-value) - Calendar-month means from ssh2lonlatt.
+%       The reader includes a month if its midpoint falls within the range
+%       of weekly timestamps, even if coverage is incomplete.
+%       Default: "midmonth". An empty value also selects calendar months.
 %   unit (name-value) - Height unit for coefficients and residual RMS, "mm" or "m".
 %       Default unit: "mm".
 %   OutputFormat (name-value) - Coefficient orientation, "timefirst" or "traditional".
@@ -33,29 +34,16 @@
 %   GVN (name-value) - Supplied basis {G, V, N}, as in prepareslepianbasis.
 %       A supplied basis forces a fresh fit and disables cache writes.
 %       Default basis: {} (compute or load the domain basis).
-%   ForceNew (name-value) - Whether to refit from the prepared monthly maps.
+%   ForceNew (name-value) - Whether to recompute the monthly grids and refit.
 %       Use this after replacing the source product.
 %       Default flag: false.
-%   SaveData (name-value) - Whether to save a new projection and eligible
+%   SaveData (name-value) - Whether to save monthly grids, a new projection and eligible
 %       basis and mask files.
 %       Default flag: true.
-%   dropPartialMonths (name-value) - Whether to omit partial months from
-%       the returned coefficients, dates and diagnostics.
-%       Default flag: false.
 %
 % Input file content
-%   IFILES/SSH/NASASSHMonthly.mat contains the following variables.
-%   sshs - Native monthly sea surface height anomalies. NaN marks missing cells.
-%       Size: (nLon, nLat, nEpoch).
-%       Unit: metres.
-%   lon, lat - Regularly spaced longitude values and strictly monotone latitude values.
-%       Either coordinate vector may be in descending order. A duplicated longitude endpoint counts once.
-%       Size: nLon and nLat elements, respectively.
-%       Unit: degrees.
-%   dates - Strictly increasing monthly midpoints as datetimes.
-%       Size: (nEpoch, 1).
-%   partialMonths - Logical flag for each month truncated by the source date span.
-%       Size: (nEpoch, 1).
+%   ssh2lonlatt averages the weekly maps in IFILES/SSH/NASASSH.nc by
+%   central timestamp. The projection uses the native grid in metres.
 %
 % Output arguments
 %   sshSlept - Slepian coefficients in the requested height unit.
@@ -65,19 +53,18 @@
 %   fit - Diagnostic table with one row per returned date. nObs counts fitted
 %       cells in the target and buffer. areaFraction measures observed area
 %       within the target. condNum is the fit condition number, residualRms
-%       is the weighted residual RMS in the requested unit, and partialMonth
-%       is the source flag.
+%       is the weighted residual RMS in the requested unit.
 %   GVN - Retained basis {G, V, N}, with harmonic coefficients G, concentration
 %       eigenvalues V and the full Shannon number N.
 %       Size: G is ((L+1)^2, J), V is (J, 1) and N is scalar.
 %
 % Output file content
-%   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-<domainId>-<L>-<J>-m.nc
-%       stores the full record before date or partial-month selection.
+%   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-Tmidmonth-<domainId>-<L>-<J>-m.nc
+%       stores the full record before date selection.
 %   coefficients - Fitted heights in metres, ordered by mode then time in MATLAB.
 %   time - Monthly midpoints in seconds since 2000-01-01 00:00:00.
-%   nObs, areaFraction, condNum, residualRms, partialMonth - One value per
-%       source month, with residualRms in metres and partialMonth stored as uint8.
+%   nObs, areaFraction, condNum, residualRms - One value per
+%       source month, with residualRms in metres.
 %   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
 %
 % Notes
@@ -85,7 +72,8 @@
 %   A wholly empty record or an underdetermined nonempty month raises an error.
 %
 % See also
-%   ssh2lonlatt, processSSHMonthlyNasa, prepareslepianbasis, fitgriddedslepian
+%   ssh2lonlatt, ulmo.ssh.importNasassh, ulmo.time.selectTimeRange,
+%   prepareslepianbasis, fitgriddedslepian
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
@@ -96,11 +84,11 @@
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
     arguments (Input)
-        product (1, 1) string {mustBeMember(product, "NASASSHMonthly")}
+        product (1, 1) string {mustBeMember(product, "NASASSH")}
         domain
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         timelim {mustBeTimeRange} = []
-        options.TimeStep {mustBeTimeStep} = []
+        options.TimeStep {mustBeTimeStep} = "midmonth"
         options.unit ...
             {mustBeTextScalar, mustBeMember(options.unit, ["m", "mm"])} = "mm"
         options.OutputFormat ...
@@ -110,21 +98,16 @@ function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, op
         options.GVN cell = {}
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
-        options.dropPartialMonths (1, 1) logical = false
     end
 
-    % The projection cache represents only the native monthly epochs.
-    timestep = options.TimeStep;
-    assert(isempty(timestep) || ((ischar(timestep) || isstring(timestep)) && strcmpi(timestep, 'midmonth')), ...
-        'ULMO:ssh2slept:TimeStep', 'NASASSHMonthly projections support only native ([]) or midmonth epochs.');
+    if isempty(options.TimeStep) || isequal(options.TimeStep, "")
+        options.TimeStep = "midmonth";
+    end
+    assert(strcmpi(options.TimeStep, 'midmonth'), 'ULMO:ssh2slept:TimeStep', ...
+        'NASA-SSH projections support only calendar-month means.');
 
-    if ~isempty(timelim)
-        if isnumeric(timelim)
-            timelim = datetime(timelim, 'ConvertFrom', 'datenum');
-        end
-        if any(~isfinite(timelim(:)))
-            error('ULMO:notValidTimeRange', 'Projection time limits must be finite.');
-        end
+    if ~isempty(timelim) && any(~isfinite(timelim(:)))
+        error('ULMO:notValidTimeRange', 'Projection time limits must be finite.');
     end
 
     if iscell(domain)
@@ -155,9 +138,7 @@ function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, op
     end
 
     if cacheHit
-        % Filtering needs the flags even when diagnostics are not requested.
-        outputCnt = max(nargout, 3 * options.dropPartialMonths);
-        [sshSlept, dates, fit] = readCache(path, timelim, outputCnt);
+        [sshSlept, dates, fit] = readCache(path, timelim, nargout);
 
         if nargout >= 4
             J = size(sshSlept, 2);
@@ -177,16 +158,8 @@ function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, op
             writeCache(path, tmp, product, L, obsBuf, sshSlept, dates, fit, defaultJ);
         end
 
-        rows = selectDates(dates, timelim);
+        [dates, rows] = ulmo.time.selectTimeRange(dates, timelim);
         sshSlept = sshSlept(rows, :);
-        fit = fit(rows, :);
-        dates = dates(rows);
-    end
-
-    if options.dropPartialMonths
-        rows = ~fit.partialMonth;
-        sshSlept = sshSlept(rows, :);
-        dates = dates(rows);
         fit = fit(rows, :);
     end
 
@@ -223,7 +196,7 @@ function [path, tmp, cacheHit] = getoutputfile(product, domain, L, J, saveData, 
         domainId = hash(domain, 'sha1');
     end
 
-    stem = sprintf('ssh2slept-%s-%s-%d', product, domainId, L);
+    stem = sprintf('ssh2slept-%s-Tmidmonth-%s-%d', product, domainId, L);
 
     if isempty(J)
         % Every truncation for this projection records the same default mode count.
@@ -240,7 +213,8 @@ function [path, tmp, cacheHit] = getoutputfile(product, domain, L, J, saveData, 
     end
 
     path = fullfile(folder, sprintf('%s-%d-m.nc', stem, J));
-    cacheHit = ~forceNew && isfile(path);
+    cacheHit = ~forceNew && ulmo.nc.hasVariables(path, ...
+        ["coefficients", "time", "nObs", "areaFraction", "condNum", "residualRms"]);
 
     if saveData && ~cacheHit
 
@@ -254,14 +228,15 @@ function [path, tmp, cacheHit] = getoutputfile(product, domain, L, J, saveData, 
 end
 
 function [coeffs, dates, fit, basis] = fitRecord(product, domain, L, options)
-    [values, ~, dates, lon, lat, partialMonth] = ssh2lonlatt(product, TimeStep = options.TimeStep, ...
-        OutputFormat = 'ndgrid', Unit = 'm', BeQuiet = true);
+    [values, ~, dates, lon, lat] = ssh2lonlatt(product, TimeStep = options.TimeStep, ...
+        OutputFormat = 'ndgrid', Unit = 'm', BeQuiet = true, ...
+        SaveData = options.SaveData, ForceNew = options.ForceNew);
     lon = lon(:);
     lat = lat(:);
     nTime = numel(dates);
     assert(isdatetime(dates) && ~isempty(dates) && all(isfinite(dates)) && ...
-        issorted(dates, 'strictascend') && numel(partialMonth) == nTime, ...
-        'ULMO:ssh2slept:SourceDates', 'Invalid monthly dates or partial-month flags.');
+        issorted(dates, 'strictascend'), ...
+        'ULMO:ssh2slept:SourceDates', 'Invalid monthly dates.');
     assert(isequal(size(values, 1:3), [numel(lon), numel(lat), nTime]), ...
         'ULMO:ssh2slept:SourceGrid', 'Expected a longitude-by-latitude-by-time source grid.');
 
@@ -285,7 +260,6 @@ function [coeffs, dates, fit, basis] = fitRecord(product, domain, L, options)
 
     coeffs = coeffs.ssh;
     fit = fits.ssh;
-    fit.partialMonth = partialMonth(:);
 end
 
 function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ)
@@ -297,13 +271,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     ulmo.nc.writeTimeCoordinate(tmpPath, dates);
 
     for name = string(fit.Properties.VariableNames)
-        value = fit.(name);
-
-        if islogical(value)
-            value = uint8(value);
-        end
-
-        ulmo.nc.writeVariable(tmpPath, name, value, Dimensions = {'time'});
+        ulmo.nc.writeVariable(tmpPath, name, fit.(name), Dimensions = {'time'});
     end
 
     ncwriteatt(tmpPath, 'residualRms', 'units', 'm');
@@ -315,10 +283,8 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     movefile(tmpPath, path, 'f');
 end
 
-function [coeffs, dates, fit] = readCache(path, timeRange, oucCnt)
-    dates = ulmo.nc.readTimeCoordinate(path);
-    rows = find(selectDates(dates, timeRange));
-    dates = dates(rows);
+function [coeffs, dates, fit] = readCache(path, timeRange, outputCount)
+    [dates, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange);
     info = ncinfo(path, 'coefficients');
     J = info.Size(1);
     nEpochs = numel(rows);
@@ -330,31 +296,18 @@ function [coeffs, dates, fit] = readCache(path, timeRange, oucCnt)
 
     fit = table();
 
-    if oucCnt >= 3
+    if outputCount >= 3
 
-        for name = ["nObs", "areaFraction", "condNum", "residualRms", "partialMonth"]
+        for name = ["nObs", "areaFraction", "condNum", "residualRms"]
             vals = zeros(nEpochs, 1);
 
             if nEpochs > 0
                 vals = ncread(path, name, rows(1), nEpochs);
             end
 
-            if name == "partialMonth"
-                vals = logical(vals);
-            end
-
             fit.(name) = vals;
         end
 
-    end
-
-end
-
-function rows = selectDates(dates, timeRange)
-    rows = true(size(dates));
-
-    if ~isempty(timeRange)
-        rows = dates >= timeRange(1) & dates <= timeRange(2);
     end
 
 end

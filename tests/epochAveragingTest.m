@@ -1,7 +1,7 @@
 %% EPOCHAVERAGINGTEST - Unit tests for epoch averaging, temporal interpolation, and GRACE epoch utilities.
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef epochAveragingTest < matlab.unittest.TestCase
 
@@ -110,6 +110,8 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('ORIGINALGRACEDATA', folder.Folder));
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             sshFolder = fullfile(folder.Folder, 'SSH');
             refFolder = fullfile(folder.Folder, 'RL06', 'CSR');
             mkdir(sshFolder);
@@ -123,19 +125,19 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             lat = [-90; 90];
             sshs = lon + reshape(1:numel(dates), 1, 1, []) + 0 * lat';
             sshErrors = 2 * sshs;
-            rawPath = fullfile(sshFolder, 'MEaSUREs.mat');
-            save(rawPath, 'dates', 'lon', 'lat', 'sshs', 'sshErrors');
+            rawPath = fullfile(sshFolder, 'MEaSUREs.nc');
+            writeSSHGridFixture(rawPath, dates, lon, lat, sshs, sshErrors);
 
             % A spatial-only cache must be ignored on a miss for the GRACE grid.
             sshs(:) = NaN;
-            save(fullfile(sshFolder, 'MEaSUREs-H90-linear.mat'), 'dates', 'lon', 'lat', 'sshs', 'sshErrors');
+            writeSSHGridFixture(fullfile(sshFolder, 'MEaSUREs-H90O180_linear.nc'), dates, lon, lat, sshs, sshErrors);
 
             limits = datetime(2020, 1, [16, 17]);
             [subset, ~, subsetDates] = ssh2lonlatt('MEaSUREs', limits, TimeStep = 'GRACE', MeshSize = 90, BeQuiet = true);
             testCase.verifyEqual(subsetDates, datetime(2020, 1, 16, 12, 0, 0));
-            testCase.verifyEqual(subset(2, 2), single(90 + 16));
+            testCase.verifyEqual(subset(2, 2), 90 + 16);
 
-            testCase.assertTrue(isfile(fullfile(sshFolder, 'MEaSUREs-Tgrace-H90-linear.mat')));
+            testCase.assertTrue(isfile(fullfile(sshFolder, 'MEaSUREs-Tgrace-H90O180_linear.nc')));
 
             % A cache hit must work without the raw grid or reference epochs.
             delete(rawPath);
@@ -144,9 +146,9 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyEqual(labels, [subsetDates; datetime(2020, 2, 15, 12, 0, 0)]);
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90)');
-            testCase.verifyEqual(ssh(2, 2, 2), single(90 + mean(32:60)));
-            testCase.verifyEqual(sigma(2, 2, 2), single(sqrt(mean((2 * (90 + (32:60))) .^ 2))), ...
-                'RelTol', single(1e-6));
+            testCase.verifyEqual(ssh(2, 2, 2), 90 + mean(32:60));
+            testCase.verifyEqual(sigma(2, 2, 2), sqrt(mean((2 * (90 + (32:60))) .^ 2)), ...
+                'RelTol', 1e-12);
         end
 
         function testStericGraceCache(testCase)
@@ -268,6 +270,8 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             % Both readers average the entire month even with a point interpolation method.
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             sshFolder = fullfile(folder.Folder, 'SSH');
             stericFolder = fullfile(folder.Folder, 'STERIC', 'EN4c14');
             mkdir(sshFolder);
@@ -277,7 +281,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             lat = [-90; 0; 90];
             sshs = repmat(reshape([0, 3, 15], 1, 1, []), 2, 3);
             stericSl = permute(sshs, [2, 1, 3]);
-            save(fullfile(sshFolder, 'MEaSUREs.mat'), 'sshs', 'dates', 'lon', 'lat');
+            writeSSHGridFixture(fullfile(sshFolder, 'MEaSUREs.nc'), dates, lon, lat, sshs);
             save(fullfile(stericFolder, 'EN4c14-StericSeaLevel.mat'), 'stericSl', 'dates', 'lon', 'lat');
             % An old nearest-midpoint cache would return 3 instead of the monthly mean.
             sshs = sshs(:, :, 2);
