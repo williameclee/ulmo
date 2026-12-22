@@ -128,6 +128,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
 | [`download_steric_cmems.py`](../tools/download_steric_cmems.py) (Python script) | Downloads global monthly 3D temperature and salinity subsets from CMEMS. | `copernicusmarine` (Python) | [CMEMS](https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/) |
+| [`ulmo.ssh.importMeasures`](../toolbox/+ulmo/+ssh/importMeasures.m) | Imports native sea level anomalies and kriging standard errors into one netCDF file. | | [JPL MEaSUREs v2205](https://doi.org/10.5067/SLREF-CDRV3) |
 | [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m) | Imports native NASA-SSH grids into one netCDF file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
 | `processSSHDataNasa` | Converts weekly reference-mission sea level anomalies to the native ULMO grid file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
 | `processSSHMonthlyNasa` | Computes calendar-month means and coverage counts on the weekly NASA-SSH grid. | | [Prepared weekly maps](nasa-ssh-processing.md) |
