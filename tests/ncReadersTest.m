@@ -25,8 +25,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
         function selectsTimesAndDegreesIndependently(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:5).'));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:5).'));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = reshape(1:45, 9, 5);
             values(3, 2) = NaN;
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, ...
@@ -47,8 +47,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
         function signedOrderReadRequestsOnlyTheSelectedSlab(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:3).'));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:3).'));
+            ulmo.nc.writeShCoordinate(path, 2);
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', ones(9, 3), ...
                 LongName = 'GSM Stokes coefficients', Units = '1');
             reads = recordNcReads(testCase);
@@ -60,7 +60,7 @@ classdef ncReadersTest < matlab.unittest.TestCase
         end
 
         function rejectsInvalidTimeSlices(testCase)
-            ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
+            ulmo.nc.writeTimeCoordinate(testCase.File, datetime(2000, 1, 1));
             for slice = {[], 2, [1, 2, 3], [0, 1], [1.5, 1], [Inf, 1], [1, -1], [1, 1.5], [1, NaN]}
                 testCase.verifyError(@() ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', ...
                     TimeSlice = slice{1}), 'ULMO:readShmodeVariable:InvalidTimeSlice');
@@ -69,8 +69,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
         function ordersSelectedModesWithTimeFirstOrLast(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:3).'));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:3).'));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = reshape(1:27, 9, 3);
             values(4, 2) = NaN;
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values);
@@ -85,8 +85,8 @@ classdef ncReadersTest < matlab.unittest.TestCase
         end
 
         function readsDegreeZeroAtOneTime(testCase)
-            ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(testCase.File, 0);
+            ulmo.nc.writeTimeCoordinate(testCase.File, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(testCase.File, 0);
             ulmo.nc.writeShmodeVariable(testCase.File, 'gsm_stokes', 1, ...
                 LongName = 'GSM Stokes coefficients', Units = '1');
             testCase.verifyEqual(ulmo.nc.readShmodeVariable(testCase.File, 'gsm_stokes', ...
@@ -95,33 +95,33 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
         function readsFractionalTimesWithOptionalUtcSuffix(testCase)
             time = datetime(2000, 1, 1) + seconds([-0.5; 0; 1.25]);
-            ulmo.nc.writeTimeAxis(testCase.File, time);
-            [actual, bounds] = ulmo.nc.readTimeAxis(testCase.File);
+            ulmo.nc.writeTimeCoordinate(testCase.File, time);
+            [actual, bounds] = ulmo.nc.readTimeCoordinate(testCase.File);
             testCase.verifyEqual(actual, time);
             testCase.verifyEqual(bounds, NaT(0, 2));
             ncwriteatt(testCase.File, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
-            testCase.verifyEqual(ulmo.nc.readTimeAxis(testCase.File), time);
+            testCase.verifyEqual(ulmo.nc.readTimeCoordinate(testCase.File), time);
         end
 
         function readsAllBoundsAndSelectedEpochs(testCase)
             bounds = datetime(2000, 1, 1) + seconds([-10 0; 0 5; 10 25]);
             time = mean(bounds, 2);
-            ulmo.nc.writeTimeAxis(testCase.File, time, bounds);
-            [actual, actualBounds] = ulmo.nc.readTimeAxis(testCase.File);
+            ulmo.nc.writeTimeCoordinate(testCase.File, time, bounds);
+            [actual, actualBounds] = ulmo.nc.readTimeCoordinate(testCase.File);
             testCase.verifyEqual(actual, time);
             testCase.verifyEqual(actualBounds, bounds);
             testCase.verifyEqual(ulmo.nc.readTimeBound(testCase.File, 2, 2), bounds(2:3, :));
             testCase.verifyEqual(ulmo.nc.readTimeBound(testCase.File, 3, 1), bounds(3, :));
         end
 
-        function readsOnlyRequestedTimeCoordinates(testCase)
+        function readsOnlyRequestedTimeValuesAndBounds(testCase)
             path = testCase.File;
             dates = datetime(2003, 1, 1) + days((0:2)');
             bounds = [dates - hours(12), dates + hours(12)];
-            ulmo.nc.writeTimeAxis(path, dates, bounds);
+            ulmo.nc.writeTimeCoordinate(path, dates, bounds);
             ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00 UTC');
             reads = recordNcReads(testCase);
-            testCase.verifyEqual(ulmo.nc.readTimeAxis(path), dates);
+            testCase.verifyEqual(ulmo.nc.readTimeCoordinate(path), dates);
             testCase.verifyEqual(ulmo.nc.readTimeBound(path, 2, 1), bounds(2, :));
             testCase.verifyEqual(reads.names(), ["time", "time_bounds"]);
             reads.verifySlab('time_bounds', [1, 2], [2, 1]);
@@ -129,23 +129,23 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
         function convertsOneZonedEpochToUnzonedUtc(testCase)
             start = datetime(2000, 1, 1, 8, 0, 0, 'TimeZone', 'Asia/Taipei');
-            ulmo.nc.writeTimeAxis(testCase.File, start + hours(1), [start, start + hours(2)]);
-            [time, bounds] = ulmo.nc.readTimeAxis(testCase.File);
+            ulmo.nc.writeTimeCoordinate(testCase.File, start + hours(1), [start, start + hours(2)]);
+            [time, bounds] = ulmo.nc.readTimeCoordinate(testCase.File);
             origin = datetime(2000, 1, 1);
             testCase.verifyEqual(time, origin + hours(1));
             testCase.verifyEqual(bounds, origin + hours([0 2]));
         end
 
         function rejectsInvalidTimestampsAndUnits(testCase)
-            ulmo.nc.writeTimeAxis(testCase.File, datetime(2000, 1, 1) + seconds([0; 1]));
-            read = @() ulmo.nc.readTimeAxis(testCase.File);
+            ulmo.nc.writeTimeCoordinate(testCase.File, datetime(2000, 1, 1) + seconds([0; 1]));
+            read = @() ulmo.nc.readTimeCoordinate(testCase.File);
             for offsets = [0 1 0 0; 0 0 NaN Inf]
                 ncwrite(testCase.File, 'time', offsets);
-                testCase.verifyError(read, 'ULMO:readTimeAxis:InvalidTime');
+                testCase.verifyError(read, 'ULMO:readTimeCoordinate:InvalidTime');
             end
             ncwrite(testCase.File, 'time', [0; 1]);
             ncwriteatt(testCase.File, 'time', 'units', 'days since 2000-01-01 00:00:00');
-            testCase.verifyError(read, 'ULMO:readTimeAxis:InvalidTime');
+            testCase.verifyError(read, 'ULMO:readTimeCoordinate:InvalidTime');
         end
 
     end

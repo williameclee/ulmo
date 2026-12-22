@@ -33,7 +33,7 @@ created by a concurrent writer.
 Pass `BeQuiet=true` to suppress progress and completion messages.
 
 The weekly file contains single-precision `sshs` in longitude × latitude ×
-epoch order, increasing `lon` and `lat` axes, a `dates` column of central
+epoch order, increasing `lon` and `lat` coordinate values, a `dates` column of central
 epochs and an empty `sshErrors`. The `metadata` structure records the source
 product, DOI, reference surface, units, grid order, gridding method, map
 coverage intervals and processing description. `creationDate` records when

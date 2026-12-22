@@ -13,7 +13,7 @@
 %       Size: (count, 2).
 %
 % See also
-%   ulmo.nc.readTimeAxis
+%   ulmo.nc.readTimeCoordinate
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)

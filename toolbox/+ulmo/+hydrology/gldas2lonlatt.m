@@ -119,7 +119,7 @@ if ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     end
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
-    time = ulmo.nc.readTimeAxis(outPath);
+    time = ulmo.nc.readTimeCoordinate(outPath);
     [time, idxs] = ulmo.time.selectTimeRange(time, timelim);
     timeBound = NaT(0, 2);
     if needBounds && ~isempty(idxs)
@@ -181,7 +181,7 @@ end
 tmpPath = [tempname(folder), '.nc'];
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
-ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
+ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeCoordinate(tmpPath, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
 ulmo.nc.writeCoordinate(tmpPath, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
 ncwriteatt(tmpPath, '/', 'product', char(product));

@@ -48,8 +48,8 @@
 %   sshs - Native monthly sea surface height anomalies. NaN marks missing cells.
 %       Size: (nLon, nLat, nEpoch).
 %       Unit: metres.
-%   lon, lat - Regular longitude and strictly monotone latitude axes.
-%       Either axis may descend. A duplicated longitude endpoint counts once.
+%   lon, lat - Regularly spaced longitude values and strictly monotone latitude values.
+%       Either coordinate vector may be in descending order. A duplicated longitude endpoint counts once.
 %       Size: nLon and nLat elements, respectively.
 %       Unit: degrees.
 %   dates - Strictly increasing monthly midpoints as datetimes.
@@ -91,7 +91,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
@@ -294,7 +294,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     % NetCDF dimension order here follows MATLAB; time is the last coefficient axis.
     ulmo.nc.writeVariable(tmpPath, 'coefficients', coeffs.', ...
         Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
-    ulmo.nc.writeTimeAxis(tmpPath, dates);
+    ulmo.nc.writeTimeCoordinate(tmpPath, dates);
 
     for name = string(fit.Properties.VariableNames)
         value = fit.(name);
@@ -316,7 +316,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
 end
 
 function [coeffs, dates, fit] = readCache(path, timeRange, oucCnt)
-    dates = ulmo.nc.readTimeAxis(path);
+    dates = ulmo.nc.readTimeCoordinate(path);
     rows = find(selectDates(dates, timeRange));
     dates = dates(rows);
     info = ncinfo(path, 'coefficients');

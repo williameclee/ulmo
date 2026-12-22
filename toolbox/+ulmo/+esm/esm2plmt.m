@@ -118,7 +118,7 @@ else
         'Prepared ESM file is missing: %s. Import the source folder with ulmo.esm.importEsm first.', inPath);
     assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:esm2plmt:InvalidPreparedData', ...
         'Required ESM variables are missing from %s. Convert the file or reimport with ulmo.esm.importEsm.', inPath);
-    inTime = ulmo.nc.readTimeAxis(inPath);
+    inTime = ulmo.nc.readTimeCoordinate(inPath);
     equatorRadius = ncread(inPath, 'equator_radius');
     assert(all(mod(hours(inTime - datetime(2000, 1, 1)), 6) == 0), ...
         'ULMO:esm2plmt:InvalidPreparedData', 'Prepared samples must lie on the six-hour grid.');
@@ -155,7 +155,7 @@ end
 %% Subfunctions
 % Prepared samples and temporal caches share the same signed-order layout.
 function [esm, time, equatorRadius] = readCache(path, timeRange, Loutput)
-[time, idxs] = ulmo.time.selectTimeRange(ulmo.nc.readTimeAxis(path), timeRange);
+[time, idxs] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange);
 equatorRadius = ncread(path, 'equator_radius');
 
 if isempty(idxs)
@@ -173,8 +173,8 @@ function saveCache(path, esm, time, timeBound, equatorRadius)
 tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 [nModes, nTimes] = size(esm);
-ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
-ulmo.nc.writeShAxis(tmpPath, sqrt(nModes) - 1);
+ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
+ulmo.nc.writeShCoordinate(tmpPath, sqrt(nModes) - 1);
 ulmo.nc.writeVariable(tmpPath, "equator_radius", equatorRadius, ...
     Attributes = {'long_name', 'equatorial reference radius', 'units', 'm'});
 ulmo.nc.writeShmodeVariable(tmpPath, "esm_stokes", esm, ...
