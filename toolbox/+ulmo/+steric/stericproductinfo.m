@@ -1,30 +1,47 @@
-%% STERICPRODUCTINFO - Inspect explicitly supplied native steric depth fields.
+%% ulmo.steric.stericproductinfo - Reports the depth coverage and fields of a prepared steric product.
+% Reads variable names and sizes from the native MAT file without loading the grids.
 %
 % Syntax
-%   info = STERICPRODUCTINFO(product)
+%   info = ulmo.steric.stericproductinfo(product)
 %
 % Input arguments
-%   product - Prepared steric product identifier.
+%   product - Prepared product identifier accepted by StericProduct.
+%
+% Input file content
+%   The file at ulmo.steric.stericfilepath(product) must contain nonempty
+%   lon, lat, dates and stericSl variables. Missing or empty optional grids
+%   are unavailable. Grids containing only zeros count as supplied.
+%   Each depth split requires full-depth, upper-ocean and deep-ocean grids.
+%   If both total steric and halosteric grids are present, their splits must agree.
 %
 % Output arguments
-%   info - Native file metadata: product, path, fields, hasShallowField,
-%       hasDeepField, hasDeep, hasFullDepth, nativeDepth and hasHalosteric.
-%       nativeDepth is full-depth or shallow. hasFullDepth
-%       describes the prepared product's coverage; the other flags describe
-%       supported fields. For upper-ocean products, the unprefixed native fields
-%       supply shallow coverage. A depth split requires
-%       explicit full-depth, shallow and deep grids. Empty grids are unsupported.
-%       Supplied total and halosteric splits must agree. No correction
-%       application policy is inferred from the product name.
+%   info - Scalar structure with the following fields.
+%   info.product - Prepared product identifier.
+%   info.path - Native MAT file path.
+%   info.fields - Names of all variables in the file, including empty ones.
+%   info.nativeDepth - "full-depth" for products that extend to the seafloor
+%       or "shallow" for upper-ocean products.
+%   info.hasFullDepth - Whether the product covers the water column to the seafloor.
+%   info.hasShallowField - Whether an upper-ocean total steric grid is available.
+%       For upper-ocean products, stericSl supplies this grid.
+%   info.hasDeepField - Whether a deep-ocean total steric grid is available.
+%   info.hasDeep - Whether total steric sea level has a complete depth split.
+%   info.hasHalosteric - Whether a halosteric grid is available at the native depth.
+%       The caller decides whether to apply a halosteric correction.
+%
+% Examples
+%   products = {'EN4c14', 'SIO'};
+%   info = cellfun(@ulmo.steric.stericproductinfo, products, 'UniformOutput', false);
 %
 % See also
-%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, stericfilepath, stericfieldschema
+%   ulmo.steric.stericfilepath, ulmo.steric.steric2lonlatt,
+%   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function info = stericproductinfo(product)
 

@@ -73,9 +73,9 @@
 %   dates - Strictly increasing datetime or datenum timestamps.
 %       Size: vector with nNativeTime elements.
 %       Unit: days for datenum values.
-%   <component>Sl - Supplied native grids in STERICFILEPATH(product).
-%       Fields and complete depth splits follow STERICFIELDSCHEMA. All grids
-%       share one orientation; square grids use (lat, lon, time) ordering.
+%   <component>Sl - Native grids in the file at ulmo.steric.stericfilepath(product).
+%       Each depth split requires full-depth, upper-ocean and deep-ocean grids.
+%       All grids share one orientation. Square grids use (lat, lon, time) ordering.
 %       Size: (nLat, nLon, nNativeTime) or (nLon, nLat, nNativeTime).
 %       Unit: m.
 %
@@ -126,13 +126,14 @@
 %   or the validity convention.
 %
 % See also
+%   ulmo.steric.stericfilepath, ulmo.steric.stericproductinfo,
 %   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)

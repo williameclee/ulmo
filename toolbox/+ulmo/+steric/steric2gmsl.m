@@ -8,7 +8,7 @@
 %
 % Input arguments
 %   product - Prepared product identifier accepted by StericProduct.
-%       The native MAT file must already exist at STERICFILEPATH(product).
+%       The native MAT file must already exist at ulmo.steric.stericfilepath(product).
 %   component - Component or array of components that make up total steric sea level.
 %       Explicit component and depth inputs have equal element counts.
 %       Pairs follow MATLAB linear indexing order; duplicates are retained.
@@ -83,13 +83,14 @@
 %   Use ForceNew to refresh native means saved under earlier conventions.
 %
 % See also
+%   ulmo.steric.stericfilepath, ulmo.steric.stericproductinfo,
 %   ulmo.steric.steric2lonlatt, ulmo.steric.steric2slept
 %
 % Created by
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [gmsl, dates] = steric2gmsl(product, component, depth, options)
 

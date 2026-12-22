@@ -142,6 +142,7 @@
 %   Full-depth means of split components are sums of the processed layer means.
 %
 % See also
+%   ulmo.steric.stericfilepath, ulmo.steric.stericproductinfo,
 %   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept,
 %   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
@@ -149,7 +150,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)

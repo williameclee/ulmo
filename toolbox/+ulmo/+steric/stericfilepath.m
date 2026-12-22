@@ -1,14 +1,15 @@
-%% STERICFILEPATH - Builds the filename for a native or derived steric product.
+%% ulmo.steric.stericfilepath - Returns the path to a native or derived steric MAT file.
+% Resolving the path does not create files or folders.
 %
 % Syntax
-%   outPath = STERICFILEPATH(product)
-%   outPath = STERICFILEPATH(product, timeStep, meshSize, lonOrigin, ...
-%       intpMthd)
+%   outPath = ulmo.steric.stericfilepath(product)
+%   outPath = ulmo.steric.stericfilepath(product, timeStep, meshSize, lonOrigin, intpMthd)
 %
 % Input arguments
 %   product - Prepared product identifier accepted by StericProduct.
 %   timeStep (optional) - Temporal cache selector.
-%       Positive numeric scalar or duration, 'midmonth', or 'GRACE'.
+%       Use a positive number of days or a duration for a fixed time step,
+%       'midmonth' for calendar months or 'GRACE' for GRACE epochs.
 %       Uses the same temporal cache key as ulmo.steric.steric2slept.
 %       Unit: days for numeric values.
 %       Default selector: [] (native timestamps).
@@ -18,22 +19,27 @@
 %   lonOrigin (optional) - Longitude centre.
 %       Unit: degrees east.
 %       Default centre: [] (no origin suffix).
-%   intpMthd (optional) - Interpolation method.
-%       Used for fixed-step temporal processing and spatial interpolation.
+%   intpMthd (optional) - Method for temporal or spatial interpolation.
+%       Use 'mean' for fixed-step averaging.
 %       Default method: linear.
 %
 % Output arguments
 %   outPath - MAT file path under the product folder in IFILES/STERIC.
 %
+% Examples
+%   nativePath = ulmo.steric.stericfilepath('EN4c14')
+%   monthlyPath = ulmo.steric.stericfilepath('EN4c14', 'midmonth')
+%   gridPath = ulmo.steric.stericfilepath('EN4c14', [], 1, 180, 'linear')
+%
 % See also
-%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2slept,
-%   ulmo.steric.steric2gmsl, normalisetimeconfig
+%   ulmo.steric.stericproductinfo, ulmo.steric.steric2lonlatt,
+%   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept, normalisetimeconfig
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = stericfilepath( ...
         product, timeStep, meshSize, lonOrigin, intpMthd)

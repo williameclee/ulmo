@@ -1,4 +1,4 @@
-%% STERICFIELDSCHEMA - Describe supplied steric components and depth coverage.
+%% STERICFIELDSCHEMA - Describes supplied steric components and depth coverage.
 % Resolves native grid names, global-mean names and depth consistency from
 % MAT-file metadata and the declared native depth range without reading grids.
 %
@@ -53,13 +53,14 @@
 %   Residuals have mean names but no native grid names.
 %
 % See also
-%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, stericproductinfo
+%   ulmo.steric.stericproductinfo, ulmo.steric.steric2lonlatt,
+%   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept
 %
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function schema = stericfieldschema(metadata, nativeDepth)
 
