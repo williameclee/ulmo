@@ -1,7 +1,8 @@
 %% NCWRITERSTEST - Checks the shared netCDF variable and coordinate writers.
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef ncWritersTest < matlab.unittest.TestCase
-
     properties
         File
     end
@@ -53,6 +54,114 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'steric', 'range'), int16([0 5]));
         end
 
+        function writesMapsIndividuallyOrTogether(testCase)
+            % Existing spatial axes and an unwritten first map exercise indexed writes.
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'lat', [-1, 1]);
+            ulmo.nc.writeCoordinate(path, 'lon', [30, 60, 90]);
+            values = reshape(1:12, [2, 3, 2]);
+            args = {'Attributes', {'units', 'm'}, 'FillValue', NaN, ...
+                'ChunkSize', [2, 3, 1], 'DeflateLevel', 4, 'Shuffle', true};
+            ulmo.nc.createVariable(path, 'maps', 'Dimensions', {'lat', 2, "lon", 3, 'time', 2}, args{:});
+            testCase.verifyEqual(ncreadatt(path, 'maps', 'units'), 'm');
+            ncwrite(path, 'maps', values(:, :, 2), [1, 1, 2]);
+            testCase.verifyEqual(ncread(path, 'maps'), cat(3, nan(2, 3), values(:, :, 2)));
+            ncwrite(path, 'maps', values(:, :, 1), [1, 1, 1]);
+
+            ulmo.nc.writeVariable(path, 'all_maps', values, 'Dimensions', {'lat', 'lon', 'time'}, args{:});
+            for name = ["maps", "all_maps"]
+                info = ncinfo(path, name);
+                testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
+                testCase.verifyEqual(info.Datatype, 'double');
+                testCase.verifyEqual(info.ChunkSize, [2, 3, 1]);
+                testCase.verifyEqual(info.DeflateLevel, 4);
+                testCase.verifyTrue(info.Shuffle);
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), 'm');
+                testCase.verifyEqual(ncread(path, name), values);
+            end
+        end
+
+        function definesTypedScalarAndSingletonAxis(testCase)
+            % The variable definition must not require a sample array.
+            path = testCase.File;
+            ulmo.nc.createVariable(path, 'id', Datatype = 'int32');
+            ulmo.nc.createVariable(path, 'height', Datatype = 'single', ...
+                Dimensions = {'time', 1}, FillValue = single(-999));
+            testCase.verifyEmpty(ncinfo(path, 'id').Dimensions);
+            ncwrite(path, 'id', int32(7));
+            testCase.verifyEqual(ncread(path, 'id'), int32(7));
+            info = ncinfo(path, 'height');
+            testCase.verifyEqual({info.Dimensions.Name}, {'time'});
+            testCase.verifyEqual(info.Size, 1);
+            testCase.verifyEqual(info.Datatype, 'single');
+            testCase.verifyEqual(info.FillValue, single(-999));
+        end
+
+        function rejectsInvalidDefinitionsBeforeCreation(testCase)
+            path = testCase.File;
+            testCase.verifyError(@() ulmo.nc.createVariable(path, 'grid', ...
+                Dimensions = {'lat', 2, 'lon'}), 'ULMO:createVariable:InvalidDimensions');
+            testCase.verifyError(@() ulmo.nc.createVariable(path, 'grid', ...
+                Dimensions = {'lat', 2, 'lon', 3}, ChunkSize = [3, 1]), ...
+                'ULMO:createVariable:InvalidChunkSize');
+            testCase.verifyError(@() ulmo.nc.createVariable(path, 'grid', ...
+                Attributes = {'_FillValue', NaN}), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
+            testCase.verifyFalse(isfile(path));
+        end
+
+        function preservesPackedValues(testCase)
+            % The complete writer receives stored values. ncread applies the scale and offset once.
+            path = testCase.File;
+            ulmo.nc.writeVariable(path, 'height', int16([2; 4]), Dimensions = {'time'}, ...
+                Attributes = {'scale_factor', 0.5, 'add_offset', 10});
+            testCase.verifyEqual(ncread(path, 'height'), [11; 12]);
+        end
+
+        function writesCompressedGridWithFillValue(testCase)
+            % Include the trailing singleton time axis in the chunk shape.
+            path = testCase.File;
+            values = single([1 2 3; 4 5 NaN]);
+            ulmo.nc.writeVariable(path, 'grid', values, Dimensions = {'lat', 'lon', 'time'}, ...
+                FillValue = single(NaN), ChunkSize = [2, 1, 1], DeflateLevel = 3, Shuffle = true);
+            info = ncinfo(path, 'grid');
+            testCase.verifyEqual(info.ChunkSize, [2, 1, 1]);
+            testCase.verifyEqual(info.DeflateLevel, 3);
+            testCase.verifyTrue(info.Shuffle);
+            testCase.verifyEqual(info.Datatype, 'single');
+            testCase.verifyEqual(ncreadatt(path, 'grid', '_FillValue'), single(NaN));
+            % ncread promotes single values to double when _FillValue is present.
+            testCase.verifyEqual(ncread(path, 'grid'), double(values));
+        end
+
+        function writesFillValueWithoutChunking(testCase)
+            % A custom fill value alone leaves the variable uncompressed.
+            path = testCase.File;
+            ulmo.nc.writeVariable(path, 'height', int16([1; 2]), Dimensions = {'time'}, ...
+                FillValue = int16(-999));
+            info = ncinfo(path, 'height');
+            testCase.verifyEqual(info.FillValue, int16(-999));
+            testCase.verifyEmpty(info.ChunkSize);
+            testCase.verifyFalse(info.Shuffle);
+        end
+
+        function rejectsInvalidVariableChunksBeforeCreation(testCase)
+            % Each chunk axis must fit its corresponding dimension.
+            for chunk = {2, [3, 1], [1, 4], [1; 4], [2, 3, 1]}
+                testCase.verifyError(@() ulmo.nc.writeVariable(testCase.File, 'grid', ones(2, 3), ...
+                    Dimensions = {'lat', 'lon'}, ChunkSize = chunk{1}), ...
+                    'ULMO:createVariable:InvalidChunkSize');
+            end
+            testCase.verifyFalse(isfile(testCase.File));
+        end
+
+        function acceptsColumnChunksWithMixedDimensionTypes(testCase)
+            % The second dimension exceeds the range of the first length's datatype.
+            ulmo.nc.createVariable(testCase.File, 'grid', ...
+                Dimensions = {'lat', uint8(2), 'lon', 300}, ChunkSize = [2; 300]);
+            info = ncinfo(testCase.File, 'grid');
+            testCase.verifyEqual(info.ChunkSize, [2, 300]);
+        end
+
         function rejectsInvalidInputsBeforeWriting(testCase)
             path = testCase.File;
             writeGrid = @(name) ulmo.nc.writeVariable(path, 'grid', ones(2, 3), ...
@@ -67,7 +176,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
                 Dimensions = {'lat', 'lon'}), 'ULMO:writeVariable:InvalidDimensions');
             for attributes = {{'units'}, {'units', 'm', 'range', struct()}}
                 testCase.verifyError(@() ulmo.nc.writeVariable(path, 'height', 1, ...
-                    Attributes = attributes{1}), 'ULMO:writeVariable:InvalidAttributes');
+                    Attributes = attributes{1}), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
             end
             testCase.verifyFalse(isfile(path));
         end
@@ -86,16 +195,16 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'id'), 1);
         end
 
-        function rejectsFillValueBeforeWriting(testCase)
+        function rejectsFillValueInAttributesBeforeWriting(testCase)
             path = testCase.File;
             writeHeight = @(name) ulmo.nc.writeVariable(path, 'height', int16([1; -999]), ...
                 Dimensions = {'time'}, Attributes = {'units', 'm', name, int16(-999)});
-            testCase.verifyError(@() writeHeight('_FillValue'), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyError(@() writeHeight('_FillValue'), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
             testCase.verifyFalse(isfile(path));
 
             ulmo.nc.writeVariable(path, 'id', 1);
             info = ncinfo(path);
-            testCase.verifyError(@() writeHeight("_FillValue"), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyError(@() writeHeight("_FillValue"), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
             testCase.verifyEqual(ncinfo(path), info);
             testCase.verifyEqual(ncread(path, 'id'), 1);
         end
