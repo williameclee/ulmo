@@ -23,13 +23,9 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function readsLegacySecondsUntilDateCreatedIsPresent(testCase)
+        function readsDateCreatedInUTC(testCase)
             path = testCase.File;
-            ulmo.nc.writeVariable(path, 'creation_time', 946684800.25, ...
-                Attributes = {'units', 'seconds since 1970-01-01 00:00:00 UTC'});
-            testCase.verifyEqual(ulmo.nc.readCreationTime(path), ...
-                datetime(2000, 1, 1, 0, 0, 0, 250, 'TimeZone', 'UTC'));
-
+            nccreate(path, 'time');
             ncwriteatt(path, '/', 'date_created', '2024-02-29T23:59:58.427Z');
             created = ulmo.nc.readCreationTime(path);
             testCase.verifyEqual(created.TimeZone, 'UTC');
@@ -38,10 +34,7 @@ classdef ncReadersTest < matlab.unittest.TestCase
 
         function rejectsInvalidTimestampsWithoutFallingBack(testCase)
             path = testCase.File;
-            ulmo.nc.writeVariable(path, 'creation_time', NaN);
-            testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
-                'ULMO:readCreationTime:InvalidCreationTime');
-            ncwrite(path, 'creation_time', 0);
+            nccreate(path, 'time');
             for value = {123, 'invalid', '2023-02-29T12:00:00.000Z', 'NaT'}
                 ncwriteatt(path, '/', 'date_created', value{1});
                 testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
@@ -54,13 +47,14 @@ classdef ncReadersTest < matlab.unittest.TestCase
             before = datetime('now', 'TimeZone', 'UTC');
             nccreate('time.nc', 'time');
             after = datetime('now', 'TimeZone', 'UTC');
-            % Backdating a file can also change its creation time on macOS.
-            file = java.io.File(testCase.File);
-            testCase.assertTrue(file.setLastModified(int64(1000 * posixtime(after + days(1)))));
             created = ulmo.nc.readCreationTime('time.nc');
             testCase.verifyEqual(created.TimeZone, 'UTC');
             testCase.verifyGreaterThanOrEqual(created, dateshift(before, 'start', 'second'));
             testCase.verifyLessThanOrEqual(created, after);
+            % Separate the two timestamps even on file systems with second precision.
+            pause(1.1);
+            ncwriteatt('time.nc', '/', 'product', 'example');
+            testCase.verifyEqual(ulmo.nc.readCreationTime('time.nc'), created);
         end
 
         function selectsTimesAndDegreesIndependently(testCase)

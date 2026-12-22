@@ -342,7 +342,6 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
             testCase.verifyEqual({ncinfo(path, 'sh_order').Dimensions.Name}, {'sh_mode'});
             testCase.verifyEmpty(ncinfo(path, 'max_sh_degree').Dimensions);
-            testCase.verifyFalse(ulmo.nc.hasVariables(path, "creation_time"));
             testCase.verifyEqual(ncreadatt(path, '/', 'product'), 'example');
             stamp = ncreadatt(path, '/', 'date_created');
             testCase.verifyNotEmpty(regexp(stamp, ...

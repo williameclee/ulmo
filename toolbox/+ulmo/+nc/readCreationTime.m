@@ -8,8 +8,7 @@
 %
 % Input file content
 %   date_created - Global ISO 8601 text attribute in UTC with milliseconds.
-%   creation_time - Legacy scalar in POSIX seconds, used only if date_created
-%       is absent. If both are absent, use the file system creation time.
+%       If absent, use the file system creation time.
 %
 % Output arguments
 %   creationTime - Scalar datetime in UTC.
@@ -47,13 +46,8 @@ if ~isempty(idx)
     % Reject values that the datetime parser normalises to a different date.
     assert(~isnat(creationTime) && strcmp(string(creationTime, fmt), value), ...
         'ULMO:readCreationTime:InvalidDateCreated', 'Invalid date_created in %s.', path);
-elseif ~isempty(info.Variables) && any(strcmp({info.Variables.Name}, 'creation_time'))
-    value = ncread(path, 'creation_time');
-    assert(isnumeric(value) && isscalar(value) && isfinite(value), ...
-        'ULMO:readCreationTime:InvalidCreationTime', 'Expected finite POSIX seconds in %s.', path);
-    creationTime = datetime(value, 'ConvertFrom', 'posixtime', 'TimeZone', 'UTC');
 else
-    % MATLAB dir reports the modification time. Resolve relative paths from pwd.
+    % MATLAB dir only reports modification time. Use Java NIO for creation time.
     file = java.io.File(pwd).toPath().resolve(char(path));
     birth = java.nio.file.Files.getAttribute(file, 'creationTime', javaArray('java.nio.file.LinkOption', 0));
     creationTime = datetime(double(birth.toMillis()) / 1000, 'ConvertFrom', 'posixtime', 'TimeZone', 'UTC');
