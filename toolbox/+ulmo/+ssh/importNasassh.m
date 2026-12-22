@@ -13,17 +13,15 @@
 %
 % Output arguments
 %   outPath - Path to the aggregate at $IFILES/SSH/NASASSH.nc.
-%       Set the IFILES environment variable to the ULMO data directory.
 %
 % Output file content
-%   ssh - Double-precision sea level anomaly relative to DTU21, in metres.
-%       Size: (time, lon, lat) in netCDF, (nLat, nLon, nTimes) in MATLAB.
-%   lon, lat - Native single-precision longitude and latitude values in degrees.
+%   ssh - Sea level anomaly.
+%       netCDF size: (nTime, nLon, nLat).
+%   lon, lat - Longitude and latitude.
 %   time - Central timestamps in chronological order.
-%       Unit: seconds since 2000-01-01 00:00:00 UTC.
-%   time_bounds - Source coverage intervals, in the same units as time.
-%       Size: (time, bnds) in netCDF, (2, nTimes) in MATLAB.
-%   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
+%   time_bounds - Source coverage intervals.
+%       netCDF size: (nTime, 2).
+%   creation_time - File creation time.
 %   Global attributes record the product identifier, DOI, mean sea surface
 %   and source mapping parameters (gridding_method).
 %
@@ -33,13 +31,7 @@
 % Data sources
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
-% See also
-%   ulmo.nc.readTimeCoordinate, ulmo.time.averageTemporal
-%
 % Created by
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
-%
-% Last modified
 %   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = importNasassh(inputFolder, options)
