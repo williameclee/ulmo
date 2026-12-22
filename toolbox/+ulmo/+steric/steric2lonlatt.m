@@ -143,7 +143,7 @@
 %
 % See also
 %   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept,
-%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial, ulmo.time.selectTimeRange
+%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)

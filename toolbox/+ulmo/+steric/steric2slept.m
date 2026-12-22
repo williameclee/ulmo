@@ -126,7 +126,7 @@
 %   or the validity convention.
 %
 % See also
-%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, ulmo.time.selectTimeRange
+%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)

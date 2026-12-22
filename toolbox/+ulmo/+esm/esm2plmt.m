@@ -62,7 +62,7 @@
 %   ESAESM2. https://isdc-data.gfz.de/future_missions/esaesm/ESAESM2/
 %
 % See also
-%   ulmo.esm.importEsm, ulmo.time.selectTimeRange
+%   ulmo.esm.importEsm
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)

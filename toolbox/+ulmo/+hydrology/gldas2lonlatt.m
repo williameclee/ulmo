@@ -70,8 +70,7 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
-%   ulmo.grace.graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial,
-%   ulmo.time.selectTimeRange
+%   ulmo.grace.graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)

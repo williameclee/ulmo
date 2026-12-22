@@ -75,7 +75,7 @@
 %   epoch retains its time, degree and order labels, and NaN coefficients.
 %
 % See also
-%   ulmo.hydrology.gldas2lonlatt, ulmo.time.selectTimeRange, convertgravity
+%   ulmo.hydrology.gldas2lonlatt, convertgravity
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
