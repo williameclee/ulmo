@@ -29,15 +29,6 @@
 %
 % Notes
 %   Each weekly map spans ten days. Adjacent maps share observations.
-%   Read central timestamps and coverage intervals with
-%   [time, timeBound] = ulmo.nc.readTimeCoordinate(outPath).
-%   Read the first map with ncread(outPath, 'ssh', [1 1 1], [Inf Inf 1]).
-%   Each call rebuilds the file and replaces the previous file only after
-%   all maps and metadata have been written.
-%
-%   When comparing altimetry products, align the anomaly reference, time span,
-%   spatial coverage and averaging procedure. Shared satellite observations
-%   limit the independence of the products.
 %
 % Data sources
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
