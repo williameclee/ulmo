@@ -28,7 +28,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             sshs = cosd(lon) + sind(lat.');
             writeSSHGridFixture(fullfile(folder.Folder, 'SSH', 'NASASSH.nc'), dates, lon, lat, sshs);
             stericSl = sshs.';
-            save(stericfilepath('EN4c14'), 'stericSl', 'dates', 'lon', 'lat');
+            save(ulmo.steric.buildFilePath('EN4c14'), 'stericSl', 'dates', 'lon', 'lat');
         end
 
     end
