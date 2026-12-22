@@ -59,7 +59,7 @@
 %       Size: (nLon, nLat, nTime).
 %   sshErrors - Optional uncertainty in metres with the same grid and dates as sshs.
 %   dates - Native sample dates, one per map.
-%   lon, lat - Native longitude and latitude axes in degrees.
+%   lon, lat - Native longitude and latitude coordinate values in degrees.
 %   partialMonths - Logical flag per date in NASASSHMonthly.mat. Required
 %       when requesting the sixth output on the native monthly grid and epochs.
 %
@@ -72,7 +72,7 @@
 %       Empty for NASA-SSH products.
 %   dates - Output epochs in the requested time format.
 %       Size: (nTime, 1).
-%   lon, lat - Longitude and latitude axes in degrees. For 'meshgrid', lon
+%   lon, lat - Longitude and latitude coordinate values in degrees. For 'meshgrid', lon
 %       is a row and lat a column. For 'ndgrid', lon is a column and lat a row.
 %   partialMonths - Logical flags for truncated edge months, aligned with dates.
 %       Returned for NASASSHMonthly with native epochs, grid and longitude origin.
