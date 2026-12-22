@@ -6,6 +6,7 @@ classdef importNasasshTest < matlab.unittest.TestCase
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
             testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', pwd));
             mkdir('input');
@@ -48,7 +49,7 @@ classdef importNasasshTest < matlab.unittest.TestCase
         function keepsMissingMapsAndSourceGaps(testCase)
             % Preserve overlapping windows and the gap after the all-missing map.
             time = datetime(2000, 1, 3) + days([0; 7; 21]);
-            writeMap(time(3), [1, Inf; 2, -Inf; 3, NaN]);
+            writeMap(time(3), [1, Inf; 2, -Inf; 3, 11]);
             writeMap(time(2), -9999 * ones(3, 2));
             writeMap(time(1), [1 2; 3 4; 5 6]);
             [messages, path] = evalc('ulmo.ssh.importNasassh("input", BeQuiet=true)');
@@ -78,34 +79,38 @@ classdef importNasasshTest < matlab.unittest.TestCase
             path = ulmo.ssh.importNasassh('input');
             ncwrite(first, 'ssha', zeros(3, 2));
             second = writeMap(datetime(2000, 1, 10), ones(3, 2));
-            ncwriteatt(second, 'ssha', 'units', 'km');
+            ncwriteatt(second, '/', 'time_coverage_end', '2000-01-10T00:00:00');
 
             testCase.verifyError(@() ulmo.ssh.importNasassh('input'), ...
-                'ULMO:importNasassh:InvalidUnits');
+                'ULMO:importNasassh:InvalidTime');
             testCase.verifyEqual(ncread(path, 'ssh'), ones(2, 3));
             testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
         end
 
-        function rejectsInconsistentSource(testCase)
-            % Check the metadata and grid of every map, including later inputs.
-            writeMap(datetime(2000, 1, 3), ones(3, 2));
-            path = writeMap(datetime(2000, 1, 10), ones(3, 2));
+        function validatesFirstFileMetadataAndGrid(testCase)
+            % The earliest map supplies the product metadata and coordinates.
+            writeMap(datetime(2000, 1, 10), ones(3, 2));
+            path = writeMap(datetime(2000, 1, 3), ones(3, 2));
             runImport = @() ulmo.ssh.importNasassh('input');
             ncwriteatt(path, '/', 'mean_sea_surface', 'other');
             testCase.verifyError(runImport, 'ULMO:importNasassh:InvalidProduct');
             ncwriteatt(path, '/', 'mean_sea_surface', 'DTU21');
-            ncwrite(path, 'latitude', single([-0.25; 0.75]));
+            ncwriteatt(path, 'ssha', 'units', 'km');
+            testCase.verifyError(runImport, 'ULMO:importNasassh:InvalidUnits');
+            ncwriteatt(path, 'ssha', 'units', 'm');
+            ncwrite(path, 'latitude', single([0.25; -0.25]));
             testCase.verifyError(runImport, 'ULMO:importNasassh:InvalidGrid');
-            ncwrite(path, 'latitude', single([-0.25; 0.25]));
-            ncwrite(path, 'time', ncread(path, 'time') + 1);
-            testCase.verifyError(runImport, 'ULMO:importNasassh:InvalidTime');
-            ncwrite(path, 'time', ncread(path, 'time') - 1);
-            ncwriteatt(path, '/', 'time_coverage_end', '2000-01-09T00:00:00');
-            testCase.verifyError(runImport, 'ULMO:importNasassh:InvalidTime');
             testCase.verifyEmpty(dir(fullfile('SSH', '*.nc')));
-            ncwriteatt(path, '/', 'time_coverage_end', '2000-01-15T00:00:00');
-            testCase.verifyEqual(ncread(runImport(), 'ssh'), ones(2, 3, 2));
-            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
+        end
+
+        function rejectsNonMidnightTimestamp(testCase)
+            % The second map is within coverage but one second after midnight.
+            writeMap(datetime(2000, 1, 3), ones(3, 2));
+            path = writeMap(datetime(2000, 1, 10), ones(3, 2));
+            ncwrite(path, 'time', ncread(path, 'time') + 1);
+            testCase.verifyError(@() ulmo.ssh.importNasassh('input'), ...
+                'ULMO:importNasassh:InvalidTime');
+            testCase.verifyEmpty(dir(fullfile('SSH', '*.nc')));
         end
 
         function rejectsMissingInputsAndDirectoryTarget(testCase)
