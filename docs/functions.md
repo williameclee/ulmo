@@ -164,6 +164,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.time.averageTemporal` | Averages gridded samples with equal weights or epoch means by overlap duration. | none | none | |
 | `ulmo.time.buildEpochBounds` | Builds the time bounds of epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | CSR RL06 degree-60 solutions for GRACE epochs | Selects monthly and GRACE epochs by midpoint and fixed-step epochs by start time. |
 | `ulmo.time.evaluateEventWeights` | Evaluates unit steps and exponential relaxation at observation times or as epoch means. | none | none | |
+| `ulmo.time.selectTimeRange` | Selects timestamps and their indices within inclusive time limits. | none | none | |
 | `fittimeseries` | Fits polynomial, periodic, jump and relaxation terms to time series sharing a time axis. | | | |
 
 ## Appendices
