@@ -108,7 +108,7 @@ function [gmsl, dates] = steric2gmsl(product, component, depth, options)
         error('ULMO:steric2gmsl:PairCountMismatch', 'Component and depth must have the same number of elements.');
     end
 
-    inPath = stericfilepath(product);
+    inPath = ulmo.steric.stericfilepath(product);
 
     if ~isfile(inPath)
         error('ULMO:steric2gmsl:FileNotFound', 'Native product file not found: %s', inPath);

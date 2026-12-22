@@ -35,7 +35,7 @@ function info = stericproductinfo(product)
     info.product = string(product);
     info.hasFullDepth = product.supportsFullDepth();
     info.nativeDepth = product.nativeDepth();
-    info.path = stericfilepath(product);
+    info.path = ulmo.steric.stericfilepath(product);
 
     if ~isfile(info.path)
         error('ULMO:LoadData:FileNotFound', 'Missing steric input file: %s', info.path);

@@ -234,8 +234,8 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         spatialIntpMthd = "linear";
     end
 
-    outPath = stericfilepath(product, timestep, gridSize, lonOrigin, intpMthd);
-    nativePath = stericfilepath(product);
+    outPath = ulmo.steric.stericfilepath(product, timestep, gridSize, lonOrigin, intpMthd);
+    nativePath = ulmo.steric.stericfilepath(product);
     isDerived = ~strcmp(outPath, nativePath);
     regrid = ~isempty(gridSize) || ~isempty(lonOrigin);
     coordVars = {'lon', 'lat', 'dates'};
