@@ -32,29 +32,30 @@ classdef ncReadersTest < matlab.unittest.TestCase
             testCase.verifyEqual(created, datetime(2024, 2, 29, 23, 59, 58, 427, 'TimeZone', 'UTC'));
         end
 
-        function rejectsInvalidTimestampsWithoutFallingBack(testCase)
+        function rejectsInvalidDateCreated(testCase)
             path = testCase.File;
             nccreate(path, 'time');
-            for value = {123, 'invalid', '2023-02-29T12:00:00.000Z', 'NaT'}
+            ncwriteatt(path, '/', 'date_created', '2023-02-29T12:00:00.000Z');
+            testCase.verifyError(@() ulmo.nc.readCreationTime(path), 'MATLAB:datetime:ParseErr');
+            for value = {123, 'NaT'}
                 ncwriteatt(path, '/', 'date_created', value{1});
                 testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
                     'ULMO:readCreationTime:InvalidDateCreated');
             end
         end
 
-        function usesFileCreationTimeWhenMetadataIsAbsent(testCase)
-            testCase.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(fileparts(testCase.File)));
-            before = datetime('now', 'TimeZone', 'UTC');
-            nccreate('time.nc', 'time');
-            after = datetime('now', 'TimeZone', 'UTC');
-            created = ulmo.nc.readCreationTime('time.nc');
-            testCase.verifyEqual(created.TimeZone, 'UTC');
-            testCase.verifyGreaterThanOrEqual(created, dateshift(before, 'start', 'second'));
-            testCase.verifyLessThanOrEqual(created, after);
-            % Separate the two timestamps even on file systems with second precision.
-            pause(1.1);
-            ncwriteatt('time.nc', '/', 'product', 'example');
-            testCase.verifyEqual(ulmo.nc.readCreationTime('time.nc'), created);
+        function requiresGlobalDateCreated(testCase)
+            path = testCase.File;
+            nccreate(path, 'time');
+            testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
+                'MATLAB:imagesci:netcdf:libraryFailure');
+
+            % Other global attributes and variable attributes do not supply it.
+            ncwriteatt(path, '/', 'product', 'example');
+            ncwriteatt(path, 'time', 'date_created', '2024-02-29T23:59:58.427Z');
+            testCase.verifyError(@() ulmo.nc.readCreationTime(path), ...
+                'MATLAB:imagesci:netcdf:libraryFailure');
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, "time"));
         end
 
         function selectsTimesAndDegreesIndependently(testCase)
