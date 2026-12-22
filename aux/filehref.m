@@ -1,23 +1,22 @@
-%% FILEHREF
-% Generate an HTML hyperlink to a file in MATLAB command window.
+%% FILEHREF - Generates HTML hyperlink to a file in MATLAB command window.
 %
-% Last modified by
-%	2025/11/11, williameclee@arizona.edu (@williameclee)
+% Last modified
+%	2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function urltxt = filehref(url, txt)
 
     arguments (Input)
-        url {mustBeTextScalar}
-        txt {mustBeTextScalar} = NaN
+        url (1, 1) string
+        txt (1, 1) string = ""
     end
 
     arguments (Output)
         urltxt (1, :) char
     end
 
-    if isnan(txt)
+    if txt == ""
         [~, name, ext] = fileparts(url);
-        txt = [name, ext];
+        txt = name + ext;
     end
 
     urltxt = sprintf('<a href="matlab: fprintf(''%s\\n'');open(''%s'')">%s</a>', url, url, txt);
