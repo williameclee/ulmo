@@ -57,10 +57,7 @@ assert(isequal(grid, errGrid), 'ULMO:importDt2024:InvalidGrid', ...
 assert(isequal(sla.time, err.time), 'ULMO:importDt2024:InvalidTime', ...
     'Anomaly and formal mapping error dates differ.');
 
-dataRoot = getenv('IFILES');
-assert(~isempty(dataRoot), 'ULMO:importDt2024:MissingDataRoot', ...
-    'Set IFILES before importing DT2024 maps.');
-outFolder = fullfile(dataRoot, "SSH");
+outFolder = fullfile(getenv('IFILES'), "SSH");
 if ~isfolder(outFolder)
     mkdir(outFolder);
 end
