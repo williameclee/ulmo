@@ -23,6 +23,7 @@ end
 complete = isfile(path);
 if complete
     info = ncinfo(path);
-    complete = all(ismember(names, string({info.Variables.Name})));
+    % A file with only global attributes has an empty numeric Variables field.
+    complete = ~isempty(info.Variables) && all(ismember(names, string({info.Variables.Name})));
 end
 end
