@@ -81,7 +81,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, time] = gldas2plmt(product, Lmax, timeRange, options)
 
@@ -132,7 +132,7 @@ else
             fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
         end
         if ~isempty(timeRange)
-            [time, idxs] = selectTimeRange(time, timeRange);
+            [time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
             gldas = gldas(idxs, :, :);
         end
     end
@@ -212,7 +212,7 @@ end
 %% Subfunctions
 function [gldasShlmcs, time] = readHarmonicCache(path, timeRange)
 time = ulmo.nc.readTimeAxis(path);
-[time, idxs] = selectTimeRange(time, timeRange);
+[time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
 
 if isempty(idxs)
     timeSlice = [1, 0];

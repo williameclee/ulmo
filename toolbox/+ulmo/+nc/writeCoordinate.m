@@ -1,4 +1,4 @@
-%% WRITECOORDINATE - Writes a one-dimensional netCDF coordinate and its attributes.
+%% WRITECOORDINATE - Writes a netCDF coordinate variable and its attributes.
 %
 % Syntax
 %   ulmo.nc.writeCoordinate(path, name, values)
@@ -9,30 +9,36 @@
 % Input arguments
 %   path - Path to a new or existing netCDF-4 file.
 %   name - Name of the coordinate variable and its dimension.
-%   values - Numeric coordinate vector in the order of the corresponding data axis.
-%   longName (optional) - Description of the coordinate.
+%   values - Coordinate values.
+%   longName (optional) - Description of the coordinate variable.
 %       Default description: "" (omit the attribute).
-%   units (optional) - Units of the coordinate.
+%   units (optional) - Units of the coordinate values.
 %       Default units: "" (omit the attribute).
-%   StandardName (name-value) - CF standard name for the coordinate.
+%   StandardName (name-value) - CF standard name of the coordinate variable.
 %       Default name: "" (omit the attribute).
 %
 % Output file content
-%   The coordinate is a double vector. The function writes each attribute
-%   (long_name, units or standard_name) only when its value is nonempty.
+%   The function writes logical coordinate values as uint8.
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function writeCoordinate(path, name, values, longName, units, options)
 
 arguments (Input)
     path (1, 1) string
     name (1, 1) string
-    values (:, 1) double {mustBeReal, mustBeNonempty}
+    values (:, 1) {mustBeNumericOrLogical, mustBeReal, mustBeNonempty}
     longName (1, 1) string = ""
     units (1, 1) string = ""
     options.StandardName (1, 1) string = ""
+end
+
+if islogical(values)
+    values = uint8(values);
 end
 
 attributes = {};

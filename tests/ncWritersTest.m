@@ -7,6 +7,10 @@ classdef ncWritersTest < matlab.unittest.TestCase
         File
     end
 
+    properties (TestParameter)
+        integerType = {'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64'}
+    end
+
     methods (TestMethodSetup)
 
         function setup(testCase)
@@ -222,6 +226,48 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'sample'), [1; 2; 3]);
             testCase.verifyEqual(ncreadatt(path, 'sample', 'long_name'), 'sample index');
             testCase.verifyFalse(ismember('standard_name', {info.Attributes.Name}));
+        end
+
+        function preservesCoordinatePrecision(testCase)
+            % The latitude includes a value that cannot be represented in single precision.
+            path = testCase.File;
+            lon = single([0.25, 0.75]);
+            lat = [-1; 1 + 2^-40];
+            ulmo.nc.writeCoordinate(path, 'lon', lon, 'longitude', 'degrees_east', ...
+                StandardName = 'longitude');
+            ulmo.nc.writeCoordinate(path, 'lat', lat);
+            ulmo.nc.writeCoordinate(path, 'depth', single(5));
+
+            testCase.verifyEqual(ncinfo(path, 'lon').Datatype, 'single');
+            testCase.verifyEqual(ncread(path, 'lon'), lon.');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'long_name'), 'longitude');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'standard_name'), 'longitude');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'units'), 'degrees_east');
+            testCase.verifyEqual(ncinfo(path, 'lat').Datatype, 'double');
+            testCase.verifyEqual(ncread(path, 'lat'), lat);
+            info = ncinfo(path, 'depth');
+            testCase.verifyEqual({info.Dimensions.Name}, {'depth'});
+            testCase.verifyEqual(info.Size, 1);
+            testCase.verifyEqual(ncread(path, 'depth'), single(5));
+        end
+
+        function preservesIntegerCoordinates(testCase, integerType)
+            % A conversion to double would collapse the two largest 64-bit integers.
+            path = testCase.File;
+            upper = intmax(integerType);
+            values = [intmin(integerType); upper - cast(1, integerType); upper];
+            ulmo.nc.writeCoordinate(path, 'mode', values);
+            info = ncinfo(path, 'mode');
+            testCase.verifyEqual(info.Datatype, integerType);
+            testCase.verifyEqual({info.Dimensions.Name}, {'mode'});
+            testCase.verifyEqual(ncread(path, 'mode'), values);
+        end
+
+        function writesLogicalCoordinatesAsUint8(testCase)
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'flag', [false, true]);
+            testCase.verifyEqual(ncinfo(path, 'flag').Datatype, 'uint8');
+            testCase.verifyEqual(ncread(path, 'flag'), uint8([0; 1]));
         end
 
         function writesEpochsInSecondsSince2000(testCase)
