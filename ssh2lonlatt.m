@@ -221,10 +221,13 @@ end
 end
 
 function [ssh, sshStd, lon, lat] = interpolateGrid(ssh, sshStd, inLon, inLat, spacing, centre, method)
-% Only the spatial interpolator needs longitude first. Double coordinates keep
-% interp2 from rounding double-precision maps to single precision.
-inLon = double(inLon);
-inLat = double(inLat);
+% Double coordinates preserve double-precision anomalies. For cubic interpolation,
+% promoting rounded 1/6-degree centres can make interp2 switch to a spline.
+if method ~= "cubic" || (isuniform(double(inLon)) && isuniform(double(inLat)))
+    inLon = double(inLon);
+    inLat = double(inLat);
+end
+
 [ssh, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, permute(ssh, [2, 1, 3]), spacing, centre, method);
 ssh = permute(ssh, [2, 1, 3]);
 if ~isempty(sshStd)
