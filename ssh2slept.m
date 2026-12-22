@@ -72,13 +72,14 @@
 %   A wholly empty record or an underdetermined nonempty month raises an error.
 %
 % See also
-%   ssh2lonlatt, ulmo.ssh.importNasassh, prepareslepianbasis, fitgriddedslepian
+%   ssh2lonlatt, ulmo.ssh.importNasassh, ulmo.time.selectTimeRange,
+%   prepareslepianbasis, fitgriddedslepian
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
@@ -105,13 +106,8 @@ function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, op
     assert(strcmpi(options.TimeStep, 'midmonth'), 'ULMO:ssh2slept:TimeStep', ...
         'NASA-SSH projections support only calendar-month means.');
 
-    if ~isempty(timelim)
-        if isnumeric(timelim)
-            timelim = datetime(timelim, 'ConvertFrom', 'datenum');
-        end
-        if any(~isfinite(timelim(:)))
-            error('ULMO:notValidTimeRange', 'Projection time limits must be finite.');
-        end
+    if ~isempty(timelim) && any(~isfinite(timelim(:)))
+        error('ULMO:notValidTimeRange', 'Projection time limits must be finite.');
     end
 
     if iscell(domain)
@@ -162,10 +158,9 @@ function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, op
             writeCache(path, tmp, product, L, obsBuf, sshSlept, dates, fit, defaultJ);
         end
 
-        rows = selectDates(dates, timelim);
+        [dates, rows] = ulmo.time.selectTimeRange(dates, timelim);
         sshSlept = sshSlept(rows, :);
         fit = fit(rows, :);
-        dates = dates(rows);
     end
 
     if strcmpi(options.unit, "mm")
@@ -289,9 +284,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
 end
 
 function [coeffs, dates, fit] = readCache(path, timeRange, outputCount)
-    dates = ulmo.nc.readTimeAxis(path);
-    rows = find(selectDates(dates, timeRange));
-    dates = dates(rows);
+    [dates, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeAxis(path), timeRange);
     info = ncinfo(path, 'coefficients');
     J = info.Size(1);
     nEpochs = numel(rows);
@@ -315,15 +308,6 @@ function [coeffs, dates, fit] = readCache(path, timeRange, outputCount)
             fit.(name) = vals;
         end
 
-    end
-
-end
-
-function rows = selectDates(dates, timeRange)
-    rows = true(size(dates));
-
-    if ~isempty(timeRange)
-        rows = dates >= timeRange(1) & dates <= timeRange(2);
     end
 
 end
