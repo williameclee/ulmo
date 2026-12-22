@@ -26,8 +26,9 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
     methods (TestClassSetup)
 
         function addUlmoPath(testCase)
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fileparts(fileparts(mfilename('fullpath')))));
+            root = fileparts(fileparts(mfilename('fullpath')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
         end
 
     end
@@ -309,10 +310,10 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                     id = 'ULMO:fittimeseries:InsufficientData';
                 case 'differentTimeAxes'
                     callback = @() fittimeseries([t, t + 1], x);
-                    id = 'MATLAB:validators:mustBeVector';
+                    id = 'MATLAB:validation:IncompatibleSize';
                 case 'repeatedTimeAxis'
                     callback = @() fittimeseries(repmat(t, 1, 3), x);
-                    id = 'MATLAB:validators:mustBeVector';
+                    id = 'MATLAB:validation:IncompatibleSize';
             end
 
             testCase.verifyError(callback, id);
