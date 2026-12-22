@@ -27,7 +27,7 @@ classdef steric2gmslTest < matlab.unittest.TestCase
         function prepareNativeFile(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
-            testCase.nativePath = stericfilepath('EN4c14');
+            testCase.nativePath = ulmo.steric.stericfilepath('EN4c14');
             mkdir(fileparts(testCase.nativePath));
             data.lon = [0, 120, 240];
             data.lat = [0; 60];
@@ -110,7 +110,9 @@ classdef steric2gmslTest < matlab.unittest.TestCase
             data = testCase.data;
             names = string(fieldnames(data));
             data = rmfield(data, cellstr(names(startsWith(names, ["shallow", "deep"]))));
-            path = stericfilepath('SIO'); mkdir(fileparts(path)); save(path, '-struct', 'data', '-v7.3');
+            path = ulmo.steric.stericfilepath('SIO');
+            mkdir(fileparts(path));
+            save(path, '-struct', 'data', '-v7.3');
             expected = ulmo.steric.steric2gmsl('SIO', 'total', 'shallow', BeQuiet = true);
             actual = ulmo.steric.steric2gmsl('SIO', ["total", "total"], ["native", "shallow"], BeQuiet = true);
             testCase.verifyEqual(actual, [expected, expected]);

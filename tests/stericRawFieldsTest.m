@@ -18,8 +18,10 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
         function prepare(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
-            testCase.nativePath = stericfilepath('EN4c14');
+            testCase.nativePath = ulmo.steric.stericfilepath('EN4c14');
             mkdir(fileparts(testCase.nativePath));
             data.lon = [0, 120, 240];
             data.lat = [-60; -20; 20; 60];
@@ -76,19 +78,20 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
         end
 
         function upperOceanProductsRejectFullDepthDespiteCachedFields(testCase)
+            productInfo = @ulmo.steric.stericproductinfo;
             % Field names and cached values must not override product coverage.
             for product = ["SIO", "NOAA", "JAMSTEC", "ISAS", "IPRC"]
                 data = testCase.fixtureData;
                 fields = string(fieldnames(data));
                 data = rmfield(data, cellstr(fields(startsWith(fields, ["shallow", "deep"]))));
                 data.stericGmsl = -999 * ones(size(data.dates));
-                path = stericfilepath(product);
+                path = ulmo.steric.stericfilepath(product);
                 mkdir(fileparts(path));
                 save(path, '-struct', 'data', '-v7.3');
                 data.steric = data.stericSl;
-                cache = stericfilepath(product, 'midmonth', [], [], 'linear');
+                cache = ulmo.steric.stericfilepath(product, 'midmonth', [], [], 'linear');
                 save(cache, '-struct', 'data', '-v7.3');
-                info = stericproductinfo(product);
+                info = productInfo(product);
                 testCase.verifyFalse(info.hasFullDepth);
                 testCase.verifyEqual(info.nativeDepth, "shallow");
                 testCase.verifyTrue(info.hasHalosteric);
@@ -122,10 +125,10 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
             for product = ["EN4c14", "CMEMS", "ORAS5", "IAPv4"]
                 data = testCase.fixtureData;
-                path = stericfilepath(product);
+                path = ulmo.steric.stericfilepath(product);
                 if ~isfolder(fileparts(path)), mkdir(fileparts(path)); end
                 save(path, '-struct', 'data', '-v7.3');
-                info = stericproductinfo(product);
+                info = ulmo.steric.stericproductinfo(product);
                 testCase.verifyTrue(info.hasFullDepth);
                 testCase.verifyEqual(info.nativeDepth, "full-depth");
                 testCase.verifyTrue(info.hasHalosteric);
@@ -141,10 +144,10 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             data = testCase.fixtureData;
             fields = string(fieldnames(data));
             data = rmfield(data, cellstr(fields(startsWith(fields, ["shallow", "deep"]))));
-            path = stericfilepath('SIO'); mkdir(fileparts(path));
+            path = ulmo.steric.stericfilepath('SIO'); mkdir(fileparts(path));
             save(path, '-struct', 'data', '-v7.3');
             [raw, ~, ~, ~, ~, nativeHalo] = ulmo.steric.steric2lonlatt('SIO', TimeStep = 'midmonth', BeQuiet = true);
-            cache = stericfilepath('SIO', 'midmonth', [], [], 'linear');
+            cache = ulmo.steric.stericfilepath('SIO', 'midmonth', [], [], 'linear');
             stored = load(cache);
             testCase.verifyEqual(raw, stored.shallowStericSl);
             testCase.verifyEqual(nativeHalo, stored.shallowHalostericGmsl);
@@ -184,7 +187,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
         function allMeansAndFieldsInEpochCache(testCase)
             sixth('EN4c14', TimeStep = 'midmonth');
-            path = stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
+            path = ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
             stored = load(path);
             testCase.verifyEqual(nnz(endsWith(fieldnames(stored), 'Gmsl')), 9);
             testCase.verifyEqual(nnz(endsWith(fieldnames(stored), 'Sl')), 9);
@@ -200,12 +203,12 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             [~, ~, dates] = ulmo.steric.steric2lonlatt('EN4c14', limits, TimeStep = 'midmonth', ...
                 Component = 'thermosteric', Depth = 'shallow', BeQuiet = true);
             testCase.verifyEqual(dates, datetime(2020, 1, 16, 12, 0, 0));
-            path = stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
+            path = ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
             stored = load(path);
             testCase.verifySize(stored.dates, [2, 1]);
             before = bytes(path);
             delete(testCase.nativePath);
-            schema = stericfieldschema();
+            schema = stericSchemaForTests();
 
             for iDepth = 1:3
                 grids = {testCase.fixtureData.(schema.gridNames(1, iDepth)), ...
@@ -249,7 +252,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
         function missingGridRebuildsCompleteCache(testCase)
             original = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', BeQuiet = true);
-            path = stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
+            path = ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
             stored = load(path);
             stored.stericSl(:) = -999;
             stored = rmfield(stored, 'deepHalostericSl');
@@ -266,7 +269,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
         function cachedMeansRemainAvailableWithoutNativeFile(testCase)
             sixth('EN4c14', TimeStep = 'midmonth');
-            path = stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
+            path = ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
             stored = load(path);
             delete(testCase.nativePath);
             limits = datetime(2020, 2, [1, 29]);
@@ -297,7 +300,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             before = interp1(data.dates, squeeze(data.stericSl(1, 1, :) - ...
                 data.thermostericSl(1, 1, :)), data.dates(1):days(5):data.dates(end), 'pchip');
             testCase.verifyGreaterThan(max(abs(squeeze(actual(1, 1, :)) - before(:))), 0.01);
-            path = stericfilepath('EN4c14', days(5), [], [], 'pchip');
+            path = ulmo.steric.stericfilepath('EN4c14', days(5), [], [], 'pchip');
             testCase.verifyFalse(any(contains(lower(string(who('-file', path))), ...
                 ["nonthermosteric", "nonhalosteric"])));
             nonThermostericSl = -999 * ones(size(actual));
@@ -345,7 +348,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
         function augmentRawCacheWithoutGridRebuild(testCase)
             raw = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = days(10), BeQuiet = true); %#ok<NASGU>
-            path = stericfilepath('EN4c14', days(10), [], [], 'linear');
+            path = ulmo.steric.stericfilepath('EN4c14', days(10), [], [], 'linear');
             cached = load(path);
             % A sentinel proves cached raw grids remain in use during augmentation.
             stericSl = cached.stericSl + 123;
@@ -370,7 +373,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             data = testCase.fixtureData;
             save(testCase.nativePath, '-struct', 'data', '-append');
             [raw, ~, ~, ~, ~] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', ForceNew = true, BeQuiet = true);
-            stored = load(stericfilepath('EN4c14', 'midmonth', [], [], 'linear'));
+            stored = load(ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear'));
             native = load(testCase.nativePath);
             testCase.verifyEqual(native.halostericGmsl, 2 * old.halostericGmsl, AbsTol = 1e-12);
             testCase.verifyEqual(native.deepThermostericGmsl, 2 * old.deepThermostericGmsl, AbsTol = 1e-12);
@@ -385,7 +388,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             data.deepHalostericSl = 2 * data.deepHalostericSl;
             data.halostericSl = data.shallowHalostericSl + data.deepHalostericSl;
             save(testCase.nativePath, '-struct', 'data', '-append');
-            cache = stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
+            cache = ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
             beforeNative = bytes(testCase.nativePath); beforeCache = bytes(cache);
             actual = sixth('EN4c14', TimeStep = 'midmonth', ForceNew = true, SaveData = false);
             expected = 2 * [mean(9.75 + (0:30) / 40); mean(9.75 + (31:59) / 40)];
@@ -399,7 +402,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             data.steric = -999 * ones(4, 3, 2);
             data = rmfield(data, 'stericSl');
             data.dates = datetime(2020, [1; 2], [16; 15], 12, 0, 0);
-            legacy = stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
+            legacy = ulmo.steric.stericfilepath('EN4c14', 'midmonth', [], [], 'linear');
             save(legacy, '-struct', 'data');
             raw = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', SaveData = false, BeQuiet = true);
             testCase.verifyEqual(raw(:, :, 1), mean(testCase.fixtureData.stericSl(:, :, 1:31), 3));
@@ -471,7 +474,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
 
         function incompleteDerivedMeansRebuiltTogether(testCase)
             sixth('EN4c14', TimeStep = days(10));
-            path = stericfilepath('EN4c14', days(10), [], [], 'linear');
+            path = ulmo.steric.stericfilepath('EN4c14', days(10), [], [], 'linear');
             data = load(path); data.halostericGmsl(:) = -999;
             data = rmfield(data, 'deepHalostericGmsl');
             save(path, '-struct', 'data', '-v7.3');
@@ -484,10 +487,12 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             data = rmfield(testCase.fixtureData, {'deepHalostericSl'});
             save(testCase.nativePath, '-struct', 'data');
             testCase.verifyError(@() sixth('EN4c14'), 'ULMO:steric2lonlatt:InvalidSchema');
-            testCase.verifyError(@() stericproductinfo('EN4c14'), 'ULMO:stericproductinfo:InvalidSchema');
+            testCase.verifyError(@() ulmo.steric.stericproductinfo('EN4c14'), 'ULMO:stericproductinfo:InvalidSchema');
             names = string(fieldnames(testCase.fixtureData));
             data = rmfield(testCase.fixtureData, cellstr(names(startsWith(names, ["shallow", "deep"]))));
-            path = stericfilepath('SIO'); mkdir(fileparts(path)); save(path, '-struct', 'data', '-v7.3');
+            path = ulmo.steric.stericfilepath('SIO');
+            mkdir(fileparts(path));
+            save(path, '-struct', 'data', '-v7.3');
             testCase.verifyEqual(ulmo.steric.steric2lonlatt('SIO', Depth = 'shallow', BeQuiet = true), data.stericSl);
             testCase.verifyEqual(sixth('SIO'), 9.75 + (0:59)' / 40, AbsTol = 1e-12);
             testCase.verifyError(@() ulmo.steric.steric2lonlatt('SIO', Depth = 'full-depth'), 'ULMO:steric2lonlatt:UnsupportedField');

@@ -32,6 +32,8 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function prepare(t)
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             t.Folder = tmp.Folder;
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            t.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', t.Folder));
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('ORIGINALGRACEDATA', t.Folder));
 
@@ -61,7 +63,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             data.deepThermostericSl = 0.15 * base;
             data.thermostericSl = data.shallowThermostericSl + data.deepThermostericSl;
             t.Data = data;
-            t.NativePath = stericfilepath('EN4c14');
+            t.NativePath = ulmo.steric.stericfilepath('EN4c14');
             mkdir(fileparts(t.NativePath));
             t.writeNative;
         end
@@ -101,7 +103,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             step = temporal{1}; method = temporal{2};
             args = {'EN4c14', t.Polygon, 1, 'TimeStep', step};
             ulmo.steric.steric2slept(args{:}, truncation = 4, Interpolation = method, BeQuiet = 1);
-            schema = stericfieldschema(whos('-file', t.NativePath));
+            schema = stericSchemaForTests(whos('-file', t.NativePath));
 
             for iField = find(schema.supported(:)).'
                 [iType, iDepth] = ind2sub(size(schema.supported), iField);
@@ -201,7 +203,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             path = t.cachePath;
             previous = ncread(path, 'deepHalostericSlept');
             oldMean = ncread(path, 'deepHalostericGmsl');
-            schema = stericfieldschema(whos('-file', t.NativePath));
+            schema = stericSchemaForTests(whos('-file', t.NativePath));
             data = t.Data;
 
             for name = schema.gridNames(schema.available).'
@@ -281,7 +283,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         function absentDeepLayersCloseBeforeAveraging(t)
             % Cells that never have deep coverage contribute zero before
             % monthly averaging and retain the same fit cells as full depth.
-            schema = stericfieldschema(whos('-file', t.NativePath));
+            schema = stericSchemaForTests(whos('-file', t.NativePath));
 
             for iType = 1:3
                 deepName = schema.gridNames(iType, 3);
@@ -351,7 +353,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
         end
 
         function emptyEpochAndFailurePreserveCache(t)
-            schema = stericfieldschema(whos('-file', t.NativePath));
+            schema = stericSchemaForTests(whos('-file', t.NativePath));
 
             for name = schema.gridNames(schema.available).'
                 t.Data.(name)(:, :, 1) = NaN;
@@ -405,7 +407,9 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyGreaterThan(min(fit.nObs), 0);
             % A distinct product with only total still projects without a halo diagnostic.
             data = struct('lon', t.Data.lon, 'lat', t.Data.lat, 'dates', t.Data.dates, 'stericSl', t.Data.stericSl);
-            path = stericfilepath('SIO'); mkdir(fileparts(path)); save(path, '-struct', 'data', '-v7.3');
+            path = ulmo.steric.stericfilepath('SIO');
+            mkdir(fileparts(path));
+            save(path, '-struct', 'data', '-v7.3');
             c = ulmo.steric.steric2slept('SIO', t.Polygon, 0, BeQuiet = 1);
             t.verifyError(@() ulmo.steric.steric2slept('SIO', t.Polygon, 0, Depth = 'full-depth', BeQuiet = 1), ...
             'ULMO:steric2slept:UnsupportedField');
@@ -418,7 +422,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function irregularDescendingCyclicGrid(t)
             % Native means and fits must exclude a duplicated cyclic endpoint.
-            schema = stericfieldschema(whos('-file', t.NativePath));
+            schema = stericSchemaForTests(whos('-file', t.NativePath));
             t.Data.lat = [80; 45; 10; -5; -30; -80];
             t.Data.lon = [t.Data.lon; t.Data.lon(1) + 360];
 
@@ -516,7 +520,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
         function nativeQuarterlyAndCacheIdentity(t)
             % Native dates need not be monthly. Both caches use the same temporal key.
-            schema = stericfieldschema(whos('-file', t.NativePath));
+            schema = stericSchemaForTests(whos('-file', t.NativePath));
             t.Data.dates = datetime(2020, [2; 5; 8; 11], 15);
 
             for name = schema.gridNames(schema.available).'
