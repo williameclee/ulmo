@@ -94,7 +94,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, events] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
