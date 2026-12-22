@@ -4,7 +4,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef resolveGridSpecsTest < matlab.unittest.TestCase
 
@@ -37,10 +37,12 @@ classdef resolveGridSpecsTest < matlab.unittest.TestCase
             testCase.verifyEqual(lonOrigin, 0);
         end
 
-        function leavesNaNSpacingForTheReader(testCase)
-            [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs([NaN, -90], []);
-            testCase.verifyTrue(isnan(gridSize));
-            testCase.verifyEqual(lonOrigin, -90);
+        function rejectsNaNSpacing(testCase)
+            % Both scalar spacing and the spacing in a pair must be finite.
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs(NaN, []), ...
+                'MATLAB:validators:mustBeFinite');
+            testCase.verifyError(@() ulmo.grid.resolveGridSpecs([NaN, -90], []), ...
+                'MATLAB:validators:mustBeFinite');
         end
 
         function resolvesPairedAndSeparateOptionsIdentically(testCase)
