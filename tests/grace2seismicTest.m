@@ -317,7 +317,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'shannon_number', 'long_name'), 'Shannon number');
             testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(testCase.L));
             testCase.verifyEqual(ncread(path, 'time'), seconds(testCase.Events(1) - datetime(2000, 1, 1)));
-            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["creation_time", "sh_mode", "sh_degree", "sh_order"]));
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["sh_mode", "sh_degree", "sh_order"]));
+            testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "time_bounds"));
             testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'ancillary_variables'), 'seismic_stokes_std');
             for name = ["seismic_stokes", "seismic_stokes_std"]

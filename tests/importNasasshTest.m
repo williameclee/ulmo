@@ -43,9 +43,8 @@ classdef importNasasshTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, '/', 'gridding_method'), 'test method');
             % Keep local source paths and file inventories out of the aggregate.
             testCase.verifyEqual(sort(string({ncinfo(path).Attributes.Name})), ...
-                ["doi", "gridding_method", "mean_sea_surface", "product_short_name"]);
-            testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
-            testCase.verifyGreaterThan(ncread(path, 'creation_time'), 0);
+                ["date_created", "doi", "gridding_method", "mean_sea_surface", "product_short_name"]);
+            testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
         end
 
         function keepsMissingMapsAndSourceGaps(testCase)

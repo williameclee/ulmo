@@ -158,7 +158,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(ncreadatt(path, 'constantSlept', 'units'), '1');
             t.verifyEqual(ncread(path, 'mode'), (1:4).');
             t.verifyEqual(ncreadatt(path, 'time', 'standard_name'), 'time');
-            t.verifyGreaterThan(ncread(path, 'creation_time'), 0);
+            t.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
             original = readbinary(path);
             if ~refresh, delete(t.NativePath); end
             [c, dates, basis, h, constant] = ulmo.steric.steric2slept(args{:}, ...

@@ -53,7 +53,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(sort(string({info.Dimensions.Name})), ["sh_mode", "time"]);
             testCase.verifyEqual(sort(string({info.Variables.Name})), ...
                 sort(["time", "sh_mode", "sh_degree", "sh_order", "max_sh_degree", ...
-                "esm_stokes", "equator_radius", "creation_time"]));
+                "esm_stokes", "equator_radius"]));
             testCase.verifyEqual(ulmo.nc.readTimeCoordinate(path), testCase.Start + hours([0; 6]));
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9)'));
             testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
@@ -61,7 +61,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
             testCase.verifyEqual(ncread(path, 'equator_radius'), 6378137);
             testCase.verifyEqual(ncreadatt(path, 'equator_radius', 'units'), 'm');
-            testCase.verifyGreaterThan(ncread(path, 'creation_time'), 0);
+            testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
 
             field = ncinfo(path, 'esm_stokes');
             testCase.verifyEqual({field.Dimensions.Name}, {'sh_mode', 'time'});
@@ -342,7 +342,7 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'esm_stokes', 'coordinates'), 'sh_degree sh_order');
             testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
             testCase.verifyEqual(ncread(path, 'equator_radius'), 6378137);
-            testCase.verifyGreaterThan(ncread(path, 'creation_time'), 0);
+            testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
             field = ncinfo(path, 'esm_stokes');
             testCase.verifyEqual(field.Size, [9, 2]);
             testCase.verifyEqual(field.DeflateLevel, 4);

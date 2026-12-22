@@ -202,7 +202,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             packed = [expected(:, [1, 3, 2], 3), expected(:, 3, 4), ...
                 expected(:, [6, 5, 4], 3), expected(:, [5, 6], 4)];
             testCase.verifyEqual(ncread(file, 'gldas_load'), packed.');
-            created = ncread(file, 'creation_time');
+            created = ncreadatt(file, '/', 'date_created');
 
             movefile(getenv('GLDASDATA'), fullfile(getenv('IFILES'), 'offline'));
             [~, ~, gridTime] = ulmo.hydrology.gldas2lonlatt(TimeStep = "midmonth", BeQuiet = true);
@@ -222,7 +222,7 @@ classdef gldas2plmtTest < matlab.unittest.TestCase
             [empty, time] = ulmo.hydrology.gldas2plmt("NOAH21", 2, datetime(2003, 1, [1, 2]), args{:});
             testCase.verifySize(empty, [0, 6, 4]);
             testCase.verifySize(time, [0, 1]);
-            testCase.verifyEqual(ncread(file, 'creation_time'), created);
+            testCase.verifyEqual(ncreadatt(file, '/', 'date_created'), created);
         end
 
         function preservesAvailableModesWhenDegreeZeroIsMissing(testCase)

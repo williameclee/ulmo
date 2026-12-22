@@ -322,22 +322,34 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode'});
         end
 
+        function createsFileWithOnlyCreationMetadata(testCase)
+            ulmo.nc.writeCreationTime(testCase.File);
+            info = ncinfo(testCase.File);
+            testCase.verifyEqual(info.Format, 'netcdf4');
+            testCase.verifyEmpty(info.Variables);
+            testCase.verifyEqual({info.Attributes.Name}, {'date_created'});
+            testCase.verifyFalse(ulmo.nc.hasVariables(testCase.File, "time"));
+        end
+
         function writesDegreeZeroAndCreationTime(testCase)
             path = testCase.File;
             ulmo.nc.writeShCoordinate(path, 0);
-            before = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            ncwriteatt(path, '/', 'product', 'example');
+            before = datetime('now', 'TimeZone', 'UTC');
             ulmo.nc.writeCreationTime(path);
-            after = posixtime(datetime('now', 'TimeZone', 'UTC'));
+            after = datetime('now', 'TimeZone', 'UTC');
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32(1));
             testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
             testCase.verifyEqual({ncinfo(path, 'sh_order').Dimensions.Name}, {'sh_mode'});
             testCase.verifyEmpty(ncinfo(path, 'max_sh_degree').Dimensions);
-            testCase.verifyEmpty(ncinfo(path, 'creation_time').Dimensions);
-            created = ncread(path, 'creation_time');
-            testCase.verifyGreaterThanOrEqual(created, before);
-            testCase.verifyLessThanOrEqual(created, after);
-            testCase.verifyEqual(ncreadatt(path, 'creation_time', 'units'), ...
-                'seconds since 1970-01-01 00:00:00 UTC');
+            testCase.verifyFalse(ulmo.nc.hasVariables(path, "creation_time"));
+            testCase.verifyEqual(ncreadatt(path, '/', 'product'), 'example');
+            stamp = ncreadatt(path, '/', 'date_created');
+            testCase.verifyNotEmpty(regexp(stamp, ...
+                '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$', 'once'));
+            created = ulmo.nc.readCreationTime(path);
+            testCase.verifyGreaterThanOrEqual(created, before - milliseconds(1));
+            testCase.verifyLessThanOrEqual(created, after + milliseconds(1));
         end
 
         function checksOnlyRequestedVariables(testCase)

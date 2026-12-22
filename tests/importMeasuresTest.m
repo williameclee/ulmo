@@ -41,7 +41,7 @@ classdef importMeasuresTest < matlab.unittest.TestCase
                 'SEA_SURFACE_HEIGHT_ALT_GRIDS_L4_2SATS_5DAY_6THDEG_V_JPL2205');
             testCase.verifyEqual(ncreadatt(path, '/', 'doi'), '10.5067/SLREF-CDRV3');
             testCase.verifyEqual(ncreadatt(path, '/', 'gridding_method'), 'kriging');
-            testCase.verifyGreaterThan(ncread(path, 'creation_time'), 0);
+            testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
         end
 
         function keepsSourceBoundsMissingMapsAndGaps(testCase)
