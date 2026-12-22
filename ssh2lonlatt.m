@@ -25,7 +25,7 @@
 %       'midmonth' uses the native epochs and the same grid cache as [],
 %       including when spatial interpolation is requested.
 %       Default interval: [] (native epochs)
-%   MeshSize (name-value) - Angular grid spacing, or [spacing, longitudeCentre].
+%   MeshSize (name-value) - Positive, finite grid spacing or [spacing, longitudeCentre].
 %       Unit: degrees.
 %       Default spacing: [] (native grid unless LonOrigin is supplied)
 %   LonOrigin (name-value) - Longitude at the centre of the output grid.
@@ -91,7 +91,7 @@
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, timelim, options)
 
@@ -131,10 +131,6 @@ function [ssh, sshSigma, dates, lon, lat, partialMonths] = ssh2lonlatt(product, 
     callChain = [options.CallChain, {mfilename}];
 
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
-    if isnan(gridSize)
-        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
-        gridSize = [];
-    end
 
     % The prepared monthly product already contains calendar-month means.
     if product == SSHProduct.NASASSHMonthly && (ischar(timestep) || isstring(timestep)) && ...

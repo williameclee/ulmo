@@ -26,7 +26,7 @@
 %         window midpoints.
 %       Unit: days for numeric values.
 %       Default step: [] (native timestamps).
-%   MeshSize (name-value) - Spatial interpolation spacing.
+%   MeshSize (name-value) - Positive, finite grid spacing.
 %       A two-element [spacing, longitudeCentre] vector also sets LonOrigin
 %       when that option is empty.
 %       With LonOrigin alone, the spacing is 0.5 degrees.
@@ -149,7 +149,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -202,10 +202,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     callChain = [options.CallChain, {['ulmo.steric.', mfilename]}];
 
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
-    if isnan(gridSize)
-        warning('ULMO:InvalidMeshSize', 'Mesh size is NaN, argument ignored.');
-        gridSize = [];
-    end
 
     if ~isempty(timelim) && isnumeric(timelim)
         timelim = datetime(timelim, 'ConvertFrom', 'datenum');
