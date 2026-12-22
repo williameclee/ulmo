@@ -4,12 +4,10 @@
 %
 % Syntax
 %   outPath = ulmo.ssh.importNasassh(inputFolder)
-%   outPath = ulmo.ssh.importNasassh(inputFolder, ForceNew=true, BeQuiet=true)
+%   outPath = ulmo.ssh.importNasassh(inputFolder, BeQuiet=true)
 %
 % Input arguments
 %   inputFolder - Folder containing NASA-SSH_alt_ref_simple_grid_v1_YYYYMMDD.nc files.
-%   ForceNew (name-value) - Whether to replace an existing aggregate.
-%       Default value: false (an existing file raises an error).
 %   BeQuiet (name-value) - Whether to suppress progress and completion messages.
 %       Default value: false.
 %
@@ -34,7 +32,8 @@
 %   Read central timestamps and coverage intervals with
 %   [time, timeBound] = ulmo.nc.readTimeCoordinate(outPath).
 %   Read the first map with ncread(outPath, 'ssh', [1 1 1], [Inf Inf 1]).
-%   Publishing a new file requires hard-link support on the destination filesystem.
+%   Each call rebuilds the file and replaces the previous file only after
+%   all maps and metadata have been written.
 %
 %   When comparing altimetry products, align the anomaly reference, time span,
 %   spatial coverage and averaging procedure. Shared satellite observations
@@ -56,7 +55,6 @@ function outPath = importNasassh(inputFolder, options)
 
 arguments (Input)
     inputFolder (1, 1) string {mustBeFolder}
-    options.ForceNew (1, 1) logical = false
     options.BeQuiet (1, 1) logical = false
 end
 
@@ -68,8 +66,8 @@ root = getenv('IFILES');
 assert(~isempty(root), 'ULMO:importNasassh:MissingDataRoot', 'Set IFILES before importing NASA-SSH.');
 outFolder = fullfile(root, "SSH");
 outPath = fullfile(outFolder, "NASASSH.nc");
-assert(~isfolder(outPath) && (options.ForceNew || ~isfile(outPath)), ...
-    'ULMO:importNasassh:OutputExists', 'Output exists at %s. Use ForceNew=true to replace a file.', outPath);
+assert(~isfolder(outPath), 'ULMO:importNasassh:OutputExists', ...
+    'The output path is a folder: %s.', outPath);
 
 prefix = "NASA-SSH_alt_ref_simple_grid_v1_";
 files = dir(fullfile(inputFolder, prefix + "*.nc"));
@@ -91,11 +89,7 @@ if ~isfolder(outFolder)
     mkdir(outFolder);
 end
 tmpPath = string(tempname(outFolder)) + ".nc";
-% Resolve relative paths against the MATLAB working folder, including after cd.
-folder = java.io.File(pwd).toPath();
-tmp = folder.resolve(char(tmpPath));
-dest = folder.resolve(char(outPath));
-cleanup = onCleanup(@() java.nio.file.Files.deleteIfExists(tmp));
+cleanup = onCleanup(@() deleteTemporaryFile(tmpPath));
 
 createGrid(tmpPath, lon, lat, nTimes, method);
 for iTime = 1:nTimes
@@ -114,18 +108,19 @@ end
 
 ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeCreationTime(tmpPath);
-if options.ForceNew
-    movefile(tmpPath, outPath, 'f');
-else
-    % A concurrent importer may have published the destination during the loop.
-    java.nio.file.Files.createLink(dest, tmp);
-end
+movefile(tmpPath, outPath, 'f');
 if ~options.BeQuiet
     fprintf('[ULMO>%s] Saved %s (%d maps).\n', mfilename, outPath, nTimes);
 end
 end
 
 %% Subfunctions
+function deleteTemporaryFile(path)
+if isfile(path)
+    delete(path);
+end
+end
+
 function createGrid(path, lon, lat, nTimes, method)
 ulmo.nc.writeCoordinate(path, 'lon', single(lon), 'longitude', 'degrees_east', StandardName = 'longitude');
 ulmo.nc.writeCoordinate(path, 'lat', single(lat), 'latitude', 'degrees_north', StandardName = 'latitude');
