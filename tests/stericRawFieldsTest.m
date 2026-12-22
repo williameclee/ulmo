@@ -5,7 +5,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericRawFieldsTest < matlab.unittest.TestCase
 
@@ -336,11 +336,21 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
         end
 
         function filteredDatesUseCompleteCache(testCase)
-            limits = datetime(2020, 1, [10, 30]);
-            [~, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', limits, TimeStep = days(7), ...
+            % Select inclusive serial date limits on the first request.
+            limits = convertTo(datetime(2020, 1, [15, 29]), 'datenum');
+            [grid, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', limits, TimeStep = days(7), ...
                 Unit = 'mm', BeQuiet = true);
             testCase.verifyEqual(dates, datetime(2020, 1, [15; 22; 29]));
+            testCase.verifyEqual(grid, 1000 * testCase.fixtureData.stericSl(:, :, [15, 22, 29]), AbsTol = 1e-10);
             testCase.verifyEqual(halo, 1000 * (9.75 + [14; 21; 28] / 40), AbsTol = 1e-11);
+
+            % Earlier grids and means must still be available from the cache.
+            delete(testCase.nativePath);
+            [grid, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', [-Inf, limits(1)], ...
+                TimeStep = days(7), BeQuiet = true);
+            testCase.verifyEqual(dates, datetime(2020, 1, [1; 8; 15]));
+            testCase.verifyEqual(grid, testCase.fixtureData.stericSl(:, :, [1, 8, 15]), AbsTol = 1e-12);
+            testCase.verifyEqual(halo, 9.75 + [0; 7; 14] / 40, AbsTol = 1e-12);
         end
 
         function augmentRawCacheWithoutGridRebuild(testCase)

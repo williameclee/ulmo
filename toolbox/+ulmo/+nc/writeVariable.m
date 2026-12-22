@@ -10,6 +10,7 @@
 %   name - Variable name.
 %   values - Nonempty array with a netCDF-compatible MATLAB datatype.
 %       Numeric values must be real.
+%       For packed variables, supply stored values before scaling and offset.
 %   Dimensions (name-value) - Dimension names in MATLAB axis order.
 %       Default dimensions: {} (scalar variable).
 %   Attributes (name-value) - Alternating names and numeric or text values.
@@ -18,34 +19,40 @@
 %   FillValue (name-value) - Scalar fill value of the same type as values.
 %       Omit to use the netCDF default.
 %   ChunkSize (name-value) - Number of elements per chunk along each dimension in MATLAB order.
-%       Default size: [] (netCDF default).
+%       Omit to use the netCDF default.
 %   DeflateLevel (name-value) - Compression level from 0 to 9.
 %       Default level: 0 (no compression).
 %   Shuffle (name-value) - Whether to shuffle bytes before compression.
 %       Default flag: false.
 %
+% See also
+%   ulmo.nc.createVariable
+%
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function writeVariable(path, name, values, options)
 
 arguments (Input)
-    path (1, 1) string
-    name (1, 1) string
+    path (1, 1) string {mustBeNonzeroLengthText}
+    name (1, 1) string {mustBeNonzeroLengthText}
     values {mustBeNonempty}
-    options.Dimensions (1, :) cell {mustBeNcDimensions} = {}
-    options.Attributes (1, :) cell {mustBeNcAttributes} = {}
-    options.FillValue (1, 1) {mustBeReal}
-    options.ChunkSize double {mustBeInteger, mustBePositive}
-    options.DeflateLevel (1, 1) double {mustBeInteger, mustBeBetween(options.DeflateLevel, 0, 9)}
-    options.Shuffle (1, 1) logical
+    options.Dimensions (1, :) cell = {}
+    options.Attributes (1, :) cell {ulmo.nc.mustBeVariableAttributes} = {}
+    options.FillValue
+    options.ChunkSize
+    options.DeflateLevel
+    options.Shuffle
 end
 
 if isnumeric(values)
     mustBeReal(values);
 end
 
-% MATLAB omits trailing singleton axes and represents vectors as matrices.
+% Validate dimensions
 nDims = numel(options.Dimensions);
 if nDims == 1 && isvector(values)
     values = values(:);
@@ -56,55 +63,18 @@ end
 
 dims = cell(1, 2 * nDims);
 for iDim = 1:nDims
-    dims{2 * iDim - 1} = char(options.Dimensions{iDim});
+    dims{2 * iDim - 1} = options.Dimensions{iDim};
     dims{2 * iDim} = size(values, iDim);
 end
 
-args = {};
-for argName = ["FillValue", "ChunkSize", "DeflateLevel", "Shuffle"]
-    if isfield(options, argName)
-        if argName == "ChunkSize"
-            assert(isequal(size(options.ChunkSize), [1, nDims]) && all(options.ChunkSize <= [dims{2:2:end}]), ...
-                'ULMO:writeVariable:InvalidChunkSize', 'Supply one chunk length within each dimension.');
-        end
-        args = [args, {argName, options.(argName)}]; %#ok<AGROW>
-    end
-end
-
-nccreate(path, name, "Dimensions", dims, ...
-    "Datatype", class(values), "Format", "netcdf4", args{:});
+% Set attributes after writing so ncwrite does not repack stored values
+% when the attributes include scale_factor or add_offset
+attributes = options.Attributes;
+options.Dimensions = dims;
+args = namedargs2cell(rmfield(options, 'Attributes'));
+ulmo.nc.createVariable(path, name, 'Datatype', class(values), args{:});
 ncwrite(path, name, values);
-
-for iAttr = 1:2:numel(options.Attributes)
-    ncwriteatt(path, name, options.Attributes{iAttr}, options.Attributes{iAttr + 1});
-end
-end
-
-%% Subfunctions
-function mustBeNcDimensions(dimensions)
-for iDim = 1:numel(dimensions)
-    name = dimensions{iDim};
-    mustBeTextScalar(name);
-    mustBeNonmissing(name);
-    mustBeNonzeroLengthText(name);
-end
-end
-
-function mustBeNcAttributes(attributes)
-if mod(numel(attributes), 2) ~= 0
-    error('ULMO:writeVariable:InvalidAttributes', 'Supply attribute names and values in pairs.');
-end
 for iAttr = 1:2:numel(attributes)
-    name = attributes{iAttr};
-    mustBeTextScalar(name);
-    mustBeNonzeroLengthText(name);
-    if strcmp(name, '_FillValue')
-        error('ULMO:writeVariable:InvalidAttributes', ...
-            'Use the FillValue option to set _FillValue.');
-    end
-    value = attributes{iAttr + 1};
-    if ~isvector(value) || ~(ischar(value) || isstring(value) || (isnumeric(value) && isreal(value)))
-        error('ULMO:writeVariable:InvalidAttributes', 'Supply a numeric or text vector for each attribute.');
-    end
+    ncwriteatt(path, name, attributes{iAttr}, attributes{iAttr + 1});
 end
 end

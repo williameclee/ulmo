@@ -31,7 +31,7 @@ classdef importNasasshTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'ssh', 'units'), 'm');
             testCase.verifyEqual(ncreadatt(path, 'time', 'bounds'), 'time_bounds');
             testCase.verifyEqual({ncinfo(path, 'time_bounds').Dimensions.Name}, {'bnds', 'time'});
-            [actual, bounds] = ulmo.nc.readTimeAxis(path);
+            [actual, bounds] = ulmo.nc.readTimeCoordinate(path);
             testCase.verifyEqual(actual, time);
             testCase.verifyEqual(bounds, time + days([-5 5]));
             testCase.verifyEqual(ncreadatt(path, '/', 'product_short_name'), 'NASA_SSH_REF_SIMPLE_GRID_V1');
@@ -53,7 +53,7 @@ classdef importNasasshTest < matlab.unittest.TestCase
             writeMap(time(1), [1 2; 3 4; 5 6]);
             [messages, path] = evalc('ulmo.ssh.importNasassh("input", BeQuiet=true)');
             testCase.verifyEmpty(messages);
-            [actual, bounds] = ulmo.nc.readTimeAxis(path);
+            [actual, bounds] = ulmo.nc.readTimeCoordinate(path);
             testCase.verifyEqual(actual, time);
             testCase.verifyEqual(bounds, [time - days(5), time + days(5)]);
             testCase.verifyEqual(ncread(path, 'ssh'), ...

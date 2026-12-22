@@ -6,7 +6,7 @@
 %   ulmo.nc.writeShmodeVariable(__, ChunkSize = [1024, 8], DeflateLevel = 4, Shuffle = true)
 %
 % Input arguments
-%   path - File with the time and spherical harmonic axes already defined.
+%   path - NetCDF-4 file with the sh_mode and time coordinate variables.
 %   name - Name of the data variable.
 %   values - Variable to write.
 %       Size in MATLAB: (nModes, nTimes).
@@ -22,7 +22,7 @@
 %
 % Output file content
 %   The variable has dimensions (time, sh_mode) in netCDF and refers to
-%   sh_degree and sh_order as auxiliary coordinates.
+%   sh_degree and sh_order as auxiliary coordinate variables.
 %
 % See also
 %   ulmo.nc.createShmodeVariable, ulmo.nc.readShmodeVariable
@@ -31,7 +31,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function writeShmodeVariable(path, name, values, options)
 
@@ -46,9 +46,9 @@ arguments (Input)
     options.Shuffle
 end
 
-modeAxis = ncinfo(path, 'sh_mode');
-timeAxis = ncinfo(path, 'time');
-assert(isequal(size(values), [modeAxis.Size, timeAxis.Size]), ...
+nModes = ncinfo(path, 'sh_mode').Size;
+nTimes = ncinfo(path, 'time').Size;
+assert(isequal(size(values), [nModes, nTimes]), ...
     'ULMO:writeShmodeVariable:InvalidSize', ...
     'Supply one row per mode and one column per timestamp.');
 

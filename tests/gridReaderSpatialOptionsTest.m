@@ -4,7 +4,7 @@
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
@@ -71,7 +71,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(cached, 'ssh'), ssh);
             testCase.verifyEqual(ncread(cached, 'ssh_std'), sigma);
 
-            % An empty selection keeps both spatial axes on a cache hit.
+            % An empty selection keeps both spatial dimensions on a cache hit.
             limits = datetime(2021, 1, [1 2]);
             [ssh, sigma, time] = ssh2lonlatt('MEaSUREs', limits, MeshSize = 45, ...
                 OutputFormat = "ndgrid", BeQuiet = true);

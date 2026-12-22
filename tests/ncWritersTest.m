@@ -1,9 +1,14 @@
 %% NCWRITERSTEST - Checks the shared netCDF variable and coordinate writers.
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef ncWritersTest < matlab.unittest.TestCase
-
     properties
         File
+    end
+
+    properties (TestParameter)
+        integerType = {'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64'}
     end
 
     methods (TestMethodSetup)
@@ -19,7 +24,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function distinguishesScalarsFromSingletonAxes(testCase)
+        function distinguishesScalarsFromSingletonDimensions(testCase)
             path = testCase.File;
             ulmo.nc.writeVariable(path, 'degree', int32(0));
             ulmo.nc.writeVariable(path, 'flag', uint8(1), Dimensions = {'time'});
@@ -53,6 +58,69 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'steric', 'range'), int16([0 5]));
         end
 
+        function writesMapsIndividuallyOrTogether(testCase)
+            % Existing spatial axes and an unwritten first map exercise indexed writes.
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'lat', [-1, 1]);
+            ulmo.nc.writeCoordinate(path, 'lon', [30, 60, 90]);
+            values = reshape(1:12, [2, 3, 2]);
+            args = {'Attributes', {'units', 'm'}, 'FillValue', NaN, ...
+                'ChunkSize', [2, 3, 1], 'DeflateLevel', 4, 'Shuffle', true};
+            ulmo.nc.createVariable(path, 'maps', 'Dimensions', {'lat', 2, "lon", 3, 'time', 2}, args{:});
+            testCase.verifyEqual(ncreadatt(path, 'maps', 'units'), 'm');
+            ncwrite(path, 'maps', values(:, :, 2), [1, 1, 2]);
+            testCase.verifyEqual(ncread(path, 'maps'), cat(3, nan(2, 3), values(:, :, 2)));
+            ncwrite(path, 'maps', values(:, :, 1), [1, 1, 1]);
+
+            ulmo.nc.writeVariable(path, 'all_maps', values, 'Dimensions', {'lat', 'lon', 'time'}, args{:});
+            for name = ["maps", "all_maps"]
+                info = ncinfo(path, name);
+                testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
+                testCase.verifyEqual(info.Datatype, 'double');
+                testCase.verifyEqual(info.ChunkSize, [2, 3, 1]);
+                testCase.verifyEqual(info.DeflateLevel, 4);
+                testCase.verifyTrue(info.Shuffle);
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), 'm');
+                testCase.verifyEqual(ncread(path, name), values);
+            end
+        end
+
+        function definesTypedScalarAndSingletonAxis(testCase)
+            % The variable definition must not require a sample array.
+            path = testCase.File;
+            ulmo.nc.createVariable(path, 'id', Datatype = 'int32');
+            ulmo.nc.createVariable(path, 'height', Datatype = 'single', ...
+                Dimensions = {'time', 1}, FillValue = single(-999));
+            testCase.verifyEmpty(ncinfo(path, 'id').Dimensions);
+            ncwrite(path, 'id', int32(7));
+            testCase.verifyEqual(ncread(path, 'id'), int32(7));
+            info = ncinfo(path, 'height');
+            testCase.verifyEqual({info.Dimensions.Name}, {'time'});
+            testCase.verifyEqual(info.Size, 1);
+            testCase.verifyEqual(info.Datatype, 'single');
+            testCase.verifyEqual(info.FillValue, single(-999));
+        end
+
+        function rejectsInvalidDefinitionsBeforeCreation(testCase)
+            path = testCase.File;
+            testCase.verifyError(@() ulmo.nc.createVariable(path, 'grid', ...
+                Dimensions = {'lat', 2, 'lon'}), 'ULMO:createVariable:InvalidDimensions');
+            testCase.verifyError(@() ulmo.nc.createVariable(path, 'grid', ...
+                Dimensions = {'lat', 2, 'lon', 3}, ChunkSize = [3, 1]), ...
+                'ULMO:createVariable:InvalidChunkSize');
+            testCase.verifyError(@() ulmo.nc.createVariable(path, 'grid', ...
+                Attributes = {'_FillValue', NaN}), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
+            testCase.verifyFalse(isfile(path));
+        end
+
+        function preservesPackedValues(testCase)
+            % The complete writer receives stored values. ncread applies the scale and offset once.
+            path = testCase.File;
+            ulmo.nc.writeVariable(path, 'height', int16([2; 4]), Dimensions = {'time'}, ...
+                Attributes = {'scale_factor', 0.5, 'add_offset', 10});
+            testCase.verifyEqual(ncread(path, 'height'), [11; 12]);
+        end
+
         function writesCompressedGridWithFillValue(testCase)
             % Include the trailing singleton time axis in the chunk shape.
             path = testCase.File;
@@ -82,12 +150,20 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsInvalidVariableChunksBeforeCreation(testCase)
             % Each chunk axis must fit its corresponding dimension.
-            for chunk = {2, [3, 1], [1, 4], [2, 3, 1]}
+            for chunk = {2, [3, 1], [1, 4], [1; 4], [2, 3, 1]}
                 testCase.verifyError(@() ulmo.nc.writeVariable(testCase.File, 'grid', ones(2, 3), ...
                     Dimensions = {'lat', 'lon'}, ChunkSize = chunk{1}), ...
-                    'ULMO:writeVariable:InvalidChunkSize');
+                    'ULMO:createVariable:InvalidChunkSize');
             end
             testCase.verifyFalse(isfile(testCase.File));
+        end
+
+        function acceptsColumnChunksWithMixedDimensionTypes(testCase)
+            % The second dimension exceeds the range of the first length's datatype.
+            ulmo.nc.createVariable(testCase.File, 'grid', ...
+                Dimensions = {'lat', uint8(2), 'lon', 300}, ChunkSize = [2; 300]);
+            info = ncinfo(testCase.File, 'grid');
+            testCase.verifyEqual(info.ChunkSize, [2, 300]);
         end
 
         function rejectsInvalidInputsBeforeWriting(testCase)
@@ -104,7 +180,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
                 Dimensions = {'lat', 'lon'}), 'ULMO:writeVariable:InvalidDimensions');
             for attributes = {{'units'}, {'units', 'm', 'range', struct()}}
                 testCase.verifyError(@() ulmo.nc.writeVariable(path, 'height', 1, ...
-                    Attributes = attributes{1}), 'ULMO:writeVariable:InvalidAttributes');
+                    Attributes = attributes{1}), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
             end
             testCase.verifyFalse(isfile(path));
         end
@@ -127,12 +203,12 @@ classdef ncWritersTest < matlab.unittest.TestCase
             path = testCase.File;
             writeHeight = @(name) ulmo.nc.writeVariable(path, 'height', int16([1; -999]), ...
                 Dimensions = {'time'}, Attributes = {'units', 'm', name, int16(-999)});
-            testCase.verifyError(@() writeHeight('_FillValue'), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyError(@() writeHeight('_FillValue'), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
             testCase.verifyFalse(isfile(path));
 
             ulmo.nc.writeVariable(path, 'id', 1);
             info = ncinfo(path);
-            testCase.verifyError(@() writeHeight("_FillValue"), 'ULMO:writeVariable:InvalidAttributes');
+            testCase.verifyError(@() writeHeight("_FillValue"), 'ULMO:mustBeVariableAttributes:InvalidAttributes');
             testCase.verifyEqual(ncinfo(path), info);
             testCase.verifyEqual(ncread(path, 'id'), 1);
         end
@@ -152,11 +228,53 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyFalse(ismember('standard_name', {info.Attributes.Name}));
         end
 
+        function preservesCoordinatePrecision(testCase)
+            % The latitude includes a value that cannot be represented in single precision.
+            path = testCase.File;
+            lon = single([0.25, 0.75]);
+            lat = [-1; 1 + 2^-40];
+            ulmo.nc.writeCoordinate(path, 'lon', lon, 'longitude', 'degrees_east', ...
+                StandardName = 'longitude');
+            ulmo.nc.writeCoordinate(path, 'lat', lat);
+            ulmo.nc.writeCoordinate(path, 'depth', single(5));
+
+            testCase.verifyEqual(ncinfo(path, 'lon').Datatype, 'single');
+            testCase.verifyEqual(ncread(path, 'lon'), lon.');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'long_name'), 'longitude');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'standard_name'), 'longitude');
+            testCase.verifyEqual(ncreadatt(path, 'lon', 'units'), 'degrees_east');
+            testCase.verifyEqual(ncinfo(path, 'lat').Datatype, 'double');
+            testCase.verifyEqual(ncread(path, 'lat'), lat);
+            info = ncinfo(path, 'depth');
+            testCase.verifyEqual({info.Dimensions.Name}, {'depth'});
+            testCase.verifyEqual(info.Size, 1);
+            testCase.verifyEqual(ncread(path, 'depth'), single(5));
+        end
+
+        function preservesIntegerCoordinates(testCase, integerType)
+            % A conversion to double would collapse the two largest 64-bit integers.
+            path = testCase.File;
+            upper = intmax(integerType);
+            values = [intmin(integerType); upper - cast(1, integerType); upper];
+            ulmo.nc.writeCoordinate(path, 'mode', values);
+            info = ncinfo(path, 'mode');
+            testCase.verifyEqual(info.Datatype, integerType);
+            testCase.verifyEqual({info.Dimensions.Name}, {'mode'});
+            testCase.verifyEqual(ncread(path, 'mode'), values);
+        end
+
+        function writesLogicalCoordinatesAsUint8(testCase)
+            path = testCase.File;
+            ulmo.nc.writeCoordinate(path, 'flag', [false, true]);
+            testCase.verifyEqual(ncinfo(path, 'flag').Datatype, 'uint8');
+            testCase.verifyEqual(ncread(path, 'flag'), uint8([0; 1]));
+        end
+
         function writesEpochsInSecondsSince2000(testCase)
             path = testCase.File;
             origin = datetime(2000, 1, 1);
             bounds = [0, 10; 10, 30; 30, 60];
-            ulmo.nc.writeTimeAxis(path, origin + seconds([5; 20; 45]), origin + seconds(bounds));
+            ulmo.nc.writeTimeCoordinate(path, origin + seconds([5; 20; 45]), origin + seconds(bounds));
             testCase.verifyEqual(ncread(path, 'time'), [5; 20; 45]);
             testCase.verifyEqual(ncreadatt(path, 'time', 'units'), 'seconds since 2000-01-01 00:00:00');
             testCase.verifyEqual(ncreadatt(path, 'time', 'calendar'), 'proleptic_gregorian');
@@ -169,7 +287,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function preservesTimeDimensionForOneEpoch(testCase)
             path = testCase.File;
             origin = datetime(2000, 1, 1);
-            ulmo.nc.writeTimeAxis(path, origin + seconds(5), origin + seconds([0 10]));
+            ulmo.nc.writeTimeCoordinate(path, origin + seconds(5), origin + seconds([0 10]));
             info = ncinfo(path, 'time_bounds');
             testCase.verifyEqual({info.Dimensions.Name}, {'bnds', 'time'});
             testCase.verifyEqual(info.Size, [2 1]);
@@ -179,7 +297,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function omitsBoundsForSamplesAndConvertsToUtc(testCase)
             path = testCase.File;
             time = datetime(2000, 1, 1, 8, 0, 0, 'TimeZone', '+08:00');
-            ulmo.nc.writeTimeAxis(path, time);
+            ulmo.nc.writeTimeCoordinate(path, time);
             testCase.verifyEqual(ncread(path, 'time'), 0);
             info = ncinfo(path);
             testCase.verifyEqual({info.Variables.Name}, {'time'});
@@ -188,14 +306,14 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsMismatchedBoundsBeforeWriting(testCase)
             time = datetime(2000, 1, [1; 2; 3]);
-            testCase.verifyError(@() ulmo.nc.writeTimeAxis(testCase.File, time, time(1:2).'), ...
-                'ULMO:writeTimeAxis:InvalidBounds');
+            testCase.verifyError(@() ulmo.nc.writeTimeCoordinate(testCase.File, time, time(1:2).'), ...
+                'ULMO:writeTimeCoordinate:InvalidBounds');
             testCase.verifyFalse(isfile(testCase.File));
         end
 
         function writesSignedOrdersInDegreeMajorOrder(testCase)
             path = testCase.File;
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9).'));
             testCase.verifyEqual(ncread(path, 'sh_degree'), int32([0; 1; 1; 1; 2; 2; 2; 2; 2]));
             testCase.verifyEqual(ncread(path, 'sh_order'), int32([0; -1; 0; 1; -2; -1; 0; 1; 2]));
@@ -206,7 +324,7 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function writesDegreeZeroAndCreationTime(testCase)
             path = testCase.File;
-            ulmo.nc.writeShAxis(path, 0);
+            ulmo.nc.writeShCoordinate(path, 0);
             before = posixtime(datetime('now', 'TimeZone', 'UTC'));
             ulmo.nc.writeCreationTime(path);
             after = posixtime(datetime('now', 'TimeZone', 'UTC'));
@@ -225,17 +343,17 @@ classdef ncWritersTest < matlab.unittest.TestCase
         function checksOnlyRequestedVariables(testCase)
             path = testCase.File;
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "time"));
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
             testCase.verifyTrue(ulmo.nc.hasVariables(path, "time"));
             testCase.verifyFalse(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyTrue(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
         end
 
         function writesOneColumnPerTime(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, [1; 2]));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, [1; 2]));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = reshape(1:18, 9, 2);
             values(4, 2) = NaN;
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', values, ...
@@ -252,8 +370,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function writesOnlySuppliedHarmonicAttributes(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = (1:9).';
 
             ulmo.nc.writeShmodeVariable(path, 'gldas_load', values);
@@ -275,8 +393,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function writesCompressedBatchesAndFillsUnwrittenTimes(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:5).'));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:5).'));
+            ulmo.nc.writeShCoordinate(path, 2);
             values = reshape(1:45, 9, 5);
             ulmo.nc.createShmodeVariable(path, 'gsm_stokes', LongName = 'GSM Stokes coefficients', Units = '1', ...
                 ChunkSize = [4, 2], DeflateLevel = 4, Shuffle = true);
@@ -300,8 +418,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsInvalidChunksBeforeCreation(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(path, 2);
             for chunk = {4, [10, 1], [4, 2]}
                 testCase.verifyError(@() ulmo.nc.createShmodeVariable(path, 'gsm_stokes', ...
                     ChunkSize = chunk{1}), ...
@@ -312,8 +430,8 @@ classdef ncWritersTest < matlab.unittest.TestCase
 
         function rejectsTransposedCoefficientsBeforeWriting(testCase)
             path = testCase.File;
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, 1));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, 1));
+            ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyError(@() ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', ...
                 zeros(1, 9)), 'ULMO:writeShmodeVariable:InvalidSize');
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "gsm_stokes"));

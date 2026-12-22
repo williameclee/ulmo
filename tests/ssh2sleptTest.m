@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
 
@@ -66,7 +66,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
     methods (Test)
 
         function descendingNonuniformCyclicSource(t)
-            % The source is lon-by-lat even when both spatial axes descend.
+            % The source is lon-by-lat even when both coordinate vectors are in descending order.
             lon = (360:-30:0).'; lat = [50; 15; -10; -40];
             dates = datetime(2020, 1, 16, 12, 0, 0);
             [x, y] = ndgrid(lon, lat); sshs = 2 + x / 100 + y / 80;
@@ -213,7 +213,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             path = fullfile(file.folder, file.name);
             delete(fullfile(t.Folder, 'NASASSH.nc'));
             delete(path);
-            ulmo.nc.writeTimeAxis(path, dates);
+            ulmo.nc.writeTimeCoordinate(path, dates);
             [actual, when, diagnostics] = ssh2slept(args{:}, TimeStep = []);
             t.verifyEqual(actual, expected);
             t.verifyEqual(when, dates);
@@ -316,7 +316,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEmpty(when);
             t.verifyEqual(height(emptyFit), 0);
             ncwriteatt(path, 'time', 'units', 'days since 2000-01-01');
-            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeAxis:InvalidTime');
+            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeCoordinate:InvalidTime');
         end
 
         function repeatedMasksKeepMonthsAligned(t)

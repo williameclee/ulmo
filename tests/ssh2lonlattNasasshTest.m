@@ -22,7 +22,7 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.Values = reshape(1:6, 2, 3) + reshape(1:numel(t.Time), 1, 1, []) + 2^-35;
             t.Values(1, 1, 2) = NaN;
             t.Values(:, :, 7) = NaN;
-            ulmo.nc.writeTimeAxis(t.Source, t.Time, [t.Time - days(5), t.Time + days(5)]);
+            ulmo.nc.writeTimeCoordinate(t.Source, t.Time, [t.Time - days(5), t.Time + days(5)]);
             ulmo.nc.writeVariable(t.Source, 'lon', single([0; 120; 240]), Dimensions = {'lon'});
             ulmo.nc.writeVariable(t.Source, 'lat', single([-60; 60]), Dimensions = {'lat'});
             ulmo.nc.writeVariable(t.Source, 'ssh', t.Values, Dimensions = {'lat', 'lon', 'time'});
@@ -78,7 +78,7 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyEqual(grid, january);
             t.verifyEqual(time, midpoints(1));
             cache = fullfile(t.Folder, 'NASASSH-Tmidmonth.nc');
-            [savedTime, savedBounds] = ulmo.nc.readTimeAxis(cache);
+            [savedTime, savedBounds] = ulmo.nc.readTimeCoordinate(cache);
             t.verifyEqual(savedTime, midpoints);
             t.verifyEqual(savedBounds, bounds);
             t.verifyEqual(ncreadatt(cache, 'ssh', 'cell_methods'), 'time: mean');
@@ -134,7 +134,7 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
         function rebuildsIncompleteGridAndHonoursRefreshOptions(t)
             % A missing variable triggers a rebuild. An unsaved refresh leaves the cache intact.
             cache = fullfile(t.Folder, 'NASASSH-H60O180_linear.nc');
-            ulmo.nc.writeTimeAxis(cache, t.Time);
+            ulmo.nc.writeTimeCoordinate(cache, t.Time);
             args = {'NASASSH', 'MeshSize', 60, 'BeQuiet', true};
             original = ssh2lonlatt(args{:});
             t.verifyEqual(ncread(cache, 'ssh'), original);

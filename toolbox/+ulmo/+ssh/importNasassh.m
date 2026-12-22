@@ -20,7 +20,7 @@
 % Output file content
 %   ssh - Double-precision sea level anomaly relative to DTU21, in metres.
 %       Size: (time, lon, lat) in netCDF, (nLat, nLon, nTimes) in MATLAB.
-%   lon, lat - Native single-precision longitude and latitude axes in degrees.
+%   lon, lat - Native single-precision longitude and latitude values in degrees.
 %   time - Central timestamps in chronological order.
 %       Unit: seconds since 2000-01-01 00:00:00 UTC.
 %   time_bounds - Source coverage intervals, in the same units as time.
@@ -42,10 +42,13 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ssh2lonlatt, ulmo.nc.readTimeAxis, ulmo.time.averageTemporal
+%   ssh2lonlatt, ulmo.nc.readTimeCoordinate, ulmo.time.averageTemporal
 %
 % Created by
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = importNasassh(inputFolder, options)
 
@@ -107,7 +110,7 @@ for iTime = 1:nTimes
     end
 end
 
-ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
+ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeCreationTime(tmpPath);
 if options.ForceNew
     movefile(tmpPath, outPath, 'f');
@@ -122,17 +125,13 @@ end
 
 %% Subfunctions
 function createGrid(path, lon, lat, nTimes, method)
-% writeCoordinate promotes coordinates to double. Retain the native precision here.
-ulmo.nc.writeVariable(path, 'lon', single(lon), Dimensions = {'lon'}, ...
-    Attributes = {'long_name', 'longitude', 'standard_name', 'longitude', 'units', 'degrees_east'});
-ulmo.nc.writeVariable(path, 'lat', single(lat), Dimensions = {'lat'}, ...
-    Attributes = {'long_name', 'latitude', 'standard_name', 'latitude', 'units', 'degrees_north'});
-nccreate(path, 'ssh', Dimensions = {'lat', numel(lat), 'lon', numel(lon), 'time', nTimes}, ...
+ulmo.nc.writeCoordinate(path, 'lon', single(lon), 'longitude', 'degrees_east', StandardName = 'longitude');
+ulmo.nc.writeCoordinate(path, 'lat', single(lat), 'latitude', 'degrees_north', StandardName = 'latitude');
+ulmo.nc.createVariable(path, 'ssh', Dimensions = {'lat', numel(lat), 'lon', numel(lon), 'time', nTimes}, ...
     Datatype = 'double', FillValue = NaN, ChunkSize = [numel(lat), numel(lon), 1], ...
-    DeflateLevel = 4, Shuffle = true);
-ncwriteatt(path, 'ssh', 'long_name', 'geocentric sea level above mean sea level');
-ncwriteatt(path, 'ssh', 'standard_name', 'sea_surface_height_above_mean_sea_level');
-ncwriteatt(path, 'ssh', 'units', 'm');
+    DeflateLevel = 4, Shuffle = true, ...
+    Attributes = {'long_name', 'geocentric sea level above mean sea level', ...
+    'standard_name', 'sea_surface_height_above_mean_sea_level', 'units', 'm'});
 ncwriteatt(path, '/', 'product_short_name', 'NASA_SSH_REF_SIMPLE_GRID_V1');
 ncwriteatt(path, '/', 'doi', '10.5067/NSREF-SG0V1');
 ncwriteatt(path, '/', 'mean_sea_surface', 'DTU21');

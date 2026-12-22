@@ -15,7 +15,8 @@
 %       "midmonth" averages calendar months. "GRACE" averages over solution
 %       epochs and requires the CSR RL06 degree-60 solution files.
 %       Default interval: [] (native timestamps).
-%   MeshSize (name-value) - Angular spacing or [spacing, longitudeCentre] in degrees.
+%   MeshSize (name-value) - Grid size or [size, longitudeCentre].
+%       Unit: degrees.
 %       Default spacing: [] (native grid, or 1/6 degree when only LonOrigin is set).
 %   LonOrigin (name-value) - Longitude at the centre of the output grid in degrees.
 %       Default centre: 180 degrees when a spacing is supplied.
@@ -43,7 +44,7 @@
 %   ssh - Sea level anomalies in metres. Size in MATLAB: (nLat, nLon, nTime).
 %   ssh_std - Optional uncertainties in metres on the same grid.
 %   time - Central timestamps in seconds since 2000-01-01 00:00:00 UTC.
-%   lon, lat - Longitude and latitude axes in degrees.
+%   lon, lat - Longitude and latitude coordinate values in degrees.
 %
 % Output arguments
 %   ssh - Anomalies in the requested unit. NASA-SSH retains double precision.
@@ -70,7 +71,7 @@
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
 
@@ -195,7 +196,7 @@ lon = ncread(path, 'lon');
 lat = ncread(path, 'lat');
 
 % Only central timestamps enter the average. NASA-SSH coverage windows overlap.
-[time, idxs] = ulmo.time.selectTimeRange(ulmo.nc.readTimeAxis(path), limits);
+[time, idxs] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), limits);
 count = [numel(lat), numel(lon), numel(idxs)];
 
 hasStd = ulmo.nc.hasVariables(path, "ssh_std");
@@ -255,11 +256,9 @@ end
 function saveGrid(path, ssh, sshStd, time, timeBound, lon, lat)
 tmp = [tempname(fileparts(path)), '.nc'];
 cleanup = onCleanup(@() deletefileifpresent(tmp));
-ulmo.nc.writeTimeAxis(tmp, time, timeBound);
-ulmo.nc.writeVariable(tmp, 'lon', lon, Dimensions = {'lon'}, ...
-    Attributes = {'long_name', 'longitude', 'standard_name', 'longitude', 'units', 'degrees_east'});
-ulmo.nc.writeVariable(tmp, 'lat', lat, Dimensions = {'lat'}, ...
-    Attributes = {'long_name', 'latitude', 'standard_name', 'latitude', 'units', 'degrees_north'});
+ulmo.nc.writeTimeCoordinate(tmp, time, timeBound);
+ulmo.nc.writeCoordinate(tmp, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
+ulmo.nc.writeCoordinate(tmp, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
 
 gridArgs = {'Dimensions', {'lat', 'lon', 'time'}, 'ChunkSize', [numel(lat), numel(lon), 1], ...
     'DeflateLevel', 4, 'Shuffle', true};

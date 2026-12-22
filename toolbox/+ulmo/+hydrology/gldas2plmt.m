@@ -81,7 +81,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, time] = gldas2plmt(product, Lmax, timeRange, options)
 
@@ -211,7 +211,7 @@ end
 
 %% Subfunctions
 function [gldasShlmcs, time] = readHarmonicCache(path, timeRange)
-time = ulmo.nc.readTimeAxis(path);
+time = ulmo.nc.readTimeCoordinate(path);
 [time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
 
 if isempty(idxs)
@@ -231,8 +231,8 @@ end
 tmpPath = [tempname(folder), '.nc'];
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
-ulmo.nc.writeTimeAxis(tmpPath, time, timeBound);
-ulmo.nc.writeShAxis(tmpPath, Lmax);
+ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
+ulmo.nc.writeShCoordinate(tmpPath, Lmax);
 ncwriteatt(tmpPath, '/', 'product', char(product));
 ncwriteatt(tmpPath, '/', 'component', char(component));
 

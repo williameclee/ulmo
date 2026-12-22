@@ -33,7 +33,7 @@
 %       "lmcs", "timefirst": (nTimes, nRows, 4).
 %
 % See also
-%   ulmo.nc.readTimeAxis, ulmo.nc.readTimeBound, ulmo.nc.writeShmodeVariable, ulmo.sh.shmode2shlmcs
+%   ulmo.nc.readTimeCoordinate, ulmo.nc.readTimeBound, ulmo.nc.writeShmodeVariable, ulmo.sh.shmode2shlmcs
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)

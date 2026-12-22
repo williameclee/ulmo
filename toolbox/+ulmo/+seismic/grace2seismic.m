@@ -94,7 +94,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, events] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
@@ -308,8 +308,8 @@ function saveEventCache(path, event, eventStd, eqTime, L, truncation, shannonNum
     eqCoord, radius, times, options)
 tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
-ulmo.nc.writeTimeAxis(tmpPath, eqTime);
-ulmo.nc.writeShAxis(tmpPath, L);
+ulmo.nc.writeTimeCoordinate(tmpPath, eqTime);
+ulmo.nc.writeShCoordinate(tmpPath, L);
 ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, ...
     LongName = 'seismic Stokes coefficients', Units = '1');
 ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes_std', eventStd, ...

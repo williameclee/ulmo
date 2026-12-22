@@ -67,8 +67,8 @@ classdef shConversionTest < matlab.unittest.TestCase
         function readsSelectedStandardDeviationsInBothLayouts(testCase)
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             path = fullfile(tmp.Folder, 'harmonics.nc');
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:3).'));
-            ulmo.nc.writeShAxis(path, 2);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:3).'));
+            ulmo.nc.writeShCoordinate(path, 2);
             gsmStokesStdShlmcs = ulmo.sh.shmode2shlmcs(reshape(1:27, 9, 3) * 1e-12);
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes_std', ulmo.sh.shlmcs2shmode(gsmStokesStdShlmcs), ...
                 LongName = 'GSM Stokes coefficients standard deviation', Units = '1');
@@ -82,8 +82,8 @@ classdef shConversionTest < matlab.unittest.TestCase
         function readsEmptyAndSingleEpochLmcsArrays(testCase)
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             path = fullfile(tmp.Folder, 'harmonics.nc');
-            ulmo.nc.writeTimeAxis(path, datetime(2000, 1, (1:2).'));
-            ulmo.nc.writeShAxis(path, 1);
+            ulmo.nc.writeTimeCoordinate(path, datetime(2000, 1, (1:2).'));
+            ulmo.nc.writeShCoordinate(path, 1);
             ulmo.nc.writeShmodeVariable(path, 'gsm_stokes', [nan(4, 1), [NaN; 2; 3; 4]]);
 
             % A missing C00 leaves C10, C11 and S11 intact.

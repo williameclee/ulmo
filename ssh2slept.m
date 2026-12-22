@@ -268,7 +268,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
     % NetCDF dimension order here follows MATLAB; time is the last coefficient axis.
     ulmo.nc.writeVariable(tmpPath, 'coefficients', coeffs.', ...
         Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
-    ulmo.nc.writeTimeAxis(tmpPath, dates);
+    ulmo.nc.writeTimeCoordinate(tmpPath, dates);
 
     for name = string(fit.Properties.VariableNames)
         ulmo.nc.writeVariable(tmpPath, name, fit.(name), Dimensions = {'time'});
@@ -284,7 +284,7 @@ function writeCache(path, tmpPath, product, L, buf, coeffs, dates, fit, defaultJ
 end
 
 function [coeffs, dates, fit] = readCache(path, timeRange, outputCount)
-    [dates, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeAxis(path), timeRange);
+    [dates, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange);
     info = ncinfo(path, 'coefficients');
     J = info.Size(1);
     nEpochs = numel(rows);

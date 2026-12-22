@@ -4,7 +4,7 @@ function writeSSHGridFixture(path, dates, lon, lat, ssh, sigma)
 if isfile(path)
     delete(path);
 end
-ulmo.nc.writeTimeAxis(path, dates, [dates - days(5), dates + days(5)]);
+ulmo.nc.writeTimeCoordinate(path, dates, [dates - days(5), dates + days(5)]);
 ulmo.nc.writeCoordinate(path, 'lon', lon);
 ulmo.nc.writeCoordinate(path, 'lat', lat);
 dims = {'lat', 'lon', 'time'};
