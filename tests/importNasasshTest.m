@@ -60,41 +60,29 @@ classdef importNasasshTest < matlab.unittest.TestCase
                 cat(3, [1 3 5; 2 4 6], nan(2, 3), [1 2 3; NaN NaN NaN]));
         end
 
+        function replacesExistingFile(testCase)
+            % Rebuild from the current source maps on every call.
+            first = writeMap(datetime(2000, 1, 3), ones(3, 2));
+            path = ulmo.ssh.importNasassh('input');
+            ncwrite(first, 'ssha', zeros(3, 2));
+            writeMap(datetime(2000, 1, 10), ones(3, 2));
+
+            testCase.verifyEqual(ulmo.ssh.importNasassh('input'), path);
+            testCase.verifyEqual(ncread(path, 'ssh'), cat(3, zeros(2, 3), ones(2, 3)));
+            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
+        end
+
         function protectsExistingFileAndCleansUp(testCase)
             % A failure on the second map must leave the existing aggregate intact.
             first = writeMap(datetime(2000, 1, 3), ones(3, 2));
             path = ulmo.ssh.importNasassh('input');
             ncwrite(first, 'ssha', zeros(3, 2));
-            testCase.verifyError(@() ulmo.ssh.importNasassh('input'), 'ULMO:importNasassh:OutputExists');
             second = writeMap(datetime(2000, 1, 10), ones(3, 2));
             ncwriteatt(second, 'ssha', 'units', 'km');
-            testCase.verifyError(@() ulmo.ssh.importNasassh('input', ForceNew=true), ...
+
+            testCase.verifyError(@() ulmo.ssh.importNasassh('input'), ...
                 'ULMO:importNasassh:InvalidUnits');
             testCase.verifyEqual(ncread(path, 'ssh'), ones(2, 3));
-            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
-
-            ncwriteatt(second, 'ssha', 'units', 'm');
-            testCase.verifyEqual(ulmo.ssh.importNasassh('input', ForceNew=true), path);
-            testCase.verifyEqual(ncread(path, 'ssh'), cat(3, zeros(2, 3), ones(2, 3)));
-        end
-
-        function preservesConcurrentOutput(testCase)
-            % Simulate another writer publishing just before the aggregate is linked.
-            writeMap(datetime(2000, 1, 3), ones(3, 2));
-            folder = fullfile('otherWriter', '+ulmo', '+nc');
-            mkdir(folder);
-            writelines(["function writeCreationTime(path)"
-                        "writelines('first', fullfile(fileparts(path), 'NASASSH.nc'));"
-                        "end"], fullfile(folder, 'writeCreationTime.m'));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(pwd, 'otherWriter')));
-            try
-                ulmo.ssh.importNasassh('input');
-                testCase.verifyFail('The importer replaced a concurrent output.');
-            catch exception
-                testCase.assertClass(exception, 'matlab.exception.JavaException');
-                testCase.verifyClass(exception.ExceptionObject, 'java.nio.file.FileAlreadyExistsException');
-            end
-            testCase.verifyEqual(readlines(fullfile('SSH', 'NASASSH.nc'), EmptyLineRule = 'skip'), "first");
             testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'NASASSH.nc'});
         end
 
@@ -121,11 +109,11 @@ classdef importNasasshTest < matlab.unittest.TestCase
         end
 
         function rejectsMissingInputsAndDirectoryTarget(testCase)
-            % ForceNew permits replacing a file only.
+            % Reject an empty source folder and a folder at the output path.
             testCase.verifyError(@() ulmo.ssh.importNasassh('input'), 'ULMO:importNasassh:MissingData');
             writeMap(datetime(2000, 1, 3), ones(3, 2));
             mkdir(fullfile('SSH', 'NASASSH.nc'));
-            testCase.verifyError(@() ulmo.ssh.importNasassh('input', ForceNew=true), ...
+            testCase.verifyError(@() ulmo.ssh.importNasassh('input'), ...
                 'ULMO:importNasassh:OutputExists');
         end
     end
