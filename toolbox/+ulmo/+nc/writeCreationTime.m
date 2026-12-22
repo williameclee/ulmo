@@ -1,6 +1,4 @@
 %% WRITECREATIONTIME - Records the current UTC time in a netCDF cache.
-% Call this function when generating the data. Reusing the cache or editing
-% its metadata should leave the creation time unchanged.
 %
 % Syntax
 %   ulmo.nc.writeCreationTime(path)
@@ -16,6 +14,9 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function writeCreationTime(path)
 
@@ -23,11 +24,13 @@ arguments (Input)
     path (1, 1) string {mustBeNonzeroLengthText}
 end
 
-% ncwriteatt needs an existing file. Create an empty one without a variable.
+% Create an empty file if doesn't exist already
+% such that NCWRITEATT can work
 if ~isfile(path)
     mode = bitor(netcdf.getConstant('NETCDF4'), netcdf.getConstant('NOCLOBBER'));
     netcdf.close(netcdf.create(path, mode));
 end
+
 creationTime = datetime('now', 'TimeZone', 'UTC', 'Format', "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
 ncwriteatt(path, '/', 'date_created', char(creationTime));
 end

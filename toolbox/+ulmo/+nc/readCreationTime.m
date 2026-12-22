@@ -11,7 +11,7 @@
 %       The reader raises an error if this attribute is missing or invalid.
 %
 % Output arguments
-%   creationTime - Scalar datetime in UTC.
+%   creationTime - Creation time in UTC.
 %
 % See also
 %   ulmo.nc.writeCreationTime
