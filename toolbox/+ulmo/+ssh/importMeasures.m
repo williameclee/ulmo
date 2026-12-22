@@ -81,7 +81,7 @@ ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, outPath, 'f');
 if ~options.BeQuiet
-    fprintf('[ULMO>%s] Saved %s (%d maps).\n', filehref(mfilename), outPath, nTimes);
+    fprintf('[ULMO>%s] Saved %s (%d maps).\n', mfilename, outPath, nTimes);
 end
 end
 
