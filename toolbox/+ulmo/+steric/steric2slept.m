@@ -411,7 +411,7 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
     % Save the time and Slepian mode coordinates
-    ulmo.nc.writeTimeAxis(tmpPath, dates);
+    ulmo.nc.writeTimeCoordinate(tmpPath, dates);
     ulmo.nc.writeCoordinate(tmpPath, 'mode', (1:numel(const)).');
 
     names = string(fieldnames(coeffs));
@@ -476,7 +476,7 @@ function [coeffs, dates, halo, const] = loadCache( ...
             availGmsls, haloName);
     end
 
-    dates = ulmo.nc.readTimeAxis(path);
+    dates = ulmo.nc.readTimeCoordinate(path);
     dateIds = find(selectDates(dates, limits));
     dates = dates(dateIds);
     J = ncreadatt(path, '/', 'truncation');

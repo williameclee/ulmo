@@ -6,7 +6,7 @@
 %   ulmo.nc.createShmodeVariable(__, ChunkSize = [1024, 8], DeflateLevel = 4, Shuffle = true)
 %
 % Input arguments
-%   path - NetCDF-4 file with sh_mode and time coordinates.
+%   path - NetCDF-4 file with the sh_mode and time coordinate variables.
 %   name - Name of the data variable.
 %   LongName (name-value) - Description of the field. Omit to skip long_name.
 %   Units (name-value) - Physical units, or "1" for a dimensionless field.
@@ -20,11 +20,11 @@
 %
 % Output file content
 %   A variable with dimensions (time, sh_mode) in netCDF and
-%   auxiliary coordinates sh_degree and sh_order.
+%   auxiliary coordinate variables sh_degree and sh_order.
 %   Write a batch with ncwrite(path, name, values, [1, firstTime]).
 %
 % See also
-%   ulmo.nc.writeShAxis, ulmo.nc.writeTimeAxis, ulmo.nc.writeShmodeVariable
+%   ulmo.nc.writeShCoordinate, ulmo.nc.writeTimeCoordinate, ulmo.nc.writeShmodeVariable
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -47,7 +47,7 @@ nTimes = ncinfo(path, 'time').Size;
 chunkArgs = {};
 if ~isempty(options.ChunkSize)
     assert(isequal(size(options.ChunkSize), [1, 2]) && all(options.ChunkSize <= [nModes, nTimes]), ...
-        'ULMO:createShmodeVariable:InvalidChunkSize', 'Supply [modes, times] within the axis lengths.');
+        'ULMO:createShmodeVariable:InvalidChunkSize', 'Supply [modes, times] within the dimension lengths.');
     chunkArgs = {'ChunkSize', options.ChunkSize};
 end
 

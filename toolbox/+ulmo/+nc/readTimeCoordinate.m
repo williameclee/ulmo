@@ -1,25 +1,25 @@
-%% READTIMEAXIS - Reads timestamps and epoch bounds from a netCDF file.
+%% READTIMECOORDINATE - Reads the time coordinate and optional epoch bounds from a netCDF file.
 %
 % Syntax
-%   time = ulmo.nc.readTimeAxis(path)
-%   [time, timeBound] = ulmo.nc.readTimeAxis(path)
+%   time = ulmo.nc.readTimeCoordinate(path)
+%   [time, timeBound] = ulmo.nc.readTimeCoordinate(path)
 %
 % Input arguments
-%   path - Path to netCDF file.
+%   path - Path to a netCDF file containing the time coordinate variable.
 %
 % Output arguments
-%   time - Timestamps.
+%   time - Sample times or epoch midpoints in UTC, returned without a time zone.
 %       Size: (nTimes, 1).
 %   timeBound - Start and exclusive end of each epoch.
-%       Size: (nTimes, 2), or (0, 2).
+%       Size: (nTimes, 2), or (0, 2) if the file has no time_bounds variable.
 %
 % See also
-%   ulmo.nc.writeTimeAxis, ulmo.nc.readTimeBound
+%   ulmo.nc.writeTimeCoordinate, ulmo.nc.readTimeBound
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 
-function [time, timeBound] = readTimeAxis(path)
+function [time, timeBound] = readTimeCoordinate(path)
 
 arguments (Input)
     path (1, 1) string {mustBeFile}
@@ -34,12 +34,12 @@ offsets = ncread(path, 'time');
 units = ncreadatt(path, 'time', 'units');
 origin = "seconds since 2000-01-01 00:00:00";
 assert(any(strcmpi(units, [origin, origin + " UTC"])), ...
-    'ULMO:readTimeAxis:InvalidTime', 'Unsupported time coordinate units.');
+    'ULMO:readTimeCoordinate:InvalidTime', 'Unsupported time coordinate units.');
 assert(~isempty(offsets) && all(isfinite(offsets)) && all(diff(offsets) > 0), ...
-    'ULMO:readTimeAxis:InvalidTime', 'Time must be finite, sorted and unique.');
+    'ULMO:readTimeCoordinate:InvalidTime', 'Time must be finite, sorted and unique.');
 time = datetime(2000, 1, 1) + seconds(offsets(:));
 
-% Read time bound only when requested
+% Read epoch bounds only when requested.
 if nargout < 2
     return
 end

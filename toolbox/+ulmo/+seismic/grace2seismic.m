@@ -308,8 +308,8 @@ function saveEventCache(path, event, eventStd, eqTime, L, truncation, shannonNum
     eqCoord, radius, times, options)
 tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
-ulmo.nc.writeTimeAxis(tmpPath, eqTime);
-ulmo.nc.writeShAxis(tmpPath, L);
+ulmo.nc.writeTimeCoordinate(tmpPath, eqTime);
+ulmo.nc.writeShCoordinate(tmpPath, L);
 ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, ...
     LongName = 'seismic Stokes coefficients', Units = '1');
 ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes_std', eventStd, ...

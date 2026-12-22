@@ -1,23 +1,23 @@
-%% WRITESHAXIS - Writes the netCDF coordinates of a real spherical harmonic expansion.
+%% WRITESHCOORDINATE - Writes the mode coordinate for a real spherical harmonic expansion to netCDF.
 %
 % Syntax
-%   ulmo.nc.writeShAxis(path, Lmax)
+%   ulmo.nc.writeShCoordinate(path, Lmax)
 %
 % Input arguments
 %   path - Path to a new or existing netCDF-4 file.
 %   Lmax - Maximum spherical harmonic degree, including degree zero.
 %
 % Output file content
-%   sh_mode - One-based mode index in degree-major order.
+%   sh_mode - Coordinate variable containing one-based mode indices in degree-major order.
 %       Size: ((Lmax + 1)^2, 1).
-%   sh_degree, sh_order - Degree and signed order of each mode.
+%   sh_degree, sh_order - Auxiliary coordinate variables giving the degree and signed order of each mode.
 %       Orders run from -l to l within degree l.
-%   max_sh_degree - Maximum spherical harmonic degree.
+%   max_sh_degree - Scalar containing the maximum spherical harmonic degree.
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 
-function writeShAxis(path, Lmax)
+function writeShCoordinate(path, Lmax)
 
 arguments (Input)
     path (1, 1) string

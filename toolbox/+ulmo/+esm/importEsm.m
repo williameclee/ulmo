@@ -74,12 +74,12 @@ assert(size(sample, 1) == (Lmax + 1) * (Lmax + 2) / 2, ...
 labels = template(:, 1:2);
 nModes = (Lmax + 1)^2;
 
-% Write the shared axes once and allocate the compressed variable for batch writes
+% Write the shared coordinate variables once and allocate the compressed variable for batch writes
 tmpPath = string(tempname(outFolder)) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
-ulmo.nc.writeTimeAxis(tmpPath, time);
-ulmo.nc.writeShAxis(tmpPath, Lmax);
+ulmo.nc.writeTimeCoordinate(tmpPath, time);
+ulmo.nc.writeShCoordinate(tmpPath, Lmax);
 ulmo.nc.writeVariable(tmpPath, "equator_radius", equatorRadius, ...
     Attributes = {'long_name', 'equatorial reference radius', 'units', 'm'});
 ulmo.nc.createShmodeVariable(tmpPath, "esm_stokes", ...
