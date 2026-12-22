@@ -1,12 +1,11 @@
 %% RESOLVEGRIDSPECS - Validates and unpacks grid spacing and longitude centre.
-% Omitted values stay empty so each reader can apply its defaults when needed.
 %
 % Syntax
 %   [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(gridSize, lonOrigin)
 %
 % Input arguments
 %   gridSize - Positive, finite grid spacing in degrees.
-%       Use [] to omit the spacing. NaN and Inf are invalid.
+%       Use [] to omit the spacing.
 %       When lonOrigin is empty, you can supply [spacing, longitudeCentre].
 %   lonOrigin - Finite longitude at the centre of the grid in degrees east.
 %       Use [] to omit the centre or to specify it in gridSize.
