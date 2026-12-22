@@ -70,13 +70,14 @@
 %       Unit: seconds since 1970-01-01 00:00:00 UTC.
 %
 % See also
-%   ulmo.grace.graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ulmo.grace.graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial,
+%   ulmo.time.selectTimeRange
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, gldasSigma, time, lon, lat, timeBound] = gldas2lonlatt(product, timelim, options)
 
@@ -120,7 +121,7 @@ if ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
     time = ulmo.nc.readTimeAxis(outPath);
-    [time, idxs] = selectTimeRange(time, timelim);
+    [time, idxs] = ulmo.time.selectTimeRange(time, timelim);
     timeBound = NaT(0, 2);
     if needBounds && ~isempty(idxs)
         timeBound = ulmo.nc.readTimeBound(outPath, idxs(1), numel(idxs));
@@ -151,7 +152,7 @@ else
     end
 
     if ~isempty(timelim)
-        [time, idxs] = selectTimeRange(time, timelim);
+        [time, idxs] = ulmo.time.selectTimeRange(time, timelim);
         gldas = gldas(:, :, idxs);
         if needBounds
             timeBound = timeBound(idxs, :);
