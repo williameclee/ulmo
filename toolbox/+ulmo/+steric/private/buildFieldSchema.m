@@ -1,11 +1,11 @@
-%% STERICFIELDSCHEMA - Describe supplied steric components and depth coverage.
+%% buildFieldSchema - Describes supplied steric components and depth coverage.
 % Resolves native grid names, global-mean names and depth consistency from
 % MAT-file metadata and the declared native depth range without reading grids.
 %
 % Syntax
-%   schema = STERICFIELDSCHEMA()
-%   schema = STERICFIELDSCHEMA(metadata)
-%   schema = STERICFIELDSCHEMA(metadata, nativeDepth)
+%   schema = buildFieldSchema()
+%   schema = buildFieldSchema(metadata)
+%   schema = buildFieldSchema(metadata, nativeDepth)
 %
 % Input arguments
 %   metadata (optional) - Structure array returned by whos('-file', path).
@@ -53,15 +53,16 @@
 %   Residuals have mean names but no native grid names.
 %
 % See also
-%   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl, stericproductinfo
+%   ulmo.steric.inspectProduct, ulmo.steric.steric2lonlatt,
+%   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept
 %
 % Created by
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
-function schema = stericfieldschema(metadata, nativeDepth)
+function schema = buildFieldSchema(metadata, nativeDepth)
 
     arguments (Input)
         metadata struct = struct('name', {}, 'size', {})

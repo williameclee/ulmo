@@ -26,7 +26,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             sshs = cosd(lon) + sind(lat.');
             save(fullfile(folder.Folder, 'SSH', 'MEaSUREs.mat'), 'sshs', 'dates', 'lon', 'lat');
             stericSl = sshs.';
-            save(stericfilepath('EN4c14'), 'stericSl', 'dates', 'lon', 'lat');
+            save(ulmo.steric.buildFilePath('EN4c14'), 'stericSl', 'dates', 'lon', 'lat');
         end
 
     end
