@@ -64,8 +64,8 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ulmo.ssh.importNasassh, ssh2slept, processfieldtime, ulmo.time.averageTemporal,
-%   ulmo.time.selectTimeRange, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ulmo.ssh.importNasassh, ssh2slept, ulmo.time.averageTemporal,
+%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
