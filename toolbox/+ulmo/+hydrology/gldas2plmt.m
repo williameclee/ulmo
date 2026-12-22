@@ -68,7 +68,7 @@
 %   max_sh_degree - Maximum degree of the expansion.
 %   time, time_bounds - Midpoints and bounds of means, or sample times alone
 %       for linear interpolation, in seconds since 2000-01-01 00:00:00.
-%   creation_time - UTC creation time in seconds since 1970-01-01 00:00:00.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Notes
 %   Masked cells and latitudes south of 60°S contribute zero. An all-NaN

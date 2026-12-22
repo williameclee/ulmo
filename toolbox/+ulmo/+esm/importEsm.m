@@ -24,7 +24,7 @@
 %   max_sh_degree - Maximum spherical harmonic degree.
 %   time - Time stamp.
 %   equator_radius - Equatorial reference radius in metres.
-%   creation_time - File creation time.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % See also
 %   ulmo.esm.esm2plmt

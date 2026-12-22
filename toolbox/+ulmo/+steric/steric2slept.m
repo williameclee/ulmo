@@ -112,9 +112,7 @@
 %       Unit: seconds since 2000-01-01 00:00:00, interpreted as UTC.
 %   mode - Retained mode indices, 1:J.
 %       Size: (J, 1).
-%   creation_time - UTC time when the projection cache was written.
-%       Size: scalar.
-%       Unit: seconds since 1970-01-01 00:00:00 UTC.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Notes
 %   To remove the halosteric mean, use c - h * constSlept.' for timefirst

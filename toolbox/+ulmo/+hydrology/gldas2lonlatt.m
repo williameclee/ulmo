@@ -66,8 +66,7 @@
 %       windows.
 %       Omitted for linearly interpolated samples.
 %       Size: (time, 2).
-%   creation_time - UTC time when the cache was written.
-%       Unit: seconds since 1970-01-01 00:00:00 UTC.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % See also
 %   ulmo.grace.graceepochs, ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial

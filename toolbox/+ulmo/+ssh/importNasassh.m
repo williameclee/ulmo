@@ -21,7 +21,7 @@
 %   time - Central timestamps in chronological order.
 %   time_bounds - Source coverage intervals.
 %       netCDF size: (nTime, 2).
-%   creation_time - File creation time.
+%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %   Global attributes record the product identifier, DOI, mean sea surface
 %   and source mapping parameters (gridding_method).
 %

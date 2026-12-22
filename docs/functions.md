@@ -158,7 +158,8 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
 | `ulmo.nc.readShmodeVariable` | Reads a SH coefficient variable. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for `"lmcs"` | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
-| `ulmo.nc.writeCreationTime` | Records the file creation time in seconds since 1970-01-01 UTC. | None | None |
+| `ulmo.nc.writeCreationTime` | Records the UTC cache creation time in the ISO 8601 global attribute `date_created`. | None | None |
+| `ulmo.nc.readCreationTime` | Reads the UTC creation time from `date_created`, the legacy `creation_time` variable or the file system. | None | None |
 
 ### Time Series Processing
 
