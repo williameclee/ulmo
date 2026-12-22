@@ -1,0 +1,130 @@
+%% IMPORTDT2024TEST - Checks the daily DUACS importer with packed multi-day subsets.
+
+classdef importDt2024Test < matlab.unittest.TestCase
+    methods (TestMethodSetup)
+        function setup(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            for folder = [string(root), fullfile(root, "toolbox"), fullfile(root, "aux"), ...
+                    fullfile(root, "aux", "validation")]
+                testCase.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
+            end
+            testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', pwd));
+            mkdir('input');
+        end
+    end
+
+    methods (Test)
+        function readsPackedFieldsByDate(testCase)
+            % File order and split dates differ. Only the anomaly overlaps.
+            dates = [18262 18263 18265 18266];
+            fill = int32(-2147483647);
+            sla = reshape(int32(-12:11), 3, 2, []);
+            sla(1, 2, 1) = fill;
+            sla(:, :, 3) = fill;
+            err = reshape(int32(1:24), 3, 2, []);
+            err(2, 1, 2) = fill;
+            writeSubset("sla", "a", dates(2:4), sla(:, :, 2:4));
+            writeSubset("sla", "b", dates(1:2), sla(:, :, 1:2));
+            writeSubset("err_sla", "a", dates(1:3), err(:, :, 1:3));
+            writeSubset("err_sla", "b", dates(4), err(:, :, 4));
+            [messages, path] = evalc('ulmo.ssh.importDt2024("input", BeQuiet=true)');
+            testCase.verifyEmpty(messages);
+            testCase.verifyEqual(path, fullfile(pwd, "SSH", "DT2024.nc"));
+            [time, bounds] = ulmo.nc.readTimeCoordinate(path);
+            testCase.verifyEqual(time, datetime(2000, 1, 1) + days([0; 1; 3; 4]));
+            testCase.verifyEmpty(bounds);
+            testCase.verifyNotEmpty(ulmo.nc.readCreationTime(path));
+            testCase.verifyEqual(ncreadatt(path, 'ssh', 'ancillary_variables'), 'ssh_std');
+            for name = ["ssh", "ssh_std"]
+                info = ncinfo(path, name);
+                testCase.verifyEqual({info.Dimensions.Name}, {'lat', 'lon', 'time'});
+                testCase.verifyEqual(info.Size, [2 3 4]);
+                testCase.verifyEqual(info.ChunkSize, [2 3 1]);
+                testCase.verifyGreaterThan(info.DeflateLevel, 0);
+                testCase.verifyEqual(info.Datatype, 'int32');
+                testCase.verifyEqual(info.FillValue, fill);
+                testCase.verifyEqual(ncreadatt(path, name, 'scale_factor'), 1e-4);
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), 'm');
+            end
+
+            % Check that the native reader decodes each field exactly once.
+            [ssh, sshStd, actual, lon, lat] = ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
+            testCase.verifyEqual(actual, time(2:4));
+            testCase.verifyEqual(lon, single([-0.0625 0.0625 0.1875]));
+            testCase.verifyEqual(lat, single([-0.0625; 0.0625]));
+            expected = permute(double(sla), [2 1 3]);
+            expected(expected == fill) = NaN;
+            expectedStd = permute(double(err), [2 1 3]);
+            expectedStd(expectedStd == fill) = NaN;
+            testCase.verifyEqual(ncread(path, 'ssh'), expected * 1e-4);
+            testCase.verifyEqual(ssh, expected(:, :, 2:4) * 1e-4);
+            testCase.verifyEqual(sshStd, expectedStd(:, :, 2:4) * 1e-4);
+        end
+
+        function replacesOnlyAfterSuccess(testCase)
+            % A conflict in the second field must leave the old aggregate intact.
+            maps = ones(3, 2, 2, 'int32');
+            writeSubset("sla", "a", [1 2], maps);
+            writeSubset("err_sla", "a", [1 2], maps);
+            path = ulmo.ssh.importDt2024("input");
+            writeSubset("sla", "b", [2 3], maps);
+            maps(1, 1, 1) = 2;
+            second = writeSubset("err_sla", "b", [2 3], maps);
+            testCase.verifyError(@() ulmo.ssh.importDt2024("input"), ...
+                'ULMO:importDt2024:ConflictingMaps');
+            testCase.verifyEqual(ncread(path, 'ssh'), 1e-4 * ones(2, 3, 2));
+            testCase.verifyEqual(ncread(path, 'ssh_std'), 1e-4 * ones(2, 3, 2));
+            testCase.verifyEqual({dir(fullfile('SSH', '*.nc')).name}, {'DT2024.nc'});
+            ncwrite(second, 'err_sla', 1e-4 * ones(3, 2, 2));
+            testCase.verifyEqual(ulmo.ssh.importDt2024("input"), path);
+            testCase.verifyEqual(ncread(path, 'ssh_std'), 1e-4 * ones(2, 3, 3));
+        end
+
+        function rejectsInconsistentSubsets(testCase)
+            % Reject mismatches before copying any large grids.
+            runImport = @() ulmo.ssh.importDt2024("input");
+            maps = ones(3, 2, 2, 'int32');
+            writeSubset("sla", "a", [1 2], maps);
+            testCase.verifyError(runImport, 'ULMO:importDt2024:MissingData');
+            err = writeSubset("err_sla", "a", [1 3], maps);
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidTime');
+            ncwrite(err, 'time', [1; 2.5]);
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidTime');
+            ncwrite(err, 'time', [1; 2]);
+            ncwrite(err, 'latitude', [-1; 1]);
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidGrid');
+            ncwriteatt(err, 'err_sla', 'units', 'cm');
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidUnits');
+            ncwriteatt(err, '/', 'software_version', 'other');
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidProduct');
+            second = writeSubset("sla", "b", [2 3], maps);
+            ncwriteatt(second, 'sla', 'scale_factor', 0.01);
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidPacking');
+            testCase.verifyEmpty(dir(fullfile('SSH', '*.nc')));
+        end
+    end
+end
+
+function path = writeSubset(name, suffix, dates, maps)
+% Write raw integer maps before adding the scale factor.
+prefix = "cmems_obs-sl_glo_phy-ssh_my_allsat-l4-duacs-0.125deg_P1D_";
+path = fullfile("input", prefix + name + "_" + suffix + ".nc");
+nccreate(path, 'longitude', Dimensions = {'longitude', 3}, Datatype = 'single');
+ncwrite(path, 'longitude', single([-0.0625; 0.0625; 0.1875]));
+ncwriteatt(path, 'longitude', 'units', 'degrees_east');
+nccreate(path, 'latitude', Dimensions = {'latitude', 2}, Datatype = 'single');
+ncwrite(path, 'latitude', single([-0.0625; 0.0625]));
+ncwriteatt(path, 'latitude', 'units', 'degrees_north');
+nccreate(path, 'time', Dimensions = {'time', numel(dates)}, Datatype = 'single');
+ncwrite(path, 'time', dates(:));
+ncwriteatt(path, 'time', 'units', 'days since 1950-01-01');
+ncwriteatt(path, 'time', 'calendar', 'gregorian');
+nccreate(path, name, Dimensions = {'longitude', 3, 'latitude', 2, 'time', numel(dates)}, ...
+    Datatype = 'int32', FillValue = int32(-2147483647));
+ncwrite(path, name, maps);
+ncwriteatt(path, name, 'scale_factor', 1e-4);
+ncwriteatt(path, name, 'units', 'm');
+ncwriteatt(path, '/', 'software_version', '8.0_MIOST_DT2024_baseline');
+ncwriteatt(path, '/', 'time_coverage_resolution', 'P1D');
+end
