@@ -66,6 +66,9 @@
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [esm, time] = esm2plmt(comp, timeRange, timeStep, options)
 
@@ -136,9 +139,8 @@ else
 
     % Select the requested times and degrees before restoring [l, m, C, S].
     if ~isempty(timeRange)
-        keep = time >= timeRange(1) & time <= timeRange(2);
-        esmShmode = esmShmode(:, keep);
-        time = time(keep);
+        [time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
+        esmShmode = esmShmode(:, idxs);
     end
     nOutputModes = (options.Loutput + 1)^2;
     if nOutputModes < nModes
@@ -153,18 +155,13 @@ end
 %% Subfunctions
 % Prepared samples and temporal caches share the same signed-order layout.
 function [esm, time, equatorRadius] = readCache(path, timeRange, Loutput)
-time = ulmo.nc.readTimeAxis(path);
+[time, idxs] = ulmo.time.selectTimeRange(ulmo.nc.readTimeAxis(path), timeRange);
 equatorRadius = ncread(path, 'equator_radius');
 
-timeSlice = [1, numel(time)];
-if ~isempty(timeRange)
-    idxs = find(time >= timeRange(1) & time <= timeRange(2));
-    time = time(idxs, :);
-    if isempty(idxs)
-        timeSlice = [1, 0];
-    else
-        timeSlice = [idxs(1), numel(idxs)];
-    end
+if isempty(idxs)
+    timeSlice = [1, 0];
+else
+    timeSlice = [idxs(1), numel(idxs)];
 end
 
 esm = ulmo.nc.readShmodeVariable(path, "esm_stokes", TimeSlice = timeSlice, ...
