@@ -145,8 +145,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ulmo.nc.writeVariable` | Writes a scalar, vector or array with optional attributes. Supply dimension names in MATLAB order, including trailing singleton axes. | None | None |
-| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description, and CF standard name. | None | None |
+| `ulmo.nc.createVariable` | Defines a netCDF-4 variable. | None | None |
+| `ulmo.nc.writeVariable` | Writes a variable and its attributes to a netCDF-4 file. | None | None |
+| `ulmo.nc.writeCoordinate` | Writes a one-dimensional coordinate with optional units, description, and standard name. | None | None |
 | `ulmo.nc.readTimeAxis` | Reads timestamps and epoch bounds. | None | None |
 | `ulmo.nc.readTimeBound` | Reads epoch bounds. | None | None |
 | `ulmo.nc.writeTimeAxis` | Writes timestamps and epoch bounds. | None | None |
