@@ -73,7 +73,7 @@
 %   dates - Strictly increasing datetime or datenum timestamps.
 %       Size: vector with nNativeTime elements.
 %       Unit: days for datenum values.
-%   <component>Sl - Native grids in the file at ulmo.steric.stericfilepath(product).
+%   <component>Sl - Native grids in the file at ulmo.steric.buildFilePath(product).
 %       Each depth split requires full-depth, upper-ocean and deep-ocean grids.
 %       All grids share one orientation. Square grids use (lat, lon, time) ordering.
 %       Size: (nLat, nLon, nNativeTime) or (nLon, nLat, nNativeTime).
@@ -126,7 +126,7 @@
 %   or the validity convention.
 %
 % See also
-%   ulmo.steric.stericfilepath, ulmo.steric.stericproductinfo,
+%   ulmo.steric.buildFilePath, ulmo.steric.inspectProduct,
 %   ulmo.steric.steric2lonlatt, ulmo.steric.steric2gmsl
 %
 % Created by
@@ -181,7 +181,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     assert(~ismember(string(options.Depth), ["full-depth", "deep"]) || product.supportsFullDepth(), ...
         'ULMO:steric2slept:UnsupportedField', ...
         'Product %s does not supply Depth=%s.', char(product), options.Depth);
-    schema = stericfieldschema(struct('name', {}, 'size', {}), nativeDepth);
+    schema = buildFieldSchema(struct('name', {}, 'size', {}), nativeDepth);
     iType = find(schema.components == options.Component);
     iDepth = find(schema.depths == options.Depth);
     field = replace(schema.meanNames(iType, iDepth), 'Gmsl', 'Slept');

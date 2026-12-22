@@ -5,7 +5,7 @@
 %
 % Input arguments
 %   data - Structure containing the supplied steric grids.
-%   schema - Field schema returned by STERICFIELDSCHEMA.
+%   schema - Field schema returned by buildFieldSchema.
 %   nEpochs - Number of input timestamps.
 %
 % Output arguments
@@ -17,6 +17,9 @@
 %
 % Created by
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
 function [data, masks] = maskstericgrids(data, schema, nEpochs)
     masks = stericcoverage(data, schema.gridNames, schema.available, nEpochs);

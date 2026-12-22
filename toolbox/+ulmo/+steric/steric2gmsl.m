@@ -8,7 +8,7 @@
 %
 % Input arguments
 %   product - Prepared product identifier accepted by StericProduct.
-%       The native MAT file must already exist at ulmo.steric.stericfilepath(product).
+%       The native MAT file must already exist at ulmo.steric.buildFilePath(product).
 %   component - Component or array of components that make up total steric sea level.
 %       Explicit component and depth inputs have equal element counts.
 %       Pairs follow MATLAB linear indexing order; duplicates are retained.
@@ -83,7 +83,7 @@
 %   Use ForceNew to refresh native means saved under earlier conventions.
 %
 % See also
-%   ulmo.steric.stericfilepath, ulmo.steric.stericproductinfo,
+%   ulmo.steric.buildFilePath, ulmo.steric.inspectProduct,
 %   ulmo.steric.steric2lonlatt, ulmo.steric.steric2slept
 %
 % Created by
@@ -109,7 +109,7 @@ function [gmsl, dates] = steric2gmsl(product, component, depth, options)
         error('ULMO:steric2gmsl:PairCountMismatch', 'Component and depth must have the same number of elements.');
     end
 
-    inPath = ulmo.steric.stericfilepath(product);
+    inPath = ulmo.steric.buildFilePath(product);
 
     if ~isfile(inPath)
         error('ULMO:steric2gmsl:FileNotFound', 'Native product file not found: %s', inPath);
@@ -302,7 +302,7 @@ end
 
 %% CHECKFIELDSCHEMA - Finds and validates the schema
 function [schema, precision] = checkfieldschema(metadata, nativDepth)
-    schema = stericfieldschema(metadata, nativDepth);
+    schema = buildFieldSchema(metadata, nativDepth);
     % Numerical requirements and source precision belong to the estimator.
     precision = eps('double');
 

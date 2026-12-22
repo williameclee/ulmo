@@ -1,9 +1,9 @@
-%% ulmo.steric.stericfilepath - Returns the path to a native or derived steric MAT file.
+%% ulmo.steric.buildFilePath - Returns the path to a native or derived steric MAT file.
 % Resolving the path does not create files or folders.
 %
 % Syntax
-%   outPath = ulmo.steric.stericfilepath(product)
-%   outPath = ulmo.steric.stericfilepath(product, timeStep, meshSize, lonOrigin, intpMthd)
+%   outPath = ulmo.steric.buildFilePath(product)
+%   outPath = ulmo.steric.buildFilePath(product, timeStep, meshSize, lonOrigin, intpMthd)
 %
 % Input arguments
 %   product - Prepared product identifier accepted by StericProduct.
@@ -13,9 +13,9 @@
 %       Uses the same temporal cache key as ulmo.steric.steric2slept.
 %       Unit: days for numeric values.
 %       Default selector: [] (native timestamps).
-%   meshSize (optional) - Spatial grid spacing.
+%   meshSize (optional) - Spatial grid size.
 %       Unit: degrees.
-%       Default spacing: [] (no spacing suffix).
+%       Default grid size: [] (no grid size suffix).
 %   lonOrigin (optional) - Longitude centre.
 %       Unit: degrees east.
 %       Default centre: [] (no origin suffix).
@@ -27,12 +27,12 @@
 %   outPath - MAT file path under the product folder in IFILES/STERIC.
 %
 % Examples
-%   nativePath = ulmo.steric.stericfilepath('EN4c14')
-%   monthlyPath = ulmo.steric.stericfilepath('EN4c14', 'midmonth')
-%   gridPath = ulmo.steric.stericfilepath('EN4c14', [], 1, 180, 'linear')
+%   nativePath = ulmo.steric.buildFilePath('EN4c14')
+%   monthlyPath = ulmo.steric.buildFilePath('EN4c14', 'midmonth')
+%   gridPath = ulmo.steric.buildFilePath('EN4c14', [], 1, 180, 'linear')
 %
 % See also
-%   ulmo.steric.stericproductinfo, ulmo.steric.steric2lonlatt,
+%   ulmo.steric.inspectProduct, ulmo.steric.steric2lonlatt,
 %   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept, normalisetimeconfig
 %
 % Created by
@@ -41,7 +41,7 @@
 % Last modified
 %   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
-function outPath = stericfilepath( ...
+function outPath = buildFilePath( ...
         product, timeStep, meshSize, lonOrigin, intpMthd)
 
     arguments (Input)

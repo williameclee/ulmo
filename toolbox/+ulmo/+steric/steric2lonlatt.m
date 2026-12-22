@@ -142,7 +142,7 @@
 %   Full-depth means of split components are sums of the processed layer means.
 %
 % See also
-%   ulmo.steric.stericfilepath, ulmo.steric.stericproductinfo,
+%   ulmo.steric.buildFilePath, ulmo.steric.inspectProduct,
 %   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept,
 %   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
 %
@@ -215,7 +215,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     [timestep, intpMthd, useMean] = normalisetimeconfig(timestep, intpMthd);
 
     % 'default' and 'no halosteric drift' are deprecated Component values.
-    schema = stericfieldschema(struct('name', {}, 'size', {}), nativeDepth);
+    schema = buildFieldSchema(struct('name', {}, 'size', {}), nativeDepth);
     gridNames = schema.gridNames;
     meanNames = schema.meanNames;
     components = schema.components;
@@ -235,8 +235,8 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         spatialIntpMthd = "linear";
     end
 
-    outPath = ulmo.steric.stericfilepath(product, timestep, gridSize, lonOrigin, intpMthd);
-    nativePath = ulmo.steric.stericfilepath(product);
+    outPath = ulmo.steric.buildFilePath(product, timestep, gridSize, lonOrigin, intpMthd);
+    nativePath = ulmo.steric.buildFilePath(product);
     isDerived = ~strcmp(outPath, nativePath);
     regrid = ~isempty(gridSize) || ~isempty(lonOrigin);
     coordVars = {'lon', 'lat', 'dates'};
@@ -248,7 +248,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     elseif isDerived && isfile(outPath)
         % Processed grids have explicit depth names, including shallow-native
         % products. Infer the available set when the source is offline.
-        schema = stericfieldschema(whos('-file', outPath));
+        schema = buildFieldSchema(whos('-file', outPath));
 
         if nativeDepth == "shallow"
             schema.supported(:, [1, 3]) = false;
@@ -477,7 +477,7 @@ end
 
 %% Subfunctions
 function schema = nativefields(metadata, nativeDepth)
-    schema = stericfieldschema(metadata, nativeDepth);
+    schema = buildFieldSchema(metadata, nativeDepth);
 
     if schema.incompleteSplit || schema.incompatibleSplits
         error('ULMO:steric2lonlatt:InvalidSchema', ...

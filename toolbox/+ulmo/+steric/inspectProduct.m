@@ -1,14 +1,14 @@
-%% ulmo.steric.stericproductinfo - Reports the depth coverage and fields of a prepared steric product.
+%% ulmo.steric.inspectProduct - Reports the depth coverage and fields of a prepared steric product.
 % Reads variable names and sizes from the native MAT file without loading the grids.
 %
 % Syntax
-%   info = ulmo.steric.stericproductinfo(product)
+%   info = ulmo.steric.inspectProduct(product)
 %
 % Input arguments
 %   product - Prepared product identifier accepted by StericProduct.
 %
 % Input file content
-%   The file at ulmo.steric.stericfilepath(product) must contain nonempty
+%   The file at ulmo.steric.buildFilePath(product) must contain nonempty
 %   lon, lat, dates and stericSl variables. Missing or empty optional grids
 %   are unavailable. Grids containing only zeros count as supplied.
 %   Each depth split requires full-depth, upper-ocean and deep-ocean grids.
@@ -29,12 +29,17 @@
 %   info.hasHalosteric - Whether a halosteric grid is available at the native depth.
 %       The caller decides whether to apply a halosteric correction.
 %
+% Errors
+%   ULMO:inspectProduct:FileNotFound - The native MAT file is missing.
+%   ULMO:inspectProduct:VariableNotFound - A required variable is missing or empty.
+%   ULMO:inspectProduct:InvalidSchema - Depth splits are incomplete or incompatible.
+%
 % Examples
 %   products = {'EN4c14', 'SIO'};
-%   info = cellfun(@ulmo.steric.stericproductinfo, products, 'UniformOutput', false);
+%   info = cellfun(@ulmo.steric.inspectProduct, products, 'UniformOutput', false);
 %
 % See also
-%   ulmo.steric.stericfilepath, ulmo.steric.steric2lonlatt,
+%   ulmo.steric.buildFilePath, ulmo.steric.steric2lonlatt,
 %   ulmo.steric.steric2gmsl, ulmo.steric.steric2slept
 %
 % Created by
@@ -43,7 +48,7 @@
 % Last modified
 %   2026/12/22, En-Chi Lee (williameclee@gmail.com)
 
-function info = stericproductinfo(product)
+function info = inspectProduct(product)
 
     arguments (Input)
         product (1, 1) StericProduct
@@ -52,10 +57,10 @@ function info = stericproductinfo(product)
     info.product = string(product);
     info.hasFullDepth = product.supportsFullDepth();
     info.nativeDepth = product.nativeDepth();
-    info.path = ulmo.steric.stericfilepath(product);
+    info.path = ulmo.steric.buildFilePath(product);
 
     if ~isfile(info.path)
-        error('ULMO:LoadData:FileNotFound', 'Missing steric input file: %s', info.path);
+        error('ULMO:inspectProduct:FileNotFound', 'Missing steric input file: %s', info.path);
     end
 
     % Inspect variable names and sizes without loading the large grid arrays.
@@ -67,16 +72,16 @@ function info = stericproductinfo(product)
 
     if ~all(ismember(required, nonempty))
         missingVars = required(~ismember(required, nonempty));
-        error('ULMO:LoadData:VariableNotFound', ['Native coordinates, dates and stericSl are required. ', ...
-                  'But file %s does not contain or has empty variables(s) for: %s'], ...
+        error('ULMO:inspectProduct:VariableNotFound', ...
+            'Required variables are missing or empty in %s: %s.', ...
             info.path, strjoin(missingVars));
     end
 
-    schema = stericfieldschema(metadata, info.nativeDepth);
+    schema = buildFieldSchema(metadata, info.nativeDepth);
 
     if schema.incompleteSplit || schema.incompatibleSplits
-        error('ULMO:stericproductinfo:InvalidSchema', ...
-        'Supplied components require complete, compatible full-depth/shallow/deep fields.');
+        error('ULMO:inspectProduct:InvalidSchema', ...
+            'Supplied components require complete, compatible full-depth/shallow/deep fields.');
     end
 
     info.hasShallowField = schema.available(1, 2);
