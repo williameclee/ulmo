@@ -56,8 +56,7 @@
 %       and lat a column. For "ndgrid", lon is a column and lat a row.
 %
 % Output file content
-%   Resampled netCDF grids use the input layout and units. Epoch means include
-%   time_bounds. Native requests always read the source directly.
+%   Resampled netCDF grids use the input layout and units.
 %   creation_time - File creation time in seconds since 1970-01-01 00:00:00 UTC.
 %
 % Data sources
