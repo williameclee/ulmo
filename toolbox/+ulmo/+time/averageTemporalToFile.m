@@ -30,7 +30,10 @@
 %   Otherwise, readers may interpret missing cells as valid values.
 %
 % See also
-%   ulmo.time.selectTimeRange, ulmo.time.averageTemporal, ulmo.nc.readVariable, ulmo.nc.createVariable
+%   ulmo.time.averageTemporal
+%
+% Created by
+%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
 function averageTemporalToFile(inPath, inVar, outPath, outVar, inTime, timeBound, options)
 
@@ -66,7 +69,6 @@ end
 if isnumeric(timeBound)
     timeBound = datetime(timeBound, 'ConvertFrom', 'datenum');
 end
-if isempty(timeBound), return; end
 
 % Check the destination before writing
 outInfo = ncinfo(outPath, outVar);
@@ -76,6 +78,7 @@ assert(numel(outInfo.Dimensions) == 3 && isequal(outInfo.Size(1:2), info.Size(1:
     (outInfo.Dimensions(3).Unlimited || outInfo.Size(3) >= size(timeBound, 1)), ...
     'ULMO:Epochs:DimensionMismatch', ...
     'The destination must match the input grid and have room for every target epoch.');
+if isempty(timeBound), return; end
 
 % Empty targets produce double grids even when the source decodes to single
 % NCWRITE packs mixed types in double before inserting the fill code
