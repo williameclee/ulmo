@@ -28,13 +28,13 @@
 %       Size: (nEpochs, 1).
 %
 % See also
-%   ulmo.time.buildEpochBounds, SSH2LONLATT, ulmo.steric.steric2lonlatt, INTERPTEMPORAL
+%   INTERPTEMPORAL
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
 function [values, time] = averageTemporal(inTime, inValues, timeBound)
 
@@ -107,10 +107,13 @@ overlapEnd = min(timeBound(:, 2), inTimeBound(:, 2).');
 overlap = max(0, seconds(overlapEnd - overlapStart));
 
 % Sort only for the overlap check. Keep the weights aligned with the grids.
-contributing = sortrows(inTimeBound(any(overlap > 0, 1), :), 1);
-if any(contributing(2:end, 1) < contributing(1:end-1, 2))
-    error('ULMO:averageTemporal:OverlappingEpochs', ...
-        'Contributing input epochs must not overlap.');
+[sortedBounds, order] = sortrows(inTimeBound, 1);
+for iEpoch = 1:size(timeBound, 1)
+    contributing = sortedBounds(overlap(iEpoch, order) > 0, :);
+    if any(contributing(2:end, 1) < contributing(1:end-1, 2))
+        error('ULMO:averageTemporal:OverlappingEpochs', ...
+            'Input epochs must not overlap within a target epoch.');
+    end
 end
 isCovered = any(overlap > 0, 2) & abs(sum(overlap, 2) - epochDuration) < 1e-6;
 
