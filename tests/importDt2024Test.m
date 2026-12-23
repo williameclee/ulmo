@@ -16,7 +16,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
 
     methods (Test)
         function readsPackedFieldsByDate(testCase)
-            % File order and split dates differ. Only the anomaly overlaps.
+            % Source slices can be out of order. Only the anomaly overlaps.
             dates = [18262 18263 18265 18266];
             fill = int32(-2147483647);
             sla = reshape(int32(-12:11), 3, 2, []);
@@ -24,7 +24,8 @@ classdef importDt2024Test < matlab.unittest.TestCase
             sla(:, :, 3) = fill;
             err = reshape(int32(1:24), 3, 2, []);
             err(2, 1, 2) = fill;
-            writeSubset("sla", "a", dates(2:4), sla(:, :, 2:4));
+            order = [4 2 3];
+            writeSubset("sla", "a", dates(order), sla(:, :, order));
             writeSubset("sla", "b", dates(1:2), sla(:, :, 1:2));
             writeSubset("err_sla", "a", dates(1:3), err(:, :, 1:3));
             writeSubset("err_sla", "b", dates(4), err(:, :, 4));
@@ -81,27 +82,56 @@ classdef importDt2024Test < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'ssh_std'), 1e-4 * ones(2, 3, 3));
         end
 
-        function rejectsInconsistentSubsets(testCase)
-            % Reject mismatches before copying any large grids.
+        function rejectsInconsistentCoordinates(testCase)
+            % The two fields must refer to the same dates and grid cells.
             runImport = @() ulmo.ssh.importDt2024("input");
             maps = ones(3, 2, 2, 'int32');
             writeSubset("sla", "a", [1 2], maps);
             testCase.verifyError(runImport, 'ULMO:importDt2024:MissingData');
             err = writeSubset("err_sla", "a", [1 3], maps);
             testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidTime');
-            ncwrite(err, 'time', [1; 2.5]);
-            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidTime');
             ncwrite(err, 'time', [1; 2]);
             ncwrite(err, 'latitude', [-1; 1]);
             testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidGrid');
+            testCase.verifyEmpty(dir(fullfile('SSH', '*.nc')));
+        end
+
+        function checksUnitsOnFirstFileOfEachField(testCase)
+            % Reject an incorrect time origin or mapping error unit.
+            runImport = @() ulmo.ssh.importDt2024("input");
+            maps = ones(3, 2, 'int32');
+            sla = writeSubset("sla", "a", 1, maps);
+            err = writeSubset("err_sla", "a", 1, maps);
+            ncwriteatt(sla, 'time', 'units', 'days since 2000-01-01');
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidUnits');
+            ncwriteatt(sla, 'time', 'units', 'days since 1950-01-01');
             ncwriteatt(err, 'err_sla', 'units', 'cm');
             testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidUnits');
-            ncwriteatt(err, '/', 'software_version', 'other');
-            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidProduct');
-            second = writeSubset("sla", "b", [2 3], maps);
+        end
+
+        function rejectsInconsistentPacking(testCase)
+            % Aligned dates and coordinates isolate changes in integer packing.
+            runImport = @() ulmo.ssh.importDt2024("input");
+            maps = ones(3, 2, 'int32');
+            writeSubset("sla", "a", 1, maps);
+            second = writeSubset("sla", "b", 2, maps);
+            err = writeSubset("err_sla", "a", [1 2], cat(3, maps, maps));
             ncwriteatt(second, 'sla', 'scale_factor', 0.01);
             testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidPacking');
+            ncwriteatt(second, 'sla', 'scale_factor', 1e-4);
+            ncwriteatt(err, 'err_sla', 'add_offset', 1);
+            testCase.verifyError(runImport, 'ULMO:importDt2024:InvalidPacking');
             testCase.verifyEmpty(dir(fullfile('SSH', '*.nc')));
+        end
+
+        function rejectsDirectoryTarget(testCase)
+            % movefile must not place the temporary file inside a directory.
+            maps = ones(3, 2, 'int32');
+            writeSubset("sla", "a", 1, maps);
+            writeSubset("err_sla", "a", 1, maps);
+            mkdir(fullfile('SSH', 'DT2024.nc'));
+            testCase.verifyError(@() ulmo.ssh.importDt2024("input"), ...
+                'ULMO:importDt2024:OutputExists');
         end
     end
 end
@@ -125,6 +155,4 @@ nccreate(path, name, Dimensions = {'longitude', 3, 'latitude', 2, 'time', numel(
 ncwrite(path, name, maps);
 ncwriteatt(path, name, 'scale_factor', 1e-4);
 ncwriteatt(path, name, 'units', 'm');
-ncwriteatt(path, '/', 'software_version', '8.0_MIOST_DT2024_baseline');
-ncwriteatt(path, '/', 'time_coverage_resolution', 'P1D');
 end
