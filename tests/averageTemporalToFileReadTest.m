@@ -30,6 +30,24 @@ classdef averageTemporalToFileReadTest < matlab.unittest.TestCase
             reads.verifySlab('height', [1, 1, 2], [2, 3, 3]);
         end
 
+        function checksOverlapPerTarget(testCase)
+            % The first two targets each use one input. Only the third uses both.
+            tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            path = fullfile(tmp.Folder, 'overlap.nc');
+            nccreate(path, 'height', 'Dimensions', {'x', 1, 'y', 1, 'sample', 2});
+            ncwrite(path, 'height', reshape([2, 8], 1, 1, 2));
+            nccreate(path, 'result', 'Dimensions', {'x', 1, 'y', 1, 'epoch', 3});
+            bounds = datetime(2020, 1, [1, 3; 2, 4]);
+            targets = datetime(2020, 1, [1, 2; 3, 4; 2, 3]);
+            for method = ["mean", "rms"]
+                ulmo.time.averageTemporalToFile(path, 'height', path, 'result', ...
+                    bounds, targets(1:2, :), Method = method);
+                testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
+                    path, 'height', path, 'result', bounds, targets, Method = method), ...
+                    'ULMO:averageTemporal:OverlappingEpochs');
+            end
+        end
+
         function treatsTwoEntriesAsTwoTimestamps(testCase)
             % A single source grid needs one timestamp even when the target is a row.
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
