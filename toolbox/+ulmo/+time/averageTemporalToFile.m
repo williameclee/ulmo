@@ -25,6 +25,9 @@
 %
 % Output file content
 %   The caller defines the variable, storage precision, coordinates and metadata.
+%   For missing integer results, define a _FillValue that ncwrite can convert
+%   to the packing precision and back without changing the stored code.
+%   Otherwise, readers may interpret missing cells as valid values.
 %
 % See also
 %   ulmo.time.selectTimeRange, ulmo.time.averageTemporal, ulmo.nc.readVariable, ulmo.nc.createVariable
@@ -65,7 +68,7 @@ if isnumeric(timeBound)
 end
 if isempty(timeBound), return; end
 
-% Check the destination before overwriting the first grid.
+% Check the destination before writing
 outInfo = ncinfo(outPath, outVar);
 assert(isfield(outInfo, 'Datatype') && ~ismember(outInfo.Datatype, ["char", "string"]), ...
     'ULMO:averageTemporalToFile:InvalidVariable', 'Supply a numeric destination variable.');
@@ -73,6 +76,24 @@ assert(numel(outInfo.Dimensions) == 3 && isequal(outInfo.Size(1:2), info.Size(1:
     (outInfo.Dimensions(3).Unlimited || outInfo.Size(3) >= size(timeBound, 1)), ...
     'ULMO:Epochs:DimensionMismatch', ...
     'The destination must match the input grid and have room for every target epoch.');
+
+% Empty targets produce double grids even when the source decodes to single
+% NCWRITE packs mixed types in double before inserting the fill code
+checkSingle = false;
+checkDouble = false;
+if startsWith(outInfo.Datatype, ["int", "uint"])
+    attrs = outInfo.Attributes;
+    hasFill = ~isempty(attrs) && any(strcmp({attrs.Name}, '_FillValue'));
+    fill = outInfo.FillValue;
+    checkDouble = ~hasFill || cast(double(fill), 'like', fill) ~= fill;
+    checkSingle = checkDouble;
+    if hasFill
+        packing = attrs(ismember({attrs.Name}, {'scale_factor', 'add_offset'}));
+        if all(arrayfun(@(attr) isa(attr.Value, 'single'), packing))
+            checkSingle = cast(single(fill), 'like', fill) ~= fill;
+        end
+    end
+end
 
 isRms = options.Method == "rms";
 
@@ -93,6 +114,14 @@ for iEpoch = 1:size(timeBound, 1)
         end
         values = ulmo.time.averageTemporal(inTime(first:last, :), values, target);
         if isRms, values = sqrt(values); end
+    end
+
+    scanForNaN = (checkSingle && isa(values, 'single')) || (checkDouble && isa(values, 'double'));
+    if scanForNaN && any(isnan(values), 'all')
+        assert(hasFill, 'ULMO:averageTemporalToFile:MissingFillValue', ...
+            'Define a _FillValue on the integer destination to store missing cells.');
+        error('ULMO:averageTemporalToFile:IncompatibleFillValue', ...
+            'Choose a _FillValue that can be stored without loss at the packing precision.');
     end
 
     ncwrite(outPath, outVar, values, [1, 1, iEpoch]);
