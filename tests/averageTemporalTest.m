@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
 classdef averageTemporalTest < matlab.unittest.TestCase
 

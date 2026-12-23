@@ -8,8 +8,8 @@
 %   timeRange - Target time range.
 %
 % Output arguments
-%   time - Selected time stamps/bounds.
-%   idxs - Corresponding time stamp/bound indices in the original order.
+%   time - Selected timestamps/bounds.
+%   idxs - Corresponding timestamp/bound indices in the original order.
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
