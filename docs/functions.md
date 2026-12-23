@@ -149,8 +149,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | :--- | :--- | :--- | :--- |
 | `ulmo.nc.createVariable` | Defines a netCDF-4 variable. | None | None |
 | `ulmo.nc.writeVariable` | Writes a variable and its attributes to a netCDF-4 file. | None | None |
-| `ulmo.nc.writeCoordinate` | Writes a coordinate variable with optional units, description and CF standard name. | None | None |
-| `ulmo.nc.readTimeCoordinate` | Reads the time coordinate values as timestamps and optionally reads epoch bounds. | None | None |
+| `ulmo.nc.readVariable` | Reads and decodes a numeric variable or slice. | None | None |
+| `ulmo.nc.writeCoordinate` | Writes a coordinate variable with optional units, description, and standard name. | None | None |
+| `ulmo.nc.readTimeCoordinate` | Reads the time coordinate values and optionally epoch bounds. | None | None |
 | `ulmo.nc.readTimeBound` | Reads epoch bounds. | None | None |
 | `ulmo.nc.writeTimeCoordinate` | Writes the `time` coordinate variable and optional epoch bounds. | None | None |
 | `ulmo.nc.writeShCoordinate` | Writes the `sh_mode` coordinate variable, the auxiliary coordinate variables `sh_degree` and `sh_order`, and the maximum degree. | None | None |

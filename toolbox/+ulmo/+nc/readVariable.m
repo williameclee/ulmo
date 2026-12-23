@@ -8,17 +8,21 @@
 % Input arguments
 %   path - Path to a netCDF file.
 %   name - Name of the numeric variable.
-%   start (optional) - One-based start indices in MATLAB dimension order.
-%   count (optional) - Number of values along each dimension in the same order.
+%   start (optional) - Start index for each dimension in MATLAB order.
+%   count (optional) - Count for each dimension in the same order.
 %       Use Inf to read to the end of a dimension.
 %       Omit both start and count to read the whole variable.
-%   OutputType (name-value) - Return decoded values as "single" or "double"
-%       for this call only.
+%   OutputType (name-value) - Output precision, "single" or "double".
+%       Overrides data_type for this call only. Conversion follows decoding.
+%
+% Input file content
+%   The optional variable attribute 'data_type' specifies the intended precision
+%   of decoded values ('single' or 'double'), independent of the storage type.
 %
 % Output arguments
 %   values - Decoded values in MATLAB dimension order.
-%       Stored _FillValue entries become NaN before scaling by scale_factor
-%       and adding add_offset.
+%       The reader identifies _FillValue in the stored values and returns
+%       NaN for those entries. It applies scale_factor before add_offset.
 %
 % See also
 %   ulmo.nc.writeVariable, ulmo.nc.createVariable
@@ -102,22 +106,26 @@ end
 end
 
 %% Subfunctions
-function value = getAttribute(attributes, name)
+function value = getAttribute(attrs, name)
 value = [];
-if ~isempty(attributes)
-    value = [attributes(strcmp({attributes.Name}, name)).Value];
+if ~isempty(attrs)
+    value = [attrs(strcmp({attrs.Name}, name)).Value];
 end
 end
 
 function values = readStoredValues(path, name, start, count)
 fileId = netcdf.open(path, 'NOWRITE');
 cleanup = onCleanup(@() netcdf.close(fileId));
+
+% Find which group the variable belongs to,
+% Because NetCDF vatiable can be nested (<group1>/<group2>/.../<var>)
 groupId = fileId;
 parts = split(strip(name, 'left', '/'), '/');
 for iGroup = 1:numel(parts) - 1
     groupId = netcdf.inqNcid(groupId, parts(iGroup));
 end
 varId = netcdf.inqVarID(groupId, parts(end));
+
 if isempty(start)
     values = netcdf.getVar(groupId, varId);
 else
