@@ -31,7 +31,7 @@ classdef averageTemporalToFileReadTest < matlab.unittest.TestCase
         end
 
         function checksOverlapPerTarget(testCase)
-            % The first two targets each use one input. Only the third uses both.
+            % The first two grids must be written before the third target fails.
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             path = fullfile(tmp.Folder, 'overlap.nc');
             nccreate(path, 'height', 'Dimensions', {'x', 1, 'y', 1, 'sample', 2});
@@ -40,11 +40,11 @@ classdef averageTemporalToFileReadTest < matlab.unittest.TestCase
             bounds = datetime(2020, 1, [1, 3; 2, 4]);
             targets = datetime(2020, 1, [1, 2; 3, 4; 2, 3]);
             for method = ["mean", "rms"]
-                ulmo.time.averageTemporalToFile(path, 'height', path, 'result', ...
-                    bounds, targets(1:2, :), Method = method);
+                ncwrite(path, 'result', zeros(1, 1, 3));
                 testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
                     path, 'height', path, 'result', bounds, targets, Method = method), ...
                     'ULMO:averageTemporal:OverlappingEpochs');
+                testCase.verifyEqual(ncread(path, 'result'), reshape([2, 8, 0], 1, 1, 3));
             end
         end
 
@@ -61,6 +61,7 @@ classdef averageTemporalToFileReadTest < matlab.unittest.TestCase
             reads = recordNcReads(testCase);
             ulmo.time.averageTemporalToFile(path, 'height', path, 'mean', target(1), target);
             reads.verifySlab('height', [1, 1, 1], [2, 3, 1]);
+            testCase.verifyEqual(ncread(path, 'mean'), ones(2, 3));
         end
     end
 end
