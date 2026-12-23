@@ -35,7 +35,7 @@
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
 function [values, time] = averageTemporal(inTime, inValues, timeBound)
 
@@ -109,10 +109,12 @@ overlapStart = max(timeBound(:, 1), inTimeBound(:, 1).');
 overlapEnd = min(timeBound(:, 2), inTimeBound(:, 2).');
 overlap = max(0, seconds(overlapEnd - overlapStart));
 
-contributing = inTimeBound(any(overlap > 0, 1), :);
-if any(contributing(2:end, 1) < contributing(1:end-1, 2))
-    error('ULMO:averageTemporal:OverlappingEpochs', ...
-        'Contributing input epochs must not overlap.');
+for iEpoch = 1:size(timeBound, 1)
+    contributing = inTimeBound(overlap(iEpoch, :) > 0, :);
+    if any(contributing(2:end, 1) < contributing(1:end-1, 2))
+        error('ULMO:averageTemporal:OverlappingEpochs', ...
+            'Input epochs must not overlap within a target epoch.');
+    end
 end
 isCovered = any(overlap > 0, 2) & abs(sum(overlap, 2) - epochDuration) < 1e-6;
 

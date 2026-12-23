@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
 classdef averageTemporalTest < matlab.unittest.TestCase
 
@@ -120,6 +123,22 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             grids = reshape([2, 4, 8], 1, 1, []);
             testCase.verifyEqual(ulmo.time.averageTemporal(bounds, grids, bounds(1, :)), 2);
             testCase.verifyError(@() ulmo.time.averageTemporal(bounds, grids, bounds(2, :)), ...
+                'ULMO:averageTemporal:OverlappingEpochs');
+        end
+
+        function checksOverlapPerTarget(testCase)
+            % The inputs overlap only in the gap between the two targets.
+            bounds = datetime(2020, 1, [1, 3; 2, 4]);
+            targets = datetime(2020, 1, [1, 2; 3, 4]);
+            grids = reshape([2, 8], 1, 1, 2);
+            [values, time] = ulmo.time.averageTemporal(bounds, grids, targets);
+            testCase.verifyEqual(values, grids);
+            testCase.verifyEqual(time, mean(targets, 2));
+
+            % Adding a target that spans the gap must expose the overlap.
+            gap = datetime(2020, 1, [2, 3]);
+            targets = [targets(1, :); gap; targets(2, :)];
+            testCase.verifyError(@() ulmo.time.averageTemporal(bounds, grids, targets), ...
                 'ULMO:averageTemporal:OverlappingEpochs');
         end
 
