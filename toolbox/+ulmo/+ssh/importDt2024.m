@@ -46,13 +46,29 @@ arguments (Output)
 end
 
 product = "cmems_obs-sl_glo_phy-ssh_my_allsat-l4-duacs-0.125deg_P1D";
-[sla, grid] = indexFiles(inFolder, product, "sla");
-[err, errGrid] = indexFiles(inFolder, product, "err_sla");
-assert(isequal(grid, errGrid), 'ULMO:importDt2024:InvalidGrid', ...
-    'Anomaly and formal mapping error grids differ.');
-assert(isequal(sla.time, err.time), 'ULMO:importDt2024:InvalidTime', ...
+[slaPaths, time, slaIdxs] = indexFiles(inFolder, product, "sla");
+[errPaths, errTime, errIdxs] = indexFiles(inFolder, product, "err_sla");
+assert(isequal(time, errTime), 'ULMO:importDt2024:InvalidTime', ...
     'Anomaly and formal mapping error dates differ.');
 
+outPath = locateOutputPath();
+
+tmpPath = string(tempname(fileparts(outPath))) + ".nc";
+cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+createOutputGrid(tmpPath, product, time, slaPaths, errPaths);
+copyField(tmpPath, "ssh", "sla", slaPaths, slaIdxs, time, options.BeQuiet);
+copyField(tmpPath, "ssh_std", "err_sla", errPaths, errIdxs, time, options.BeQuiet);
+ulmo.nc.writeCreationTime(tmpPath);
+
+movefile(tmpPath, outPath, 'f');
+
+if ~options.BeQuiet
+    fprintf('[ULMO>%s] Saved %s (%d time slices).\n', mfilename, filehref(outPath, 'aggregated DT2024 SSH data'), numel(time));
+end
+end
+
+%% Subfunctions
+function outPath = locateOutputPath()
 outFolder = fullfile(getenv('IFILES'), "SSH");
 if ~isfolder(outFolder)
     mkdir(outFolder);
@@ -60,123 +76,127 @@ end
 outPath = fullfile(outFolder, "DT2024.nc");
 assert(~isfolder(outPath), 'ULMO:importDt2024:OutputExists', ...
     'The output path is a folder: %s.', outPath);
-
-tmpPath = string(tempname(outFolder)) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
-createOutputGrid(tmpPath, grid, product, sla, err);
-copyField(tmpPath, "ssh", sla, options.BeQuiet);
-copyField(tmpPath, "ssh_std", err, options.BeQuiet);
-ulmo.nc.writeCreationTime(tmpPath);
-movefile(tmpPath, outPath, 'f');
-if ~options.BeQuiet
-    fprintf('[ULMO>%s] Saved %s (%d maps).\n', mfilename, outPath, numel(sla.time));
-end
 end
 
-%% Subfunctions
-function [field, grid] = indexFiles(folder, product, name)
+function [paths, time, idxs] = indexFiles(folder, product, name)
 files = dir(fullfile(folder, product + "_" + name + "_*.nc"));
 files = files(~[files.isdir]);
 assert(~isempty(files), 'ULMO:importDt2024:MissingData', ...
     'No daily DT2024 %s files found in %s.', name, folder);
-field.name = name;
-field.paths = fullfile(folder, string({files.name}).');
-dates = cell(numel(files), 1);
-for iFile = 1:numel(files)
-    path = field.paths(iFile);
-    assert(contains(ncreadatt(path, '/', 'software_version'), 'MIOST_DT2024') && ...
-        strcmp(ncreadatt(path, '/', 'time_coverage_resolution'), 'P1D'), ...
-        'ULMO:importDt2024:InvalidProduct', 'Expected daily DUACS DT2024 data in %s.', path);
-    assert(strcmp(ncreadatt(path, name, 'units'), 'm') && ...
-        strcmp(ncreadatt(path, 'longitude', 'units'), 'degrees_east') && ...
-        strcmp(ncreadatt(path, 'latitude', 'units'), 'degrees_north') && ...
-        strcmp(ncreadatt(path, 'time', 'units'), 'days since 1950-01-01') && ...
-        strcmp(ncreadatt(path, 'time', 'calendar'), 'gregorian'), ...
-        'ULMO:importDt2024:InvalidUnits', 'Unexpected field or coordinate units in %s.', path);
+paths = fullfile(folder, string({files.name}).');
 
-    % Global coverage dates describe a single map, even in multi-year subsets.
-    offset = double(ncread(path, 'time'));
-    assert(~isempty(offset) && all(isfinite(offset) & offset == fix(offset)) && ...
-        all(diff(offset) > 0), 'ULMO:importDt2024:InvalidTime', ...
-        'Expected increasing daily timestamps at midnight in %s.', path);
-    dates{iFile} = offset;
-    lon = ncread(path, 'longitude');
-    lat = ncread(path, 'latitude');
+assert(strcmp(ncreadatt(paths(1), name, 'units'), 'm') && ...
+    strcmp(ncreadatt(paths(1), 'longitude', 'units'), 'degrees_east') && ...
+    strcmp(ncreadatt(paths(1), 'latitude', 'units'), 'degrees_north') && ...
+    strcmp(ncreadatt(paths(1), 'time', 'units'), 'days since 1950-01-01') && ...
+    strcmp(ncreadatt(paths(1), 'time', 'calendar'), 'gregorian'), ...
+    'ULMO:importDt2024:InvalidUnits', 'Unexpected field or coordinate units in %s.', paths(1));
+
+% Use the time coordinate to index/order the fields
+offsets = cell(numel(paths), 1);
+for iFile = 1:numel(paths)
+    offsets{iFile} = double(ncread(paths(iFile), 'time'));
+end
+% Map each input slice to its position in the chronological output
+[timeOffset, ~, idxs] = unique(vertcat(offsets{:}));
+time = datetime(1950, 1, 1) + days(timeOffset);
+idxs = mat2cell(idxs, cellfun(@numel, offsets), 1);
+end
+
+function [lon, lat] = readGridCoordinates(paths)
+lon = ncread(paths(1), 'longitude');
+lat = ncread(paths(1), 'latitude');
+for iFile = 2:numel(paths)
+    path = paths(iFile);
+    assert(isequal(ncread(path, 'longitude'), lon) && isequal(ncread(path, 'latitude'), lat), ...
+        'ULMO:importDt2024:InvalidGrid', 'Grid differs from the first map in %s.', path);
+end
+end
+
+function [fillVal, scale] = readPacking(paths, name)
+% Raw integers from all files for one field share the output packing
+for iFile = 1:numel(paths)
+    path = paths(iFile);
     info = ncinfo(path, name);
-    scale = ncreadatt(path, name, 'scale_factor');
+    fileScale = ncreadatt(path, name, 'scale_factor');
+
     if iFile == 1
-        grid.lon = lon;
-        grid.lat = lat;
-        field.fill = info.FillValue;
-        field.scale = scale;
+        assert(isequal({info.Dimensions.Name}, {'longitude', 'latitude', 'time'}), ...
+            'ULMO:importDt2024:InvalidGrid', ...
+            'Unexpected dimension order in %s.', path);
+        fillVal = info.FillValue;
+        scale = fileScale;
     end
-    assert(isequal({info.Dimensions.Name}, {'longitude', 'latitude', 'time'}) && ...
-        isequal(info.Size, [numel(lon), numel(lat), numel(offset)]) && ...
-        all(isfinite(lon)) && all(isfinite(lat)) && all(diff(lon) > 0) && all(diff(lat) > 0) && ...
-        isequal(grid.lon, lon) && isequal(grid.lat, lat), ...
-        'ULMO:importDt2024:InvalidGrid', 'Invalid or inconsistent grid in %s.', path);
-    assert(strcmp(info.Datatype, 'int32') && isscalar(info.FillValue) && ...
-        isequal(info.FillValue, field.fill) && isscalar(scale) && isfinite(scale) && ...
-        scale > 0 && isequal(scale, field.scale) && ~ismember('add_offset', {info.Attributes.Name}), ...
-        'ULMO:importDt2024:InvalidPacking', 'Unexpected or inconsistent packing in %s.', path);
+
+    assert(strcmp(info.Datatype, 'int32') && isequal(info.FillValue, fillVal) && ...
+        isequal(fileScale, scale) && ~ismember('add_offset', {info.Attributes.Name}), ...
+        'ULMO:importDt2024:InvalidPacking', ...
+        'Unexpected or inconsistent packing in %s.', path);
+end
 end
 
-[offset, ~, index] = unique(vertcat(dates{:}));
-field.time = datetime(1950, 1, 1) + days(offset);
-field.indices = mat2cell(index, cellfun(@numel, dates), 1);
-end
+function createOutputGrid(path, product, time, slaPaths, errPaths)
+% Check both fields before copying any maps
+[lon, lat] = readGridCoordinates([slaPaths; errPaths]);
+[slaFill, slaScale] = readPacking(slaPaths, "sla");
+[errFill, errScale] = readPacking(errPaths, "err_sla");
 
-function createOutputGrid(path, grid, product, sla, err)
-ulmo.nc.writeCoordinate(path, 'lon', grid.lon, 'longitude', 'degrees_east', StandardName = 'longitude');
-ulmo.nc.writeCoordinate(path, 'lat', grid.lat, 'latitude', 'degrees_north', StandardName = 'latitude');
-ulmo.nc.writeTimeCoordinate(path, sla.time);
-nLat = numel(grid.lat);
-nLon = numel(grid.lon);
-args = {'Dimensions', {'lat', nLat, 'lon', nLon, 'time', numel(sla.time)}, ...
+ulmo.nc.writeCoordinate(path, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
+ulmo.nc.writeCoordinate(path, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
+ulmo.nc.writeTimeCoordinate(path, time);
+nLat = numel(lat);
+nLon = numel(lon);
+args = {'Dimensions', {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
     'Datatype', 'int32', 'ChunkSize', [nLat, nLon, 1], 'DeflateLevel', 4, 'Shuffle', true};
-ulmo.nc.createVariable(path, 'ssh', args{:}, FillValue = sla.fill, ...
+ulmo.nc.createVariable(path, 'ssh', args{:}, FillValue = slaFill, ...
     Attributes = {'long_name', 'geocentric sea level above mean sea level', ...
     'standard_name', 'sea_surface_height_above_mean_sea_level', 'units', 'm', ...
-    'ancillary_variables', 'ssh_std', 'scale_factor', sla.scale});
-ulmo.nc.createVariable(path, 'ssh_std', args{:}, FillValue = err.fill, ...
+    'ancillary_variables', 'ssh_std', 'scale_factor', slaScale});
+ulmo.nc.createVariable(path, 'ssh_std', args{:}, FillValue = errFill, ...
     Attributes = {'long_name', 'formal mapping error of sea level anomaly', ...
-    'units', 'm', 'scale_factor', err.scale});
+    'units', 'm', 'scale_factor', errScale});
 ncwriteatt(path, '/', 'product_short_name', char(product));
 ncwriteatt(path, '/', 'gridding_method', 'MIOST');
 end
 
-function copyField(path, name, field, beQuiet)
-% Low-level reads and writes preserve the source integers and fill value.
+function copyField(path, name, sourceName, paths, timeIdxs, time, beQuiet)
+% Low-level copy that bypasses resolving type, fill value, scale, etc
 outId = netcdf.open(path, 'WRITE');
 closeOutput = onCleanup(@() netcdf.close(outId));
 outVar = netcdf.inqVarID(outId, name);
 [~, nLat] = netcdf.inqDim(outId, netcdf.inqDimID(outId, 'lat'));
 [~, nLon] = netcdf.inqDim(outId, netcdf.inqDimID(outId, 'lon'));
-written = false(size(field.time));
-for iFile = 1:numel(field.paths)
-    inId = netcdf.open(field.paths(iFile), 'NOWRITE');
+
+written = false(size(time));
+for iFile = 1:numel(paths)
+    inId = netcdf.open(paths(iFile), 'NOWRITE');
     closeInput = onCleanup(@() netcdf.close(inId));
-    inVar = netcdf.inqVarID(inId, field.name);
-    indices = field.indices{iFile};
-    for iMap = 1:numel(indices)
-        iTime = indices(iMap);
-        map = netcdf.getVar(inId, inVar, [0, 0, iMap - 1], [nLon, nLat, 1]).';
+    inVar = netcdf.inqVarID(inId, sourceName);
+    idxs = timeIdxs{iFile};
+
+    % Copy one time slice at a time
+    for iTimeInInfile = 1:numel(idxs)
+        iTime = idxs(iTimeInInfile);
+        slice = netcdf.getVar(inId, inVar, [0, 0, iTimeInInfile - 1], [nLon, nLat, 1]).';
         start = [0, 0, iTime - 1];
-        if written(iTime)
-            assert(isequal(map, netcdf.getVar(outId, outVar, start, [nLat, nLon, 1])), ...
+
+        if written(iTime) % In case there are duplicate records across files
+            assert(isequal(slice, netcdf.getVar(outId, outVar, start, [nLat, nLon, 1])), ...
                 'ULMO:importDt2024:ConflictingMaps', ...
-                'Conflicting %s maps for %s in %s.', field.name, string(field.time(iTime)), field.paths(iFile));
+                'Conflicting %s maps for %s in %s.', ...
+                sourceName, string(time(iTime)), paths(iFile));
         else
-            netcdf.putVar(outId, outVar, start, [nLat, nLon, 1], map);
+            netcdf.putVar(outId, outVar, start, [nLat, nLon, 1], slice);
             written(iTime) = true;
         end
-        if ~beQuiet && (mod(iMap, 365) == 0 || iMap == numel(indices))
+        if ~beQuiet && (mod(iTimeInInfile, 365) == 0 || iTimeInInfile == numel(idxs))
             fprintf('[ULMO>%s] %s file %d/%d, map %d/%d.\n', ...
-                mfilename, field.name, iFile, numel(field.paths), iMap, numel(indices));
+                mfilename, sourceName, iFile, numel(paths), iTimeInInfile, numel(idxs));
         end
     end
     clear closeInput
 end
-% Report pending write errors before the temporary file can replace the cache.
+
+% Report pending write errors before the temporary file can replace the cache
 netcdf.sync(outId);
 end
