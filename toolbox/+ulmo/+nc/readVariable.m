@@ -98,8 +98,8 @@ else
     elseif (~isempty(scale) || ~isempty(offset)) && ...
             (isempty(scale) || isa(scale, 'single')) && (isempty(offset) || isa(offset, 'single')) && ...
             ismember(info.Datatype, ["int8", "uint8", "int16", "uint16"])
-        % Cast 8- and 16-bit integers that needs NaNs into SINGLEs;
-        % 16- and 32-bit integers stay as DOUBLEs
+        % Packed 8- and 16-bit integers default to single when all supplied
+        % scale and offset attributes are single.
         values = single(values);
     end
 end
