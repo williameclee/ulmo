@@ -43,11 +43,19 @@ classdef importDt2024Test < matlab.unittest.TestCase
                 testCase.verifyEqual(info.Size, [2 3 4]);
                 testCase.verifyEqual(info.ChunkSize, [2 3 1]);
                 testCase.verifyGreaterThan(info.DeflateLevel, 0);
+                testCase.verifyEqual(ncreadatt(path, name, 'data_type'), 'single');
                 testCase.verifyEqual(info.Datatype, 'int32');
                 testCase.verifyEqual(info.FillValue, fill);
                 testCase.verifyEqual(ncreadatt(path, name, 'scale_factor'), 1e-4);
                 testCase.verifyEqual(ncreadatt(path, name, 'units'), 'm');
             end
+
+            % Read the stored integers directly, including the source fill values.
+            ncId = netcdf.open(path, 'NOWRITE');
+            closeFile = onCleanup(@() netcdf.close(ncId));
+            testCase.verifyEqual(netcdf.getVar(ncId, netcdf.inqVarID(ncId, 'ssh')), permute(sla, [2 1 3]));
+            testCase.verifyEqual(netcdf.getVar(ncId, netcdf.inqVarID(ncId, 'ssh_std')), permute(err, [2 1 3]));
+            clear closeFile
 
             % Check that the native reader decodes each field exactly once.
             [ssh, sshStd, actual, lon, lat] = ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
@@ -59,6 +67,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
             expectedStd = permute(double(err), [2 1 3]);
             expectedStd(expectedStd == fill) = NaN;
             testCase.verifyEqual(ncread(path, 'ssh'), expected * 1e-4);
+            testCase.verifyEqual(ncread(path, 'ssh_std'), expectedStd * 1e-4);
             testCase.verifyEqual(ssh, expected(:, :, 2:4) * 1e-4);
             testCase.verifyEqual(sshStd, expectedStd(:, :, 2:4) * 1e-4);
         end
