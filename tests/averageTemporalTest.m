@@ -17,7 +17,7 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             testCase.verifyEqual(time, pair(1));
             testCase.verifyEqual(ulmo.time.averageTemporal(pair.', grids, target), values);
             testCase.verifyError(@() ulmo.time.averageTemporal(pair, 2, target), ...
-                'ULMO:Epochs:InvalidTimeBound');
+                'ULMO:mustBeTimeBounds:InvalidTimeBounds');
         end
 
         function averagesOneInputEpoch(testCase)
@@ -129,13 +129,15 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             % Validate every row, including rows outside the target epoch.
             target = datetime(2020, 1, [1, 2]);
             grids = zeros(1, 1, 2);
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
             for bounds = {datetime(2020, 1, [4, 3]), [target(2), NaT]}
-                testCase.verifyError(@() ulmo.time.averageTemporal([target; bounds{1}], grids, target), ...
-                    'ULMO:Epochs:InvalidTimeBound');
+                testCase.verifyError(@() ulmo.time.averageTemporal([target; bounds{1}], grids, target), invalid);
             end
+            % Check numeric bounds before converting serial dates to datetime.
             serial = datenum(target); %#ok<DATNM>
-            testCase.verifyError(@() ulmo.time.averageTemporal([serial; serial(2), Inf], grids, target), ...
-                'ULMO:Epochs:InvalidTimeBound');
+            for bounds = {[serial(2), Inf], serial + 1i, [-realmax, realmax]}
+                testCase.verifyError(@() ulmo.time.averageTemporal([serial; bounds{1}], grids, target), invalid);
+            end
         end
 
         function rejectsInvalidTargetBounds(testCase)
@@ -143,9 +145,9 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, [1, 2]);
             serial = datenum(dates); %#ok<DATNM>
             for target = {dates.', dates(1), [dates, dates(2)], flip(dates), dates([1, 1]), ...
-                    [NaT, dates(2)], [serial(1), Inf], [NaN, serial(2)]}
+                    [NaT, dates(2)], [serial(1), Inf], [NaN, serial(2)], serial + 1i, [-realmax, realmax]}
                 testCase.verifyError(@() ulmo.time.averageTemporal(dates(1), 1, target{1}), ...
-                    'ULMO:Epochs:InvalidTimeBound');
+                    'ULMO:mustBeTimeBounds:InvalidTimeBounds');
             end
         end
 

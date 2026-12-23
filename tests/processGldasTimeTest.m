@@ -145,7 +145,7 @@ classdef processGldasTimeTest < matlab.unittest.TestCase
             for last = [first, first - days(1)]
                 testCase.writeGraceFiles([first, last]);
                 testCase.verifyError(@() processGldasTime(testCase.Grids, testCase.Times, ...
-                    testCase.Bounds), 'ULMO:Epochs:InvalidTimeBound');
+                    testCase.Bounds), 'ULMO:mustBeTimeBounds:InvalidTimeBounds');
             end
         end
 
