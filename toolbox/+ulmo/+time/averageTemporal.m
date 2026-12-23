@@ -19,7 +19,6 @@
 %   inValues - Gridded samples or epoch means with time along the third dimension.
 %       Size: (nX, nY, nTime).
 %   timeBound - Finite start and exclusive end of each target epoch.
-%       Supply datetime values or serial date numbers.
 %       Size: (nEpochs, 2).
 %
 % Output arguments
