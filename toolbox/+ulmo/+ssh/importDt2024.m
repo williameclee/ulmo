@@ -1,6 +1,4 @@
 %% IMPORTDT2024 - Imports daily DUACS DT2024 anomaly and formal mapping error maps.
-% Rebuilds one netCDF file on the native grid. The two fields may have
-% different file boundaries. Repeated dates must have identical maps.
 %
 % Syntax
 %   outPath = ulmo.ssh.importDt2024(inFolder)
@@ -13,30 +11,28 @@
 %       Default value: false.
 %
 % Input file content
-%   sla, err_sla - Sea level anomaly and formal mapping error in metres.
+%   sla, err_sla - Sea level anomaly and formal mapping error.
 %       netCDF size: (nTime, nLat, nLon).
-%   longitude, latitude - Native coordinates in degrees east and north.
+%   longitude, latitude - Longitude and latitude.
 %   time - Days since 1950-01-01.
 %
 % Output arguments
 %   outPath - Path to the aggregate at $IFILES/SSH/DT2024.nc.
 %
 % Output file content
-%   ssh, ssh_std - Sea level anomaly and formal mapping error in metres.
+%   ssh, ssh_std - Sea level anomaly and formal mapping error.
 %       netCDF size: (nTime, nLon, nLat). MATLAB size: (nLat, nLon, nTime).
 %       Both retain the source integer packing. ncread returns metres and NaNs.
-%   lon, lat - Native longitude and latitude in degrees east and north.
-%   time - Distinct source timestamps in chronological order.
-%       Unit: seconds since 2000-01-01 00:00:00 UTC.
-%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
+%   lon, lat - Longitude and latitude.
+%   time - Source timestamps.
+%   date_created (global attribute) - Cache creation time.
 %   Global attributes record the Copernicus Marine dataset and gridding method.
 %
-% Notes
-%   The subsets provide no per-map bounds. Gaps and entirely missing maps
-%   are preserved. Use a native date range in ssh2lonlatt to limit memory use.
-%
 % See also
-%   ulmo.ssh.importMeasures, ulmo.ssh.importNasassh, ssh2lonlatt
+%   ssh2lonlatt
+%
+% Created by
+%   2026/12/23, En-Chi Lee (williameclee@arizona.edu)
 
 function outPath = importDt2024(inFolder, options)
 
