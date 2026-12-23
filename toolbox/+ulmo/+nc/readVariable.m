@@ -118,7 +118,7 @@ fileId = netcdf.open(path, 'NOWRITE');
 cleanup = onCleanup(@() netcdf.close(fileId));
 
 % Find which group the variable belongs to,
-% Because NetCDF vatiable can be nested (<group1>/<group2>/.../<var>)
+% because netCDF variables can be nested (<group1>/<group2>/.../<var>)
 groupId = fileId;
 parts = split(strip(name, 'left', '/'), '/');
 for iGroup = 1:numel(parts) - 1
