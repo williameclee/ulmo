@@ -29,8 +29,7 @@
 %       Size: (nEpochs, 1).
 %
 % See also
-%   ulmo.time.buildEpochBounds, ulmo.time.mustBeTimeBounds, SSH2LONLATT,
-%   ulmo.steric.steric2lonlatt, INTERPTEMPORAL
+%   INTERPTEMPORAL
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
@@ -43,7 +42,7 @@ function [values, time] = averageTemporal(inTime, inValues, timeBound)
 arguments (Input)
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
     inValues {mustBeNumeric}
-    timeBound {ulmo.time.mustBeTimeBounds, mustBeA(timeBound, {'datetime', 'numeric'})}
+    timeBound (:, 2) {ulmo.time.mustBeTimeBounds, mustBeA(timeBound, {'datetime', 'numeric'})}
 end
 
 arguments (Output)

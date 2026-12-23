@@ -21,6 +21,8 @@ arguments (Input)
     t = []
 end
 
+if isempty(bounds), return; end
+
 errorId = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
 if ~ismatrix(bounds) || size(bounds, 2) ~= 2
     error(errorId, 'Supply epoch bounds as an N-by-2 array.');
