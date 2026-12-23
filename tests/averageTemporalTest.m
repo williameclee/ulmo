@@ -140,11 +140,21 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             end
         end
 
+        function rejectsInvalidTargetShapes(testCase)
+            % Target schedules need two columns even when no epochs were selected.
+            dates = datetime(2020, 1, [1, 2]);
+            for target = {dates.', [dates, dates(2)], NaT(0, 1), NaT(0, 3), ...
+                    zeros(0, 1), zeros(0, 3), zeros(1, 0), zeros(2, 0), zeros(0, 2, 2)}
+                testCase.verifyError(@() ulmo.time.averageTemporal(dates(1), 1, target{1}), ...
+                    'MATLAB:validation:IncompatibleSize');
+            end
+        end
+
         function rejectsInvalidTargetBounds(testCase)
-            % A target must have exactly two finite bounds in increasing order.
+            % MATLAB expands a scalar to two equal endpoints. The width must be positive.
             dates = datetime(2020, 1, [1, 2]);
             serial = datenum(dates); %#ok<DATNM>
-            for target = {dates.', dates(1), [dates, dates(2)], flip(dates), dates([1, 1]), ...
+            for target = {dates(1), flip(dates), dates([1, 1]), ...
                     [NaT, dates(2)], [serial(1), Inf], [NaN, serial(2)], serial + 1i, [-realmax, realmax]}
                 testCase.verifyError(@() ulmo.time.averageTemporal(dates(1), 1, target{1}), ...
                     'ULMO:mustBeTimeBounds:InvalidTimeBounds');
@@ -152,13 +162,16 @@ classdef averageTemporalTest < matlab.unittest.TestCase
         end
 
         function acceptsEmptyTargetSchedule(testCase)
-            % Epoch selection can return no rows.
+            % Both samples and epoch means give empty outputs for an empty schedule.
             start = datetime(2020, 1, 1);
             for coordinates = {start, [start, start + days(1)]}
-                [values, time] = ulmo.time.averageTemporal(coordinates{1}, single(3), NaT(0, 2));
-                testCase.verifySize(values, [1, 1, 0]);
-                testCase.verifyClass(values, 'single');
-                testCase.verifySize(time, [0, 1]);
+                for target = {[], NaT(0, 0), zeros(0, 2), NaT(0, 2)}
+                    [values, time] = ulmo.time.averageTemporal(coordinates{1}, single(3), target{1});
+                    testCase.verifySize(values, [1, 1, 0]);
+                    testCase.verifyClass(values, 'single');
+                    testCase.verifySize(time, [0, 1]);
+                    testCase.verifyClass(time, 'datetime');
+                end
             end
         end
 
