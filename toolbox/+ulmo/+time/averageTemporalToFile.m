@@ -1,4 +1,6 @@
 %% AVERAGETEMPORALTOFILE - Writes a mean or root mean square to netCDF for each target epoch.
+% Input and target epochs must have nondecreasing start times.
+% Sample timestamps can be in any order.
 %
 % Syntax
 %   ulmo.time.averageTemporalToFile(inPath, inVar, outPath, outVar, inTime, timeBound)
@@ -35,7 +37,8 @@ arguments (Input)
     outPath (1, 1) string {mustBeFile}
     outVar (1, 1) string {mustBeNonzeroLengthText}
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
-    timeBound {mustBeA(timeBound, {'datetime', 'numeric'}), mustBeTimeBounds}
+    timeBound (:, 2) {ulmo.time.mustBeTimeBounds(timeBound, RequireSorted = 1), ...
+        mustBeA(timeBound, {'datetime', 'numeric'})}
     options.Method (1, 1) string ...
         {mustBeMember(options.Method, ["mean", "rms"])} = "mean"
 end
@@ -49,7 +52,7 @@ assert(numel(info.Dimensions) == 3, 'ULMO:Epochs:DimensionMismatch', ...
 if isvector(inTime)
     inTime = inTime(:);
 else
-    mustBeTimeBounds(inTime);
+    ulmo.time.mustBeTimeBounds(inTime, RequireSorted = true);
 end
 assert(size(inTime, 1) == info.Size(3), 'ULMO:Epochs:DimensionMismatch', ...
     'Supply one timestamp or one pair of bounds for each grid along dimension three.');
@@ -93,17 +96,5 @@ for iEpoch = 1:size(timeBound, 1)
     end
 
     ncwrite(outPath, outVar, values, [1, 1, iEpoch]);
-end
-end
-
-%% Subfunctions
-function mustBeTimeBounds(bounds)
-if ~ismatrix(bounds) || size(bounds, 2) ~= 2
-    error('ULMO:Epochs:InvalidTimeBound', ...
-        'Epoch time bounds must be specified as an N-by-2 array.');
-elseif (isnumeric(bounds) && ~isreal(bounds)) || any(~isfinite(bounds), 'all') || ...
-        any(~isfinite(bounds(:, 2) - bounds(:, 1))) || any(bounds(:, 2) <= bounds(:, 1))
-    error('ULMO:Epochs:InvalidTimeBound', ...
-        'Epochs must have two finite bounds with end > start.');
 end
 end

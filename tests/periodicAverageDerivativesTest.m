@@ -12,6 +12,8 @@ classdef periodicAverageDerivativesTest < matlab.unittest.TestCase
         function addUlmoPath(testCase)
             ulmoPath = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(ulmoPath));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(ulmoPath, 'aux')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(ulmoPath, 'toolbox')));
         end
 
     end
@@ -97,11 +99,21 @@ classdef periodicAverageDerivativesTest < matlab.unittest.TestCase
             testCase.verifyEqual(transposedFit, fitted.', AbsTol = 1e-7, RelTol = 1e-7);
         end
 
-        function defaultAverageRangeIsIndependentOfFitRange(testCase)
+        function averageRangeDefaultsToFitRange(testCase)
+            % Extending the averaging interval must leave the fitted polynomial unchanged.
             t = linspace(0, 4, 101)';
-            averages = fittimeseries(t, 1 + 2 * t + 3 * t .^ 2, [], 2, [], ...
+            y = 1 + 2 * t + 3 * t .^ 2;
+            outside = t < 1 | t > 2;
+            y(outside) = y(outside) + 100;
+
+            [averages, ~, fitted] = fittimeseries(t, y, [], 2, [], ...
                 FitRange = [1, 2], PolynomialFormat = "average-derivatives");
-            testCase.verifyEqual(averages, [21; 14; 6], AbsTol = 1e-7, RelTol = 1e-7);
+            [fullRecord, ~, fullFit] = fittimeseries(t, y, [], 2, [], ...
+                FitRange = [1, 2], PolynomialFormat = "average-derivatives", AverageRange = [0, 4]);
+
+            testCase.verifyEqual(averages, [11; 11; 6], AbsTol = 1e-7);
+            testCase.verifyEqual(fullRecord, [21; 14; 6], AbsTol = 1e-7);
+            testCase.verifyEqual(fullFit, fitted, AbsTol = 1e-7);
         end
 
         function timeUnits(testCase, timeType)

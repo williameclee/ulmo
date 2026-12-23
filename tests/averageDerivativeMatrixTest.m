@@ -3,7 +3,10 @@ function tests = averageDerivativeMatrixTest
 end
 
 function setupOnce(tc)
-    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fileparts(fileparts(mfilename('fullpath')))));
+    root = fileparts(fileparts(mfilename('fullpath')));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
 end
 
 function testAnalyticCubicAndShortInterval(tc)
@@ -18,30 +21,44 @@ function testAnalyticCubicAndShortInterval(tc)
     'ULMO:averagederivativematrix:InvalidRange');
 end
 
-function testRawCovarianceAgainstQR(tc)
+function testPolynomialOutputsAgainstQR(tc)
+    % Check both polynomial formats against independent fits for each series.
     t = linspace(0, 6, 80)';
     G = [ones(size(t)), t, t .^ 2, cos(2 * pi * t), sin(2 * pi * t)];
     x = [G * [2; 3; .2; 1; 2] + .1 * sin(5 * t), G * [-1; .5; - .1; 2; 1] + .2 * cos(3 * t)];
     sigma = [1 + .1 * t, 2 - .1 * t];
 
+    % On [1, 4], the means of t and t^2 are 2.5 and 7. The rows give
+    % the mean level, trend and acceleration of a quadratic.
+    A = [1, 2.5, 7; 0, 1, 5; 0, 0, 2];
     for weighted = [false, true]
-        e = []; if weighted, e = sigma; end
-        [raw, ~, ~, ~, ~, C] = fittimeseries(t, x, e, 2, 1);
-        [avg, ~, ~, unc, ~, Cavg] = fittimeseries(t, x, e, 2, 1, ...
-            PolynomialFormat = 'average-derivatives', AverageRange = [1, 4]);
-        tc.verifyEqual(Cavg, C);
-        A = averagederivativematrix(2, [1, 4]);
-
-        for j = 1:2
-            X = G; y = x(:, j);
-            if weighted, X = X ./ sigma(:, j); y = y ./ sigma(:, j); end
-            [Q, R] = qr(X, 0); b = R \ (Q' * y);
-            cov = (R \ eye(5)) * (R \ eye(5))' * sum((y - X * b) .^ 2) / (numel(t) - 5);
-            tc.verifyEqual(C(:, :, j), cov(1:3, 1:3), AbsTol = 1e-10);
-            tc.verifyEqual(avg(:, j), A * raw(:, j), AbsTol = 1e-10);
-            tc.verifyEqual(unc(:, j), sqrt(diag(A * cov(1:3, 1:3) * A')), AbsTol = 1e-10);
+        errors = [];
+        if weighted
+            errors = sigma;
         end
+        [raw, ~, ~, rawSigmas, ~, rawCov] = fittimeseries(t, x, errors, 2, 1);
+        [avg, ~, ~, avgSigmas, ~, avgCov] = fittimeseries(t, x, errors, 2, 1, ...
+            PolynomialFormat = 'average-derivatives', AverageRange = [1, 4]);
 
+        for iSeries = 1:size(x, 2)
+            X = G;
+            y = x(:, iSeries);
+            if weighted
+                X = X ./ sigma(:, iSeries);
+                y = y ./ sigma(:, iSeries);
+            end
+            [Q, R] = qr(X, 0);
+            beta = R \ (Q' * y);
+            variance = sum((y - X * beta) .^ 2) / (size(X, 1) - size(X, 2));
+            inverseR = R \ eye(size(R));
+            C = variance * (inverseR(1:3, :) * inverseR(1:3, :)');
+
+            tc.verifyEqual(raw(:, iSeries), beta(1:3), AbsTol = 1e-10);
+            tc.verifyEqual(avg(:, iSeries), A * beta(1:3), AbsTol = 1e-10);
+            tc.verifyEqual(rawCov(:, :, iSeries), C, AbsTol = 1e-10);
+            tc.verifyEqual(avgCov(:, :, iSeries), A * C * A', AbsTol = 1e-10);
+            tc.verifyEqual(rawSigmas(:, iSeries), sqrt(diag(rawCov(:, :, iSeries))), AbsTol = 1e-10);
+            tc.verifyEqual(avgSigmas(:, iSeries), sqrt(diag(avgCov(:, :, iSeries))), AbsTol = 1e-10);
+        end
     end
-
 end

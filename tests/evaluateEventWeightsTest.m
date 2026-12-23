@@ -111,6 +111,19 @@ classdef evaluateEventWeightsTest < matlab.unittest.TestCase
             end
         end
 
+        function samplesPointsForEmptyBounds(testCase)
+            % Empty schedules of any supported type must bypass epoch validation.
+            time = datenum(2020, 1, 1) + [0; 1; 2]; %#ok<DATNM>
+            args = {'JumpTimes', time(2), 'RelaxationTimes', time(1), 'RelaxationTimeScales', days(1)};
+            [step, relaxation] = ulmo.time.evaluateEventWeights(time, args{:});
+            for bounds = {[], NaT(0, 2), days(zeros(0, 2))}
+                [actualStep, actualRelaxation] = ulmo.time.evaluateEventWeights(time, args{:}, ...
+                    TimeBounds = bounds{1});
+                testCase.verifyEqual(actualStep, step);
+                testCase.verifyEqual(actualRelaxation, relaxation);
+            end
+        end
+
         function keepsEmptyColumns(testCase, useBounds)
             % Omitting either or both sets of events preserves the observation rows.
             time = datetime(2020, 1, [1; 2; 3]);
@@ -143,22 +156,26 @@ classdef evaluateEventWeightsTest < matlab.unittest.TestCase
         end
 
         function rejectsInvalidOnsetsAndTypes(testCase)
-            % Onsets must be finite. All dates must use the observation time type.
+            % Onsets must be finite and use the observation time type.
             time = datetime(2020, 1, 1);
             testCase.verifyError(@() ulmo.time.evaluateEventWeights(time, JumpTimes = NaT), ...
                 'ULMO:evaluateEventWeights:InvalidOnsets');
             testCase.verifyError(@() ulmo.time.evaluateEventWeights(time, ...
                 RelaxationTimes = days(0), RelaxationTimeScales = 1), ...
                 'ULMO:evaluateEventWeights:TimeTypeMismatch');
-            testCase.verifyError(@() ulmo.time.evaluateEventWeights(time, TimeBounds = [0, 1]), ...
-                'ULMO:evaluateEventWeights:TimeTypeMismatch');
         end
 
         function rejectsInvalidBounds(testCase)
             % Require one finite interval of positive width per observation.
-            for bounds = {[1 1], [1 0], [0 NaN], [0 Inf], [0 1; 1 2]}
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
+            for bounds = {[1 1], [1 0], [0 NaN], [0 Inf], [0 1; 1 2], [0; 1]}
                 testCase.verifyError(@() ulmo.time.evaluateEventWeights(days(1), ...
-                    TimeBounds = days(bounds{1})), 'ULMO:evaluateEventWeights:InvalidTimeBounds');
+                    TimeBounds = days(bounds{1})), invalid);
+            end
+            testCase.verifyError(@() ulmo.time.evaluateEventWeights(datetime(2020, 1, 1), ...
+                TimeBounds = [0, 1]), invalid);
+            for bounds = {[0, 1i], [-realmax, realmax]}
+                testCase.verifyError(@() ulmo.time.evaluateEventWeights(1, TimeBounds = bounds{1}), invalid);
             end
         end
 

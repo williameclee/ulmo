@@ -1,4 +1,5 @@
 %% AVERAGETEMPORAL - Averages gridded samples or epoch means over target epochs.
+% Input and target epochs must have nondecreasing start times.
 % Target epochs [start, end) can overlap. Timestamps give equal weight to
 % nonmissing samples in each cell. A cell without samples returns NaN.
 % For input epoch means, the weight is the overlap duration divided by the
@@ -41,7 +42,8 @@ function [values, time] = averageTemporal(inTime, inValues, timeBound)
 arguments (Input)
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
     inValues {mustBeNumeric}
-    timeBound {mustBeA(timeBound, {'datetime', 'numeric'}), mustBeTimeBounds}
+    timeBound (:, 2) {ulmo.time.mustBeTimeBounds(timeBound, RequireSorted = 1), ...
+        mustBeA(timeBound, {'datetime', 'numeric'})}
 end
 
 arguments (Output)
@@ -62,6 +64,9 @@ if ~isTimeBound && ~isTimestamp
         'Supply one timestamp or one pair of bounds for each grid along dimension three.');
 end
 
+if isTimeBound
+    ulmo.time.mustBeTimeBounds(inTime, RequireSorted = true);
+end
 if isnumeric(inTime)
     inTime = datetime(inTime, 'ConvertFrom', 'datenum');
 end
@@ -98,18 +103,14 @@ end
 end
 
 function [values, time] = averageDurationWeighted(inTimeBound, inValues, timeBound)
-mustBeTimeBounds(inTimeBound);
-
 % Rows correspond to target epochs and columns to input epochs.
 epochDuration = seconds(timeBound(:, 2) - timeBound(:, 1));
 overlapStart = max(timeBound(:, 1), inTimeBound(:, 1).');
 overlapEnd = min(timeBound(:, 2), inTimeBound(:, 2).');
 overlap = max(0, seconds(overlapEnd - overlapStart));
 
-% Sort only for the overlap check. Keep the weights aligned with the grids.
-[sortedBounds, order] = sortrows(inTimeBound, 1);
 for iEpoch = 1:size(timeBound, 1)
-    contributing = sortedBounds(overlap(iEpoch, order) > 0, :);
+    contributing = inTimeBound(overlap(iEpoch, :) > 0, :);
     if any(contributing(2:end, 1) < contributing(1:end-1, 2))
         error('ULMO:averageTemporal:OverlappingEpochs', ...
             'Input epochs must not overlap within a target epoch.');
@@ -128,14 +129,4 @@ values = full(reshape(inValues, nX * nY, nTime) * weights.');
 values(:, ~isCovered) = NaN;
 values = reshape(values, nX, nY, size(timeBound, 1));
 time = mean(timeBound, 2);
-end
-
-function mustBeTimeBounds(bounds)
-if ~ismatrix(bounds) || size(bounds, 2) ~= 2
-    error('ULMO:Epochs:InvalidTimeBound', ...
-        'Epoch time bounds must be specified as an N-by-2 array.');
-elseif any(~isfinite(bounds), 'all') || any(bounds(:, 2) <= bounds(:, 1))
-    error('ULMO:Epochs:InvalidTimeBound', ...
-        'Epochs must have two finite bounds with end > start.');
-end
 end

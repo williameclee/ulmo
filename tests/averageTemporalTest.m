@@ -17,7 +17,7 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             testCase.verifyEqual(time, pair(1));
             testCase.verifyEqual(ulmo.time.averageTemporal(pair.', grids, target), values);
             testCase.verifyError(@() ulmo.time.averageTemporal(pair, 2, target), ...
-                'ULMO:Epochs:InvalidTimeBound');
+                'ULMO:mustBeTimeBounds:InvalidTimeBounds');
         end
 
         function averagesOneInputEpoch(testCase)
@@ -75,13 +75,32 @@ classdef averageTemporalTest < matlab.unittest.TestCase
         end
 
         function keepsWeightsAlignedWithInputGrids(testCase)
-            % The first grid covers three quarters of the target and comes later in time.
+            % The second grid covers three quarters of the target.
             start = datetime(2020, 1, 1);
-            bounds = start + hours([6, 24; 0, 6]);
+            bounds = start + hours([0, 6; 6, 24]);
             target = start + hours([0, 24]);
-            grids = reshape(int16([3, 1]), 1, 1, 2);
+            grids = reshape(int16([1, 3]), 1, 1, 2);
             testCase.verifyEqual(ulmo.time.averageTemporal(bounds, grids, target), 2.5);
             testCase.verifyEqual(ulmo.time.averageTemporal(bounds, single(grids), target), single(2.5));
+        end
+
+        function rejectsDecreasingEpochStarts(testCase)
+            % Validate the entire input schedule, even outside the target.
+            bounds = datetime(2020, 1, [1, 2; 3, 4; 2, 3]);
+            grids = reshape([1, 3, 2], 1, 1, []);
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
+            testCase.verifyError(@() ulmo.time.averageTemporal(bounds, grids, bounds(1, :)), invalid);
+            testCase.verifyError(@() ulmo.time.averageTemporal(bounds(1), 1, bounds), invalid);
+        end
+
+        function permitsUnsortedSamplesAndEqualTargetStarts(testCase)
+            % Two timestamps for two grids are samples. Only target starts must be sorted.
+            samples = datetime(2020, 1, [2, 1]);
+            targets = datetime(2020, 1, [1, 3; 1, 2]);
+            grids = reshape([6, 2], 1, 1, 2);
+            [values, time] = ulmo.time.averageTemporal(samples, grids, targets);
+            testCase.verifyEqual(values(:), [4; 2]);
+            testCase.verifyEqual(time, mean(targets, 2));
         end
 
         function weightsContributingEpochs(testCase)
@@ -115,7 +134,8 @@ classdef averageTemporalTest < matlab.unittest.TestCase
 
             % Adding a target that spans the gap must expose the overlap.
             gap = datetime(2020, 1, [2, 3]);
-            testCase.verifyError(@() ulmo.time.averageTemporal(bounds, grids, [targets; gap]), ...
+            targets = [targets(1, :); gap; targets(2, :)];
+            testCase.verifyError(@() ulmo.time.averageTemporal(bounds, grids, targets), ...
                 'ULMO:averageTemporal:OverlappingEpochs');
         end
 
@@ -144,34 +164,49 @@ classdef averageTemporalTest < matlab.unittest.TestCase
             % Validate every row, including rows outside the target epoch.
             target = datetime(2020, 1, [1, 2]);
             grids = zeros(1, 1, 2);
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
             for bounds = {datetime(2020, 1, [4, 3]), [target(2), NaT]}
-                testCase.verifyError(@() ulmo.time.averageTemporal([target; bounds{1}], grids, target), ...
-                    'ULMO:Epochs:InvalidTimeBound');
+                testCase.verifyError(@() ulmo.time.averageTemporal([target; bounds{1}], grids, target), invalid);
             end
+            % Check numeric bounds before converting serial dates to datetime.
             serial = datenum(target); %#ok<DATNM>
-            testCase.verifyError(@() ulmo.time.averageTemporal([serial; serial(2), Inf], grids, target), ...
-                'ULMO:Epochs:InvalidTimeBound');
+            for bounds = {[serial(2), Inf], serial + 1i, [-realmax, realmax]}
+                testCase.verifyError(@() ulmo.time.averageTemporal([serial; bounds{1}], grids, target), invalid);
+            end
+        end
+
+        function rejectsInvalidTargetShapes(testCase)
+            % Target schedules need two columns even when no epochs were selected.
+            dates = datetime(2020, 1, [1, 2]);
+            for target = {dates.', [dates, dates(2)], NaT(0, 1), NaT(0, 3), ...
+                    zeros(0, 1), zeros(0, 3), zeros(1, 0), zeros(2, 0), zeros(0, 2, 2)}
+                testCase.verifyError(@() ulmo.time.averageTemporal(dates(1), 1, target{1}), ...
+                    'MATLAB:validation:IncompatibleSize');
+            end
         end
 
         function rejectsInvalidTargetBounds(testCase)
-            % A target must have exactly two finite bounds in increasing order.
+            % MATLAB expands a scalar to two equal endpoints. The width must be positive.
             dates = datetime(2020, 1, [1, 2]);
             serial = datenum(dates); %#ok<DATNM>
-            for target = {dates.', dates(1), [dates, dates(2)], flip(dates), dates([1, 1]), ...
-                    [NaT, dates(2)], [serial(1), Inf], [NaN, serial(2)]}
+            for target = {dates(1), flip(dates), dates([1, 1]), ...
+                    [NaT, dates(2)], [serial(1), Inf], [NaN, serial(2)], serial + 1i, [-realmax, realmax]}
                 testCase.verifyError(@() ulmo.time.averageTemporal(dates(1), 1, target{1}), ...
-                    'ULMO:Epochs:InvalidTimeBound');
+                    'ULMO:mustBeTimeBounds:InvalidTimeBounds');
             end
         end
 
         function acceptsEmptyTargetSchedule(testCase)
-            % Epoch selection can return no rows.
+            % Both samples and epoch means give empty outputs for an empty schedule.
             start = datetime(2020, 1, 1);
             for coordinates = {start, [start, start + days(1)]}
-                [values, time] = ulmo.time.averageTemporal(coordinates{1}, single(3), NaT(0, 2));
-                testCase.verifySize(values, [1, 1, 0]);
-                testCase.verifyClass(values, 'single');
-                testCase.verifySize(time, [0, 1]);
+                for target = {[], NaT(0, 0), zeros(0, 2), NaT(0, 2)}
+                    [values, time] = ulmo.time.averageTemporal(coordinates{1}, single(3), target{1});
+                    testCase.verifySize(values, [1, 1, 0]);
+                    testCase.verifyClass(values, 'single');
+                    testCase.verifySize(time, [0, 1]);
+                    testCase.verifyClass(time, 'datetime');
+                end
             end
         end
 

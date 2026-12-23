@@ -14,7 +14,6 @@
 %   JumpTimes (name-value) - Step onsets.
 %       Default value: [].
 %   RelaxationTimes (name-value) - Relaxation onsets.
-%       Use the same time type as time.
 %       Default value: [].
 %   RelaxationTimeScales (name-value) - Relaxation timescales.
 %       Unit: years for numeric values. Durations are accepted with any time type.
@@ -42,7 +41,7 @@ arguments (Input)
     options.JumpTimes (1, :) {mustBeOnsets(options.JumpTimes, time)} = []
     options.RelaxationTimes (1, :) {mustBeOnsets(options.RelaxationTimes, time)} = []
     options.RelaxationTimeScales (1, :) {mustBeA(options.RelaxationTimeScales, {'numeric', 'duration'})} = []
-    options.TimeBounds {mustMatchTimeType(options.TimeBounds, time)} = []
+    options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, time)} = []
 end
 
 arguments (Output)
@@ -64,9 +63,6 @@ end
 startTime = timeBound(:, 1);
 endTime = timeBound(:, 2);
 width = endTime - startTime;
-assert(all(isfinite(width) & width > seconds(0)), ...
-    'ULMO:evaluateEventWeights:InvalidTimeBounds', ...
-    'Epochs must have finite, positive widths.')
 
 % Clip time since onset to the epoch width to avoid subtracting two long lags.
 step = min(max(endTime - jumps, seconds(0)), width) ./ width;
@@ -97,9 +93,6 @@ arguments (Output)
 end
 
 timeBound = options.TimeBounds;
-assert(isempty(timeBound) || isequal(size(timeBound), [numel(time), 2]), ...
-    'ULMO:evaluateEventWeights:InvalidTimeBounds', ...
-    'Supply one pair of bounds per observation.')
 
 jumps = options.JumpTimes;
 onsets = options.RelaxationTimes;
@@ -107,12 +100,14 @@ onsets = options.RelaxationTimes;
 if isnumeric(time)
     mustBeReal(time);
     time = datetime(time, "ConvertFrom", "datenum");
-    timeBound = datetime(timeBound, "ConvertFrom", "datenum");
+    if ~isempty(timeBound)
+        timeBound = datetime(timeBound, "ConvertFrom", "datenum");
+    end
     jumps = datetime(jumps, "ConvertFrom", "datenum");
     onsets = datetime(onsets, "ConvertFrom", "datenum");
 end
 
-% Reference to a common starting time and conver to duration at the same time
+% Express all times as durations relative to a common origin.
 if isempty(timeBound)
     timeBound = reshape(time([]), 0, 2);
     origin = time(find(isfinite(time), 1));
@@ -155,20 +150,16 @@ assert(all(isfinite(relaxTscale) & relaxTscale > seconds(0)), ...
 end
 
 function mustBeOnsets(value, time)
-mustMatchTimeType(value, time);
-if ~isempty(value) && (~isvector(value) || any(~isfinite(value)))
-    error('ULMO:evaluateEventWeights:InvalidOnsets', 'Supply a vector of finite onset times.');
-end
-end
-
-function mustMatchTimeType(value, time)
 if isempty(value)
     return
 end
-if (isnumeric(time) && isnumeric(value) && isreal(value)) ...
-        || (isdatetime(time) && isdatetime(value)) || (isduration(time) && isduration(value))
-    return
+sameType = (isnumeric(time) && isnumeric(value) && isreal(value)) ...
+    || (isdatetime(time) && isdatetime(value)) || (isduration(time) && isduration(value));
+if ~sameType
+    error('ULMO:evaluateEventWeights:TimeTypeMismatch', ...
+        'Use the same time type for onsets and observations.');
 end
-error('ULMO:evaluateEventWeights:TimeTypeMismatch', ...
-    'Use the same time type as the observations for onsets and epoch bounds.');
+if ~isvector(value) || any(~isfinite(value))
+    error('ULMO:evaluateEventWeights:InvalidOnsets', 'Supply a vector of finite onset times.');
+end
 end

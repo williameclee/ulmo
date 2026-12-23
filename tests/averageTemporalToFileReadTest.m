@@ -2,7 +2,7 @@
 classdef averageTemporalToFileReadTest < matlab.unittest.TestCase
 
     properties (TestParameter)
-        sourceTime = {[1, 3, 8, 5, 9], [0, 1; 2, 4; 7, 8; 4, 6; 9, 10]}
+        sourceTime = {[1, 3, 8, 5, 9], [0, 1; 2, 4; 2, 2.5; 4, 6; 9, 10]}
     end
 
     methods (TestClassSetup)
@@ -34,11 +34,11 @@ classdef averageTemporalToFileReadTest < matlab.unittest.TestCase
             % The first two grids must be written before the third target fails.
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             path = fullfile(tmp.Folder, 'overlap.nc');
-            nccreate(path, 'height', 'Dimensions', {'x', 1, 'y', 1, 'sample', 2});
-            ncwrite(path, 'height', reshape([2, 8], 1, 1, 2));
+            nccreate(path, 'height', 'Dimensions', {'x', 1, 'y', 1, 'sample', 3});
+            ncwrite(path, 'height', reshape([2, 8, 4], 1, 1, 3));
             nccreate(path, 'result', 'Dimensions', {'x', 1, 'y', 1, 'epoch', 3});
-            bounds = datetime(2020, 1, [1, 3; 2, 4]);
-            targets = datetime(2020, 1, [1, 2; 3, 4; 2, 3]);
+            bounds = datetime(2020, 1, [1, 2; 2, 4; 3, 5]);
+            targets = datetime(2020, 1, [1, 2; 2, 3; 3, 4]);
             for method = ["mean", "rms"]
                 ncwrite(path, 'result', zeros(1, 1, 3));
                 testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...

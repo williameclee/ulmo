@@ -43,15 +43,15 @@
 %       Supply one timescale for all onsets or one per onset.
 %       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
-%       When provided, both fitting and reconstruction use epoch means for
-%       jumps and relaxations.
-%       Default bounds: none.
-%       Dimension: (nTimes, 2)
+%       When provided, fitting and reconstruction use epoch means for jumps and relaxations.
+%       Size: (nTime, 2).
+%       Default value: [] for point samples.
 %   PeriodicFormat (name-value) - Representation of the harmonic outputs.
 %       - "cos-sin": cosine and sine coefficients (default).
 %       - "sin-cos": sine and cosine coefficients.
 %       - "amp-phase": amplitude and phase lag, using A*cos(omega*t-phi).
 %   PolynomialFormat (name-value) - Representation of the polynomial outputs.
+%       Applies to polys, polySigmas and polyCovs.
 %       - "coefficients": coefficients in ascending power order (default).
 %       - "average-derivatives": interval averages of derivatives of orders
 %           0 through p over AverageRange. Order 0 is the mean level,
@@ -98,8 +98,12 @@
 %       Amplitude/phase errors use first-order covariance propagation.
 %       At exactly zero amplitude, both transformed errors are NaN.
 %       The units and dimensions are the same as harmons.
-%   polyCovs - Polynomial coefficient covariance matrix.
-%       Unit: Scaled by residual variance like polySigmas.
+%   polyCovs - Covariance matrix of the returned polys for each series.
+%       In "coefficients" mode, this is the coefficient covariance C.
+%       In "average-derivatives" mode, this is A*C*A.', where A maps
+%       coefficients to average derivatives over AverageRange.
+%       The diagonal gives the squared standard errors in polySigmas.
+%       Unit: product of the units of the corresponding entries in polys.
 %       Dimension: (p+1, p+1, nSeries)
 %   jumps - Signed permanent step amplitudes.
 %       Unit: same as x
@@ -132,7 +136,7 @@
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
 
 function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = fittimeseries( ...
@@ -147,7 +151,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         options.JumpTimes {mustBeCompatibleJumpTimes(options.JumpTimes, t)} = []
         options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
         options.RelaxationTimeScales (1, :) = []
-        options.TimeBounds {mustBeTimeBounds(options.TimeBounds, t)} = []
+        options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, t)} = []
         options.PeriodicFormat (1, 1) string ...
             {mustBeMember(options.PeriodicFormat, ["sin-cos", "cos-sin", "amp-phase"])} ...
             = "cos-sin"
@@ -544,28 +548,6 @@ if isscalar(scales) || height(unique(table(onsets(:), scales(:)))) < numel(onset
     error('ULMO:fittimeseries:DuplicateRelaxation', ...
         'Each relaxation onset and timescale pair must be distinct.');
 end
-end
-
-function mustBeTimeBounds(bounds, t)
-    if isempty(bounds) && (isnumeric(bounds) || isdatetime(bounds) || isduration(bounds))
-        return
-    end
-
-    if ~matchesTimeType(bounds, t) || ~isequal(size(bounds), [numel(t), 2])
-        error('ULMO:fittimeseries:InvalidTimeBounds', ...
-            'Supply one pair of epoch bounds per observation using the same time type as t.');
-    end
-
-    if isnumeric(bounds)
-        width = diff(double(bounds), 1, 2);
-    else
-        width = seconds(bounds(:, 2) - bounds(:, 1));
-    end
-
-    if any(~isfinite(width) | width <= 0)
-        error('ULMO:fittimeseries:InvalidTimeBounds', ...
-            'Epochs must have finite, positive widths.');
-    end
 end
 
 % Make sure the input time range is valid

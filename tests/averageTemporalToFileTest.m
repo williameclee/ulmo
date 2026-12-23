@@ -28,13 +28,13 @@ classdef averageTemporalToFileTest < matlab.unittest.TestCase
 
     methods (Test)
         function writesSamplesInTargetOrder(testCase, method)
-            % Unsorted, overlapping targets include shared boundaries and a gap.
+            % Unsorted samples contribute to overlapping targets with equal starts.
             grids = reshape(single(-12:11), 2, 3, 4);
             grids(1, 1, 2) = NaN;
             grids(2, 3, :) = NaN;
             start = datetime(2020, 1, 1);
             time = start + hours([0, 6, 18, 12]);
-            targets = start + hours([6, 18; 0, 12; 24, 36; 0, 18; 18, 24]);
+            targets = start + hours([0, 18; 0, 12; 6, 18; 18, 24; 24, 36]);
             ulmo.nc.writeVariable(testCase.InPath, 'input', grids, ...
                 Dimensions = {'row', 'column', 'sample'});
             path = testCase.OutPath;
@@ -58,9 +58,9 @@ classdef averageTemporalToFileTest < matlab.unittest.TestCase
         function writesPackedEpochMeansAtDestinationPrecision(testCase, method)
             % Partial input epochs, incomplete coverage and a missing cell.
             start = datenum(datetime(2020, 1, 1)); %#ok<DATNM>
-            bounds = start + [2, 5; 0, 2; 6, 8];
-            targets = start + [1, 4; 4, 7; 5, 6; 0, 2; 6, 8];
-            raw = reshape(int16([-99, 11, 17, -4, 28, 7]), 2, 1, 3);
+            bounds = start + [0, 2; 2, 5; 6, 8];
+            targets = start + [0, 2; 1, 4; 4, 7; 5, 6; 6, 8];
+            raw = reshape(int16([17, -4, -99, 11, 28, 7]), 2, 1, 3);
             path = testCase.InPath;
             ulmo.nc.writeVariable(path, 'packed', raw, Dimensions = {'a', 'b', 't'}, ...
                 FillValue = int16(-99), Attributes = {'scale_factor', 0.1, 'add_offset', -0.3});
@@ -88,6 +88,22 @@ classdef averageTemporalToFileTest < matlab.unittest.TestCase
             ulmo.time.averageTemporalToFile(path, 'input', path, 'result', time, targets, Method = "rms");
             rmsValue = sqrt((32000^2 + 30000^2) / 2);
             testCase.verifyEqual(ncread(path, 'result'), reshape([rmsValue, 30000, NaN], 1, 1, 3));
+        end
+
+        function rejectsDecreasingStartsBeforeWriting(testCase)
+            % Check the full schedule, including input epochs outside the first target.
+            path = testCase.InPath;
+            dims = {'x', 'y', 't'};
+            ulmo.nc.writeVariable(path, 'input', reshape(1:3, 1, 1, 3), Dimensions = dims);
+            ulmo.nc.writeVariable(path, 'result', zeros(1, 1, 3), Dimensions = dims);
+            bounds = datetime(2020, 1, [1, 2; 2, 3; 3, 4]);
+            unsorted = bounds([1, 3, 2], :);
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
+            testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
+                path, 'input', path, 'result', unsorted, bounds(1, :)), invalid);
+            testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
+                path, 'input', path, 'result', bounds, unsorted), invalid);
+            testCase.verifyEqual(ncread(path, 'result'), zeros(1, 1, 3));
         end
 
         function preservesDestinationWhenNoGridsCanBeWritten(testCase)
