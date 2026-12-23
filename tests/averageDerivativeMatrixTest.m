@@ -3,7 +3,10 @@ function tests = averageDerivativeMatrixTest
 end
 
 function setupOnce(tc)
-    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fileparts(fileparts(mfilename('fullpath')))));
+    root = fileparts(fileparts(mfilename('fullpath')));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
+    tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
 end
 
 function testAnalyticCubicAndShortInterval(tc)
