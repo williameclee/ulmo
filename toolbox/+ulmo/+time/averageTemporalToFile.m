@@ -1,5 +1,8 @@
-%% AVERAGETEMPORALTOFILE - Reads one block of candidate grids per target epoch.
-% Work in progress. This step reads the input only.
+%% AVERAGETEMPORALTOFILE - Computes a mean or root mean square for each target epoch.
+% Work in progress. This step computes each grid without writing it.
+% Timestamps have equal weights and missing samples are omitted per cell.
+% Input epoch means are weighted by overlap duration. Incomplete coverage
+% gives an all-NaN grid. A missing input epoch mean propagates per cell.
 %
 % Input arguments
 %   inPath - Path to the source netCDF file.
@@ -12,6 +15,8 @@
 %   timeBound - Start and exclusive end of each target epoch.
 %       Use datetime values or serial date numbers.
 %       Size: (nEpochs, 2).
+%   Method (name-value) - Arithmetic mean ("mean") or root mean square ("rms").
+%       Default method: "mean".
 %
 % See also
 %   ulmo.time.selectTimeRange, ulmo.time.averageTemporal, ulmo.nc.readVariable
@@ -50,15 +55,26 @@ if isnumeric(timeBound)
     timeBound = datetime(timeBound, 'ConvertFrom', 'datenum');
 end
 
-for iEpoch = 1:size(timeBound, 1)
-    [~, idxs] = ulmo.time.selectTimeRange(inTime, timeBound(iEpoch, :));
-    if isempty(idxs), continue; end
+isRms = options.Method == "rms";
 
-    % Keep intervening grids aligned with inTime. averageTemporal excludes
-    % noncontributing grids, including those that only touch a boundary.
-    first = idxs(1);
-    count = idxs(end) - first + 1;
-    ulmo.nc.readVariable(inPath, inVar, [1, 1, first], [Inf, Inf, count]);
+for iEpoch = 1:size(timeBound, 1)
+    target = timeBound(iEpoch, :);
+    [~, idxs] = ulmo.time.selectTimeRange(inTime, target);
+    if isempty(idxs)
+        values = nan(info.Size(1:2));
+    else
+        first = idxs(1);
+        last = idxs(end);
+        values = ulmo.nc.readVariable(inPath, inVar, [1, 1, first], [Inf, Inf, last - first + 1]);
+
+        if isRms
+            % Promote integers before squaring to avoid saturation
+            if isinteger(values), values = double(values); end
+            values = values .^ 2;
+        end
+        values = ulmo.time.averageTemporal(inTime(first:last, :), values, target);
+        if isRms, values = sqrt(values); end
+    end
 end
 end
 
