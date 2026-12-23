@@ -43,10 +43,9 @@
 %       Supply one timescale for all onsets or one per onset.
 %       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
-%       When provided, both fitting and reconstruction use epoch means for
-%       jumps and relaxations.
-%       Default bounds: none.
-%       Dimension: (nTimes, 2)
+%       When provided, fitting and reconstruction use epoch means for jumps and relaxations.
+%       Size: (nTime, 2).
+%       Default value: [] for point samples.
 %   PeriodicFormat (name-value) - Representation of the harmonic outputs.
 %       - "cos-sin": cosine and sine coefficients (default).
 %       - "sin-cos": sine and cosine coefficients.
@@ -147,7 +146,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         options.JumpTimes {mustBeCompatibleJumpTimes(options.JumpTimes, t)} = []
         options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
         options.RelaxationTimeScales (1, :) = []
-        options.TimeBounds {mustBeTimeBounds(options.TimeBounds, t)} = []
+        options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, t)} = []
         options.PeriodicFormat (1, 1) string ...
             {mustBeMember(options.PeriodicFormat, ["sin-cos", "cos-sin", "amp-phase"])} ...
             = "cos-sin"
@@ -544,28 +543,6 @@ if isscalar(scales) || height(unique(table(onsets(:), scales(:)))) < numel(onset
     error('ULMO:fittimeseries:DuplicateRelaxation', ...
         'Each relaxation onset and timescale pair must be distinct.');
 end
-end
-
-function mustBeTimeBounds(bounds, t)
-    if isempty(bounds) && (isnumeric(bounds) || isdatetime(bounds) || isduration(bounds))
-        return
-    end
-
-    if ~matchesTimeType(bounds, t) || ~isequal(size(bounds), [numel(t), 2])
-        error('ULMO:fittimeseries:InvalidTimeBounds', ...
-            'Supply one pair of epoch bounds per observation using the same time type as t.');
-    end
-
-    if isnumeric(bounds)
-        width = diff(double(bounds), 1, 2);
-    else
-        width = seconds(bounds(:, 2) - bounds(:, 1));
-    end
-
-    if any(~isfinite(width) | width <= 0)
-        error('ULMO:fittimeseries:InvalidTimeBounds', ...
-            'Epochs must have finite, positive widths.');
-    end
 end
 
 % Make sure the input time range is valid
