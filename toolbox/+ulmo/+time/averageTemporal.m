@@ -18,6 +18,7 @@
 %   inValues - Gridded samples or epoch means with time along the third dimension.
 %       Size: (nX, nY, nTime).
 %   timeBound - Finite start and exclusive end of each target epoch.
+%       Supply datetime values or serial date numbers.
 %       Size: (nEpochs, 2).
 %
 % Output arguments
@@ -28,7 +29,8 @@
 %       Size: (nEpochs, 1).
 %
 % See also
-%   ulmo.time.buildEpochBounds, SSH2LONLATT, ulmo.steric.steric2lonlatt, INTERPTEMPORAL
+%   ulmo.time.buildEpochBounds, ulmo.time.mustBeTimeBounds, SSH2LONLATT,
+%   ulmo.steric.steric2lonlatt, INTERPTEMPORAL
 %
 % Created by
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
@@ -41,7 +43,7 @@ function [values, time] = averageTemporal(inTime, inValues, timeBound)
 arguments (Input)
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
     inValues {mustBeNumeric}
-    timeBound {mustBeA(timeBound, {'datetime', 'numeric'}), mustBeTimeBounds}
+    timeBound {ulmo.time.mustBeTimeBounds, mustBeA(timeBound, {'datetime', 'numeric'})}
 end
 
 arguments (Output)
@@ -62,6 +64,9 @@ if ~isTimeBound && ~isTimestamp
         'Supply one timestamp or one pair of bounds for each grid along dimension three.');
 end
 
+if isTimeBound
+    ulmo.time.mustBeTimeBounds(inTime);
+end
 if isnumeric(inTime)
     inTime = datetime(inTime, 'ConvertFrom', 'datenum');
 end
@@ -98,8 +103,6 @@ end
 end
 
 function [values, time] = averageDurationWeighted(inTimeBound, inValues, timeBound)
-mustBeTimeBounds(inTimeBound);
-
 % Rows correspond to target epochs and columns to input epochs.
 epochDuration = seconds(timeBound(:, 2) - timeBound(:, 1));
 overlapStart = max(timeBound(:, 1), inTimeBound(:, 1).');
@@ -125,14 +128,4 @@ values = full(reshape(inValues, nX * nY, nTime) * weights.');
 values(:, ~isCovered) = NaN;
 values = reshape(values, nX, nY, size(timeBound, 1));
 time = mean(timeBound, 2);
-end
-
-function mustBeTimeBounds(bounds)
-if ~ismatrix(bounds) || size(bounds, 2) ~= 2
-    error('ULMO:Epochs:InvalidTimeBound', ...
-        'Epoch time bounds must be specified as an N-by-2 array.');
-elseif any(~isfinite(bounds), 'all') || any(bounds(:, 2) <= bounds(:, 1))
-    error('ULMO:Epochs:InvalidTimeBound', ...
-        'Epochs must have two finite bounds with end > start.');
-end
 end
