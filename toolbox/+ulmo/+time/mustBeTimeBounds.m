@@ -3,6 +3,7 @@
 % Syntax
 %   ulmo.time.mustBeTimeBounds(bounds)
 %   ulmo.time.mustBeTimeBounds(bounds, t)
+%   ulmo.time.mustBeTimeBounds(__, RequireSorted = true)
 %
 % Input arguments
 %   bounds - Start and end of each epoch.
@@ -10,15 +11,19 @@
 %   t (optional) - Observation times.
 %       Supply one row of bounds per observation using the same time type as t.
 %       Size: (nEpoch, 1) or (1, nEpoch).
+%   RequireSorted (name-value) - Whether to require nondecreasing epoch starts.
+%       Equal starts and overlapping epochs are permitted.
+%       Default value: false.
 %
 % Created by
 %   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
-function mustBeTimeBounds(bounds, t)
+function mustBeTimeBounds(bounds, t, options)
 
 arguments (Input)
     bounds
     t = []
+    options.RequireSorted (1, 1) logical = false
 end
 
 if isempty(bounds), return; end
@@ -44,5 +49,9 @@ end
 if any(~isfinite(bounds), 'all') || any(bounds(:, 2) <= bounds(:, 1)) ...
         || any(~isfinite(bounds(:, 2) - bounds(:, 1)))
     error(errorId, 'Epochs must have finite endpoints and finite, positive widths.');
+end
+
+if options.RequireSorted && ~issorted(bounds(:, 1))
+    error(errorId, 'Epoch start times must be nondecreasing.');
 end
 end

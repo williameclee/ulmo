@@ -1,4 +1,5 @@
 %% AVERAGETEMPORAL - Averages gridded samples or epoch means over target epochs.
+% Input and target epochs must have nondecreasing start times.
 % Target epochs [start, end) can overlap. Timestamps give equal weight to
 % nonmissing samples in each cell. A cell without samples returns NaN.
 % For input epoch means, the weight is the overlap duration divided by the
@@ -42,7 +43,8 @@ function [values, time] = averageTemporal(inTime, inValues, timeBound)
 arguments (Input)
     inTime {mustBeA(inTime, {'datetime', 'numeric'})}
     inValues {mustBeNumeric}
-    timeBound (:, 2) {ulmo.time.mustBeTimeBounds, mustBeA(timeBound, {'datetime', 'numeric'})}
+    timeBound (:, 2) {ulmo.time.mustBeTimeBounds(timeBound, RequireSorted = 1), ...
+        mustBeA(timeBound, {'datetime', 'numeric'})}
 end
 
 arguments (Output)
@@ -64,7 +66,7 @@ if ~isTimeBound && ~isTimestamp
 end
 
 if isTimeBound
-    ulmo.time.mustBeTimeBounds(inTime);
+    ulmo.time.mustBeTimeBounds(inTime, RequireSorted = true);
 end
 if isnumeric(inTime)
     inTime = datetime(inTime, 'ConvertFrom', 'datenum');
@@ -108,8 +110,7 @@ overlapStart = max(timeBound(:, 1), inTimeBound(:, 1).');
 overlapEnd = min(timeBound(:, 2), inTimeBound(:, 2).');
 overlap = max(0, seconds(overlapEnd - overlapStart));
 
-% Sort only for the overlap check. Keep the weights aligned with the grids.
-contributing = sortrows(inTimeBound(any(overlap > 0, 1), :), 1);
+contributing = inTimeBound(any(overlap > 0, 1), :);
 if any(contributing(2:end, 1) < contributing(1:end-1, 2))
     error('ULMO:averageTemporal:OverlappingEpochs', ...
         'Contributing input epochs must not overlap.');
