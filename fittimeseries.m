@@ -52,6 +52,7 @@
 %       - "sin-cos": sine and cosine coefficients.
 %       - "amp-phase": amplitude and phase lag, using A*cos(omega*t-phi).
 %   PolynomialFormat (name-value) - Representation of the polynomial outputs.
+%       Applies to polys, polySigmas and polyCovs.
 %       - "coefficients": coefficients in ascending power order (default).
 %       - "average-derivatives": interval averages of derivatives of orders
 %           0 through p over AverageRange. Order 0 is the mean level,
@@ -98,8 +99,12 @@
 %       Amplitude/phase errors use first-order covariance propagation.
 %       At exactly zero amplitude, both transformed errors are NaN.
 %       The units and dimensions are the same as harmons.
-%   polyCovs - Polynomial coefficient covariance matrix.
-%       Unit: Scaled by residual variance like polySigmas.
+%   polyCovs - Covariance matrix of the returned polys for each series.
+%       In "coefficients" mode, this is the coefficient covariance C.
+%       In "average-derivatives" mode, this is A*C*A.', where A maps
+%       coefficients to average derivatives over AverageRange.
+%       The diagonal gives the squared standard errors in polySigmas.
+%       Unit: product of the units of the corresponding entries in polys.
 %       Dimension: (p+1, p+1, nSeries)
 %   jumps - Signed permanent step amplitudes.
 %       Unit: same as x
