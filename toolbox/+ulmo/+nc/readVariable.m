@@ -3,6 +3,7 @@
 % Syntax
 %   values = ulmo.nc.readVariable(path, name)
 %   values = ulmo.nc.readVariable(path, name, start, count)
+%   values = ulmo.nc.readVariable(__, OutputType = "single")
 %
 % Input arguments
 %   path - Path to a netCDF file.
@@ -11,6 +12,8 @@
 %   count (optional) - Number of values along each dimension in the same order.
 %       Use Inf to read to the end of a dimension.
 %       Omit both start and count to read the whole variable.
+%   OutputType (name-value) - Return decoded values as "single" or "double"
+%       for this call only.
 %
 % Output arguments
 %   values - Decoded values in MATLAB dimension order.
@@ -19,14 +22,18 @@
 %
 % See also
 %   ulmo.nc.writeVariable, ulmo.nc.createVariable
+%
+% Created by
+%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
 
-function values = readVariable(path, name, start, count)
+function values = readVariable(path, name, start, count, options)
 
 arguments (Input)
     path (1, 1) string {mustBeFile}
     name (1, 1) string {mustBeNonzeroLengthText}
     start (1, :) double {mustBePositive, mustBeInteger} = []
     count (1, :) double {mustBePositive} = []
+    options.OutputType (1, 1) string {mustBeMember(options.OutputType, ["single", "double"])}
 end
 
 % Check that we are reading a numeric variable
@@ -45,37 +52,52 @@ if ~isempty(start) || ~isempty(count)
         'ULMO:readVariable:InvalidSlice', 'The slice exceeds the variable dimensions.');
 end
 
-% If there is no _FillValue, all the heavy machinery below is not needed;
-% The vanilla NCREAD is sufficient
 fillValue = getAttribute(info.Attributes, '_FillValue');
+scale = getAttribute(info.Attributes, 'scale_factor');
+offset = getAttribute(info.Attributes, 'add_offset');
 if isempty(fillValue)
+    % If there is no _FillValue, all the heavy machinery below is not needed;
+    % The vanilla NCREAD is sufficient
     if isempty(start)
         values = ncread(path, name);
     else
         values = ncread(path, name, start, count);
     end
-    return
+else
+    % First read the variable without any implicit type casting (as done by NCREAD)
+    values = readStoredValues(path, name, start, count);
+
+    if isinteger(values)
+        % Since integer cannot have NaN; it has to be type cast
+        isFill = values == fillValue;
+        values = double(values);
+        values(isFill) = NaN;
+    elseif ~isnan(fillValue)
+        values(values == fillValue) = NaN;
+    end
+
+    if ~isempty(scale)
+        values = double(values) .* double(scale);
+    end
+    if ~isempty(offset)
+        values = double(values) + double(offset);
+    end
 end
 
-% First read the variable without any implicit type casting (as done by NCREAD)
-values = readStoredValues(path, name, start, count);
-scale = getAttribute(info.Attributes, 'scale_factor');
-offset = getAttribute(info.Attributes, 'add_offset');
-
-if isinteger(values)
-    % Since integer cannot have NaN; it has to be type cast
-    isFill = values == fillValue;
-    values = double(values);
-    values(isFill) = NaN;
-elseif ~isnan(fillValue)
-    values(values == fillValue) = NaN;
-end
-
-if ~isempty(scale)
-    values = double(values) .* double(scale);
-end
-if ~isempty(offset)
-    values = double(values) + double(offset);
+% Keep the original scale and offset precision until decoding is complete
+if isfield(options, 'OutputType')
+    values = cast(values, options.OutputType);
+else
+    dataType = getAttribute(info.Attributes, 'data_type');
+    if (ischar(dataType) || isStringScalar(dataType)) && ismember(dataType, ["single", "double"])
+        values = cast(values, dataType);
+    elseif (~isempty(scale) || ~isempty(offset)) && ...
+            (isempty(scale) || isa(scale, 'single')) && (isempty(offset) || isa(offset, 'single')) && ...
+            ismember(info.Datatype, ["int8", "uint8", "int16", "uint16"])
+        % Cast 8- and 16-bit integers that needs NaNs into SINGLEs;
+        % 16- and 32-bit integers stay as DOUBLEs
+        values = single(values);
+    end
 end
 end
 
