@@ -75,13 +75,32 @@ classdef averageTemporalTest < matlab.unittest.TestCase
         end
 
         function keepsWeightsAlignedWithInputGrids(testCase)
-            % The first grid covers three quarters of the target and comes later in time.
+            % The second grid covers three quarters of the target.
             start = datetime(2020, 1, 1);
-            bounds = start + hours([6, 24; 0, 6]);
+            bounds = start + hours([0, 6; 6, 24]);
             target = start + hours([0, 24]);
-            grids = reshape(int16([3, 1]), 1, 1, 2);
+            grids = reshape(int16([1, 3]), 1, 1, 2);
             testCase.verifyEqual(ulmo.time.averageTemporal(bounds, grids, target), 2.5);
             testCase.verifyEqual(ulmo.time.averageTemporal(bounds, single(grids), target), single(2.5));
+        end
+
+        function rejectsDecreasingEpochStarts(testCase)
+            % Validate the entire input schedule, even outside the target.
+            bounds = datetime(2020, 1, [1, 2; 3, 4; 2, 3]);
+            grids = reshape([1, 3, 2], 1, 1, []);
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
+            testCase.verifyError(@() ulmo.time.averageTemporal(bounds, grids, bounds(1, :)), invalid);
+            testCase.verifyError(@() ulmo.time.averageTemporal(bounds(1), 1, bounds), invalid);
+        end
+
+        function permitsUnsortedSamplesAndEqualTargetStarts(testCase)
+            % Two timestamps for two grids are samples. Only target starts must be sorted.
+            samples = datetime(2020, 1, [2, 1]);
+            targets = datetime(2020, 1, [1, 3; 1, 2]);
+            grids = reshape([6, 2], 1, 1, 2);
+            [values, time] = ulmo.time.averageTemporal(samples, grids, targets);
+            testCase.verifyEqual(values(:), [4; 2]);
+            testCase.verifyEqual(time, mean(targets, 2));
         end
 
         function weightsContributingEpochs(testCase)

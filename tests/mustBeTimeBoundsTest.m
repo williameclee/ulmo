@@ -20,6 +20,29 @@ classdef mustBeTimeBoundsTest < matlab.unittest.TestCase
             testCase.verifyWarningFree(@() ulmo.time.mustBeTimeBounds(single(bounds), [1, 2]));
         end
 
+        function checksOrderOnlyWhenRequired(testCase)
+            % Decreasing starts are valid by default, with or without observation times.
+            bounds = [2, 3; 0, 4];
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
+            for epochs = {bounds, days(bounds), datetime(2020, 1, 1) + days(bounds)}
+                b = epochs{1};
+                t = b(:, 1);
+                testCase.verifyWarningFree(@() ulmo.time.mustBeTimeBounds(b));
+                testCase.verifyWarningFree(@() ulmo.time.mustBeTimeBounds(b, t));
+                testCase.verifyError(@() ulmo.time.mustBeTimeBounds(b, RequireSorted = true), invalid);
+                testCase.verifyError(@() ulmo.time.mustBeTimeBounds(b, t, RequireSorted = true), invalid);
+            end
+        end
+
+        function checksOnlyEpochStarts(testCase)
+            % Equal starts and decreasing ends are valid. Observation counts still apply.
+            bounds = [0, 4; 0, 3; 1, 2];
+            testCase.verifyWarningFree(@() ulmo.time.mustBeTimeBounds(bounds, RequireSorted = true));
+            testCase.verifyWarningFree(@() ulmo.time.mustBeTimeBounds(bounds, [2, 1, 1], RequireSorted = true));
+            testCase.verifyError(@() ulmo.time.mustBeTimeBounds(bounds, [], RequireSorted = true), ...
+                'ULMO:mustBeTimeBounds:InvalidTimeBounds');
+        end
+
         function rejectsInvalidShapes(testCase)
             % Each row must give exactly two endpoints, even for one epoch.
             for bounds = {[0; 1], [0, 1, 2], cat(3, [0, 1], [2, 3])}
