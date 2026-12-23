@@ -218,14 +218,20 @@ classdef averageTemporalToFileTest < matlab.unittest.TestCase
         end
 
         function preservesDestinationWhenNoGridsCanBeWritten(testCase)
-            % Empty schedules and insufficient capacity must leave saved data intact.
+            % Empty schedules validate the destination and leave saved data intact.
             path = testCase.InPath;
             dims = {'x', 'y', 't'};
             ulmo.nc.writeVariable(path, 'input', single([1, 2]), Dimensions = dims);
             ulmo.nc.writeVariable(path, 'result', [3, 4], Dimensions = dims);
+            ulmo.nc.writeVariable(path, 'wrongSize', zeros(2, 2), Dimensions = {'x2', 'y2', 't'});
+            nccreate(path, 'textVar', 'Datatype', 'char', 'Dimensions', {'x', 1, 'y', 2, 't', 1});
             time = datetime(2020, 1, 1);
             ulmo.time.averageTemporalToFile(path, 'input', path, 'result', time, NaT(0, 2));
             testCase.verifyEqual(ncread(path, 'result'), [3, 4]);
+            testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
+                path, 'input', path, 'wrongSize', time, NaT(0, 2)), 'ULMO:Epochs:DimensionMismatch');
+            testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
+                path, 'input', path, 'textVar', time, NaT(0, 2)), 'ULMO:averageTemporalToFile:InvalidVariable');
             targets = time + days([0, 1; 1, 2]);
             testCase.verifyError(@() ulmo.time.averageTemporalToFile( ...
                 path, 'input', path, 'result', time, targets), 'ULMO:Epochs:DimensionMismatch');
