@@ -12,6 +12,8 @@ classdef periodicAverageDerivativesTest < matlab.unittest.TestCase
         function addUlmoPath(testCase)
             ulmoPath = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(ulmoPath));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(ulmoPath, 'aux')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(ulmoPath, 'toolbox')));
         end
 
     end

@@ -132,8 +132,8 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
         end
 
         function averagesJumpsWithoutRelaxations(testCase)
-            % The epoch centred on the onset contains half of the step.
-            t = (0:10).';
+            % Keep descending observation order. The epoch at onset contains half the step.
+            t = (10:-1:0).';
             x = 1 + 4 * double(t > 4) + 2 * double(t == 4);
             [~, ~, fitted, ~, ~, ~, jump, ~, rel, relSigma, eventCov] = ...
                 fittimeseries(t, x, [], 0, [], JumpTimes = 4, TimeBounds = [t - 0.5, t + 0.5]);
@@ -142,6 +142,20 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             testCase.verifySize(rel, [0, 1]);
             testCase.verifySize(relSigma, [0, 1]);
             testCase.verifySize(eventCov, [1, 1]);
+        end
+
+        function samplesEventsForEmptyBounds(testCase)
+            % Empty bounds give the same point samples as omitted bounds.
+            t = (0:10).';
+            x = 1 + double(t >= 4) + sin(t);
+            args = {'JumpTimes', 4, 'RelaxationTimes', 2, 'RelaxationTimeScales', 3};
+            expected = cell(1, 11);
+            actual = cell(1, 11);
+            [expected{:}] = fittimeseries(t, x, [], 0, [], args{:});
+            for bounds = {[], NaT(0, 2), days(zeros(0, 2))}
+                [actual{:}] = fittimeseries(t, x, [], 0, [], args{:}, TimeBounds = bounds{1});
+                testCase.verifyEqual(actual, expected);
+            end
         end
 
         function preservesEmptyEventDimensions(testCase)
@@ -239,11 +253,14 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             % Every observation needs two compatible bounds and a positive width.
             t = (0:10).';
             valid = [t, t + 1];
+            invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
             for bounds = {valid.', valid(2:end, :), days(valid), [t, t], [t, t - 1], ...
-                    [t, t + NaN], [t, t + Inf]}
+                    [t, t + NaN], [t, t + Inf], valid + 1i}
                 testCase.verifyError(@() fittimeseries(t, t, [], 0, [], ...
-                    JumpTimes = 2, TimeBounds = bounds{1}), 'ULMO:fittimeseries:InvalidTimeBounds');
+                    JumpTimes = 2, TimeBounds = bounds{1}), invalid);
             end
+            % Validate bounds even when the fit does not evaluate any events.
+            testCase.verifyError(@() fittimeseries(t, t, TimeBounds = valid(2:end, :)), invalid);
         end
     end
 end
