@@ -137,7 +137,7 @@
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
 
 function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = fittimeseries( ...
