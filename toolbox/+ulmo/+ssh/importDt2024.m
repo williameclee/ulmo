@@ -22,7 +22,8 @@
 % Output file content
 %   ssh, ssh_std - Sea level anomaly and formal mapping error.
 %       netCDF size: (nTime, nLon, nLat). MATLAB size: (nLat, nLon, nTime).
-%       Both retain the source integer packing. ncread returns metres and NaNs.
+%       Both retain the source INT32 packing. The data_type attribute
+%       specifies SINGLE precision after decoding.
 %   lon, lat - Longitude and latitude.
 %   time - Source timestamps.
 %   date_created (global attribute) - Cache creation time.
@@ -151,10 +152,10 @@ args = {'Dimensions', {'lat', nLat, 'lon', nLon, 'time', numel(time)}, ...
 ulmo.nc.createVariable(path, 'ssh', args{:}, FillValue = slaFill, ...
     Attributes = {'long_name', 'geocentric sea level above mean sea level', ...
     'standard_name', 'sea_surface_height_above_mean_sea_level', 'units', 'm', ...
-    'ancillary_variables', 'ssh_std', 'scale_factor', slaScale});
+    'ancillary_variables', 'ssh_std', 'scale_factor', slaScale, 'data_type', 'single'});
 ulmo.nc.createVariable(path, 'ssh_std', args{:}, FillValue = errFill, ...
     Attributes = {'long_name', 'formal mapping error of sea level anomaly', ...
-    'units', 'm', 'scale_factor', errScale});
+    'units', 'm', 'scale_factor', errScale, 'data_type', 'single'});
 ncwriteatt(path, '/', 'product_short_name', char(product));
 ncwriteatt(path, '/', 'gridding_method', 'MIOST');
 end
