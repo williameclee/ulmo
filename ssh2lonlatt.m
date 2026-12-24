@@ -9,7 +9,6 @@
 %   product (optional) - Name of SSH product.
 %       Default product: "NASASSH" (weekly reference-mission maps).
 %   timelim (optional) - Inclusive limits on output timestamps.
-%       For epoch means, these limits select midpoints after averaging.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - A number of days, duration, "midmonth" or "GRACE".
 %       "midmonth" averages calendar months. "GRACE" averages over solution
@@ -22,7 +21,6 @@
 %       Default centre: 180 degrees when a spacing is supplied.
 %   Interpolation (name-value) - Spatial and fixed-step temporal interpolation method.
 %       "mean" uses consecutive fixed-step windows and linear spatial interpolation.
-%       Spatial interpolation precedes temporal averaging.
 %       Default method: "linear".
 %   OutputFormat (name-value) - Grid order, "meshgrid" or "ndgrid".
 %       Default format: "meshgrid".
@@ -30,7 +28,6 @@
 %       Default format: "datetime".
 %   Unit (name-value) - SSH unit, "m" or "mm". Default unit: "m".
 %   ForceNew (name-value) - Whether to rebuild a derived grid from the native file.
-%       Use true for each affected grid after replacing the native file.
 %       Default value: false.
 %   SaveData (name-value) - Whether to cache the resampled full record.
 %       Default value: true.
@@ -62,15 +59,17 @@
 % Data sources
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
+% Notes
+%   Temporal processing (interpolation or averaging) happens before spatial interpolation.
+%
 % See also
-%   ulmo.ssh.importNasassh, ssh2slept, ulmo.time.averageTemporal,
-%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ssh2slept
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
 
@@ -129,12 +128,22 @@ function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
     if native || cacheHit
         [ssh, sshStd, time, lon, lat] = readGrid(outPath, timelim, options.BeQuiet, options.CallChain);
     else
-        % The first request may cover a small interval. Always cache full epochs.
-        [ssh, sshStd, time, lon, lat] = readGrid(inPath, [], options.BeQuiet, options.CallChain);
+        % Temporal processing
+        if useMean
+            [ssh, sshStd, time, timeBound, lon, lat] = averageNativeGrid( ...
+                inPath, stepSize, options.BeQuiet, options.CallChain);
+        else
+            [ssh, sshStd, time, lon, lat] = readGrid(inPath, [], options.BeQuiet, options.CallChain);
+            timeBound = NaT(0, 2);
+            if ~isempty(stepSize)
+                [ssh, sshStd, time] = interpolateGridTime(ssh, sshStd, time, stepSize, method);
+            end
+        end
+
+        % Spatial processing
         if ~isempty(gridSize)
             [ssh, sshStd, lon, lat] = interpolateGrid(ssh, sshStd, lon, lat, gridSize, lonOrigin, spatialMethod);
         end
-        [ssh, sshStd, time, timeBound] = processGridTime(ssh, sshStd, time, stepSize, method, useMean);
 
         if options.SaveData && ~isempty(time)
             saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat);
@@ -219,9 +228,20 @@ if beQuiet <= 0.5
 end
 end
 
+function [ssh, sshStd, time, timeBound, lon, lat] = averageNativeGrid(path, step, beQuiet, callChain)
+[ssh, sshStd, inTime, lon, lat] = readGrid(path, [], beQuiet, callChain);
+
+timeBound = ulmo.time.buildEpochBounds(inTime, step, []);
+
+[ssh, time] = ulmo.time.averageTemporal(inTime, ssh, timeBound);
+if ~isempty(sshStd)
+    sshStd = sqrt(ulmo.time.averageTemporal(inTime, sshStd.^2, timeBound));
+end
+end
+
 function [ssh, sshStd, lon, lat] = interpolateGrid(ssh, sshStd, inLon, inLat, spacing, centre, method)
-% Double coordinates preserve double-precision anomalies. For cubic interpolation,
-% promoting rounded 1/6-degree centres can make interp2 switch to a spline.
+% Double coordinates preserve double-precision anomalies
+% For cubic interpolation, promoting rounded 1/6-degree centres can make interp2 switch to a spline
 if method ~= "cubic" || (isuniform(double(inLon)) && isuniform(double(inLat)))
     inLon = double(inLon);
     inLat = double(inLat);
@@ -229,29 +249,25 @@ end
 
 [ssh, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, permute(ssh, [2, 1, 3]), spacing, centre, method);
 ssh = permute(ssh, [2, 1, 3]);
-if ~isempty(sshStd)
+% An empty schedule retains the spatial dimensions of a present uncertainty field
+if size(sshStd, 1) > 0
     sshStd = ulmo.grid.interpSpatial(inLon, inLat, permute(sshStd, [2, 1, 3]), spacing, centre, method);
     sshStd = permute(sshStd, [2, 1, 3]);
 end
 lat = lat(:);
 end
 
-function [ssh, sshStd, time, timeBound] = processGridTime(ssh, sshStd, time, step, method, useMean)
+function [ssh, sshStd, time] = interpolateGridTime(ssh, sshStd, time, step, method)
 fields.ssh = ssh;
 if ~isempty(sshStd)
-    if useMean
-        fields.sshStd = sshStd.^2;
-    else
-        fields.sshStd = sshStd;
-    end
+    fields.sshStd = sshStd;
 end
-[fields, time, timeBound] = processfieldtime(fields, time, step, method);
+
+[fields, time] = processfieldtime(fields, time, step, method);
+
 ssh = fields.ssh;
 if ~isempty(sshStd)
     sshStd = fields.sshStd;
-    if useMean
-        sshStd = sqrt(sshStd);
-    end
 end
 end
 
