@@ -1,12 +1,13 @@
 %% SSH2LONLATT - Reads and resamples sea surface height anomalies from netCDF grids.
 %
 % Syntax
-%   [ssh, sshStd, dates, lon, lat] = ssh2lonlatt()
-%   [ssh, ~, dates] = ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
-%   [ssh, ~, dates] = ssh2lonlatt("NASASSH", TimeStep="GRACE", MeshSize=1)
+%   [ssh, sshStd, dates, lon, lat] = ulmo.ssh.ssh2lonlatt()
+%   [ssh, ~, dates] = ulmo.ssh.ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
+%   [ssh, ~, dates] = ulmo.ssh.ssh2lonlatt(ulmo.ssh.SSHProduct.NASASSH, ...
+%       TimeStep="GRACE", MeshSize=1)
 %
 % Input arguments
-%   product (optional) - Name of SSH product.
+%   product (optional) - SSH product name.
 %       Default product: "NASASSH".
 %   timelim (optional) - Inclusive limits that must contain at least one output timestamp.
 %       Default range: [] (full record).
@@ -64,7 +65,7 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ssh2slept
+%   ulmo.ssh.SSHProduct, ulmo.ssh.ssh2slept
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
