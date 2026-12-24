@@ -79,6 +79,12 @@
 %       Coefficients are zero for events with a co-seismic step alone.
 %
 % Output file content
+%   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<event>[_T<years>]-R<radius>[-L<Lmax>].nc
+%       Append _NOAH21 to the GRACE product when removing GLDAS.
+%       Use the catalogue name and append yyyyMMdd for a different UTC day.
+%       For an unmatched epicentre use X<lon>Y<lat>O<yyyyMMdd>.
+%       Omit _T<years> for a step alone and -L<Lmax> at the product degree.
+%       The radius is in degrees. Earlier cache files are left untouched.
 %   seismic_stokes, seismic_stokes_std - Dimensionless Stokes coefficients
 %       and their standard deviations.
 %   time - Rounded event day in seconds since 2000-01-01 UTC.
@@ -147,8 +153,7 @@ eventArgs = {'EventTimes', eqTimes};
 if isfield(options, 'RelaxationTimescales')
     eventArgs = [eventArgs, {'RelaxationTimescales', options.RelaxationTimescales}];
 end
-[eqCoords, eqNames, eqTimes, timescales, isCanonical] = resolveEarthquakeSpecs( ...
-    eqs, eventArgs{:}, MustHaveTime = true);
+[eqCoords, eqIds, eqTimes, timescales] = resolveEarthquakeSpecs(eqs, eventArgs{:});
 hasRelax = ~ismissing(timescales);
 nEvents = size(eqCoords, 1);
 
@@ -194,9 +199,15 @@ requiredVars = ["seismic_stokes", "seismic_stokes_std"];
 gsm = [];
 options.CallChain = {['ulmo.seismic.', mfilename]};
 
+gldasProduct = "";
+if options.RemoveGLDAS
+    gldasProduct = "NOAH21";
+end
+folder = getGraceFolderPath("Seismic", EnsureExists = options.SaveData);
 for iEvent = 1:nEvents
-    outPath = getOutputPath(product, eqNames(iEvent), radius(iEvent), eqTimes(iEvent), ...
-        isCanonical(iEvent), L, options.RemoveGLDAS, options.LoveNumSource, options.SaveData);
+    eqId = eqIds(iEvent);
+    outPath = locateEventCacheFile(folder, product, gldasProduct, eqId, ...
+        timescales(iEvent), radius(iEvent), L);
 
     % The step cache cannot represent a joint step and relaxation fit
     if ~hasRelax(iEvent) && ~options.ForceNew && ulmo.nc.hasVariables(outPath, requiredVars)
@@ -207,13 +218,13 @@ for iEvent = 1:nEvents
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
-                filehref(outPath, sprintf('%s correction', eqNames(iEvent))));
+                filehref(outPath, sprintf('%s correction', eqId)));
         end
 
     else
         % All uncached events share the same GRACE observations.
         if isempty(gsm)
-            gsm = loadObservations(product, corrs, time, timeBound, earthRadius, L, options);
+            gsm = loadObservations(product, gldasProduct, corrs, time, timeBound, earthRadius, L, options);
         end
         GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
         G = GVN{1};
@@ -241,7 +252,7 @@ for iEvent = 1:nEvents
                 eqCoords(iEvent, :), radius(iEvent), time, options);
             if ~options.BeQuiet
                 fprintf('[ULMO>%s] Saved %s.\n', ...
-                    callchaintext(options.CallChain), filehref(outPath, sprintf('%s correction', eqNames(iEvent))));
+                    callchaintext(options.CallChain), filehref(outPath, sprintf('%s correction', eqId)));
             end
         end
     end
@@ -298,29 +309,7 @@ if options.OutputFormat == "traditional"
 end
 end
 
-%% Subfunctions
-function path = getOutputPath(product, name, radius, time, isCanonical, L, gldas, loveNumSrc, ensureExists)
-folder = getGraceFolderPath("Seismic", EnsureExists = ensureExists);
-tag = string(replace(product{1}, ' ', '')) + extractAfter(string(product{2}), 2) + product{3};
-stem = "grace2seismic-" + tag + "-" + name + "-" + num2filename(radius);
-
-% Include the date only when it differs from the catalogue or has no match.
-if ~isCanonical
-    stem = stem + "-T" + string(time, 'yyyyMMdd');
-end
-
-if L ~= product{3}
-    stem = stem + "-L" + L;
-end
-
-if gldas
-    stem = stem + sprintf("-GLDAS_%s", loveNumSrc);
-end
-
-path = fullfile(folder, stem + ".nc");
-end
-
-function gsm = loadObservations(product, corrs, time, timeBound, equatorRadius, L, options)
+function gsm = loadObservations(product, gldasProduct, corrs, time, timeBound, equatorRadius, L, options)
 [gsmShlmcs, ~, expTimes] = ulmo.grace.grace2plmt(product, "GRAV", ...
     OutputFormat = "timefirst", TimeFormat = "datetime", ...
     Deg1Correction = corrs.Deg1Correction, ...
@@ -337,8 +326,8 @@ assert(size(gsmShlmcs, 2) >= nRows, ...
 gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :), DimensionOrder = "timefirst");
 [~, shDegree] = addmout(L);
 
-if options.RemoveGLDAS
-    [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt("NOAH21", L, ...
+if gldasProduct ~= ""
+    [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt(gldasProduct, L, ...
         TimeStep = "GRACE", Component = "total", Quantity = "GRAV", ...
         EquatorRadius = equatorRadius, LoveNumSource = options.LoveNumSource, ...
         ForceNew = options.ForceNew, SaveData = options.SaveData, ...
@@ -358,6 +347,26 @@ gsm(shDegree < 2, :) = 0;
 assert(all(isfinite(gsm), 'all'), ...
     'ULMO:grace2seismic:MissingCoefficients', ...
     'GRACE degrees 2:L must be finite at every observation.');
+end
+
+%% Subfunctions
+function path = locateEventCacheFile(folder, grace, gldas, eqId, timescale, radius, L)
+product = string(replace(grace{1}, ' ', '')) + extractAfter(string(grace{2}), 2) + grace{3};
+if gldas ~= ""
+    product = product + "_" + gldas;
+end
+
+stem = "GRACE2SEISMIC-" + product + "-" + eqId;
+
+if ~ismissing(timescale)
+    stem = stem + "_T" + num2filename(years(timescale));
+end
+stem = stem + "-R" + num2filename(radius);
+if L ~= grace{3}
+    stem = stem + "-L" + L;
+end
+
+path = fullfile(folder, stem + ".nc");
 end
 
 function saveEventCache(path, event, eventStd, eqTime, L, truncation, shannonNum, ...
