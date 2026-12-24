@@ -10,8 +10,9 @@
 %   inLon - Source longitude.
 %   inLat - Source latitude.
 %   inGrid - Source grids.
-%       Size: (nInLon, nInLat, nTimes).
-%   meshSize - Output grid spacing.
+%       Size: (nInLat, nInLon, nTimes) (default if ambiguous) or (nInLon, nInLat, nTimes).
+%   meshSize - Output grid size.
+%       Unit: degrees.
 %   lonOrigin - Longitude at the centre of the output grid.
 %   method (optional) - Spatial interpolation method for interp2.
 %       Default method: "linear".
@@ -20,8 +21,6 @@
 %
 % Output arguments
 %   grid - Interpolated grids in the requested precision.
-%       Returns inGrid unchanged when the coordinates match.
-%       Size: (nLon, nLat, nTimes).
 %   lon - Output longitude.
 %   lat - Output latitude.
 %
@@ -29,7 +28,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 function [grid, lon, lat] = interpSpatial(...
     inLon, inLat, inGrid, meshSize, lonOrigin, method, options)
@@ -45,7 +44,9 @@ arguments (Input)
         {mustBeMember(options.OutputPrecision, ["single", "double"])} = class(inGrid)
 end
 
-assert(size(inGrid, 1) == numel(inLon) && size(inGrid, 2) == numel(inLat), ...
+latFirst = size(inGrid, 1) == numel(inLat) && size(inGrid, 2) == numel(inLon);
+lonFirst = size(inGrid, 1) == numel(inLon) && size(inGrid, 2) == numel(inLat);
+assert(latFirst || lonFirst, ...
     'ULMO:Interpolation:DimensionMismatch', ...
     'Grid dimensions must match longitude and latitude.');
 
@@ -56,23 +57,37 @@ if isequal(lon, inLon) && isequal(lat, inLat)
     return
 end
 
-% Remove the repeated longitude
+% Omit the repeated endpoint before sorting longitudes into [0, 360)
 if inLon(end) - inLon(1) == 360
     inLon = inLon(1:end-1);
-    inGrid = inGrid(1:end-1, :, :);
 end
+[inLon, lonIdx] = sort(mod(inLon, 360));
 
-% Sort longitudes into [0, 360)
-[inLon, order] = sort(mod(inLon, 360));
-inGrid = inGrid(order, :, :);
-
-% Cubic interpolation needs neighbours across 0 degrees even for points inside the grid.
+% Cubic interpolation needs neighbours across 0 degrees even for points inside the grid
 inLon = [inLon(end) - 360; inLon; inLon(1) + 360];
-inGrid = cat(1, inGrid(end, :, :), inGrid, inGrid(1, :, :));
+lonIdx = [lonIdx(end); lonIdx; lonIdx(1)];
 
-[lonn, latt] = meshgrid(mod(lon, 360), lat);
-grid = nan(numel(lon), numel(lat), size(inGrid, 3), options.OutputPrecision);
-parfor iDate = 1:size(inGrid, 3)
-    grid(:, :, iDate) = interp2(inLon, inLat, inGrid(:, :, iDate).', lonn, latt, method).';
+lonQuery = mod(lon, 360);
+nTimes = size(inGrid, 3);
+if latFirst
+    inGrid = inGrid(:, lonIdx, :);
+    grid = nan(numel(lat), numel(lon), nTimes, options.OutputPrecision);
+    parfor iDate = 1:nTimes
+        grid(:, :, iDate) = interp2(inLon, inLat, inGrid(:, :, iDate), lonQuery.', lat.', method);
+    end
+else
+    inGrid = inGrid(lonIdx, :, :);
+    grid = nan(numel(lon), numel(lat), nTimes, options.OutputPrecision);
+    % Keep longitude as X for higher-order methods
+    % Reversing the axes can change extrapolation and which samples INTERP2 drops around NaNs
+    keepLonAsX = any(strcmpi(method, ["cubic", "spline", "makima"]));
+    parfor iDate = 1:nTimes
+        field = inGrid(:, :, iDate);
+        if keepLonAsX
+            grid(:, :, iDate) = interp2(inLon, inLat, field.', lonQuery.', lat.', method).';
+        else
+            grid(:, :, iDate) = interp2(inLat, inLon, field, lat, lonQuery, method);
+        end
+    end
 end
 end
