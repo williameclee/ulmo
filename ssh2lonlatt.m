@@ -265,11 +265,9 @@ if method ~= "cubic" || (isuniform(double(inLon)) && isuniform(double(inLat)))
     inLat = double(inLat);
 end
 
-[ssh, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, permute(ssh, [2, 1, 3]), spacing, centre, method);
-ssh = permute(ssh, [2, 1, 3]);
+[ssh, lon, lat] = ulmo.grid.interpSpatial(inLon, inLat, ssh, spacing, centre, method);
 if ~isempty(sshStd)
-    sshStd = ulmo.grid.interpSpatial(inLon, inLat, permute(sshStd, [2, 1, 3]), spacing, centre, method);
-    sshStd = permute(sshStd, [2, 1, 3]);
+    sshStd = ulmo.grid.interpSpatial(inLon, inLat, sshStd, spacing, centre, method);
 end
 lat = lat(:);
 end
