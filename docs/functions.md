@@ -116,7 +116,6 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| [`ulmo.ssh.SSHProduct`](../toolbox/+ulmo/+ssh/SSHProduct.m) | Identifies prepared SSH products. For example, `ulmo.ssh.SSHProduct.NASASSH` selects NASA-SSH. | | |
 | [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) | Reads netCDF SSH grids and averages samples over target epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Native SSH grid, such as `NASASSH.nc` from [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m). For GRACE epochs, CSR RL06 degree-60 solutions. |
 | [`ulmo.ssh.ssh2slept`](../toolbox/+ulmo/+ssh/ssh2slept.m) | Fits monthly NASA-SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Monthly means from [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) |
 | [`ulmo.steric.buildFilePath`](../toolbox/+ulmo/+steric/buildFilePath.m) | Returns the path to a native or derived steric MAT file without creating files or folders. | | |
