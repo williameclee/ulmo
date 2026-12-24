@@ -91,12 +91,15 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             inLon = cast((-165:15:195).', Precision);
             inLat = cast(-75:15:60, Precision);
             field = sind(3 * inLon + inLat) + cosd(inLon - 4 * inLat);
-            data = cat(3, field, field.^2);
-            if ismember(Method, {'nearest', 'linear', 'cubic'})
-                data(:, :, 3) = NaN;
-            end
+            data = cat(3, field, field.^2, nan(size(field), 'like', field));
             data(end, :, 1) = 100;
-            data(12, 5, 2) = NaN;
+            % One missing cell affects one latitude and one longitude. A
+            % gap at the same longitude affects more latitudes than longitudes.
+            data(10, 5, 2) = NaN;
+            if ismember(Method, {'spline', 'makima'})
+                data(:, :, 3) = field;
+                data(10, 5:7, 3) = NaN;
+            end
 
             % The shifted grid samples both sides of 0 degrees and extends
             % beyond the source latitudes. Compare in latitude-first order.
@@ -126,6 +129,23 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             testCase.log(2, sprintf('%s %s %s: max abs %.6g, RMS %.6g, tolerance %.6g', ...
                 Method, Precision, DimOrder, max(abs(difference)), rms(difference), tolerance));
             testCase.verifyLessThanOrEqual(max(abs(difference)), tolerance);
+        end
+
+        function matchesCubicOnNonuniformLatitudes(testCase, DimOrder)
+            % Cubic interpolation switches to a spline on this descending grid.
+            inLon = (0:30:330).';
+            inLat = [75, 60, 25, 0, -15, -30, -60, -75];
+            data = sind(3 * inLon + inLat) + cosd(inLon - 4 * inLat);
+            data(4, 3:4) = NaN;
+            if strcmp(DimOrder, 'latlon')
+                data = data.';
+            end
+            expected = interpolateReference(inLon, inLat, data, 15, 3, "cubic", DimOrder);
+            grid = ulmo.grid.interpSpatial(inLon, inLat, data, 15, 3, "cubic");
+            if strcmp(DimOrder, 'lonlat')
+                grid = grid.';
+            end
+            testCase.verifyEqual(grid, expected);
         end
 
         function roundsOnlyAfterResampling(testCase, DimOrder)
@@ -190,6 +210,10 @@ classdef interpSpatialTest < matlab.unittest.TestCase
             testCase.verifyEqual(grid(idx, lat == 0), expected);
             if strcmp(Method, 'cubic')
                 testCase.verifyTrue(all(isnan(grid(:, abs(lat) > 5)), 'all'));
+            elseif ismember(Method, {'spline', 'makima'})
+                % Extrapolation amplifies round-off when the axes are reversed.
+                poles = interp2(x, y, field, lon(idx).', [-90; 90], Method);
+                testCase.verifyEqual(grid(idx, [1, end]), poles.');
             end
         end
 
