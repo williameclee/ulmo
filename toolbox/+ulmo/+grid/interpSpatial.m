@@ -10,8 +10,9 @@
 %   inLon - Source longitude.
 %   inLat - Source latitude.
 %   inGrid - Source grids.
-%       Size: (nInLon, nInLat, nTimes).
-%   meshSize - Output grid spacing.
+%       Size: (nInLat, nInLon, nTimes) (default if ambiguous) or (nInLon, nInLat, nTimes).
+%   meshSize - Output grid size.
+%       Unit: degrees.
 %   lonOrigin - Longitude at the centre of the output grid.
 %   method (optional) - Spatial interpolation method for interp2.
 %       Default method: "linear".
@@ -20,8 +21,6 @@
 %
 % Output arguments
 %   grid - Interpolated grids in the requested precision.
-%       Returns inGrid unchanged when the coordinates match.
-%       Size: (nLon, nLat, nTimes).
 %   lon - Output longitude.
 %   lat - Output latitude.
 %
@@ -29,7 +28,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 function [grid, lon, lat] = interpSpatial(...
     inLon, inLat, inGrid, meshSize, lonOrigin, method, options)
@@ -56,19 +55,16 @@ if isequal(lon, inLon) && isequal(lat, inLat)
     return
 end
 
-% Remove the repeated longitude
+% Omit the repeated endpoint before sorting longitudes into [0, 360)
 if inLon(end) - inLon(1) == 360
     inLon = inLon(1:end-1);
-    inGrid = inGrid(1:end-1, :, :);
 end
+[inLon, lonIdx] = sort(mod(inLon, 360));
 
-% Sort longitudes into [0, 360)
-[inLon, order] = sort(mod(inLon, 360));
-inGrid = inGrid(order, :, :);
-
-% Cubic interpolation needs neighbours across 0 degrees even for points inside the grid.
+% Cubic interpolation needs neighbours across 0 degrees even for points inside the grid
 inLon = [inLon(end) - 360; inLon; inLon(1) + 360];
-inGrid = cat(1, inGrid(end, :, :), inGrid, inGrid(1, :, :));
+lonIdx = [lonIdx(end); lonIdx; lonIdx(1)];
+inGrid = inGrid(lonIdx, :, :);
 
 [lonn, latt] = meshgrid(mod(lon, 360), lat);
 grid = nan(numel(lon), numel(lat), size(inGrid, 3), options.OutputPrecision);
