@@ -77,7 +77,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             wghts = repmat(wlat.', numel(lon), 1);
             selected = x >= 10 & x <= 130;
             expected = sum(wghts(selected) .* sshs(selected)) / sum(wghts(selected));
-            [c, when, fit] = ssh2slept('NASASSH', polygon, 0, GVN = {1, 1, 1}, unit = 'm');
+            [c, when, fit] = ulmo.ssh.ssh2slept('NASASSH', polygon, 0, GVN = {1, 1, 1}, unit = 'm');
             t.verifyEqual(c, expected, AbsTol = 1e-12); t.verifyEqual(when, dates);
             t.verifyEqual(fit.nObs, nnz(selected)); t.verifyEqual(fit.areaFraction, 1);
             t.verifyFalse(ismember('partialMonth', fit.Properties.VariableNames));
@@ -88,12 +88,12 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             native = fullfile(t.Folder, 'NASASSH.nc');
             lat = ncread(native, 'lat'); lat([2 3]) = lat([3 2]);
             ncwrite(native, 'lat', lat);
-            t.verifyError(@() ssh2slept('NASASSH', t.Polygon, 0, GVN = {1, 1, 1}), ...
+            t.verifyError(@() ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, GVN = {1, 1, 1}), ...
             'ULMO:ssh2slept:SourceGrid');
             lat = sort(lat);
             lat(end) = 91;
             ncwrite(native, 'lat', lat);
-            t.verifyError(@() ssh2slept('NASASSH', t.Polygon, 0, GVN = {1, 1, 1}), ...
+            t.verifyError(@() ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, GVN = {1, 1, 1}), ...
             'ULMO:ssh2slept:SourceGrid');
         end
 
@@ -101,7 +101,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             % Check that a computed basis honours SaveData for each cache.
             root = fileparts(t.Folder);
             before = dir(fullfile(root, '**', '*'));
-            ssh2slept('NASASSH', t.Polygon, 0, SaveData = false, unit = 'm');
+            ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, SaveData = false, unit = 'm');
             after = dir(fullfile(root, '**', '*'));
             t.verifyEqual({after(~[after.isdir]).name}, {before(~[before.isdir]).name});
         end
@@ -110,7 +110,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             % Fresh fits and cache reads orient coefficients after selecting dates.
             args = {"NASASSH", t.Polygon, 1};
             [expected, expectedDates, expectedFit, expectedBasis] = ...
-                ssh2slept(args{:}, truncation = 4, unit = "m");
+                ulmo.ssh.ssh2slept(args{:}, truncation = 4, unit = "m");
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             t.assertNumElements(file, 1);
             path = fullfile(file.folder, file.name);
@@ -120,29 +120,29 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
                 delete(fullfile(t.Folder, 'NASASSH*.nc'));
             end
 
-            [actual, dates, fit, basis] = ssh2slept(args{:}, truncation = 4, ...
+            [actual, dates, fit, basis] = ulmo.ssh.ssh2slept(args{:}, truncation = 4, ...
                 unit = "m", OutputFormat = "traditional", ForceNew = forceNew);
             t.verifyEqual(actual, expected.');
             t.verifyEqual(dates, expectedDates);
             t.verifyEqual(fit, expectedFit);
             t.verifyEqual(basis, expectedBasis);
-            [selected, dates, fit] = ssh2slept(args{:}, t.Dates([2 3]), ...
+            [selected, dates, fit] = ulmo.ssh.ssh2slept(args{:}, t.Dates([2 3]), ...
                 truncation = 4, OutputFormat = 'traditional', ...
                 ForceNew = forceNew);
             t.verifySize(selected, [4 2]);
             t.verifyEqual(selected, expected(2:3, :).' * 1000);
             t.verifyEqual(dates, expectedDates(2:3));
             t.verifyEqual(fit.residualRms, expectedFit.residualRms(2:3) * 1000);
-            singleDate = ssh2slept(args{:}, t.Dates([3 3]), truncation = 4, ...
+            singleDate = ulmo.ssh.ssh2slept(args{:}, t.Dates([3 3]), truncation = 4, ...
                 unit = "m", OutputFormat = "traditional", ForceNew = forceNew);
             t.verifySize(singleDate, [4 1]);
             t.verifyEqual(singleDate, expected(3, :).');
-            [none, dates, fit] = ssh2slept(args{:}, datetime(2010, [1 2], 1), ...
+            [none, dates, fit] = ulmo.ssh.ssh2slept(args{:}, datetime(2010, [1 2], 1), ...
                 truncation = 4, OutputFormat = "traditional", ForceNew = forceNew);
             t.verifySize(none, [4 0]);
             t.verifyEmpty(dates);
             t.verifyEqual(height(fit), 0);
-            t.verifyEqual(ssh2slept(args{:}, truncation = 4, unit = "m", ...
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, truncation = 4, unit = "m", ...
                 OutputFormat = "timefirst"), expected);
 
             if ~forceNew
@@ -154,13 +154,13 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 
         function invalidOutputFormat(t)
             % Reject an unsupported orientation before fitting or creating a cache.
-            t.verifyError(@() ssh2slept("NASASSH", t.Polygon, 1, ...
+            t.verifyError(@() ulmo.ssh.ssh2slept("NASASSH", t.Polygon, 1, ...
                 OutputFormat = "invalid"), 'MATLAB:validators:mustBeMember');
             t.verifyFalse(isfolder(fullfile(t.Folder, 'SlepianExpansions')));
         end
 
         function rejectsRetiredMonthlyProduct(t)
-            t.verifyError(@() ssh2slept("NASASSHMonthly", t.Polygon, 1), ...
+            t.verifyError(@() ulmo.ssh.ssh2slept("NASASSHMonthly", t.Polygon, 1), ...
                 'MATLAB:validators:mustBeMember');
             t.verifyFalse(isfolder(fullfile(t.Folder, 'SlepianExpansions')));
         end
@@ -170,7 +170,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             args = {'NASASSH', t.Polygon, 1};
             expected = cell(1, 4);
             actual = cell(1, 4);
-            [expected{:}] = ssh2slept(args{:}, truncation = 4, unit = 'm');
+            [expected{:}] = ulmo.ssh.ssh2slept(args{:}, truncation = 4, unit = 'm');
             t.verifyTrue(isfile(fullfile(t.Folder, 'NASASSH-Tmidmonth.nc')));
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             cache = fullfile(file.folder, file.name);
@@ -180,11 +180,11 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
                 delete(fullfile(t.Folder, 'NASASSH*.nc'));
             end
 
-            [actual{:}] = ssh2slept(args{:}, TimeStep = 'midmonth', truncation = 4, ...
+            [actual{:}] = ulmo.ssh.ssh2slept(args{:}, TimeStep = 'midmonth', truncation = 4, ...
                 unit = 'm', ForceNew = forceNew, SaveData = false);
             t.verifyEqual(actual, expected);
             t.verifyEqual(readbinary(cache), original);
-            [selected, dates, fit] = ssh2slept(args{:}, t.Dates([2 4]), ...
+            [selected, dates, fit] = ulmo.ssh.ssh2slept(args{:}, t.Dates([2 4]), ...
                 TimeStep = "MIDMONTH", truncation = 4, unit = 'm');
             t.verifyEqual(selected, expected{1}(2:4, :));
             t.verifyEqual(dates, t.Dates(2:4));
@@ -195,11 +195,11 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function unsupportedTimestepCannotReadMonthlyCache(t)
             % Reject other epoch selections even when a matching monthly cache exists.
             args = {'NASASSH', t.Polygon, 1};
-            ssh2slept(args{:}, truncation = 4);
+            ulmo.ssh.ssh2slept(args{:}, truncation = 4);
             delete(fullfile(t.Folder, 'NASASSH*.nc'));
 
             for step = {days(10), 10, 'GRACE'}
-                t.verifyError(@() ssh2slept(args{:}, truncation = 4, TimeStep = step{1}), ...
+                t.verifyError(@() ulmo.ssh.ssh2slept(args{:}, truncation = 4, TimeStep = step{1}), ...
                 'ULMO:ssh2slept:TimeStep');
             end
 
@@ -208,13 +208,13 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function rebuildsIncompleteProjectionFromMonthlyGrid(t)
             % An incomplete projection can be refitted without the weekly aggregate.
             args = {"NASASSH", t.Polygon, 1, 'truncation', 4};
-            [expected, dates, fit] = ssh2slept(args{:});
+            [expected, dates, fit] = ulmo.ssh.ssh2slept(args{:});
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             path = fullfile(file.folder, file.name);
             delete(fullfile(t.Folder, 'NASASSH.nc'));
             delete(path);
             ulmo.nc.writeTimeCoordinate(path, dates);
-            [actual, when, diagnostics] = ssh2slept(args{:}, TimeStep = []);
+            [actual, when, diagnostics] = ulmo.ssh.ssh2slept(args{:}, TimeStep = []);
             t.verifyEqual(actual, expected);
             t.verifyEqual(when, dates);
             t.verifyEqual(diagnostics, fit);
@@ -224,14 +224,14 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function serialDateLimitsSelectProjectionRows(t, forceNew)
             % Numeric limits must select the same rows on a refit and a source-free cache hit.
             args = {'NASASSH', t.Polygon, 1};
-            [full, ~, diagnostics] = ssh2slept(args{:}, truncation = 4);
+            [full, ~, diagnostics] = ulmo.ssh.ssh2slept(args{:}, truncation = 4);
 
             if ~forceNew
                 delete(fullfile(t.Folder, 'NASASSH*.nc'));
             end
 
             limits = datenum(t.Dates([2 3])); %#ok<DATNM>
-            [selected, dates, fit] = ssh2slept(args{:}, limits, truncation = 4, ForceNew = forceNew);
+            [selected, dates, fit] = ulmo.ssh.ssh2slept(args{:}, limits, truncation = 4, ForceNew = forceNew);
             t.verifyEqual(dates, t.Dates(2:3));
             t.verifyEqual(selected, full(2:3, :));
             t.verifyEqual(fit, diagnostics(2:3, :));
@@ -239,27 +239,27 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 
         function enumProductSharesProjectionCache(t)
             % Fit with the enum and read the same projection with either spelling.
-            product = SSHProduct.NASASSH;
-            [expected, dates] = ssh2slept(product, t.Polygon, 0);
+            product = ulmo.ssh.SSHProduct.NASASSH;
+            [expected, dates] = ulmo.ssh.ssh2slept(product, t.Polygon, 0);
             t.verifyEqual(dates, t.Dates);
             delete(fullfile(t.Folder, 'NASASSH*.nc'));
-            t.verifyEqual(ssh2slept("NASASSH", t.Polygon, 0), expected);
-            t.verifyEqual(ssh2slept(product, t.Polygon, 0), expected);
-            t.verifyError(@() ssh2slept(SSHProduct.MEaSUREs, t.Polygon, 0), ...
+            t.verifyEqual(ulmo.ssh.ssh2slept("NASASSH", t.Polygon, 0), expected);
+            t.verifyEqual(ulmo.ssh.ssh2slept(product, t.Polygon, 0), expected);
+            t.verifyError(@() ulmo.ssh.ssh2slept(ulmo.ssh.SSHProduct.MEaSUREs, t.Polygon, 0), ...
             'MATLAB:validators:mustBeMember');
         end
 
         function readerAcceptsOpenDateRanges(t)
             % Infinite endpoints select the full record or the requested side of a date.
             product = 'NASASSH';
-            [~, ~, dates] = ssh2lonlatt(product, [-Inf Inf], TimeStep = "midmonth", BeQuiet = true);
+            [~, ~, dates] = ulmo.ssh.ssh2lonlatt(product, [-Inf Inf], TimeStep = "midmonth", BeQuiet = true);
             t.verifyEqual(dates, t.Dates);
             middle = datenum(t.Dates(2)); %#ok<DATNM>
-            [~, ~, dates] = ssh2lonlatt(product, [-Inf middle], TimeStep = "midmonth", BeQuiet = true);
+            [~, ~, dates] = ulmo.ssh.ssh2lonlatt(product, [-Inf middle], TimeStep = "midmonth", BeQuiet = true);
             t.verifyEqual(dates, t.Dates(1:2));
-            [~, ~, dates] = ssh2lonlatt(product, [middle Inf], TimeStep = "midmonth", BeQuiet = true);
+            [~, ~, dates] = ulmo.ssh.ssh2lonlatt(product, [middle Inf], TimeStep = "midmonth", BeQuiet = true);
             t.verifyEqual(dates, t.Dates(2:end));
-            t.verifyError(@() ssh2slept('NASASSH', t.Polygon, 0, [-Inf Inf]), ...
+            t.verifyError(@() ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, [-Inf Inf]), ...
             'ULMO:notValidTimeRange');
         end
 
@@ -272,7 +272,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             lat = ncread(source, 'lat');
             nLon = numel(ncread(source, 'lon'));
             ncwrite(source, 'ssh', 900 * ones(numel(lat), 4), [1 nLon-3 1]);
-            [c, ~, fit] = ssh2slept(args{:}, GVN = {G, 1, 1}, unit = "m", SaveData = false);
+            [c, ~, fit] = ulmo.ssh.ssh2slept(args{:}, GVN = {G, 1, 1}, unit = "m", SaveData = false);
             % The first month only has SSH at 32.25, 32.75, 33.25 and 33.75 E.
             t.verifyEqual(fit.nObs(1), 3 * numel(lat));
             t.verifyEqual(fit.areaFraction(1), 0);
@@ -283,7 +283,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function subsetBuildsWholeRecord(t)
             % A single-date request must cache coefficients and diagnostics for all dates.
             args = {"NASASSH", t.Polygon, 1};
-            [c, d, fit, b] = ssh2slept(args{:}, t.Dates([3 3]), truncation = 4);
+            [c, d, fit, b] = ulmo.ssh.ssh2slept(args{:}, t.Dates([3 3]), truncation = 4);
             t.verifyEqual(c * b{1}.', [3 2 3 4] * 1000, 'AbsTol', 1e-8);
             t.verifyEqual(d, t.Dates(3));
             t.verifySize(b{1}, [4 4]);
@@ -304,19 +304,19 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
             % Cache hits must work with no source cube, including a new unit.
             delete(fullfile(t.Folder, 'NASASSH*.nc'));
-            [allC, dates, allFit, b2] = ssh2slept(args{:}, truncation = 4, unit = "m");
+            [allC, dates, allFit, b2] = ulmo.ssh.ssh2slept(args{:}, truncation = 4, unit = "m");
             t.verifyEqual(dates, t.Dates);
             t.verifyTrue(all(isnan(allC(1, :))));
             t.verifyEqual(allC(2:4, :) * b2{1}.', [(2:4)', repmat([2 3 4], 3, 1)], 'AbsTol', 1e-10);
             t.verifyEqual(allFit.nObs, [0; 64 * 44; 68 * 36; 68 * 44]);
             t.verifyEqual(allFit.areaFraction([1 4]), [0; 1], 'AbsTol', 1e-12);
             t.verifyEqual(b2, b);
-            [none, when, emptyFit] = ssh2slept(args{:}, datetime(2010, [1 2], 1), truncation = 4);
+            [none, when, emptyFit] = ulmo.ssh.ssh2slept(args{:}, datetime(2010, [1 2], 1), truncation = 4);
             t.verifySize(none, [0 4]);
             t.verifyEmpty(when);
             t.verifyEqual(height(emptyFit), 0);
             ncwriteatt(path, 'time', 'units', 'days since 2000-01-01');
-            t.verifyError(@() ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeCoordinate:InvalidTime');
+            t.verifyError(@() ulmo.ssh.ssh2slept(args{:}, truncation = 4), 'ULMO:readTimeCoordinate:InvalidTime');
         end
 
         function repeatedMasksKeepMonthsAligned(t)
@@ -325,7 +325,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             samples = ncread(source, 'ssh');
             samples(:, :, 5) = mean(samples(:, :, 2:3), 3) + 2;
             ncwrite(source, 'ssh', samples);
-            [c, dates, fit] = ssh2slept("NASASSH", t.Polygon, 1, ...
+            [c, dates, fit] = ulmo.ssh.ssh2slept("NASASSH", t.Polygon, 1, ...
                 GVN = {eye(4), ones(4, 1), 4}, unit = "m");
             t.verifyEqual(dates, t.Dates);
             t.verifyTrue(all(isnan([c(1, :), fit.condNum(1), fit.residualRms(1)])));
@@ -339,7 +339,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function computedBasisAndNamedDomain(t)
             % The region name and its ulmo.GeoRegion must give the same projection.
             region = 'xyzs2slepregionfixture';
-            [c, dates, fit, basis] = ssh2slept("NASASSH", region, 0, ...
+            [c, dates, fit, basis] = ulmo.ssh.ssh2slept("NASASSH", region, 0, ...
                 t.Dates([2 4]), SaveData = false, unit = "m");
             t.verifyFalse(isfolder(fullfile(t.Folder, 'SlepianExpansions')));
             t.verifyEqual(dates, t.Dates(2:4));
@@ -347,16 +347,16 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifySize(basis{1}, [1 1]);
             t.verifyGreaterThan(fit.nObs, 0);
             % ForceNew must also save the first cache when the folder is absent.
-            fromObject = ssh2slept("NASASSH", ulmo.GeoRegion(region), 0, ...
+            fromObject = ulmo.ssh.ssh2slept("NASASSH", ulmo.GeoRegion(region), 0, ...
                 t.Dates([2 4]), ForceNew = true, unit = "m");
             t.verifyEqual(fromObject, c, 'AbsTol', 1e-12);
             geo = ulmo.GeoRegion(region);
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             t.verifyEqual({file.name}, {sprintf('ssh2slept-NASASSH-Tmidmonth-%s-0-1-m.nc', geo.Id)});
             delete(fullfile(t.Folder, 'NASASSH*.nc'));
-            t.verifyEqual(ssh2slept("NASASSH", region, 0, t.Dates([2 4]), ...
+            t.verifyEqual(ulmo.ssh.ssh2slept("NASASSH", region, 0, t.Dates([2 4]), ...
                 truncation = 1, unit = "m"), c);
-            t.verifyEqual(ssh2slept("NASASSH", region, 0, t.Dates([2 4]), unit = "m"), c);
+            t.verifyEqual(ulmo.ssh.ssh2slept("NASASSH", region, 0, t.Dates([2 4]), unit = "m"), c);
         end
 
         function suppliedBasisBypassesProjectionCache(t)
@@ -365,47 +365,47 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             custom = {eye(4), ones(4, 1), 4};
             expected = [4 2 3 4];
             folder = fullfile(t.Folder, 'SlepianExpansions');
-            [c, ~, ~, basis] = ssh2slept(args{:}, GVN = custom, unit = "m");
+            [c, ~, ~, basis] = ulmo.ssh.ssh2slept(args{:}, GVN = custom, unit = "m");
             t.verifyEqual(basis, custom);
             t.verifyEqual(c, expected, 'AbsTol', 1e-10);
             t.verifyFalse(isfolder(folder));
             t.verifyEmpty(dir(fullfile(getenv('IFILES'), 'REGIONMASK', '*.mat')));
 
             % Make the source differ from its standard cache at the same L and J.
-            [cached, ~, ~, standard] = ssh2slept(args{:}, truncation = 4, unit = "m");
+            [cached, ~, ~, standard] = ulmo.ssh.ssh2slept(args{:}, truncation = 4, unit = "m");
             source = fullfile(t.Folder, 'NASASSH.nc');
             samples = ncread(source, 'ssh');
             ncwrite(source, 'ssh', 2 * samples(:, :, 5), [1 1 5]);
-            fresh = ssh2slept(args{:}, GVN = standard, truncation = 4, unit = "m", ...
+            fresh = ulmo.ssh.ssh2slept(args{:}, GVN = standard, truncation = 4, unit = "m", ...
                 ForceNew = false, SaveData = true);
             t.verifyEqual(fresh, 2 * cached, 'AbsTol', 1e-10);
-            t.verifyEqual(ssh2slept(args{:}, truncation = 4, unit = "m"), cached);
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, truncation = 4, unit = "m"), cached);
             t.verifyNumElements(dir(fullfile(folder, '*.nc')), 1);
         end
 
         function separateTruncationsAndRebuild(t)
             % Check default mode selection and cache replacement after successful and failed fits.
             args = {"NASASSH", t.Polygon, 1};
-            original = ssh2slept(args{:}, truncation = 4);
+            original = ulmo.ssh.ssh2slept(args{:}, truncation = 4);
             % An explicit four-mode file cannot satisfy the one-mode default.
-            [defaultC, ~, ~, expectedBasis] = ssh2slept(args{:});
-            [~, ~, ~, cachedBasis] = ssh2slept(args{:});
+            [defaultC, ~, ~, expectedBasis] = ulmo.ssh.ssh2slept(args{:});
+            [~, ~, ~, cachedBasis] = ulmo.ssh.ssh2slept(args{:});
             t.verifyEqual(cachedBasis, expectedBasis);
             t.verifySize(cachedBasis{1}, [4 1]);
             t.verifySize(defaultC, [4 1]);
-            t.verifyEqual(ssh2slept(args{:}, truncation = 1), defaultC);
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, truncation = 1), defaultC);
             t.verifyNumElements(dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc')), 2);
             source = fullfile(t.Folder, 'NASASSH.nc');
             samples = ncread(source, 'ssh');
             ncwrite(source, 'ssh', 2 * samples(:, :, 5), [1 1 5]);
-            rebuilt = ssh2slept(args{:}, t.Dates([4 4]), truncation = 4, ForceNew = true);
+            rebuilt = ulmo.ssh.ssh2slept(args{:}, t.Dates([4 4]), truncation = 4, ForceNew = true);
             t.verifyEqual(rebuilt, 2 * original(4, :), 'AbsTol', 1e-8);
             % A failed refresh preserves the complete previous cache.
             bad = nan(size(samples, 1:2));
             bad(1) = 1;
             ncwrite(source, 'ssh', bad, [1 1 5]);
-            t.verifyError(@() ssh2slept(args{:}, truncation = 4, ForceNew = true), 'ULMO:ssh2slept:FitFailed');
-            t.verifyEqual(ssh2slept(args{:}, t.Dates([4 4]), truncation = 4), rebuilt);
+            t.verifyError(@() ulmo.ssh.ssh2slept(args{:}, truncation = 4, ForceNew = true), 'ULMO:ssh2slept:FitFailed');
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, t.Dates([4 4]), truncation = 4), rebuilt);
         end
 
         function sshUsesPolarObservations(t, polarBuffer)
@@ -419,7 +419,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 
             G = zeros((degree + 1) ^ 2, 1);
             G(1) = 1;
-            [coeffs, ~, fit] = ssh2slept('NASASSH', 'arctic', degree, ...
+            [coeffs, ~, fit] = ulmo.ssh.ssh2slept('NASASSH', 'arctic', degree, ...
                 GVN = {G, 1, 1}, unit = 'm');
             t.verifyEqual(coeffs, [2; NaN], 'AbsTol', 1e-10);
             t.verifyEqual(fit.areaFraction, [1; 0], 'AbsTol', 1e-12);
@@ -446,10 +446,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             ncwrite(path, 'time', seconds(dates - datetime(2000, 1, 1)));
             ncwriteatt(path, 'time', 'units', 'seconds since 2000-01-01 00:00:00');
             ncwriteatt(path, 'time', 'calendar', 'proleptic_gregorian');
-            actual = ssh2slept('NASASSH', 'arctic', 0, unit = 'm');
+            actual = ulmo.ssh.ssh2slept('NASASSH', 'arctic', 0, unit = 'm');
             t.verifyEqual(actual, [2; NaN], 'AbsTol', 1e-12);
             delete(fullfile(fileparts(t.Folder), 'SSH', 'NASASSH.nc'));
-            t.verifyEqual(ssh2slept('NASASSH', 'arctic', 0, ...
+            t.verifyEqual(ulmo.ssh.ssh2slept('NASASSH', 'arctic', 0, ...
                 truncation = 1, unit = 'm'), actual);
         end
 
@@ -479,10 +479,10 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             delete(fullfile(t.Folder, 'NASASSH*.nc'));
             domain = ulmo.GeoRegion('greenland', 'Buffer', 2, 'NearBy', nearby);
             expectedIndex = 1 + double(nearby);
-            [coeffs, actualDates] = ssh2slept('NASASSH', domain, 0, unit = 'm');
+            [coeffs, actualDates] = ulmo.ssh.ssh2slept('NASASSH', domain, 0, unit = 'm');
             t.verifyEqual(coeffs, expectedIndex * [10; 11]);
             t.verifyEqual(actualDates, dates);
-            t.verifyEqual(ssh2slept('NASASSH', domain, 0, ...
+            t.verifyEqual(ulmo.ssh.ssh2slept('NASASSH', domain, 0, ...
                 truncation = 1, unit = 'm'), coeffs);
         end
 

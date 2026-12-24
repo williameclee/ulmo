@@ -9,7 +9,7 @@
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
     properties (TestParameter)
-        Reader = struct('SSH', @ssh2lonlatt, 'Steric', @ulmo.steric.steric2lonlatt)
+        Reader = struct('SSH', @ulmo.ssh.ssh2lonlatt, 'Steric', @ulmo.steric.steric2lonlatt)
         SSHTimeStep = struct('native', [], 'monthly', "midmonth")
     end
 
@@ -41,7 +41,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             [grid, ~, ~, lon, lat] = Reader(LonOrigin = 0, BeQuiet = true);
             testCase.verifyEqual(lon, -180:spacing:180);
             testCase.verifyEqual(lat, (-90:spacing:90).');
-            if isequal(Reader, @ssh2lonlatt)
+            if isequal(Reader, @ulmo.ssh.ssh2lonlatt)
                 suffix = ['-H', num2filename(spacing), 'O0_linear'];
             else
                 suffix = '-O0-linear';
@@ -60,7 +60,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             lat = [-90; 0; 90];
             ssh = cosd(lon) + sind(lat.');
             writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, ssh, 10 + 2 * ssh);
-            [ssh, sigma, ~, lon, lat] = ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
+            [ssh, sigma, ~, lon, lat] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
             % Linear interpolation halfway between adjacent native samples.
             expected = [1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5, 1] + (-1:0.5:1).';
             testCase.verifyEqual(ssh, expected);
@@ -74,7 +74,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
             % The cached spatial grid has no timestamps in the requested range.
             limits = datetime(2021, 1, [1 2]);
-            testCase.verifyError(@() ssh2lonlatt('MEaSUREs', limits, MeshSize = 45, ...
+            testCase.verifyError(@() ulmo.ssh.ssh2lonlatt('MEaSUREs', limits, MeshSize = 45, ...
                 OutputFormat = "ndgrid", BeQuiet = true), 'ULMO:selectTimeRange:EmptyTimeSelection');
         end
 
@@ -92,7 +92,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             values = reshape(single(1:48), 4, 3, 4);
             writeSSHGridFixture(path, dates, (0:90:270).', [-90; 0; 90], values, 2 * values);
             reads = recordNcReads(testCase);
-            [ssh, sigma, time] = ssh2lonlatt("MEaSUREs", dates([2 3]), TimeStep = SSHTimeStep, BeQuiet = true);
+            [ssh, sigma, time] = ulmo.ssh.ssh2lonlatt("MEaSUREs", dates([2 3]), TimeStep = SSHTimeStep, BeQuiet = true);
             testCase.verifyEqual(time, dates(2:3));
             testCase.verifyEqual(ssh, permute(values(:, :, 2:3), [2 1 3]));
             testCase.verifyEqual(sigma, 2 * ssh);
@@ -110,13 +110,13 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
             % The equator lies midway between the two central latitudes.
             expected = [1, 2, 3, 4, 1] + [0; 2; 8];
-            [ssh, sigma, ~, x, y] = ssh2lonlatt('MEaSUREs', MeshSize = 90, SaveData = false, BeQuiet = true);
+            [ssh, sigma, ~, x, y] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 90, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(ssh, expected);
             testCase.verifyEqual(sigma, 2 * expected);
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90).');
 
-            [ssh, sigma, ~, x, y] = ssh2lonlatt('MEaSUREs', MeshSize = 90, OutputFormat = "ndgrid", ...
+            [ssh, sigma, ~, x, y] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 90, OutputFormat = "ndgrid", ...
                 SaveData = false, BeQuiet = true);
             testCase.verifyEqual(ssh, expected.');
             testCase.verifyEqual(sigma, 2 * expected.');
@@ -133,7 +133,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             values(:, abs(lat) < 1/6) = 1;
             writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, values, 2 * values);
 
-            [ssh, sigma, ~, x, y] = ssh2lonlatt('MEaSUREs', MeshSize = 1, ...
+            [ssh, sigma, ~, x, y] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 1, ...
                 Interpolation = "cubic", SaveData = false, BeQuiet = true);
             % At the equator the two central rows each have cubic weight 9/16.
             testCase.verifyEqual(ssh(y == 0, x == 180), single(9/8), AbsTol = single(1e-6));
@@ -149,7 +149,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             lat = single(-1.75:0.5:1.75);
             values = repmat(1 + 2^-35, numel(lon), numel(lat));
             writeSSHGridFixture(path, datetime(2020, 1, 6), lon, lat, values);
-            [ssh, ~, ~, x, y] = ssh2lonlatt('NASASSH', MeshSize = 1, ...
+            [ssh, ~, ~, x, y] = ulmo.ssh.ssh2lonlatt('NASASSH', MeshSize = 1, ...
                 Interpolation = "cubic", SaveData = false, BeQuiet = true);
             testCase.verifyEqual(ssh(y == 0, x == 180), 1 + 2^-35);
         end
@@ -162,7 +162,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             values = reshape(1:24, 4, 3, 2);
             writeSSHGridFixture(fullfile(folder, 'MEaSUREs.nc'), datetime(2020, 1, [1; 2]), ...
                 lon, lat, values, values + 10);
-            [ssh, sigma] = ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
+            [ssh, sigma] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
             files = dir(fullfile(folder, 'MEaSUREs-*.nc'));
             testCase.assertNumElements(files, 1);
             cached = fullfile(folder, files.name);
@@ -186,7 +186,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             lat = [-90; 0; 90];
             expected = lon + lat.' + 1e-9;
             writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, expected, expected + 100);
-            [ssh, sigma] = ssh2lonlatt('MEaSUREs', MeshSize = 90, OutputFormat = "ndgrid", ...
+            [ssh, sigma] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 90, OutputFormat = "ndgrid", ...
                 SaveData = false, BeQuiet = true);
             testCase.verifyEqual(ssh, expected);
             testCase.verifyEqual(sigma, expected + 100);
@@ -198,7 +198,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             lat = [-90; 0; 90];
             values = cosd(lon) + sind(lat.');
             writeSSHGridFixture(path, datetime(2020, 1, [1; 2]), lon, lat, cat(3, values, values + 2));
-            [ssh, sigma] = ssh2lonlatt(TimeStep = 2, Interpolation = "mean", ...
+            [ssh, sigma] = ulmo.ssh.ssh2lonlatt(TimeStep = 2, Interpolation = "mean", ...
                 MeshSize = 45, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(ssh(3, 2), 1.5);
             testCase.verifyEmpty(sigma);
@@ -218,10 +218,10 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             % All latitudes have identical values. Extend longitude periodically.
             target = datetime(2020, 1, 4);
             args = {'TimeStep', days(3), 'Interpolation', 'makima', 'MeshSize', 45, 'BeQuiet', true};
-            [unsaved, unsavedStd] = ssh2lonlatt("MEaSUREs", [target target], args{:}, SaveData = false);
+            [unsaved, unsavedStd] = ulmo.ssh.ssh2lonlatt("MEaSUREs", [target target], args{:}, SaveData = false);
             folder = fileparts(path);
             testCase.verifyEmpty(dir(fullfile(folder, 'MEaSUREs-*.nc')));
-            [ssh, sigma, time, x, y] = ssh2lonlatt("MEaSUREs", [target target], args{:});
+            [ssh, sigma, time, x, y] = ulmo.ssh.ssh2lonlatt("MEaSUREs", [target target], args{:});
             testCase.verifyEqual(ssh, unsaved);
             testCase.verifyEqual(sigma, unsavedStd);
             testCase.verifyEqual(time, target);
@@ -240,7 +240,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyFalse(ulmo.nc.hasVariables(cache, "time_bounds"));
             testCase.verifyFalse(ismember('cell_methods', {ncinfo(cache, 'ssh').Attributes.Name}));
             delete(path);
-            [cached, cachedStd, time] = ssh2lonlatt("MEaSUREs", args{:});
+            [cached, cachedStd, time] = ulmo.ssh.ssh2lonlatt("MEaSUREs", args{:});
             testCase.verifyEqual(time, datetime(2020, 1, [1; 4; 7]));
             testCase.verifyEqual(cached(:, :, 2), ssh);
             testCase.verifyEqual(cachedStd(:, :, 2), sigma);
@@ -259,7 +259,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             errors(2, 2, 1) = NaN;
             writeSSHGridFixture(path, datetime(2020, 1, [1; 2]), lon, lat, values, errors);
 
-            [ssh, sigma, ~, x, y] = ssh2lonlatt("MEaSUREs", TimeStep = days(2), ...
+            [ssh, sigma, ~, x, y] = ulmo.ssh.ssh2lonlatt("MEaSUREs", TimeStep = days(2), ...
                 Interpolation = "mean", MeshSize = 45, SaveData = false, BeQuiet = true);
             % At (45, -45), bilinear interpolation gives equal weight to each corner.
             testCase.verifyEqual(ssh(y == -45, x == 45), mean([10 2 6 6]));
@@ -282,7 +282,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             bounds = [datetime(2020, 1, 1), datetime(2020, 2, 1)];
             for spacing = {[], 45}
                 args = {'TimeStep', 'midmonth', 'MeshSize', spacing{1}, 'BeQuiet', true};
-                [ssh, sigma, time, x, y] = ssh2lonlatt("MEaSUREs", args{:});
+                [ssh, sigma, time, x, y] = ulmo.ssh.ssh2lonlatt("MEaSUREs", args{:});
                 if isempty(spacing{1})
                     cache = fullfile(folder, 'MEaSUREs-Tmidmonth.nc');
                     testCase.verifyEqual(ssh, mean(single(double(stored) * 1e-4), 3).');
@@ -316,7 +316,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
                 end
                 testCase.verifyEqual(ncinfo(cache, 'ssh').Datatype, 'single');
                 testCase.verifyEqual(ncinfo(cache, 'ssh_std').Datatype, 'double');
-                [cached, cachedStd, cachedTime] = ssh2lonlatt("MEaSUREs", args{:});
+                [cached, cachedStd, cachedTime] = ulmo.ssh.ssh2lonlatt("MEaSUREs", args{:});
                 testCase.verifyEqual(cached, ssh);
                 testCase.verifyEqual(cachedStd, sigma);
                 testCase.verifyEqual(cachedTime, time);
@@ -332,17 +332,17 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             values = ones(4, 3, 2);
             args = {'MEaSUREs', 'TimeStep', 'midmonth', 'BeQuiet', true};
             writeSSHGridFixture(path, dates, lon, lat, values, 10 * values);
-            original = ssh2lonlatt(args{:});
+            original = ulmo.ssh.ssh2lonlatt(args{:});
 
             % The monthly cache belongs to a different request, even with the same epochs.
             writeSSHGridFixture(path, dates, lon, lat, 2 * values, 20 * values);
-            [ssh, sigma] = ssh2lonlatt(args{:}, MeshSize = 45);
+            [ssh, sigma] = ulmo.ssh.ssh2lonlatt(args{:}, MeshSize = 45);
             testCase.verifyEqual(ssh, 2 * ones(5, 9));
             testCase.verifyEqual(sigma, 20 * ones(5, 9));
             delete(path);
-            testCase.verifyEqual(ssh2lonlatt(args{:}), original);
-            testCase.verifyEqual(ssh2lonlatt(args{:}, MeshSize = 45), ssh);
-            testCase.verifyError(@() ssh2lonlatt(args{:}, MeshSize = 90), 'ULMO:InputDataNotFound');
+            testCase.verifyEqual(ulmo.ssh.ssh2lonlatt(args{:}), original);
+            testCase.verifyEqual(ulmo.ssh.ssh2lonlatt(args{:}, MeshSize = 45), ssh);
+            testCase.verifyError(@() ulmo.ssh.ssh2lonlatt(args{:}, MeshSize = 90), 'ULMO:InputDataNotFound');
         end
 
         function rejectsEmptyMonthlySchedule(testCase)
@@ -350,7 +350,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
             writeSSHGridFixture(path, datetime(2020, 1, 15), (0:90:270).', [-90; 0; 90], ...
                 ones(4, 3), ones(4, 3));
-            testCase.verifyError(@() ssh2lonlatt("MEaSUREs", TimeStep = "midmonth", ...
+            testCase.verifyError(@() ulmo.ssh.ssh2lonlatt("MEaSUREs", TimeStep = "midmonth", ...
                 MeshSize = 45, BeQuiet = true), 'ULMO:ssh2lonlatt:EmptyTimeSelection');
             testCase.verifyEmpty(dir(fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs-*.nc')));
         end
@@ -359,7 +359,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             [prefix, ~, ext] = gridInfo(Reader);
             [grid, ~, ~, lon] = Reader(MeshSize = 90, BeQuiet = true);
             testCase.verifyEqual(lon, 0:90:360);
-            if isequal(Reader, @ssh2lonlatt)
+            if isequal(Reader, @ulmo.ssh.ssh2lonlatt)
                 testCase.assertTrue(isfile([prefix, '-H90O180_linear.nc']));
             else
                 testCase.assertTrue(isfile([prefix, '-H90-linear.mat']));
@@ -367,7 +367,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
             [shifted, ~, ~, lon] = Reader(MeshSize = [90, -90], BeQuiet = true);
             testCase.verifyEqual(lon, -270:90:90);
-            if isequal(Reader, @ssh2lonlatt)
+            if isequal(Reader, @ulmo.ssh.ssh2lonlatt)
                 testCase.assertTrue(isfile([prefix, '-H90On90_linear.nc']));
             else
                 testCase.assertTrue(isfile([prefix, '-H90O-90-linear.mat']));
@@ -400,7 +400,7 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 end
 
 function [prefix, spacing, ext] = gridInfo(reader)
-if isequal(reader, @ssh2lonlatt)
+if isequal(reader, @ulmo.ssh.ssh2lonlatt)
     ext = '.nc';
     prefix = fullfile(getenv('IFILES'), 'SSH', 'NASASSH');
     spacing = 1/6;
