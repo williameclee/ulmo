@@ -322,6 +322,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'time'), seconds(testCase.Events(1) - datetime(2000, 1, 1)));
             testCase.verifyTrue(ulmo.nc.hasVariables(path, ["sh_mode", "sh_degree", "sh_order"]));
             testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
+            testCase.verifyEqual(ncreadatt(path, '/', 'love_number_source'), 'ISSM');
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "time_bounds"));
             testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'ancillary_variables'), 'seismic_stokes_std');
             for name = ["seismic_stokes", "seismic_stokes_std"]
@@ -639,11 +640,17 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             end
         end
 
+        function loveNumberSourceIsFixed(testCase)
+            % The source is fixed even for uncached fits.
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), ...
+                LoveNumSource = "Wahr", ForceNew = true, SaveData = false), 'MATLAB:TooManyInputs');
+        end
+
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'PolynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
                 {'FitRange', testCase.Dates([10, end]).'}, {'Deg1Correction', false}, ...
-                {'C2030Correction', "TN11e"}, {'LoveNumSource', 'Wahr'}};
+                {'C2030Correction', "TN11e"}};
 
             for iOption = 1:numel(alternatives)
                 args = alternatives{iOption};

@@ -51,8 +51,6 @@
 %   FitRange (name-value) - Inclusive range of GRACE midpoints to fit.
 %       Specify two datetimes.
 %       Default range: all available GRACE observations.
-%   LoveNumSource (name-value) - Load Love-number source for output conversion and GLDAS.
-%       Default source: ISSM.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement.
 %       Omit this option to use the GRACE loader default for the release.
 %   C2030Correction (name-value) - SLR series for both C20 and C30.
@@ -92,6 +90,7 @@
 %   max_sh_degree, max_slep_mode, shannon_number - Maximum degree, retained
 %       mode count and Shannon number of the restricted cap basis.
 %   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
+%   love_number_source - Global attribute set to ISSM.
 %   Attributes record the epicentre, radius, background, fit dates and GLDAS.
 %
 % Notes
@@ -100,6 +99,7 @@
 %   Degrees 0 and 1 have zero coefficients and standard deviations.
 %   Specifying Truncation, FitRange or nondefault Periods requires
 %   ForceNew=true and SaveData=false.
+%   ISSM load Love numbers are used for both GLDAS and output conversion.
 %   GLDAS includes soil moisture, canopy water and snow water equivalent.
 %   Masked cells contribute zero in each month. The uncertainty calculation
 %   treats GLDAS as fixed and assumes independent Slepian modes and events.
@@ -133,7 +133,6 @@ arguments (Input)
     options.PolynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
     options.Periods (1, :) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
     options.FitRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
-    options.LoveNumSource (1, 1) string = "ISSM"
     options.Deg1Correction (1, 1) logical
     options.C2030Correction (1, 1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
     options.RecomputeDegree1 {mustBeGraceRecomputation} = false
@@ -168,7 +167,6 @@ hasTruncation = isfield(options, 'Truncation');
 hasFitRange = isfield(options, 'FitRange');
 nondefault = hasTruncation || hasFitRange || options.PolynomialDegree ~= 2 || ...
     ~isequal(options.Periods, years([1, 0.5])) || ...
-    ~strcmpi(options.LoveNumSource, 'ISSM') || ...
     ~isequal(corrs, dfltCorrs) || ...
     ~isequal(options.RecomputeDegree1, false);
 assert(~nondefault || (options.ForceNew && ~options.SaveData), ...
@@ -274,7 +272,7 @@ relaxs = ulmo.sh.shmode2shlmcs(relaxShmode, DimensionOrder = "timefirst");
 time = time(keep);
 
 if options.Quantity ~= "GRAV"
-    convArgs = {'EquatorRadius', earthRadius, 'LoveNumSource', options.LoveNumSource};
+    convArgs = {'EquatorRadius', earthRadius, 'LoveNumSource', "ISSM"};
     events = convertgravity(events, 'GRAV', options.Quantity, convArgs{:});
     relaxs = convertgravity(relaxs, 'GRAV', options.Quantity, convArgs{:});
     if ~isempty(time)
@@ -336,7 +334,7 @@ gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :), DimensionOrder = "timef
 if gldasProduct ~= ""
     [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt(gldasProduct, L, ...
         TimeStep = "GRACE", Component = "total", Quantity = "GRAV", ...
-        EquatorRadius = equatorRadius, LoveNumSource = options.LoveNumSource, ...
+        EquatorRadius = equatorRadius, LoveNumSource = "ISSM", ...
         ForceNew = options.ForceNew, SaveData = options.SaveData, ...
         BeQuiet = options.BeQuiet, CallChain = options.CallChain);
     % Match only actual GRACE observations to the nearest CSR midpoint.
@@ -404,7 +402,7 @@ ncwriteatt(tmpPath, '/', 'polynomial_degree', options.PolynomialDegree);
 ncwriteatt(tmpPath, '/', 'periods_years', years(options.Periods));
 ncwriteatt(tmpPath, '/', 'fit_start', char(string(times(1), 'yyyy-MM-dd HH:mm:ss')));
 ncwriteatt(tmpPath, '/', 'fit_end', char(string(times(end), 'yyyy-MM-dd HH:mm:ss')));
-ncwriteatt(tmpPath, '/', 'love_number_source', char(options.LoveNumSource));
+ncwriteatt(tmpPath, '/', 'love_number_source', 'ISSM');
 ncwriteatt(tmpPath, '/', 'gldas_removed', double(options.RemoveGLDAS));
 ncwriteatt(tmpPath, '/', 'gldas_product', gldasDesc);
 ncwriteatt(tmpPath, '/', 'description', 'Independent co-seismic step');
