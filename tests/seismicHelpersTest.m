@@ -64,7 +64,8 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyTrue(isnat(dates(3)));
             testCase.verifyEqual(isCanonical, [true; true; false]);
 
-            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs(events, [NaT, NaT, datetime(2010, 2, 27)]);
+            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs( ...
+                events, EventTimes = [NaT, NaT, datetime(2010, 2, 27)]);
             testCase.verifyEqual(dates(3), datetime(2010, 2, 27));
             testCase.verifyEqual(isCanonical, [true; true; false]);
         end
@@ -74,7 +75,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             noon = datetime(2004, 12, 26, 12, 0, 0);
             times = [noon - seconds(1), noon, NaT];
             events = ["Sumatra", "Indian Ocean", "Chile"];
-            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs(events, times);
+            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs(events, EventTimes = times);
             testCase.verifyEqual(dates, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
             testCase.verifyEqual(isCanonical, [true; false; true]);
         end
@@ -82,7 +83,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function serialEventDatesAreRejected(testCase)
             % The resolver accepts only datetime values for supplied dates.
             serialDate = datenum(datetime(2010, 2, 27)); %#ok<DATNM>
-            testCase.verifyError(@() resolveEarthquakeSpecs("Chile", serialDate), ...
+            testCase.verifyError(@() resolveEarthquakeSpecs("Chile", EventTimes = serialDate), ...
                 'MATLAB:validation:UnableToConvert');
         end
 
@@ -130,11 +131,70 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             events = {[345, -34], "First", "East", [45, 0]};
             override = datetime(2020, 4, 8);
             [~, ~, times, timescales, isCanonical] = resolveEarthquakeSpecs( ...
-                events, [NaT, override, NaT, override], MustHaveTime = true);
+                events, EventTimes = [NaT, override, NaT, override], MustHaveTime = true);
             testCase.verifyEqual(times(2), override);
             testCase.verifyEqual(isCanonical, [true; false; true; false]);
             testCase.verifyEqual(timescales(1:2), years([3; 1.5]));
             testCase.verifyTrue(all(ismissing(timescales(3:4))));
+
+            % Override the date and timescale of different events independently.
+            [~, ~, times, timescales, isCanonical] = resolveEarthquakeSpecs(events, ...
+                EventTimes = [NaT, override, NaT, override], ...
+                RelaxationTimescales = years([2, NaN, NaN, 4]), MustHaveTime = true);
+            testCase.verifyEqual(times(1:2), [datetime(2021, 5, 6); override]);
+            testCase.verifyEqual(timescales, years([2; 1.5; NaN; 4]));
+            testCase.verifyEqual(isCanonical, [true; false; true; false]);
+        end
+
+        function sharedAndEmptyTimescalesOverrideTheCatalogue(testCase)
+            % A shared duration also enables relaxation for an unmatched epicentre.
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "North,2020-04-05,12,34,First,1.5"], testCase.CatalogueFile);
+            events = {"First", [45, 0]};
+            [~, ~, ~, shared] = resolveEarthquakeSpecs(events, RelaxationTimescales = days(90));
+            testCase.verifyEqual(shared, days([90; 90]));
+            [~, ~, ~, disabled] = resolveEarthquakeSpecs(events, RelaxationTimescales = []);
+            testCase.verifyEqual(ismissing(disabled), true(2, 1));
+            [~, ~, ~, singleEvent] = resolveEarthquakeSpecs("North", RelaxationTimescales = years(NaN));
+            testCase.verifyEqual(singleEvent, years(1.5));
+        end
+
+        function missingEntriesKeepIndividualCatalogueTimescales(testCase)
+            % A missing override can select a relaxation or a step alone.
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "North,2020-04-05,12,34,First,1.5"; ...
+                "South,2021-05-06,-15,-34,Second,3"; ...
+                "East,2022-06-07,90,0,Third,"], testCase.CatalogueFile);
+            events = {"East", "Second", [12, 34]};
+            overrides = years([NaN, 0.5, NaN]);
+            [~, ~, ~, timescales] = resolveEarthquakeSpecs(events, RelaxationTimescales = overrides);
+            testCase.verifyTrue(ismissing(timescales(1)));
+            testCase.verifyEqual(timescales(2:3), years([0.5; 1.5]));
+            [~, ~, ~, column] = resolveEarthquakeSpecs(events, RelaxationTimescales = overrides.');
+            testCase.verifyEqual(column, timescales);
+        end
+
+        function invalidTimescaleOverridesAreRejected(testCase)
+            % Only a nonmissing duration scalar can be shared by multiple events.
+            events = ["Chile", "Tohoku"];
+            for value = {years(NaN), years([1, 2, 3])}
+                testCase.verifyError(@() resolveEarthquakeSpecs(events, RelaxationTimescales = value{1}), ...
+                    'ULMO:grace2seismic:EventCount');
+            end
+            for value = {1, "1", years(0), days(-1), years(Inf), years([NaN, -Inf]), years(ones(2))}
+                testCase.verifyError(@() resolveEarthquakeSpecs(events, RelaxationTimescales = value{1}), ...
+                    'ULMO:grace2seismic:InvalidRelaxationTimescales');
+            end
+        end
+
+        function invalidCatalogueTimescalesAreRejectedWhenSelected(testCase)
+            % Validate the resolved timescale after applying overrides.
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "North,2020-04-05,12,34,First,-1"], testCase.CatalogueFile);
+            testCase.verifyError(@() resolveEarthquakeSpecs("North"), ...
+                'ULMO:grace2seismic:InvalidRelaxationTimescales');
+            [~, ~, ~, timescale] = resolveEarthquakeSpecs("North", RelaxationTimescales = years(2));
+            testCase.verifyEqual(timescale, years(2));
         end
 
         function wrappedLongitudesAndPolesHaveCanonicalNames(testCase)

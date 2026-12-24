@@ -2,15 +2,23 @@
 %
 % Syntax
 %   [coords, names, times, timescales, isCanonical] = resolveEarthquakeSpecs(events)
-%   [__] = resolveEarthquakeSpecs(events, eqTimes)
+%   [__] = resolveEarthquakeSpecs(events, EventTimes = eqTimes)
+%   [__] = resolveEarthquakeSpecs(events, EventTimes = eqTimes, ...
+%       RelaxationTimescales = years([2, NaN]), MustHaveTime = true)
 %
 % Input arguments
 %   events - Event names, aliases, [longitude, latitude] pairs in degrees,
 %       or a cell vector mixing names and pairs. Text matching ignores case,
 %       spaces and punctuation.
-%   eqTimes (optional) - Datetime vector, one time per event.
-%       Supplied times override catalogue dates.
+%   EventTimes (name-value) - Datetime vector, one time per event.
+%       Supplied times override catalogue dates. NaT keeps the catalogue date.
 %       Default value: NaT(0, 1).
+%   RelaxationTimescales (name-value) - Positive finite duration shared by
+%       all events or a duration vector with one entry per event.
+%       A missing entry keeps that event's catalogue value. For multiple
+%       events, supply a full vector when any entry is missing.
+%       Use [] to fit co-seismic steps alone for all events.
+%       Default timescales: matched catalogue values.
 %   MustHaveTime (name-value) - Whether all events must have a resolved time.
 %       Default flag: false.
 %
@@ -18,9 +26,9 @@
 %   coords - Epicentre coordinates.
 %   names - Normalised event names or encoded coordinates.
 %   times - Resolved UTC days, or NaT if neither input nor catalogue gives a date.
-%   timescales - Post-seismic relaxation durations in event order.
-%       A blank catalogue value or unmatched epicentre gives years(NaN).
-%       Overriding an event date preserves its catalogue timescale.
+%   timescales - Resolved post-seismic relaxation durations in event order.
+%       A blank catalogue value or unmatched epicentre without an override
+%       gives years(NaN), which selects a co-seismic step alone.
 %   isCanonical - Logical column vector. True when the epicentre matches a
 %       catalogue entry and the resolved day equals its catalogue date.
 %
@@ -30,11 +38,13 @@
 % Last modified
 %   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
-function [coords, names, times, timescales, isCanonical] = resolveEarthquakeSpecs(events, eqTimes, options)
+function [coords, names, times, timescales, isCanonical] = resolveEarthquakeSpecs(...
+    events, options)
 
 arguments (Input)
     events
-    eqTimes (:, 1) datetime = NaT(0, 1)
+    options.EventTimes (:, 1) datetime = NaT(0, 1)
+    options.RelaxationTimescales
     options.MustHaveTime (1, 1) logical = false
 end
 
@@ -72,10 +82,11 @@ for iEvent = 1:numel(events)
 end
 
 times = catTimes;
+eqTimes = options.EventTimes;
 if ~isempty(eqTimes)
     % Preserve the public error identifiers for invalid event dates.
     assert(numel(eqTimes) == numel(events), 'ULMO:grace2seismic:EventCount', ...
-        'Supply one time per event or omit eqTimes to use catalogue dates.');
+        'Supply one time per event or omit the times to use catalogue dates.');
 
     supplied = ~isnat(eqTimes);
     assert(all(isfinite(eqTimes(supplied))), 'ULMO:grace2seismic:InvalidDates', ...
@@ -84,6 +95,13 @@ if ~isempty(eqTimes)
 end
 
 isCanonical = ~isnat(catTimes) & times == catTimes;
+
+if isfield(options, 'RelaxationTimescales')
+    timescales = applyTimescaleOverrides(timescales, options.RelaxationTimescales);
+end
+assert(all(ismissing(timescales) | (isfinite(timescales) & timescales > seconds(0))), ...
+    'ULMO:grace2seismic:InvalidRelaxationTimescales', ...
+    'Each resolved relaxation timescale must be finite and positive.');
 
 unresolved = find(isnat(times), 1);
 if options.MustHaveTime && ~isempty(unresolved)
@@ -94,6 +112,25 @@ end
 end
 
 %% Subfunctions
+function timescales = applyTimescaleOverrides(timescales, overrides)
+if isempty(overrides) && (isnumeric(overrides) || isduration(overrides))
+    timescales(:) = years(NaN);
+    return
+end
+
+assert(isduration(overrides) && isvector(overrides), ...
+    'ULMO:grace2seismic:InvalidRelaxationTimescales', ...
+    'Supply a duration scalar, a duration vector or [].');
+if isscalar(overrides) && ~ismissing(overrides)
+    timescales(:) = overrides;
+else
+    assert(numel(overrides) == numel(timescales), 'ULMO:grace2seismic:EventCount', ...
+        'Supply one timescale per event or a shared positive duration.');
+    supplied = ~ismissing(overrides);
+    timescales(supplied) = overrides(supplied);
+end
+end
+
 function names = normalisename(names)
 names = regexprep(replace(lower(names), "ō", "o"), '[^a-z0-9]', '');
 end

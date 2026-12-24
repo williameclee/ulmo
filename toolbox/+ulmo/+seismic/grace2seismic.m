@@ -125,7 +125,8 @@ end
 product = resolveGraceSHProduct(product);
 assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
 
-[eqCoords, eqNames, eqTimes, ~, isCanonical] = resolveEarthquakeSpecs(eqs, eqTimes, MustHaveTime = true);
+[eqCoords, eqNames, eqTimes, ~, isCanonical] = resolveEarthquakeSpecs( ...
+    eqs, EventTimes = eqTimes, MustHaveTime = true);
 nEvents = size(eqCoords, 1);
 
 assert(isvector(radius) && (isscalar(radius) || numel(radius) == nEvents), ...
