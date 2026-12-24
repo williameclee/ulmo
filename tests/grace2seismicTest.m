@@ -162,7 +162,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function outputUnitsShareOneStokesFit(testCase)
-            % A default SD request must save the unconverted jumps and errors.
+            % A default SD request must save the unconverted steps and errors.
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             args = {'Sumatra', 60, testCase.Events(1)};
             [sd, sdStd, ~, sdEvent] = testCase.call(args{:});
@@ -303,12 +303,12 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(testCase.Dates), []);
-            [step, sigma] = ulmo.seismic.slept2seismic(values(:, mapping) * G, testCase.Dates, testCase.Events(1));
+            [step, stepStd] = ulmo.seismic.slept2seismic(values(:, mapping) * G, testCase.Dates, testCase.Events(1));
             actual = reshape(event(1, :, 3:4), [], 2);
             testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-23);
             path = testCase.cache('Sumatra_60-L4');
             testCase.verifyEqual(ncread(path, 'seismic_stokes'), actual(mapping));
-            testCase.verifyEqual(ncread(path, 'seismic_stokes_std'), sqrt((G .^ 2) * sigma.' .^ 2), AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'seismic_stokes_std'), sqrt((G .^ 2) * stepStd.' .^ 2), AbsTol = 1e-23);
             testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(size(G, 2)));
             testCase.verifyEqual(ncread(path, 'shannon_number'), GVN{3});
             testCase.verifyEmpty(ncinfo(path, 'max_slep_mode').Dimensions);
@@ -362,7 +362,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function emptyTimesUseCatalogueForAliasesAndCoordinates(testCase)
-            % Catalogue lookup must give the same fits and weights as explicit dates.
+            % Catalogue lookup must give the same fits and step functions as explicit dates.
             eqs = {'Indian Ocean', [-72.733, -35.909]};
             [actual, sigma, ~, events] = testCase.call(eqs, 60, NaT(0, 1), SaveData = false);
             [expected, expectedSigma, ~, expectedEvents] = testCase.call( ...
@@ -405,18 +405,18 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyTrue(isfile(testCase.cache('Sumatra_20-T20041227-L4')));
         end
 
-        function combinesCachedCosineAndSineJumpsForOneEpoch(testCase)
+        function combinesCachedCosineAndSineStepsForOneEpoch(testCase)
             % Rows 5 and 9 are C22 and S22. Each column is one earthquake.
             mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
             paths = [testCase.cache('Sumatra_60-L4'), testCase.cache('Chile_60-L4')];
-            jumps = [3, -7; -2, 5];
+            steps = [3, -7; -2, 5];
             errors = [1, 4; 3, 2];
             for iEvent = 1:2
                 path = paths(iEvent);
                 ulmo.nc.writeTimeCoordinate(path, testCase.Events(iEvent));
                 ulmo.nc.writeShCoordinate(path, testCase.L);
                 values = zeros((testCase.L + 1)^2, 1);
-                values([5, 9]) = jumps(:, iEvent);
+                values([5, 9]) = steps(:, iEvent);
                 ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, ...
                     LongName = 'seismic Stokes coefficients', Units = '1');
                 values([5, 9]) = errors(:, iEvent);
@@ -424,29 +424,29 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                     LongName = 'seismic Stokes coefficients standard deviation', Units = '1');
             end
 
-            % The February 2010 solution contains the last two days after the Chile jump.
+            % The February 2010 solution contains the last two days after the Chile earthquake.
             midpoint = datetime(2010, 2, 15);
             [seis, seisStd, time, events] = testCase.call({'Sumatra', 'Chile'}, 60, testCase.Events, ...
                 Quantity = "GRAV", TimeRange = [midpoint, midpoint], SaveData = false);
             testCase.verifyEqual(time, midpoint);
-            testCase.verifyEqual(squeeze(events(:, 6, 3:4)), jumps.');
-            testCase.verifyEqual(squeeze(seis(1, 6, 3:4)), jumps(:, 1) + (2/28) * jumps(:, 2), AbsTol = 1e-14);
+            testCase.verifyEqual(squeeze(events(:, 6, 3:4)), steps.');
+            testCase.verifyEqual(squeeze(seis(1, 6, 3:4)), steps(:, 1) + (2/28) * steps(:, 2), AbsTol = 1e-14);
             testCase.verifyEqual(squeeze(seisStd(1, 6, 3:4)), ...
                 hypot(errors(:, 1), (2/28) * errors(:, 2)), AbsTol = 1e-14);
         end
 
-        function intervalWeightsIncludeExactBoundaries(testCase)
+        function stepFunctionIncludesExactBoundaries(testCase)
             event = datetime(2004, 12, 26);
             [p, s, ~, a] = testCase.call('Sumatra', 60, event);
             index = find(testCase.Epochs(:, 1) == datetime(2004, 12, 1));
-            weight = 6/31;
-            testCase.verifyEqual(p(index, :, 3:4), weight * a(:, :, 3:4), AbsTol = 1e-13);
+            stepFun = 6/31;
+            testCase.verifyEqual(p(index, :, 3:4), stepFun * a(:, :, 3:4), AbsTol = 1e-13);
             testCase.verifyEqual(p(index - 1, :, 3:4), zeros(1, 15, 2));
             testCase.verifyEqual(p(index + 1, :, 3:4), a(:, :, 3:4));
-            testCase.verifyEqual(s(index, :, 3:4), weight * s(index + 1, :, 3:4), AbsTol = 1e-13);
-            [boundary, ~, ~, jump] = testCase.call([121, 20], 60, datetime(2005, 1, 1));
+            testCase.verifyEqual(s(index, :, 3:4), stepFun * s(index + 1, :, 3:4), AbsTol = 1e-13);
+            [boundary, ~, ~, stepAmp] = testCase.call([121, 20], 60, datetime(2005, 1, 1));
             testCase.verifyEqual(boundary(index, :, 3:4), zeros(1, 15, 2));
-            testCase.verifyEqual(boundary(index + 1, :, 3:4), jump(:, :, 3:4));
+            testCase.verifyEqual(boundary(index + 1, :, 3:4), stepAmp(:, :, 3:4));
         end
 
         function incompleteCacheRegeneratesInPlace(testCase)
@@ -553,7 +553,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
-            alternatives = {{'polynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
+            alternatives = {{'PolynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
                 {'FitRange', testCase.Dates([10, end]).'}, {'Deg1Correction', false}, ...
                 {'C2030Correction', "TN11e"}, {'LoveNumSource', 'Wahr'}};
 
@@ -564,7 +564,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             end
 
             actual = testCase.call('Sumatra', 60, testCase.Events(1), ...
-                polynomialDegree = 1, Periods = years([]), Truncation = 3, C2030Correction = "TN11e", ...
+                PolynomialDegree = 1, Periods = years([]), Truncation = 3, C2030Correction = "TN11e", ...
                 ForceNew = true, SaveData = false);
             args = struct(ULMO_SEISMIC_FIXTURE.arguments{:});
             testCase.verifyEqual(args.C2030Correction, "TN11e");

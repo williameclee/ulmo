@@ -36,7 +36,7 @@
 %       Default flag: false.
 %   Truncation (name-value) - Positive integer number of Slepian modes to retain.
 %       Default count: max(1, round(N)), bounded by the cap basis size.
-%   polynomialDegree (name-value) - Nonnegative polynomial degree.
+%   PolynomialDegree (name-value) - Nonnegative polynomial degree.
 %       Default degree: 2.
 %   Periods (name-value) - Harmonic periods for the background in the fit.
 %       Use years([]) to omit harmonics.
@@ -66,7 +66,7 @@
 %   seis, seisStd - Combined correction and standard deviation.
 %       Size: (nDates, addmup(L), 4), or (addmup(L), 4, nDates) for traditional.
 %   time - Actual GRACE interval midpoints. Size: (nDates, 1).
-%   events - Static jumps in input event order and the same quantity.
+%   events - Coseismic steps in input event order and the same quantity.
 %       Size: (nEvents, addmup(L), 4), or (addmup(L), 4, nEvents).
 %
 % Output file content
@@ -94,7 +94,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, events] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
@@ -110,7 +110,7 @@ arguments (Input)
     options.TimeRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.RemoveGLDAS (1, 1) logical = false
     options.Truncation (1, 1) double {mustBeInteger, mustBePositive, mustBeFinite}
-    options.polynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
+    options.PolynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
     options.Periods (1, :) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
     options.FitRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.LoveNumSource (1, 1) string = "ISSM"
@@ -138,7 +138,7 @@ corrs = gracecorrections(product{2}, options);
 dfltCorrs = gracecorrections(product{2}, struct());
 hasTruncation = isfield(options, 'Truncation');
 hasFitRange = isfield(options, 'FitRange');
-nondefault = hasTruncation || hasFitRange || options.polynomialDegree ~= 2 || ...
+nondefault = hasTruncation || hasFitRange || options.PolynomialDegree ~= 2 || ...
     ~isequal(options.Periods, years([1, 0.5])) || ...
     ~strcmpi(options.LoveNumSource, 'ISSM') || ...
     ~isequal(corrs, dfltCorrs) || ...
@@ -152,7 +152,7 @@ if hasTruncation
     basisArgs = [basisArgs, {'Truncation', options.Truncation}];
 end
 
-fitArgs = {'polynomialDegree', options.polynomialDegree, 'periods', options.Periods};
+fitArgs = {'PolynomialDegree', options.PolynomialDegree, 'Periods', options.Periods};
 if hasFitRange
     fitArgs = [fitArgs, {'FitRange', options.FitRange}];
 end
@@ -190,9 +190,9 @@ for iEvent = 1:nEvents
         end
         GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
         G = GVN{1};
-        [step, stepStd] = ulmo.seismic.slept2seismic(gsm.' * G, time, eqTimes(iEvent), [], fitArgs{:});
-        event = G * step.';
-        eventStd = sqrt((G .^ 2) * (stepStd.' .^ 2));
+        [stepAmp, stepAmpStd] = ulmo.seismic.slept2seismic(gsm.' * G, time, eqTimes(iEvent), [], fitArgs{:});
+        event = G * stepAmp.';
+        eventStd = sqrt((G .^ 2) * (stepAmpStd.' .^ 2));
 
         if options.SaveData
             saveEventCache(outPath, event, eventStd, eqTimes(iEvent), L, size(G, 2), GVN{3}, ...
@@ -208,7 +208,7 @@ for iEvent = 1:nEvents
     eventStdShmode(:, iEvent) = eventStd;
 end
 
-weights = max(0, seconds(timeBound(:, 2) - max(timeBound(:, 1), eqTimes.'))) ./ ...
+stepFun = max(0, seconds(timeBound(:, 2) - max(timeBound(:, 1), eqTimes.'))) ./ ...
     seconds(timeBound(:, 2) - timeBound(:, 1));
 keep = true(numel(time), 1);
 
@@ -217,9 +217,9 @@ if isfield(options, 'TimeRange')
 end
 
 % Combine independent event variances in mode order before converting outputs.
-weights = weights(keep, :).';
-seisStokesShmode = eventShmode * weights;
-seisStokesStdShmode = sqrt((eventStdShmode .^ 2) * (weights .^ 2));
+stepFun = stepFun(keep, :).';
+seisStokesShmode = eventShmode * stepFun;
+seisStokesStdShmode = sqrt((eventStdShmode .^ 2) * (stepFun .^ 2));
 % Keep time first through the quantity conversion.
 seis = ulmo.sh.shmode2shlmcs(seisStokesShmode, DimensionOrder = "timefirst");
 seisStd = ulmo.sh.shmode2shlmcs(seisStokesStdShmode, DimensionOrder = "timefirst");
@@ -328,14 +328,14 @@ else
 end
 ncwriteatt(tmpPath, '/', 'epicentre', eqCoord);
 ncwriteatt(tmpPath, '/', 'radius', radius);
-ncwriteatt(tmpPath, '/', 'polynomial_degree', options.polynomialDegree);
+ncwriteatt(tmpPath, '/', 'polynomial_degree', options.PolynomialDegree);
 ncwriteatt(tmpPath, '/', 'periods_years', years(options.Periods));
 ncwriteatt(tmpPath, '/', 'fit_start', char(string(times(1), 'yyyy-MM-dd HH:mm:ss')));
 ncwriteatt(tmpPath, '/', 'fit_end', char(string(times(end), 'yyyy-MM-dd HH:mm:ss')));
 ncwriteatt(tmpPath, '/', 'love_number_source', char(options.LoveNumSource));
 ncwriteatt(tmpPath, '/', 'gldas_removed', double(options.RemoveGLDAS));
 ncwriteatt(tmpPath, '/', 'gldas_product', gldasDesc);
-ncwriteatt(tmpPath, '/', 'description', 'Static independent event jump');
+ncwriteatt(tmpPath, '/', 'description', 'Independent coseismic step');
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
 end
