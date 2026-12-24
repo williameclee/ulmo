@@ -23,18 +23,21 @@
 %       Default value: [] for point samples.
 %
 % Output arguments
-%   step - Values of the unit step functions in StepTimes order.
+%   step - Values of the unit step functions.
 %       Size: (nTime, nSteps).
 %       Unit: dimensionless.
-%   relax - Values of the unit relaxation functions in RelaxationTimes order.
-%       Size: (nTime, nRelaxations).
+%   relax - Values of the unit relaxation functions.
+%       Size: (nTime, nRelaxs).
 %       Unit: dimensionless.
 %
 % See also
-%   fittimeseries, ulmo.seismic.slept2seismic, ulmo.time.mustBeTimeBounds
+%   fittimeseries, ulmo.seismic.slept2seismic
 %
 % Created by
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 function [step, relax] = evaluateFitFunctions(time, options)
 

@@ -335,7 +335,7 @@ ncwriteatt(tmpPath, '/', 'fit_end', char(string(times(end), 'yyyy-MM-dd HH:mm:ss
 ncwriteatt(tmpPath, '/', 'love_number_source', char(options.LoveNumSource));
 ncwriteatt(tmpPath, '/', 'gldas_removed', double(options.RemoveGLDAS));
 ncwriteatt(tmpPath, '/', 'gldas_product', gldasDesc);
-ncwriteatt(tmpPath, '/', 'description', 'Independent coseismic step');
+ncwriteatt(tmpPath, '/', 'description', 'Independent co-seismic step');
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
 end

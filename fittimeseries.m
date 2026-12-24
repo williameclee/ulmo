@@ -115,13 +115,13 @@
 %       The units and dimensions are the same as step.
 %   relax - Signed asymptotic amplitudes of the relaxation terms.
 %       Unit: same as x
-%       Size: (nRelaxations, nSeries)
+%       Size: (nRelaxs, nSeries)
 %   relaxStd - Standard errors of the relaxation amplitudes for the prescribed timescales.
 %       The units and dimensions are the same as relax.
 %   eventCov - Covariance of the event amplitudes scaled by residual variance.
 %       Both axes list steps first, then relaxations, each in input order.
 %       Unit: squared units of x
-%       Size: ((nSteps + nRelaxations), (nSteps + nRelaxations), nSeries)
+%       Size: ((nSteps + nRelaxs), (nSteps + nRelaxs), nSeries)
 %
 % Notes
 %   Specify StepTimes, RelaxationTimes, TimeBounds, FitRange and AverageRange
@@ -252,8 +252,8 @@ end
 
 %% Shared design for fitting and reconstruction
 nSteps = numel(options.StepTimes);
-nRelaxations = numel(options.RelaxationTimes);
-nEvents = nSteps + nRelaxations;
+nRelaxs = numel(options.RelaxationTimes);
+nEvents = nSteps + nRelaxs;
 polyIdxs = 1:p + 1;
 harmonIdxs = p + 1 + (1:2 * numel(periods));
 eventIdxs = p + 1 + numel(harmonIdxs) + (1:nEvents);
@@ -301,7 +301,7 @@ harmon = nan(numel(periods), 2, nSeries);
 harmonStd = harmon;
 step = nan(nSteps, nSeries);
 stepStd = step;
-relax = nan(nRelaxations, nSeries);
+relax = nan(nRelaxs, nSeries);
 relaxStd = relax;
 eventCov = nan(nEvents, nEvents, nSeries);
 xFit = nan(size(x));
