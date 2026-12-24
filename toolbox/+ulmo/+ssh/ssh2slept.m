@@ -1,15 +1,14 @@
 %% SSH2SLEPT - Fits monthly sea surface height anomalies to regional Slepian functions.
 %
 % Syntax
-%   [sshSlept, dates, fit, GVN] = ssh2slept("NASASSH", domain, L)
-%   [__] = ssh2slept(__, timelim, unit="m", truncation=J)
-%   [__] = ssh2slept(__, TimeStep="midmonth")
-%   [__] = ssh2slept(__, GVN={G, V, N})
-%   [__] = ssh2slept(__, OutputFormat="traditional")
+%   [sshSlept, dates, fit, GVN] = ulmo.ssh.ssh2slept("NASASSH", domain, L)
+%   [__] = ulmo.ssh.ssh2slept(__, timelim, unit="m", truncation=J)
+%   [__] = ulmo.ssh.ssh2slept(__, TimeStep="midmonth")
+%   [__] = ulmo.ssh.ssh2slept(__, GVN={G, V, N})
+%   [__] = ulmo.ssh.ssh2slept(__, OutputFormat="traditional")
 %
 % Input arguments
-%   product - "NASASSH" or SSHProduct.NASASSH, prepared by
-%       ulmo.ssh.importNasassh.
+%   product - Product name.
 %   domain - ulmo.GeoRegion, region name, cell of ulmo.GeoRegion constructor arguments,
 %       or a two-column polygon of longitude and latitude in degrees.
 %   L - Nonnegative integer maximum spherical harmonic degree.
@@ -19,7 +18,7 @@
 %       serial date numbers in chronological order. Equal bounds select one epoch.
 %       Size: two elements.
 %       Default range: [] (full record).
-%   TimeStep (name-value) - Calendar-month means from ssh2lonlatt.
+%   TimeStep (name-value) - Calendar-month means from ulmo.ssh.ssh2lonlatt.
 %       The reader includes a month if its midpoint falls within the range
 %       of weekly timestamps, even if coverage is incomplete.
 %       Default: "midmonth". An empty value also selects calendar months.
@@ -41,12 +40,8 @@
 %       basis and mask files.
 %       Default flag: true.
 %
-% Input file content
-%   ssh2lonlatt averages the weekly maps in IFILES/SSH/NASASSH.nc by
-%   central timestamp. The projection uses the native grid in metres.
-%
 % Output arguments
-%   sshSlept - Slepian coefficients in the requested height unit.
+%   sshSlept - Slepian coefficients.
 %       Size: (nDates, J) for "timefirst" or (J, nDates) for "traditional".
 %   dates - Selected monthly midpoints as datetimes.
 %       Size: (nDates, 1).
@@ -72,14 +67,13 @@
 %   A wholly empty record or an underdetermined nonempty month raises an error.
 %
 % See also
-%   ssh2lonlatt, ulmo.ssh.importNasassh, ulmo.time.selectTimeRange,
-%   prepareslepianbasis, fitgriddedslepian
+%   ulmo.ssh.ssh2lonlatt, prepareslepianbasis, fitgriddedslepian
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlept, dates, fit, GVN] = ssh2slept(product, domain, L, timelim, options)
 
@@ -228,7 +222,7 @@ function [path, tmp, cacheHit] = getoutputfile(product, domain, L, J, saveData, 
 end
 
 function [coeffs, dates, fit, basis] = fitRecord(product, domain, L, options)
-    [values, ~, dates, lon, lat] = ssh2lonlatt(product, TimeStep = options.TimeStep, ...
+    [values, ~, dates, lon, lat] = ulmo.ssh.ssh2lonlatt(product, TimeStep = options.TimeStep, ...
         OutputFormat = 'ndgrid', Unit = 'm', BeQuiet = true, ...
         SaveData = options.SaveData, ForceNew = options.ForceNew);
     lon = lon(:);

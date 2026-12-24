@@ -58,7 +58,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
             clear closeFile
 
             % Decode both native fields in metres before casting to the declared precision.
-            [ssh, sshStd, actual, lon, lat] = ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
+            [ssh, sshStd, actual, lon, lat] = ulmo.ssh.ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
             testCase.verifyEqual(actual, time(2:4));
             testCase.verifyEqual(lon, single([-0.0625 0.0625 0.1875]));
             testCase.verifyEqual(lat, single([-0.0625; 0.0625]));
@@ -96,7 +96,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
             target = datetime(2000, 1, 4);
             args = {'DT2024', [target target], 'TimeStep', days(2), 'Interpolation', 'mean', ...
                 'OutputFormat', 'ndgrid', 'Unit', 'mm', 'TimeFormat', 'datenum', 'BeQuiet', true};
-            [ssh, sshStd, time, lon, lat] = ssh2lonlatt(args{:});
+            [ssh, sshStd, time, lon, lat] = ulmo.ssh.ssh2lonlatt(args{:});
             testCase.verifyEqual(ssh, expected);
             testCase.verifyEqual(sshStd, expectedStd);
             testCase.verifyEqual(time, datenum(target)); %#ok<DATNM>
@@ -104,7 +104,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
             testCase.verifyEqual(lat, single([-0.0625 0.0625]));
 
             delete(path);
-            [cached, cachedStd, cachedTime] = ssh2lonlatt(args{:}, SaveData = false);
+            [cached, cachedStd, cachedTime] = ulmo.ssh.ssh2lonlatt(args{:}, SaveData = false);
             testCase.verifyEqual(cached, ssh);
             testCase.verifyEqual(cachedStd, sshStd);
             testCase.verifyEqual(cachedTime, time);

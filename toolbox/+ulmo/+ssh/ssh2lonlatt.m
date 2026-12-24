@@ -1,12 +1,11 @@
 %% SSH2LONLATT - Reads and resamples sea surface height anomalies from netCDF grids.
 %
 % Syntax
-%   [ssh, sshStd, dates, lon, lat] = ssh2lonlatt()
-%   [ssh, ~, dates] = ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
-%   [ssh, ~, dates] = ssh2lonlatt("NASASSH", TimeStep="GRACE", MeshSize=1)
+%   [ssh, sshStd, dates, lon, lat] = ulmo.ssh.ssh2lonlatt()
+%   [ssh, ~, dates] = ulmo.ssh.ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
 %
 % Input arguments
-%   product (optional) - Name of SSH product.
+%   product (optional) - SSH product name.
 %       Default product: "NASASSH".
 %   timelim (optional) - Inclusive limits that must contain at least one output timestamp.
 %       Default range: [] (full record).
@@ -64,7 +63,7 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ssh2slept
+%   ulmo.ssh.ssh2slept
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
@@ -75,7 +74,7 @@
 function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
 
     arguments (Input)
-        product (1, 1) SSHProduct = "NASASSH"
+        product (1, 1) ulmo.ssh.SSHProduct = "NASASSH"
         timelim {mustBeTimeRange} = []
         options.TimeStep {mustBeTimeStep} = []
         options.MeshSize = []
@@ -98,7 +97,7 @@ function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
         lat (:, :) {mustBeReal, mustBeVector}
     end
 
-    options.CallChain = [options.CallChain, {mfilename}];
+    options.CallChain = [options.CallChain, {['ulmo.ssh.', mfilename]}];
 
     % Resolve spatial interpolation configurations
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);

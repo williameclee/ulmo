@@ -30,7 +30,7 @@
 %   Global attributes record the Copernicus Marine dataset and gridding method.
 %
 % See also
-%   ssh2lonlatt
+%   ulmo.ssh.ssh2lonlatt
 %
 % Created by
 %   2026/12/23, En-Chi Lee (williameclee@arizona.edu)

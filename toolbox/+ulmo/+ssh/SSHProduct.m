@@ -1,7 +1,7 @@
-%% SSHPRODUCT - Identify prepared sea surface height products for ssh2lonlatt.
+%% SSHPRODUCT - Identifies prepared sea surface height products.
 %
 % See also
-%   SSH2LONLATT
+%   ulmo.ssh.ssh2lonlatt, ulmo.ssh.ssh2slept
 %
 % Created by
 %   2025/10/01, En-Chi Lee (williameclee@gmail.com)

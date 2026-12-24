@@ -91,7 +91,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
 
         function testReadersRejectPositionalSampling(testCase)
             % The second positional input must be a range. Sampling is named.
-            readers = {@ssh2lonlatt, @ulmo.steric.steric2lonlatt};
+            readers = {@ulmo.ssh.ssh2lonlatt, @ulmo.steric.steric2lonlatt};
             products = {'MEaSUREs', 'EN4c14'};
 
             for iReader = 1:numel(readers)
@@ -133,7 +133,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             writeSSHGridFixture(fullfile(sshFolder, 'MEaSUREs-H90O180_linear.nc'), dates, lon, lat, sshs, sshErrors);
 
             limits = datetime(2020, 1, [16, 17]);
-            [subset, ~, subsetDates] = ssh2lonlatt('MEaSUREs', limits, TimeStep = 'GRACE', MeshSize = 90, BeQuiet = true);
+            [subset, ~, subsetDates] = ulmo.ssh.ssh2lonlatt('MEaSUREs', limits, TimeStep = 'GRACE', MeshSize = 90, BeQuiet = true);
             testCase.verifyEqual(subsetDates, datetime(2020, 1, 16, 12, 0, 0));
             testCase.verifyEqual(subset(2, 2), 90 + 16);
 
@@ -143,7 +143,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             % A cache hit must work without the raw grid or reference epochs.
             delete(rawPath);
             delete(refFile);
-            [ssh, sigma, labels, x, y] = ssh2lonlatt('MEaSUREs', TimeStep = "GRACE", MeshSize = 90, BeQuiet = true);
+            [ssh, sigma, labels, x, y] = ulmo.ssh.ssh2lonlatt('MEaSUREs', TimeStep = "GRACE", MeshSize = 90, BeQuiet = true);
             testCase.verifyEqual(labels, [subsetDates; datetime(2020, 2, 15, 12, 0, 0)]);
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90)');
@@ -290,7 +290,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, 16, 12, 0, 0);
             save(fullfile(sshFolder, 'MEaSUREs-Tmidmonth-nearest.mat'), 'sshs', 'dates', 'lon', 'lat');
 
-            [ssh, ~, sshDate] = ssh2lonlatt('MEaSUREs', TimeStep = 'midmonth', Interpolation = 'nearest', BeQuiet = true);
+            [ssh, ~, sshDate] = ulmo.ssh.ssh2lonlatt('MEaSUREs', TimeStep = 'midmonth', Interpolation = 'nearest', BeQuiet = true);
             [steric, ~, stericDate] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', Component = 'total', BeQuiet = true);
             testCase.verifyEqual(sshDate, dates);
             testCase.verifyEqual(stericDate, dates);
