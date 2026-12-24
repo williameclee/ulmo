@@ -126,7 +126,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             field(end, 4) = -3;
             folder = fullfile(getenv('GRACEDATA'), 'Seismic');
             mkdir(folder);
-            path = fullfile(folder, 'grace2seismic-CSR0660-Sumatra_60.nc');
+            path = fullfile(folder, 'grace2seismic-CSR0660-Sumatra-60.nc');
             ulmo.nc.writeTimeCoordinate(path, testCase.Events(1));
             ulmo.nc.writeShCoordinate(path, 60);
             % The first and last modes of degree 60 are C60,60 and S60,60.
@@ -167,7 +167,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             args = {'Sumatra', 60, testCase.Events(1)};
             [sd, sdStd, ~, sdEvent] = testCase.call(args{:});
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.unit, "GRAV");
-            path = testCase.cache('Sumatra_60-L4');
+            path = testCase.cache('Sumatra-60-L4');
             testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'units'), '1');
             [grav, gravStd, ~, gravEvent] = testCase.call(args{:}, Quantity = "GRAV");
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
@@ -221,7 +221,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(corrected(:, :, 3:4), 0.75 * original(:, :, 3:4), AbsTol = 1e-12);
             testCase.verifyEqual(correctedStd(:, :, 3:4), 0.75 * originalStd(:, :, 3:4), AbsTol = 1e-12);
             testCase.verifyEqual(correctedEvent(:, :, 3:4), 0.75 * originalEvent(:, :, 3:4), AbsTol = 1e-12);
-            path = testCase.cache('Sumatra_60-L4-GLDAS_ISSM');
+            path = testCase.cache('Sumatra-60-L4-GLDAS_ISSM');
             testCase.assertTrue(isfile(path));
             testCase.verifyEqual(ncreadatt(path, '/', 'love_number_source'), 'ISSM');
             testCase.verifyTrue(contains(ncreadatt(path, '/', 'gldas_product'), 'GLDAS_NOAH10_M.2.1'));
@@ -267,7 +267,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.writeGldasCache(testCase.Epochs(2:end, :), ULMO_SEISMIC_FIXTURE.plmt(2:end, :, :));
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Events(1), RemoveGLDAS = true), ...
                 'ULMO:grace2seismic:GldasCoverage');
-            testCase.verifyFalse(isfile(testCase.cache('Sumatra_60-L4-GLDAS_ISSM')));
+            testCase.verifyFalse(isfile(testCase.cache('Sumatra-60-L4-GLDAS_ISSM')));
         end
 
         function unavailableGldasCoefficientsRejectFit(testCase)
@@ -303,10 +303,11 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(testCase.Dates), []);
-            [step, stepStd] = ulmo.seismic.slept2seismic(values(:, mapping) * G, testCase.Dates, testCase.Events(1));
+            [step, stepStd] = ulmo.seismic.slept2seismic(values(:, mapping) * G, ...
+                testCase.Dates, testCase.Events(1), [], TimeBounds = testCase.Epochs);
             actual = reshape(event(1, :, 3:4), [], 2);
             testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-23);
-            path = testCase.cache('Sumatra_60-L4');
+            path = testCase.cache('Sumatra-60-L4');
             testCase.verifyEqual(ncread(path, 'seismic_stokes'), actual(mapping));
             testCase.verifyEqual(ncread(path, 'seismic_stokes_std'), sqrt((G .^ 2) * stepStd.' .^ 2), AbsTol = 1e-23);
             testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(size(G, 2)));
@@ -329,6 +330,76 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 testCase.verifyEqual(ncreadatt(path, name, 'units'), '1');
                 testCase.verifyFalse(ismember('cell_methods', {info.Attributes.Name}));
             end
+        end
+
+        function relaxationMatchesDirectModeCalculation(testCase)
+            % Combine amplitudes and their covariance in each Slepian mode
+            % before projecting to harmonic coefficients.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            onset = testCase.Events(1);
+            tau = years(1.5);
+            [seis, sigma, dates, steps, relaxations] = testCase.call('Sumatra', 60, onset, ...
+                Quantity = "GRAV", RelaxationTimescales = tau, SaveData = false);
+            testCase.verifyEqual(dates, testCase.Dates);
+            testCase.prepareCapReference();
+            basis = seismiccapbasis([95.982, 3.295], 60, testCase.L, SaveData = false);
+            G = basis{1};
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
+            values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(dates), []);
+            [a, aStd, b, bStd, abCov] = ulmo.seismic.slept2seismic( ...
+                values(:, mapping) * G, dates, onset, [], ...
+                RelaxationTimescales = tau, TimeBounds = testCase.Epochs);
+
+            % Integrate the exponential directly over the part after onset.
+            width = days(diff(testCase.Epochs, 1, 2));
+            startLag = max(0, days(testCase.Epochs(:, 1) - onset));
+            endLag = max(0, days(testCase.Epochs(:, 2) - onset));
+            H = (endLag - startLag) ./ width;
+            R = H + days(tau) * (exp(-endLag / days(tau)) - exp(-startLag / days(tau))) ./ width;
+            expected = (H * a + R * b) * G.';
+            variance = H .^ 2 * aStd .^ 2 + R .^ 2 * bStd .^ 2 + 2 * (H .* R) * abCov;
+            expectedStd = sqrt(variance * (G .^ 2).');
+            testCase.verifyTrue(any(abCov < 0));
+            testCase.verifyEqual(H(H > 0 & H < 1), 6 / 31);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(steps), G * a.', AbsTol = 1e-23);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(relaxations), G * b.', AbsTol = 1e-23);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seis), expected.', AbsTol = 1e-23);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(sigma), expectedStd.', AbsTol = 1e-24);
+        end
+
+        function mixedRelaxationUsesTheMatchingStep(testCase)
+            % Only the second cap has a relaxation. Select its partial epoch
+            % and the following month after fitting the entire record.
+            tau = years(2);
+            range = testCase.Dates(testCase.Dates >= datetime(2010, 2, 1) & ...
+                testCase.Dates < datetime(2010, 4, 1));
+            args = {'SaveData', false, 'TimeRange', range.'};
+            [combined, sigma, dates, steps, relaxations] = testCase.call( ...
+                ["Sumatra", "Chile"], [60, 70], NaT(0, 1), args{:}, ...
+                RelaxationTimescales = [years(NaN), tau], OutputFormat = "traditional");
+            [first, firstStd, ~, firstStep, firstRelax] = testCase.call( ...
+                'Sumatra', 60, NaT, args{:}, RelaxationTimescales = []);
+            [second, secondStd, ~, secondStep, secondRelax] = testCase.call( ...
+                'Chile', 70, NaT, args{:}, RelaxationTimescales = tau);
+            testCase.verifyEqual(dates, range);
+            testCase.verifyEqual(firstRelax(:, :, 3:4), zeros(1, 15, 2));
+            testCase.verifyTrue(any(secondRelax(:, :, 3:4) ~= 0, 'all'));
+            testCase.verifyEqual(steps, permute([firstStep; secondStep], [2, 3, 1]), AbsTol = 1e-13);
+            testCase.verifyEqual(relaxations, permute([firstRelax; secondRelax], [2, 3, 1]), AbsTol = 1e-13);
+            testCase.verifyEqual(combined(:, 3:4, :), ...
+                permute(first(:, :, 3:4) + second(:, :, 3:4), [2, 3, 1]), AbsTol = 1e-13);
+            testCase.verifyEqual(sigma(:, 3:4, :), ...
+                permute(hypot(firstStd(:, :, 3:4), secondStd(:, :, 3:4)), [2, 3, 1]), AbsTol = 1e-13);
+        end
+
+        function invalidTimescalesFailBeforeLoadingObservations(testCase)
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyError(@() testCase.call(["Sumatra", "Chile"], 60, NaT(0, 1), ...
+                RelaxationTimescales = years(NaN)), 'ULMO:grace2seismic:EventCount');
+            testCase.verifyError(@() testCase.call("Chile", 60, NaT, RelaxationTimescales = years(0)), ...
+                'ULMO:grace2seismic:InvalidRelaxationTimescales');
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 0);
+            testCase.verifyFalse(isfolder(fullfile(getenv('GRACEDATA'), 'Seismic')));
         end
 
         function outputSelectionAndLayoutsReuseStaticCache(testCase)
@@ -379,8 +450,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             actual = testCase.call(eqs, 60, times);
             expected = testCase.call(eqs, 60, [testCase.Events(1); datetime(2010, 2, 28)]);
             testCase.verifyEqual(actual, expected);
-            testCase.verifyTrue(isfile(testCase.cache('Sumatra_60-L4')));
-            testCase.verifyTrue(isfile(testCase.cache('Chile_60-T20100228-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('Sumatra-60-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('Chile-60-T20100228-L4')));
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
         end
@@ -398,17 +469,17 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function namedOverrideAndCoordinateFilenames(testCase)
             testCase.call([121.48, -30.72], 20, datetime(2009, 10, 27, 12, 0, 0));
-            testCase.verifyTrue(isfile(testCase.cache('121p48_n30p72_20-T20091028-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('121p48_n30p72-20-T20091028-L4')));
             testCase.call('Sumatra', 20, datetime(2004, 12, 26, 11, 59, 59));
-            testCase.verifyTrue(isfile(testCase.cache('Sumatra_20-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('Sumatra-20-L4')));
             testCase.call('Sumatra', 20, datetime(2004, 12, 26, 12, 0, 0));
-            testCase.verifyTrue(isfile(testCase.cache('Sumatra_20-T20041227-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('Sumatra-20-T20041227-L4')));
         end
 
         function combinesCachedCosineAndSineStepsForOneEpoch(testCase)
             % Rows 5 and 9 are C22 and S22. Each column is one earthquake.
             mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
-            paths = [testCase.cache('Sumatra_60-L4'), testCase.cache('Chile_60-L4')];
+            paths = [testCase.cache('Sumatra-60-L4'), testCase.cache('Chile-60-L4')];
             steps = [3, -7; -2, 5];
             errors = [1, 4; 3, 2];
             for iEvent = 1:2
@@ -451,7 +522,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function incompleteCacheRegeneratesInPlace(testCase)
             mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
-            path = testCase.cache('Sumatra_60-L4');
+            path = testCase.cache('Sumatra-60-L4');
             ulmo.nc.writeTimeCoordinate(path, testCase.Events(1));
             ulmo.nc.writeShCoordinate(path, testCase.L);
             ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', zeros((testCase.L + 1)^2, 1), ...
@@ -470,7 +541,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function forcedRefreshAndSaveDisabled(testCase)
             original = testCase.call('Sumatra', 60, testCase.Events(1));
-            path = testCase.cache('Sumatra_60-L4');
+            path = testCase.cache('Sumatra-60-L4');
             contents = readbytes(path);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4) = 2 * ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4);
@@ -529,7 +600,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             G = basis{1};
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(selected, :, 3:4), numel(selected), []);
-            step = ulmo.seismic.slept2seismic(values(:, mapping) * G, dates(selected), testCase.Events(1));
+            step = ulmo.seismic.slept2seismic(values(:, mapping) * G, ...
+                dates(selected), testCase.Events(1), [], TimeBounds = testCase.Epochs(selected, :));
             actual = reshape(event(1, :, 3:4), [], 2);
             testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-23);
         end
@@ -589,7 +661,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             setenv('GRACEDATA', '');
             ulmo.seismic.grace2seismic({'csr', "RL06", 60}, 'Sumatra', 60, testCase.Events(1), 4, BeQuiet = true);
             testCase.verifyTrue(isfile(fullfile(testCase.Scratch, 'GRACE', 'Seismic', ...
-                'grace2seismic-CSR0660-Sumatra_60-L4.nc')));
+                'grace2seismic-CSR0660-Sumatra-60-L4.nc')));
         end
 
         function sharedProductValidation(testCase)

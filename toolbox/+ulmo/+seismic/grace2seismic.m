@@ -2,10 +2,11 @@
 % Fits each event in its own cap using dimensionless Stokes coefficients.
 %
 % Syntax
-%   [seis, seisStd, time, events] = ...
+%   [seis, seisStd, time, events, relaxs] = ...
 %       ulmo.seismic.grace2seismic(product, eqs, radius, eqTimes, L)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius, NaT(0, 1), L)
+%   [__] = ulmo.seismic.grace2seismic(__, RelaxationTimescales = years(2))
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
@@ -24,6 +25,12 @@
 %   L (optional) - Maximum localisation/output degree, from 2 to the product degree.
 %       Default degree: product{3}.
 %       The Slepian basis uses degrees 2:L; degrees 0 and 1 are excluded.
+%   RelaxationTimescales (name-value) - Positive finite duration shared by
+%       all events or a duration vector with one entry per event.
+%       A missing entry keeps that event's catalogue timescale. An event
+%       without a timescale has only a co-seismic step. Use [] to fit
+%       steps alone for all events.
+%       Default timescales: matched catalogue values.
 %   Quantity (name-value) - Output quantity: SD, POT or GRAV.
 %       Default quantity: SD (kg/m^2).
 %   OutputFormat (name-value) - timefirst or traditional.
@@ -66,8 +73,10 @@
 %   seis, seisStd - Combined correction and standard deviation.
 %       Size: (nDates, addmup(L), 4), or (addmup(L), 4, nDates) for traditional.
 %   time - Actual GRACE interval midpoints. Size: (nDates, 1).
-%   events - Coseismic steps in input event order and the same quantity.
+%   events - Co-seismic step amplitudes.
 %       Size: (nEvents, addmup(L), 4), or (addmup(L), 4, nEvents).
+%   relaxs - Post-seismic relaxation amplitudes.
+%       Coefficients are zero for events with a co-seismic step alone.
 %
 % Output file content
 %   seismic_stokes, seismic_stokes_std - Dimensionless Stokes coefficients
@@ -80,12 +89,16 @@
 %   Attributes record the epicentre, radius, background, fit dates and GLDAS.
 %
 % Notes
+%   Fitting and reconstruction use the epoch means of each co-seismic step
+%   and post-seismic relaxation. The background uses GRACE midpoints.
 %   Degrees 0 and 1 have zero coefficients and standard deviations.
 %   Specifying Truncation, FitRange or nondefault Periods requires
 %   ForceNew=true and SaveData=false.
 %   GLDAS includes soil moisture, canopy water and snow water equivalent.
 %   Masked cells contribute zero in each month. The uncertainty calculation
 %   treats GLDAS as fixed and assumes independent Slepian modes and events.
+%   It includes the covariance between each step and its relaxation and
+%   is conditional on the prescribed timescales.
 %
 % See also
 %   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, ulmo.grace.grace2plmt
@@ -96,7 +109,7 @@
 % Last modified
 %   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
-function [seis, seisStd, time, events] = grace2seismic( ...
+function [seis, seisStd, time, events, relaxs] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)
 
 arguments (Input)
@@ -105,6 +118,7 @@ arguments (Input)
     radius double {mustBeReal, mustBeFinite, mustBePositive, mustBeLessThanOrEqual(radius, 180)}
     eqTimes datetime = NaT(0, 1);
     L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product{3}
+    options.RelaxationTimescales
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["SD", "POT", "GRAV"])} = "SD"
     options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
     options.TimeRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
@@ -122,11 +136,20 @@ arguments (Input)
     options.BeQuiet (1, 1) logical = false
 end
 
+% Resolve GRACE product and post-processing steps
 product = resolveGraceSHProduct(product);
 assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
+corrs = gracecorrections(product{2}, options);
+dfltCorrs = gracecorrections(product{2}, struct());
 
-[eqCoords, eqNames, eqTimes, ~, isCanonical] = resolveEarthquakeSpecs( ...
-    eqs, EventTimes = eqTimes, MustHaveTime = true);
+% Resolve seismic correction fit parameters
+eventArgs = {'EventTimes', eqTimes};
+if isfield(options, 'RelaxationTimescales')
+    eventArgs = [eventArgs, {'RelaxationTimescales', options.RelaxationTimescales}];
+end
+[eqCoords, eqNames, eqTimes, timescales, isCanonical] = resolveEarthquakeSpecs( ...
+    eqs, eventArgs{:}, MustHaveTime = true);
+hasRelax = ~ismissing(timescales);
 nEvents = size(eqCoords, 1);
 
 assert(isvector(radius) && (isscalar(radius) || numel(radius) == nEvents), ...
@@ -135,8 +158,7 @@ if isscalar(radius)
     radius = repmat(radius, nEvents, 1);
 end
 
-corrs = gracecorrections(product{2}, options);
-dfltCorrs = gracecorrections(product{2}, struct());
+% Only cache results if the default arguments are used for simplicity
 hasTruncation = isfield(options, 'Truncation');
 hasFitRange = isfield(options, 'FitRange');
 nondefault = hasTruncation || hasFitRange || options.PolynomialDegree ~= 2 || ...
@@ -165,6 +187,9 @@ time = mean(timeBound, 2);
 nModes = (L + 1) ^ 2;
 eventShmode = zeros(nModes, nEvents);
 eventStdShmode = zeros(nModes, nEvents);
+relaxShmode = zeros(nModes, nEvents);
+relaxStdShmode = zeros(nModes, nEvents);
+stepRelaxCovShmode = zeros(nModes, nEvents);
 requiredVars = ["seismic_stokes", "seismic_stokes_std"];
 gsm = [];
 options.CallChain = {['ulmo.seismic.', mfilename]};
@@ -173,7 +198,8 @@ for iEvent = 1:nEvents
     outPath = getOutputPath(product, eqNames(iEvent), radius(iEvent), eqTimes(iEvent), ...
         isCanonical(iEvent), L, options.RemoveGLDAS, options.LoveNumSource, options.SaveData);
 
-    if ~options.ForceNew && ulmo.nc.hasVariables(outPath, requiredVars)
+    % The step cache cannot represent a joint step and relaxation fit
+    if ~hasRelax(iEvent) && ~options.ForceNew && ulmo.nc.hasVariables(outPath, requiredVars)
         event = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes', ...
             ShFormat = "mode", DimensionOrder = "timelast");
         eventStd = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes_std', ...
@@ -191,11 +217,26 @@ for iEvent = 1:nEvents
         end
         GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
         G = GVN{1};
-        [stepAmp, stepAmpStd] = ulmo.seismic.slept2seismic(gsm.' * G, time, eqTimes(iEvent), [], fitArgs{:});
-        event = G * stepAmp.';
-        eventStd = sqrt((G .^ 2) * (stepAmpStd.' .^ 2));
+        timescale = [];
+        if hasRelax(iEvent)
+            timescale = timescales(iEvent);
+        end
+        [stepAmp, stepAmpStd, relaxAmp, relaxAmpStd, stepRelaxCov] = ...
+            ulmo.seismic.slept2seismic(gsm.' * G, time, eqTimes(iEvent), [], fitArgs{:}, ...
+            RelaxationTimescales = timescale, TimeBounds = timeBound);
 
-        if options.SaveData
+        % Independent modes contribute with squared basis weights to both
+        % variances and the signed covariance of the two amplitudes.
+        G2 = G .^ 2;
+        event = G * stepAmp.';
+        eventStd = sqrt(G2 * (stepAmpStd.' .^ 2));
+        if hasRelax(iEvent)
+            relaxShmode(:, iEvent) = G * relaxAmp.';
+            relaxStdShmode(:, iEvent) = sqrt(G2 * (relaxAmpStd.' .^ 2));
+            stepRelaxCovShmode(:, iEvent) = G2 * stepRelaxCov.';
+        end
+
+        if options.SaveData && ~hasRelax(iEvent)
             saveEventCache(outPath, event, eventStd, eqTimes(iEvent), L, size(G, 2), GVN{3}, ...
                 eqCoords(iEvent, :), radius(iEvent), time, options);
             if ~options.BeQuiet
@@ -209,27 +250,40 @@ for iEvent = 1:nEvents
     eventStdShmode(:, iEvent) = eventStd;
 end
 
-stepFun = max(0, seconds(timeBound(:, 2) - max(timeBound(:, 1), eqTimes.'))) ./ ...
-    seconds(timeBound(:, 2) - timeBound(:, 1));
+[stepFun, relaxFun] = ulmo.seismic.evaluateFitFunctions(time, StepTimes = eqTimes, ...
+    RelaxationTimes = eqTimes(hasRelax), RelaxationTimescales = timescales(hasRelax), ...
+    TimeBounds = timeBound);
 keep = true(numel(time), 1);
 
 if isfield(options, 'TimeRange')
     keep = time >= options.TimeRange(1) & time <= options.TimeRange(2);
 end
 
-% Combine independent event variances in mode order before converting outputs.
+% Each relaxation column pairs with the step for the same event.
 stepFun = stepFun(keep, :).';
+relaxFun = relaxFun(keep, :).';
 seisStokesShmode = eventShmode * stepFun;
-seisStokesStdShmode = sqrt((eventStdShmode .^ 2) * (stepFun .^ 2));
+seisVarShmode = (eventStdShmode .^ 2) * (stepFun .^ 2);
+if any(hasRelax)
+    seisStokesShmode = seisStokesShmode + relaxShmode(:, hasRelax) * relaxFun;
+    seisVarShmode = seisVarShmode + (relaxStdShmode(:, hasRelax) .^ 2) * (relaxFun .^ 2);
+    crossTerm = 2 * stepRelaxCovShmode(:, hasRelax) * (stepFun(hasRelax, :) .* relaxFun);
+    % Cancellation between the variance and covariance terms can leave a
+    % small negative residual for nearly perfectly anticorrelated amplitudes.
+    seisVarShmode = max(0, seisVarShmode + crossTerm);
+end
+seisStokesStdShmode = sqrt(seisVarShmode);
 % Keep time first through the quantity conversion.
 seis = ulmo.sh.shmode2shlmcs(seisStokesShmode, DimensionOrder = "timefirst");
 seisStd = ulmo.sh.shmode2shlmcs(seisStokesStdShmode, DimensionOrder = "timefirst");
 events = ulmo.sh.shmode2shlmcs(eventShmode, DimensionOrder = "timefirst");
+relaxs = ulmo.sh.shmode2shlmcs(relaxShmode, DimensionOrder = "timefirst");
 time = time(keep);
 
 if options.Quantity ~= "GRAV"
     convArgs = {'EquatorRadius', earthRadius, 'LoveNumSource', options.LoveNumSource};
     events = convertgravity(events, 'GRAV', options.Quantity, convArgs{:});
+    relaxs = convertgravity(relaxs, 'GRAV', options.Quantity, convArgs{:});
     if ~isempty(time)
         seis = convertgravity(seis, 'GRAV', options.Quantity, convArgs{:});
         seisStd = convertgravity(seisStd, 'GRAV', options.Quantity, convArgs{:});
@@ -240,6 +294,7 @@ if options.OutputFormat == "traditional"
     seis = permute(seis, [2, 3, 1]);
     seisStd = permute(seisStd, [2, 3, 1]);
     events = permute(events, [2, 3, 1]);
+    relaxs = permute(relaxs, [2, 3, 1]);
 end
 end
 
@@ -247,7 +302,7 @@ end
 function path = getOutputPath(product, name, radius, time, isCanonical, L, gldas, loveNumSrc, ensureExists)
 folder = getGraceFolderPath("Seismic", EnsureExists = ensureExists);
 tag = string(replace(product{1}, ' ', '')) + extractAfter(string(product{2}), 2) + product{3};
-stem = "grace2seismic-" + tag + "-" + name + "_" + num2filename(radius);
+stem = "grace2seismic-" + tag + "-" + name + "-" + num2filename(radius);
 
 % Include the date only when it differs from the catalogue or has no match.
 if ~isCanonical
