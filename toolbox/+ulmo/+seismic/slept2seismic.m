@@ -71,7 +71,7 @@ fitRange = convertTime(options.FitRange);
 
 [~, ~, ~, ~, ~, ~, step, stepStd] = fittimeseries( ...
     time, slept, stdSlept, options.PolynomialDegree, options.Periods, ...
-    JumpTimes = eventTime, FitRange = fitRange);
+    StepTimes = eventTime, FitRange = fitRange);
 end
 
 function time = convertTime(time)

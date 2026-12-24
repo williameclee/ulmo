@@ -1,11 +1,11 @@
-%% FITTIMESERIESJUMPTEST - Checks joint jump fitting and coefficient uncertainties.
+%% FITTIMESERIESSTEPTEST - Checks joint step fitting and coefficient uncertainties.
 % Uses analytic signals and an independent QR covariance reference, including
 % per-series data selection, time conversion and reconstruction components.
 %
 % Created by
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 
-classdef fittimeseriesJumpTest < matlab.unittest.TestCase
+classdef fittimeseriesStepTest < matlab.unittest.TestCase
     properties (TestParameter)
         weighted = {false, true}
         timeType = {'numeric', 'datetime', 'duration'}
@@ -37,13 +37,13 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             x = polynomial + harmonic + double(t >= eventTimes) * amplitudes;
             sigma = [];
             if weighted, sigma = 1 + t / 10; end
-            [poly, harmon, fitted, ~, ~, ~, jumps, errors] = ...
-                fittimeseries(t, x, sigma, 2, [1, 0.5], JumpTimes = eventTimes);
+            [poly, harmon, fitted, ~, ~, ~, step, stepStd] = ...
+                fittimeseries(t, x, sigma, 2, [1, 0.5], StepTimes = eventTimes);
             testCase.verifyEqual(poly, [2, -1; 3, 0.5; 0.2, -0.1], AbsTol = 1e-9);
             testCase.verifyEqual(harmon, cat(3, [1, 0; 0, 2], [0, 3; -1, 0]), AbsTol = 1e-9);
-            testCase.verifyEqual(jumps, amplitudes, AbsTol = 1e-9);
+            testCase.verifyEqual(step, amplitudes, AbsTol = 1e-9);
             testCase.verifyEqual(fitted, x, AbsTol = 1e-9);
-            testCase.verifyLessThan(max(errors, [], 'all'), 1e-9);
+            testCase.verifyLessThan(max(stepStd, [], 'all'), 1e-9);
         end
 
         function agreesWithJointQR(testCase, weighted, transposeData)
@@ -66,19 +66,19 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             inputX = x;
             inputSigma = sigma;
             if transposeData, inputX = x.'; inputSigma = sigma.'; end
-            [poly, harmon, fitted, polyErrors, harmonErrors, polyCov, jumps, errors] = ...
+            [poly, harmon, fitted, polyErrors, harmonErrors, polyCov, step, stepStd] = ...
                 fittimeseries(t, inputX, inputSigma, 2, 1, ...
-                JumpTimes = events, FitRange = [0.5, 5.5]);
+                StepTimes = events, FitRange = [0.5, 5.5]);
             [averages, amplitudePhase, ~, averageErrors, amplitudePhaseErrors, ~, ...
-                transformedJumps, transformedErrors] = ...
+                transformedStep, transformedStepStd] = ...
                 fittimeseries(t, inputX, inputSigma, 2, 1, ...
-                JumpTimes = events, FitRange = [0.5, 5.5], ...
+                StepTimes = events, FitRange = [0.5, 5.5], ...
                 PolynomialFormat = 'average-derivatives', AverageRange = [1, 3], ...
                 PeriodicFormat = 'amp-phase');
-            testCase.verifyEqual(transformedJumps, jumps);
-            testCase.verifyEqual(transformedErrors, errors);
-            testCase.verifySize(jumps, [2, 2]);
-            testCase.verifySize(errors, [2, 2]);
+            testCase.verifyEqual(transformedStep, step);
+            testCase.verifyEqual(transformedStepStd, stepStd);
+            testCase.verifySize(step, [2, 2]);
+            testCase.verifySize(stepStd, [2, 2]);
             testCase.verifySize(fitted, size(inputX));
             if transposeData, fitted = fitted.'; end
 
@@ -102,10 +102,10 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
                 standardErrors = sqrt(diag(covariance));
                 testCase.verifyEqual(poly(:, iSeries), expected(1:3), AbsTol = 1e-9);
                 testCase.verifyEqual(harmon(:, :, iSeries), expected(4:5).', AbsTol = 1e-9);
-                testCase.verifyEqual(jumps(:, iSeries), expected(6:7), AbsTol = 1e-9);
+                testCase.verifyEqual(step(:, iSeries), expected(6:7), AbsTol = 1e-9);
                 testCase.verifyEqual(polyErrors(:, iSeries), standardErrors(1:3), AbsTol = 1e-10);
                 testCase.verifyEqual(harmonErrors(:, :, iSeries), standardErrors(4:5).', AbsTol = 1e-10);
-                testCase.verifyEqual(errors(:, iSeries), standardErrors(6:7), AbsTol = 1e-10);
+                testCase.verifyEqual(stepStd(:, iSeries), standardErrors(6:7), AbsTol = 1e-10);
                 testCase.verifyEqual(polyCov(:, :, iSeries), covariance(1:3, 1:3), AbsTol = 1e-10);
                 testCase.verifyEqual(fitted(:, iSeries), design * expected, AbsTol = 1e-9);
                 transform = [1, 2, 13/3; 0, 1, 4; 0, 0, 2];
@@ -124,11 +124,11 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             end
 
             if weighted
-                [~, ~, ~, ~, ~, ~, scaledJumps, scaledErrors] = ...
+                [~, ~, ~, ~, ~, ~, scaledStep, scaledStepStd] = ...
                     fittimeseries(t, inputX, 5 * inputSigma, 2, 1, ...
-                    JumpTimes = events, FitRange = [0.5, 5.5]);
-                testCase.verifyEqual(scaledJumps, jumps, AbsTol = 1e-9);
-                testCase.verifyEqual(scaledErrors, errors, AbsTol = 1e-10);
+                    StepTimes = events, FitRange = [0.5, 5.5]);
+                testCase.verifyEqual(scaledStep, step, AbsTol = 1e-9);
+                testCase.verifyEqual(scaledStepStd, stepStd, AbsTol = 1e-10);
             end
 
         end
@@ -155,10 +155,10 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             if strcmp(timeType, 'datetime'), t(1) = NaT; else, t(1) = convert(NaN); end
             x = [NaN(1, 2); x];
             if transposeData, x = x.'; t = t.'; end
-            [~, ~, fitted, ~, ~, ~, jumps, errors] = fittimeseries(t, x, [], 1, [], ...
-                JumpTimes = convert(events.'), FitRange = convert([12.5, 17.5]));
-            testCase.verifyEqual(jumps, [3, -2; -1, 4], AbsTol = 1e-9);
-            testCase.verifySize(errors, [2, 2]);
+            [~, ~, fitted, ~, ~, ~, step, stepStd] = fittimeseries(t, x, [], 1, [], ...
+                StepTimes = convert(events.'), FitRange = convert([12.5, 17.5]));
+            testCase.verifyEqual(step, [3, -2; -1, 4], AbsTol = 1e-9);
+            testCase.verifySize(stepStd, [2, 2]);
             testCase.verifySize(fitted, size(x));
             valid = isfinite(x);
             testCase.verifyEqual(fitted(valid), x(valid), AbsTol = 1e-9);
@@ -168,17 +168,17 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             t = (0:0.125:6)';
             polynomial = 2 + 3 * t + 0.2 * t .^ 2;
             harmonic = cos(2 * pi * t) + 2 * sin(2 * pi * t);
-            step = 4 * double(t >= 2);
-            expected = polynomial + harmonic + step;
-            if strcmp(reconstruction, 'omitharmonics'), expected = polynomial + step; end
+            stepSignal = 4 * double(t >= 2);
+            expected = polynomial + harmonic + stepSignal;
+            if strcmp(reconstruction, 'omitharmonics'), expected = polynomial + stepSignal; end
             if strcmp(reconstruction, 'onlyharmonics'), expected = harmonic; end
-            [poly, harmon, fitted, ~, ~, ~, jumps] = ...
-                fittimeseries(t, polynomial + harmonic + step, [], 2, 1, ...
-                JumpTimes = 2, PeriodicFormat = format, Reconstruction = reconstruction, ...
+            [poly, harmon, fitted, ~, ~, ~, stepAmp] = ...
+                fittimeseries(t, polynomial + harmonic + stepSignal, [], 2, 1, ...
+                StepTimes = 2, PeriodicFormat = format, Reconstruction = reconstruction, ...
                 PolynomialFormat = 'average-derivatives', AverageRange = [1, 3]);
             testCase.verifyEqual(fitted, expected, AbsTol = 1e-9);
             testCase.verifyEqual(poly, [2 + 6 + 0.2 * 13/3; 3.8; 0.4], AbsTol = 1e-9);
-            testCase.verifyEqual(jumps, 4, AbsTol = 1e-9);
+            testCase.verifyEqual(stepAmp, 4, AbsTol = 1e-9);
             expectedHarmon = [1, 2];
             if strcmp(format, 'sin-cos'), expectedHarmon = [2, 1]; end
             if strcmp(format, 'amp-phase'), expectedHarmon = [sqrt(5), atan2(2, 1)]; end
@@ -188,11 +188,11 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
         function usesPostEventValue(testCase, reconstruction)
             t = (0:8)';
             x = 2 + 4 * double(t >= 4);
-            [~, harmon, fitted, ~, harmonErrors, ~, jumps] = ...
-                fittimeseries(t, x, [], 0, [], JumpTimes = 4, Reconstruction = reconstruction);
+            [~, harmon, fitted, ~, harmonErrors, ~, step] = ...
+                fittimeseries(t, x, [], 0, [], StepTimes = 4, Reconstruction = reconstruction);
             testCase.verifyEmpty(harmon);
             testCase.verifyEmpty(harmonErrors);
-            testCase.verifyEqual(jumps, 4, AbsTol = 1e-12);
+            testCase.verifyEqual(step, 4, AbsTol = 1e-12);
 
             if strcmp(reconstruction, 'onlyharmonics')
                 testCase.verifyEqual(fitted, zeros(size(t)));
@@ -213,7 +213,7 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             implicit = cell(1, 8);
             explicit = cell(1, 8);
             [implicit{:}] = fittimeseries(convert(t), x, [], 1);
-            [explicit{:}] = fittimeseries(convert(t), x, [], 1, [], JumpTimes = convert([]));
+            [explicit{:}] = fittimeseries(convert(t), x, [], 1, [], StepTimes = convert([]));
             testCase.verifyEqual(explicit, implicit);
             testCase.verifySize(implicit{7}, [0, 3]);
             testCase.verifySize(implicit{8}, [0, 3]);
@@ -227,21 +227,21 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
 
             for events = {[2, 2], NaN, Inf, -Inf}
                 testCase.verifyError(@() fittimeseries(convert(t), t, [], 1, [], ...
-                    JumpTimes = convert(events{1})), 'ULMO:fittimeseries:InvalidJumpTimes');
+                    StepTimes = convert(events{1})), 'ULMO:fittimeseries:InvalidStepTimes');
             end
 
             wrongType = years(2);
             if strcmp(timeType, 'duration'), wrongType = 2; end
             testCase.verifyError(@() fittimeseries(convert(t), t, [], 1, [], ...
-                JumpTimes = wrongType), 'ULMO:fittimeseries:InvalidJumpTimes');
+                StepTimes = wrongType), 'ULMO:fittimeseries:InvalidStepTimes');
         end
 
         function rejectsShapeAndComplexEvents(testCase)
             t = (0:8)';
 
             for events = {[1, 2; 3, 4], 2 + 1i, 'event'}
-                testCase.verifyError(@() fittimeseries(t, t, [], 1, [], JumpTimes = events{1}), ...
-                    'ULMO:fittimeseries:InvalidJumpTimes');
+                testCase.verifyError(@() fittimeseries(t, t, [], 1, [], StepTimes = events{1}), ...
+                    'ULMO:fittimeseries:InvalidStepTimes');
             end
 
         end
@@ -251,15 +251,15 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             % Constant/zero steps, distinct events with identical sampled steps,
             % and an event removed by the fitting interval.
             for events = {0, -1, 9, [2.2, 2.8]}
-                testCase.verifyError(@() fittimeseries(t, t, [], 1, [], JumpTimes = events{1}), ...
+                testCase.verifyError(@() fittimeseries(t, t, [], 1, [], StepTimes = events{1}), ...
                     'ULMO:fittimeseries:RankDeficient');
             end
 
             testCase.verifyError(@() fittimeseries(t, t, [], 1, [], ...
-                JumpTimes = 3, FitRange = [4, 8]), 'ULMO:fittimeseries:RankDeficient');
+                StepTimes = 3, FitRange = [4, 8]), 'ULMO:fittimeseries:RankDeficient');
             % Both sides are sampled, but a harmonic duplicates a step column.
             t = repmat([0; 1], 10, 1);
-            testCase.verifyError(@() fittimeseries(t, t, [], 0, 2, JumpTimes = 0.5), ...
+            testCase.verifyError(@() fittimeseries(t, t, [], 0, 2, StepTimes = 0.5), ...
                 'ULMO:fittimeseries:RankDeficient');
         end
 
@@ -267,18 +267,18 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             t = (0:10)';
             x = [t, t];
             x(t < 4, 2) = NaN;
-            testCase.verifyError(@() fittimeseries(t, x, [], 1, [], JumpTimes = 4), ...
+            testCase.verifyError(@() fittimeseries(t, x, [], 1, [], StepTimes = 4), ...
                 'ULMO:fittimeseries:RankDeficient');
             x = [t, t];
             sigma = ones(size(x));
             sigma(t >= 4, 2) = NaN;
-            testCase.verifyError(@() fittimeseries(t, x, sigma, 0, [], JumpTimes = 4), ...
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 0, [], StepTimes = 4), ...
                 'ULMO:fittimeseries:RankDeficient');
         end
 
-        function countsJumpParameters(testCase)
+        function countsStepParameters(testCase)
             t = (0:3)';
-            testCase.verifyError(@() fittimeseries(t, t, [], 1, [], JumpTimes = [1, 2]), ...
+            testCase.verifyError(@() fittimeseries(t, t, [], 1, [], StepTimes = [1, 2]), ...
                 'ULMO:fittimeseries:InsufficientData');
         end
 
@@ -286,9 +286,9 @@ classdef fittimeseriesJumpTest < matlab.unittest.TestCase
             t = (0:8)';
             x = 2 + 4 * double(t >= 4);
             t([2, 3, 8]) = [NaN, Inf, -Inf];
-            [~, ~, fitted, ~, ~, ~, jumps] = fittimeseries(t, x, [], 0, [], ...
-                JumpTimes = 4, Reconstruction = 'onlyharmonics');
-            testCase.verifyEqual(jumps, 4, AbsTol = 1e-12);
+            [~, ~, fitted, ~, ~, ~, step] = fittimeseries(t, x, [], 0, [], ...
+                StepTimes = 4, Reconstruction = 'onlyharmonics');
+            testCase.verifyEqual(step, 4, AbsTol = 1e-12);
             testCase.verifyTrue(all(isnan(fitted(~isfinite(t)))));
             testCase.verifyEqual(fitted(isfinite(t)), zeros(nnz(isfinite(t)), 1));
         end

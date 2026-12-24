@@ -1,17 +1,17 @@
-%% EVALUATEEVENTWEIGHTS - Evaluates unit steps and exponential relaxation at samples or over epochs.
+%% EVALUATEFITFUNCTIONS - Evaluates unit steps and exponential relaxation at samples or over epochs.
 % Each step changes from zero to one at its onset. Each relaxation is zero
 % up to its onset and then grows as 1 - exp(-elapsedTime / timeScale).
 %
 % Syntax
-%   [step, relaxation] = ulmo.time.evaluateEventWeights(time, JumpTimes = jumps, ...
-%       RelaxationTimes = onsets, RelaxationTimeScales = tau)
-%   [step, relaxation] = ulmo.time.evaluateEventWeights(__, TimeBounds = bounds)
+%   [step, relax] = ulmo.seismic.evaluateFitFunctions(time, StepTimes = stepTimes, ...
+%       RelaxationTimes = relaxTimes, RelaxationTimeScales = tau)
+%   [step, relax] = ulmo.seismic.evaluateFitFunctions(__, TimeBounds = bounds)
 %
 % Input arguments
 %   time - Observation timestamps as MATLAB serial date numbers (datenum),
 %       datetime values or durations.
 %       Size: (nTime, 1) or (1, nTime).
-%   JumpTimes (name-value) - Step onsets.
+%   StepTimes (name-value) - Step onsets.
 %       Default value: [].
 %   RelaxationTimes (name-value) - Relaxation onsets.
 %       Default value: [].
@@ -23,22 +23,24 @@
 %       Default value: [] for point samples.
 %
 % Output arguments
-%   step - Dimensionless weights in JumpTimes order.
-%       Size: (nTime, nJumps).
-%   relaxation - Dimensionless weights in RelaxationTimes order.
+%   step - Values of the unit step functions in StepTimes order.
+%       Size: (nTime, nSteps).
+%       Unit: dimensionless.
+%   relax - Values of the unit relaxation functions in RelaxationTimes order.
 %       Size: (nTime, nRelaxations).
+%       Unit: dimensionless.
 %
 % See also
-%   ulmo.time.averageTemporal, ulmo.time.buildEpochBounds
+%   fittimeseries, ulmo.seismic.slept2seismic, ulmo.time.mustBeTimeBounds
 %
 % Created by
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
-function [step, relaxation] = evaluateEventWeights(time, options)
+function [step, relax] = evaluateFitFunctions(time, options)
 
 arguments (Input)
     time (:, 1) {mustBeA(time, {'numeric', 'datetime', 'duration'}), mustBeNonempty}
-    options.JumpTimes (1, :) {mustBeOnsets(options.JumpTimes, time)} = []
+    options.StepTimes (1, :) {mustBeOnsets(options.StepTimes, time)} = []
     options.RelaxationTimes (1, :) {mustBeOnsets(options.RelaxationTimes, time)} = []
     options.RelaxationTimeScales (1, :) {mustBeA(options.RelaxationTimeScales, {'numeric', 'duration'})} = []
     options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, time)} = []
@@ -46,17 +48,17 @@ end
 
 arguments (Output)
     step (:, :) double
-    relaxation (:, :) double
+    relax (:, :) double
 end
 
-[time, timeBound, jumps, onsets, relaxTscale] = normaliseTimes(time, options);
+[time, timeBound, stepTimes, relaxTimes, relaxTscale] = normaliseTimes(time, options);
 
-% Without epoch bounds, evaluate the weights at each timestamp.
+% Without epoch bounds, evaluate the functions at each timestamp.
 if isempty(timeBound)
-    step = double(time >= jumps);
-    relaxation = -expm1(-max(time - onsets, seconds(0)) ./ relaxTscale);
+    step = double(time >= stepTimes);
+    relax = -expm1(-max(time - relaxTimes, seconds(0)) ./ relaxTscale);
     step(~isfinite(time), :) = NaN;
-    relaxation(~isfinite(time), :) = NaN;
+    relax(~isfinite(time), :) = NaN;
     return
 end
 
@@ -65,12 +67,12 @@ endTime = timeBound(:, 2);
 width = endTime - startTime;
 
 % Clip time since onset to the epoch width to avoid subtracting two long lags.
-step = min(max(endTime - jumps, seconds(0)), width) ./ width;
-active = min(max(endTime - onsets, seconds(0)), width);
-startLag = max(startTime - onsets, seconds(0)) ./ relaxTscale;
+step = min(max(endTime - stepTimes, seconds(0)), width) ./ width;
+active = min(max(endTime - relaxTimes, seconds(0)), width);
+startLag = max(startTime - relaxTimes, seconds(0)) ./ relaxTscale;
 
-% Average over the active part, then weight by its fraction of the epoch.
-relaxation = (active ./ width) .* ...
+% Average over the active part, then multiply by its fraction of the epoch.
+relax = (active ./ width) .* ...
     (-expm1(-startLag) + exp(-startLag) .* meanGrowth(active ./ relaxTscale));
 end
 
@@ -83,19 +85,19 @@ growth(~small) = 1 + expm1(-x(~small)) ./ x(~small);
 growth(small) = x(small) .* polyval([1/720, -1/120, 1/24, -1/6, 1/2], x(small));
 end
 
-function [time, timeBound, jumps, onsets, relaxTscale] = normaliseTimes(time, options)
+function [time, timeBound, stepTimes, relaxTimes, relaxTscale] = normaliseTimes(time, options)
 arguments (Output)
     time duration
     timeBound duration
-    jumps duration
-    onsets duration
+    stepTimes duration
+    relaxTimes duration
     relaxTscale duration
 end
 
 timeBound = options.TimeBounds;
 
-jumps = options.JumpTimes;
-onsets = options.RelaxationTimes;
+stepTimes = options.StepTimes;
+relaxTimes = options.RelaxationTimes;
 
 if isnumeric(time)
     mustBeReal(time);
@@ -103,8 +105,8 @@ if isnumeric(time)
     if ~isempty(timeBound)
         timeBound = datetime(timeBound, "ConvertFrom", "datenum");
     end
-    jumps = datetime(jumps, "ConvertFrom", "datenum");
-    onsets = datetime(onsets, "ConvertFrom", "datenum");
+    stepTimes = datetime(stepTimes, "ConvertFrom", "datenum");
+    relaxTimes = datetime(relaxTimes, "ConvertFrom", "datenum");
 end
 
 % Express all times as durations relative to a common origin.
@@ -119,33 +121,33 @@ else
     origin = timeBound(1, 1);
 end
 
-if isempty(jumps)
-    jumps = reshape(time([]), 1, 0);
+if isempty(stepTimes)
+    stepTimes = reshape(time([]), 1, 0);
 end
 
-if isempty(onsets)
-    onsets = reshape(time([]), 1, 0);
+if isempty(relaxTimes)
+    relaxTimes = reshape(time([]), 1, 0);
 end
 
 time = time - origin;
 timeBound = timeBound - origin;
-jumps = jumps - origin;
-onsets = onsets - origin;
+stepTimes = stepTimes - origin;
+relaxTimes = relaxTimes - origin;
 
-% Deal with the relaxation timescales
+% Convert numeric timescales from years to durations.
 relaxTscale = options.RelaxationTimeScales;
-assert(numel(relaxTscale) == numel(onsets) || (isscalar(relaxTscale) && ~isempty(onsets)), ...
-    'ULMO:evaluateEventWeights:InvalidTimeScales', ...
+assert(numel(relaxTscale) == numel(relaxTimes) || (isscalar(relaxTscale) && ~isempty(relaxTimes)), ...
+    'ULMO:evaluateFitFunctions:InvalidTimeScales', ...
     'Supply one shared timescale or one per relaxation onset.')
 
 if isnumeric(relaxTscale)
-    assert(isreal(relaxTscale), 'ULMO:evaluateEventWeights:InvalidTimeScales', ...
+    assert(isreal(relaxTscale), 'ULMO:evaluateFitFunctions:InvalidTimeScales', ...
         'Timescales must be real.')
     relaxTscale = years(double(relaxTscale));
 end
 
 assert(all(isfinite(relaxTscale) & relaxTscale > seconds(0)), ...
-    'ULMO:evaluateEventWeights:InvalidTimeScales', ...
+    'ULMO:evaluateFitFunctions:InvalidTimeScales', ...
     'Timescales must be finite and positive.')
 end
 
@@ -156,10 +158,10 @@ end
 sameType = (isnumeric(time) && isnumeric(value) && isreal(value)) ...
     || (isdatetime(time) && isdatetime(value)) || (isduration(time) && isduration(value));
 if ~sameType
-    error('ULMO:evaluateEventWeights:TimeTypeMismatch', ...
+    error('ULMO:evaluateFitFunctions:TimeTypeMismatch', ...
         'Use the same time type for onsets and observations.');
 end
 if ~isvector(value) || any(~isfinite(value))
-    error('ULMO:evaluateEventWeights:InvalidOnsets', 'Supply a vector of finite onset times.');
+    error('ULMO:evaluateFitFunctions:InvalidOnsets', 'Supply a vector of finite onset times.');
 end
 end

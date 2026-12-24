@@ -51,7 +51,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             range = dates([8, end - 8]).';
             [~, ~, ~, ~, ~, ~, expected, expectedSigma] = fittimeseries( ...
                 dates, slept, sigma, background, periods, ...
-                JumpTimes = events, FitRange = range);
+                StepTimes = events, FitRange = range);
             [actual, actualSigma] = ulmo.seismic.slept2seismic(slept, dates, events, sigma, ...
                 PolynomialDegree = background, Periods = periods, FitRange = range);
             testCase.verifyEqual(actual, expected);
@@ -89,7 +89,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             [dates, events, slept] = syntheticseries();
             [actual, actualSigma] = ulmo.seismic.slept2seismic(slept, dates, events);
             [~, ~, ~, ~, ~, ~, expected, expectedSigma] = fittimeseries( ...
-                dates, slept, [], 2, years([1, 0.5]), JumpTimes = events);
+                dates, slept, [], 2, years([1, 0.5]), StepTimes = events);
             testCase.verifyEqual(actual, expected);
             testCase.verifyEqual(actualSigma, expectedSigma);
             [serial, serialSigma] = ulmo.seismic.slept2seismic(slept, datenum(dates), datenum(events)); %#ok<DATNM>
@@ -134,9 +134,9 @@ classdef slept2seismicTest < matlab.unittest.TestCase
         function inheritsEventValidation(testCase)
             [dates, events, slept] = syntheticseries();
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, [events(1), events(1)]), ...
-                'ULMO:fittimeseries:InvalidJumpTimes');
+                'ULMO:fittimeseries:InvalidStepTimes');
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, NaT), ...
-                'ULMO:fittimeseries:InvalidJumpTimes');
+                'ULMO:fittimeseries:InvalidStepTimes');
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, dates(1)), ...
                 'ULMO:fittimeseries:RankDeficient');
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates, dates(end) + days(1)), ...

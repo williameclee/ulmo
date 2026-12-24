@@ -1,4 +1,4 @@
-%% FITTIMESERIES - Fits polynomial, periodic, jump and relaxation terms to time series sharing a time axis.
+%% FITTIMESERIES - Fits polynomial, periodic, step and relaxation terms to time series sharing a time axis.
 % Each series is fitted independently by ordinary or weighted least squares.
 % All terms in a series are fitted jointly.
 % The polynomial can be returned as coefficients or interval-average
@@ -10,10 +10,10 @@
 %   [polys, harmons, xFit, polySigmas, harmonSigmas] = fittimeseries(__)
 %   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs] = fittimeseries(__)
 %   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-%       jumps, jumpSigmas] = fittimeseries(__, JumpTimes=eventTimes)
+%       step, stepStd] = fittimeseries(__, StepTimes=eventTimes)
 %   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-%       jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = ...
-%       fittimeseries(__, JumpTimes=eventTimes, RelaxationTimes=onsets, ...
+%       step, stepStd, relax, relaxStd, eventCov] = ...
+%       fittimeseries(__, StepTimes=eventTimes, RelaxationTimes=onsets, ...
 %       RelaxationTimeScales=tau, TimeBounds=bounds)
 %   [__] = fittimeseries(__, "Name", Value)
 %
@@ -33,8 +33,8 @@
 %       Default degree: 2.
 %   periods (optional) - Periods of the fitted harmonics.
 %       Default periods: none.
-%   JumpTimes (name-value) - Times of prescribed permanent jumps.
-%       Default jump times: none.
+%   StepTimes (name-value) - Onsets of permanent steps.
+%       Default step times: none.
 %   RelaxationTimes (name-value) - Onsets of exponential relaxations.
 %       Each term is zero through its onset and grows as
 %       1 - exp(-(t - onset)/tau) afterwards.
@@ -43,7 +43,7 @@
 %       Supply one timescale for all onsets or one per onset.
 %       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
-%       When provided, fitting and reconstruction use epoch means for jumps and relaxations.
+%       When provided, fitting and reconstruction use epoch means for steps and relaxations.
 %       Size: (nTime, 2).
 %       Default value: [] for point samples.
 %   PeriodicFormat (name-value) - Representation of the harmonic outputs.
@@ -58,7 +58,7 @@
 %           order 1 the mean trend, and order 2 the mean acceleration.
 %   Reconstruction (name-value) - Components included in xFit.
 %       - "includeharmonics": all fitted terms (default).
-%       - "omitharmonics": polynomial, jump and relaxation terms.
+%       - "omitharmonics": polynomial, step and relaxation terms.
 %       - "onlyharmonics": periodic terms only; zero at valid times when
 %           periods is empty, and NaN at nonfinite times.
 %   FitRange (name-value) - Inclusive time interval selecting observations for fitting.
@@ -105,20 +105,20 @@
 %       The diagonal gives the squared standard errors in polySigmas.
 %       Unit: product of the units of the corresponding entries in polys.
 %       Dimension: (p+1, p+1, nSeries)
-%   jumps - Signed permanent step amplitudes.
+%   step - Signed permanent step amplitudes.
 %       Unit: same as x
-%       Dimension: (nJump, nSeries)
-%   jumpSigmas - Standard errors of jumps from the joint coefficient covariance.
-%       The units and dimensions are the same as jumps.
-%   relaxs - Signed asymptotic amplitudes of the relaxation terms.
+%       Dimension: (nSteps, nSeries)
+%   stepStd - Standard errors of the step amplitudes from the joint coefficient covariance.
+%       The units and dimensions are the same as step.
+%   relax - Signed asymptotic amplitudes of the relaxation terms.
 %       Unit: same as x
-%       Dimension: (nRelax, nSeries)
-%   relaxSigmas - Standard errors of relaxations for the prescribed timescales.
-%       The units and dimensions are the same as relaxations.
+%       Dimension: (nRelaxations, nSeries)
+%   relaxStd - Standard errors of the relaxation amplitudes for the prescribed timescales.
+%       The units and dimensions are the same as relax.
 %   eventCov - Covariance of the event amplitudes scaled by residual variance.
-%       Both axes list jumps first, then relaxations, each in input order.
+%       Both axes list steps first, then relaxations, each in input order.
 %       Unit: squared units of x
-%       Dimension: ((nJump + nRelax), (nJump + nRelax), nSeries)
+%       Dimension: ((nSteps + nRelaxations), (nSteps + nRelaxations), nSeries)
 %
 % Notes
 %   Each fit excludes invalid times and nonfinite observations.
@@ -130,7 +130,7 @@
 %   the fit does not model temporal correlation in residuals.
 %
 % See also
-%   ulmo.time.evaluateEventWeights
+%   ulmo.seismic.evaluateFitFunctions
 %
 % Author
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
@@ -139,7 +139,7 @@
 %   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
 
 function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-    jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = fittimeseries( ...
+    step, stepStd, relax, relaxStd, eventCov] = fittimeseries( ...
     t, x, sigma, p, periods, options)
 
     arguments (Input)
@@ -148,7 +148,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         sigma {mustBeNumeric, mustBeReal, mustBeMatrix} = []
         p (1, 1) double {mustBeInteger, mustBeNonnegative} = 2
         periods (1, :) {mustBeA(periods, {'numeric', 'duration'})} = []
-        options.JumpTimes {mustBeCompatibleJumpTimes(options.JumpTimes, t)} = []
+        options.StepTimes {mustBeCompatibleStepTimes(options.StepTimes, t)} = []
         options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
         options.RelaxationTimeScales (1, :) = []
         options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, t)} = []
@@ -173,10 +173,10 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         polySigmas (:, :) {mustBeNumeric}
         harmonSigmas {mustBeNumeric}
         polyCovs {mustBeNumeric}
-        jumps (:, :) {mustBeNumeric}
-        jumpSigmas (:, :) {mustBeNumeric}
-        relaxs (:, :) {mustBeNumeric}
-        relaxSigmas (:, :) {mustBeNumeric}
+        step (:, :) {mustBeNumeric}
+        stepStd (:, :) {mustBeNumeric}
+        relax (:, :) {mustBeNumeric}
+        relaxStd (:, :) {mustBeNumeric}
         eventCov {mustBeNumeric}
     end
 
@@ -258,14 +258,14 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     end
 
     %% Shared design for fitting and reconstruction
-    nJumps = numel(options.JumpTimes);
-    nRelaxs = numel(options.RelaxationTimes);
-    nEvents = nJumps + nRelaxs;
+    nSteps = numel(options.StepTimes);
+    nRelaxations = numel(options.RelaxationTimes);
+    nEvents = nSteps + nRelaxations;
     polyIdxs = 1:p + 1;
     harmonIdxs = p + 1 + (1:2 * numel(periods));
     eventIdxs = p + 1 + numel(harmonIdxs) + (1:nEvents);
-    jumpIdxs = eventIdxs(1:nJumps);
-    relaxIdxs = eventIdxs(nJumps + 1:end);
+    stepIdxs = eventIdxs(1:nSteps);
+    relaxIdxs = eventIdxs(nSteps + 1:end);
     nParams = p + 1 + numel(harmonIdxs) + nEvents;
 
     inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
@@ -288,7 +288,7 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
     end
 
     if nEvents > 0
-        [design(:, jumpIdxs), design(:, relaxIdxs)] = eventWeights(eventTime, options);
+        [design(:, stepIdxs), design(:, relaxIdxs)] = seismicFitFunctions(eventTime, options);
     end
 
     switch options.Reconstruction
@@ -306,10 +306,10 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
 
     harmons = nan(numel(periods), 2, nSeries);
     harmonSigmas = harmons;
-    jumps = nan(nJumps, nSeries);
-    jumpSigmas = jumps;
-    relaxs = nan(nRelaxs, nSeries);
-    relaxSigmas = relaxs;
+    step = nan(nSteps, nSeries);
+    stepStd = step;
+    relax = nan(nRelaxations, nSeries);
+    relaxStd = relax;
     eventCov = nan(nEvents, nEvents, nSeries);
     xFit = nan(size(x));
 
@@ -348,10 +348,10 @@ function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
         [harmons(:, :, iSeries), harmonSigmas(:, :, iSeries)] = formatHarmonics( ...
             coeffs, coeffSigmas, covMtx, harmonIdxs, periods, options.PeriodicFormat, isTime);
 
-        jumps(:, iSeries) = coeffs(jumpIdxs);
-        jumpSigmas(:, iSeries) = coeffSigmas(jumpIdxs);
-        relaxs(:, iSeries) = coeffs(relaxIdxs);
-        relaxSigmas(:, iSeries) = coeffSigmas(relaxIdxs);
+        step(:, iSeries) = coeffs(stepIdxs);
+        stepStd(:, iSeries) = coeffSigmas(stepIdxs);
+        relax(:, iSeries) = coeffs(relaxIdxs);
+        relaxStd(:, iSeries) = coeffSigmas(relaxIdxs);
         eventCov(:, :, iSeries) = covMtx(eventIdxs, eventIdxs);
     end
 
@@ -377,9 +377,9 @@ function [data, isTrans] = normaliseData(data, nTimes, name)
     end
 end
 
-function [step, relax] = eventWeights(t, options)
-    jumps = options.JumpTimes;
-    onsets = options.RelaxationTimes;
+function [step, relax] = seismicFitFunctions(t, options)
+    stepTimes = options.StepTimes;
+    relaxTimes = options.RelaxationTimes;
     scales = options.RelaxationTimeScales;
     bounds = options.TimeBounds;
 
@@ -387,11 +387,11 @@ function [step, relax] = eventWeights(t, options)
     % throughout so the evaluator preserves elapsed time divided by timescale.
     if isnumeric(t)
         t = seconds(double(t));
-        if ~isempty(jumps)
-            jumps = seconds(double(jumps));
+        if ~isempty(stepTimes)
+            stepTimes = seconds(double(stepTimes));
         end
-        if ~isempty(onsets)
-            onsets = seconds(double(onsets));
+        if ~isempty(relaxTimes)
+            relaxTimes = seconds(double(relaxTimes));
             scales = seconds(double(scales));
         end
         if ~isempty(bounds)
@@ -399,8 +399,8 @@ function [step, relax] = eventWeights(t, options)
         end
     end
 
-    [step, relax] = ulmo.time.evaluateEventWeights(t, JumpTimes = jumps, ...
-        RelaxationTimes = onsets, RelaxationTimeScales = scales, TimeBounds = bounds);
+    [step, relax] = ulmo.seismic.evaluateFitFunctions(t, StepTimes = stepTimes, ...
+        RelaxationTimes = relaxTimes, RelaxationTimeScales = scales, TimeBounds = bounds);
 end
 
 function [coeffs, covMtx] = fitOneSeries(X, x, sigma, iSeries)
@@ -482,7 +482,7 @@ function [harmons, harmonSigmas] = formatHarmonics(coeffs, coeffSigmas, covMtx, 
     end
 end
 
-function mustBeCompatibleJumpTimes(value, t)
+function mustBeCompatibleStepTimes(value, t)
     validType = isnumeric(value) || isdatetime(value) || isduration(value);
     sameType = (isnumeric(t) && isnumeric(value)) ...
         || (isdatetime(t) && isdatetime(value)) ...
@@ -490,13 +490,13 @@ function mustBeCompatibleJumpTimes(value, t)
 
     if ~validType || (~isempty(value) && (~sameType || ~isvector(value))) ...
             || (isnumeric(value) && ~isreal(value))
-        error('ULMO:fittimeseries:InvalidJumpTimes', ...
-            'JumpTimes must be a real vector of the same time type as t, or empty.');
+        error('ULMO:fittimeseries:InvalidStepTimes', ...
+            'StepTimes must be a real vector of the same time type as t, or empty.');
     end
 
     if any(~isfinite(value(:))) || numel(unique(value)) ~= numel(value)
-        error('ULMO:fittimeseries:InvalidJumpTimes', ...
-            'JumpTimes must contain finite, distinct event times.');
+        error('ULMO:fittimeseries:InvalidStepTimes', ...
+            'StepTimes must contain finite, distinct event times.');
     end
 end
 
