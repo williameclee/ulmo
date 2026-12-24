@@ -7,7 +7,7 @@
 %
 % Input arguments
 %   product (optional) - Name of SSH product.
-%       Default product: "NASASSH" (weekly reference-mission maps).
+%       Default product: "NASASSH".
 %   timelim (optional) - Inclusive limits that must contain at least one output timestamp.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - A number of days, duration, "midmonth" or "GRACE".
@@ -16,9 +16,9 @@
 %       Default interval: [] (native timestamps).
 %   MeshSize (name-value) - Grid size or [size, longitudeCentre].
 %       Unit: degrees.
-%       Default spacing: [] (native grid, or 1/6 degree when only LonOrigin is set).
+%       Default size: [] (native grid, or 1/6 degree when only LonOrigin is set).
 %   LonOrigin (name-value) - Longitude at the centre of the output grid in degrees.
-%       Default centre: 180 degrees when a spacing is supplied.
+%       Default centre: 180 degrees when a grid size is supplied.
 %   Interpolation (name-value) - Spatial and fixed-step temporal interpolation method.
 %       "mean" uses consecutive fixed-step windows and linear spatial interpolation.
 %       Default method: "linear".
@@ -46,11 +46,15 @@
 % Output arguments
 %   ssh - Sea surface height anomalies.
 %       Size: (nLat, nLon, nTime) for "meshgrid", (nLon, nLat, nTime) for "ndgrid".
-%   sshStd - Uncertainties in the same units and order. Empty for NASA-SSH.
+%   sshStd - Uncertainties.
 %       Temporal means use the root mean square of the contributing uncertainties.
 %   dates - Output timestamps or epoch midpoints. Size: (nTime, 1).
 %   lon, lat - Longitude and latitude in degrees. For "meshgrid", lon is a row
 %       and lat a column. For "ndgrid", lon is a column and lat a row.
+%
+% Notes
+%   Temporal processing (interpolation or averaging) happens before spatial interpolation.
+%   NASA-SSH uses double precision. MEaSUREs and DT2024 use single precision.
 %
 % Output file content
 %   Resampled netCDF grids use the input layout and units.
@@ -58,10 +62,6 @@
 %
 % Data sources
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
-%
-% Notes
-%   Temporal processing (interpolation or averaging) happens before spatial interpolation.
-%   NASA-SSH uses double precision. MEaSUREs and DT2024 use single precision.
 %
 % See also
 %   ssh2slept
