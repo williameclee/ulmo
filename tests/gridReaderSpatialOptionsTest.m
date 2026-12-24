@@ -4,7 +4,7 @@
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
@@ -78,6 +78,30 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyEmpty(time);
             testCase.verifySize(ssh, [9, 5, 0]);
             testCase.verifySize(sigma, [9, 5, 0]);
+        end
+
+        function resamplesSquareSSHGridInBothFormats(testCase)
+            % Equal coordinate lengths make the native latitude-first order ambiguous.
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            lon = (0:90:270).';
+            lat = (-90:60:90).';
+            values = (1:4).' + [0, 1, 3, 8];
+            writeSSHGridFixture(path, datetime(2020, 1, 15), lon, lat, values, 2 * values);
+
+            % The equator lies midway between the two central latitudes.
+            expected = [1, 2, 3, 4, 1] + [0; 2; 8];
+            [ssh, sigma, ~, x, y] = ssh2lonlatt('MEaSUREs', MeshSize = 90, SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(ssh, expected);
+            testCase.verifyEqual(sigma, 2 * expected);
+            testCase.verifyEqual(x, 0:90:360);
+            testCase.verifyEqual(y, (-90:90:90).');
+
+            [ssh, sigma, ~, x, y] = ssh2lonlatt('MEaSUREs', MeshSize = 90, OutputFormat = "ndgrid", ...
+                SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(ssh, expected.');
+            testCase.verifyEqual(sigma, 2 * expected.');
+            testCase.verifyEqual(x, (0:90:360).');
+            testCase.verifyEqual(y, -90:90:90);
         end
 
         function keepsCubicInterpolationOnMeasuresGrid(testCase)
