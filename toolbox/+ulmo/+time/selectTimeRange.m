@@ -2,10 +2,14 @@
 %
 % Syntax
 %   [time, idxs] = ulmo.time.selectTimeRange(time, timeRange)
+%   [time, idxs] = ulmo.time.selectTimeRange(time, timeRange, AllowEmpty = false)
 %
 % Input arguments
 %   time - Timestamps or epoch bounds.
-%   timeRange - Target time range.
+%   timeRange - Inclusive limits. Supply [] to select all rows.
+%   AllowEmpty (name-value) - Whether the selection may contain zero rows.
+%       Set to false to raise ULMO:selectTimeRange:EmptyTimeSelection for an empty result.
+%       Default value: true.
 %
 % Output arguments
 %   time - Selected timestamps/bounds.
@@ -15,12 +19,13 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/23, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
-function [time, idxs] = selectTimeRange(time, timeRange)
+function [time, idxs] = selectTimeRange(time, timeRange, options)
 arguments (Input)
     time (:, :) datetime
     timeRange {mustBeTimeRange}
+    options.AllowEmpty (1, 1) logical = true
 end
 
 if isvector(time) || isequal(size(time), [0, 0])
@@ -30,16 +35,18 @@ elseif size(time, 2) ~= 2
         'Supply a vector of timestamps or a two-column matrix of epoch bounds.');
 end
 
-if isempty(timeRange) % Empty time range: interpreted as selecting all data
+if isempty(timeRange)
     idxs = (1:size(time, 1)).';
-    return
+else
+    if isnumeric(timeRange)
+        timeRange = datetime(timeRange, 'ConvertFrom', 'datenum');
+    end
+
+    % For a timestamp, the first and last columns are the same.
+    idxs = find(time(:, 1) <= timeRange(2) & time(:, end) >= timeRange(1));
+    time = time(idxs, :);
 end
 
-if isnumeric(timeRange)
-    timeRange = datetime(timeRange, 'ConvertFrom', 'datenum');
-end
-
-% For a timestamp, the first and last columns are the same.
-idxs = find(time(:, 1) <= timeRange(2) & time(:, end) >= timeRange(1));
-time = time(idxs, :);
+assert(options.AllowEmpty || ~isempty(idxs), 'ULMO:selectTimeRange:EmptyTimeSelection', ...
+    'No timestamps or epochs intersect the requested time range.');
 end

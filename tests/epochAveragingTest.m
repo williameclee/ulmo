@@ -1,7 +1,7 @@
 %% EPOCHAVERAGINGTEST - Unit tests for epoch averaging, temporal interpolation, and GRACE epoch utilities.
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 classdef epochAveragingTest < matlab.unittest.TestCase
 
@@ -138,6 +138,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyEqual(subset(2, 2), 90 + 16);
 
             testCase.assertTrue(isfile(fullfile(sshFolder, 'MEaSUREs-Tgrace-H90O180_linear.nc')));
+            testCase.verifyFalse(isfile(fullfile(sshFolder, 'MEaSUREs-Tgrace.nc')));
 
             % A cache hit must work without the raw grid or reference epochs.
             delete(rawPath);
@@ -147,8 +148,9 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90)');
             testCase.verifyEqual(ssh(2, 2, 2), 90 + mean(32:60));
-            testCase.verifyEqual(sigma(2, 2, 2), sqrt(mean((2 * (90 + (32:60))) .^ 2)), ...
-                'RelTol', 1e-12);
+            % At (90, 0), interpolate the February RMS from all four native cells.
+            februaryRms = sqrt(mean(sshErrors(:, :, 32:60).^2, 3));
+            testCase.verifyEqual(sigma(2, 2, 2), mean(februaryRms, 'all'), 'RelTol', 1e-12);
         end
 
         function testStericGraceCache(testCase)

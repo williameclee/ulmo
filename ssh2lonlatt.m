@@ -7,9 +7,8 @@
 %
 % Input arguments
 %   product (optional) - Name of SSH product.
-%       Default product: "NASASSH" (weekly reference-mission maps).
-%   timelim (optional) - Inclusive limits on output timestamps.
-%       For epoch means, these limits select midpoints after averaging.
+%       Default product: "NASASSH".
+%   timelim (optional) - Inclusive limits that must contain at least one output timestamp.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - A number of days, duration, "midmonth" or "GRACE".
 %       "midmonth" averages calendar months. "GRACE" averages over solution
@@ -17,12 +16,11 @@
 %       Default interval: [] (native timestamps).
 %   MeshSize (name-value) - Grid size or [size, longitudeCentre].
 %       Unit: degrees.
-%       Default spacing: [] (native grid, or 1/6 degree when only LonOrigin is set).
+%       Default size: [] (native grid, or 1/6 degree when only LonOrigin is set).
 %   LonOrigin (name-value) - Longitude at the centre of the output grid in degrees.
-%       Default centre: 180 degrees when a spacing is supplied.
+%       Default centre: 180 degrees when a grid size is supplied.
 %   Interpolation (name-value) - Spatial and fixed-step temporal interpolation method.
 %       "mean" uses consecutive fixed-step windows and linear spatial interpolation.
-%       Spatial interpolation precedes temporal averaging.
 %       Default method: "linear".
 %   OutputFormat (name-value) - Grid order, "meshgrid" or "ndgrid".
 %       Default format: "meshgrid".
@@ -30,7 +28,6 @@
 %       Default format: "datetime".
 %   Unit (name-value) - SSH unit, "m" or "mm". Default unit: "m".
 %   ForceNew (name-value) - Whether to rebuild a derived grid from the native file.
-%       Use true for each affected grid after replacing the native file.
 %       Default value: false.
 %   SaveData (name-value) - Whether to cache the resampled full record.
 %       Default value: true.
@@ -47,13 +44,17 @@
 %   lon, lat - Longitude and latitude coordinate values in degrees.
 %
 % Output arguments
-%   ssh - Anomalies in the requested unit. NASA-SSH retains double precision.
+%   ssh - Sea surface height anomalies.
 %       Size: (nLat, nLon, nTime) for "meshgrid", (nLon, nLat, nTime) for "ndgrid".
-%   sshStd - Uncertainties in the same units and order. Empty for NASA-SSH.
+%   sshStd - Uncertainties.
 %       Temporal means use the root mean square of the contributing uncertainties.
 %   dates - Output timestamps or epoch midpoints. Size: (nTime, 1).
 %   lon, lat - Longitude and latitude in degrees. For "meshgrid", lon is a row
 %       and lat a column. For "ndgrid", lon is a column and lat a row.
+%
+% Notes
+%   Temporal processing (interpolation or averaging) happens before spatial interpolation.
+%   NASA-SSH uses double precision. MEaSUREs and DT2024 use single precision.
 %
 % Output file content
 %   Resampled netCDF grids use the input layout and units.
@@ -63,8 +64,7 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ulmo.ssh.importNasassh, ssh2slept, ulmo.time.averageTemporal,
-%   ulmo.grid.resolveGridSpecs, ulmo.grid.interpSpatial
+%   ssh2slept
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
@@ -117,36 +117,32 @@ function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
 
     [inPath, outPath] = locateCachePaths(product, timeConfig, gridSize, lonOrigin, spatialMethod);
 
-    required = ["ssh", "time", "lon", "lat"];
-    native = isempty(stepSize) && isempty(gridSize);
-    cacheHit = ~native && ~options.ForceNew && ulmo.nc.hasVariables(outPath, required);
+    reqVars = ["ssh", "time", "lon", "lat"];
+    isNative = isempty(stepSize) && isempty(gridSize);
+    cacheHit = ~isNative && ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars);
     if ~cacheHit
         assert(isfile(inPath), 'ULMO:InputDataNotFound', 'Input data not found at %s.', inPath);
-        assert(ulmo.nc.hasVariables(inPath, required), 'ULMO:InputDataIncomplete', ...
-            'Input data at %s must contain %s.', inPath, strjoin(required, ', '));
+        assert(ulmo.nc.hasVariables(inPath, reqVars), 'ULMO:InputDataIncomplete', ...
+            'Input data at %s must contain %s.', inPath, strjoin(reqVars, ', '));
     end
 
-    if native || cacheHit
+    if isNative || cacheHit
         [ssh, sshStd, time, lon, lat] = readGrid(outPath, timelim, options.BeQuiet, options.CallChain);
     else
-        % The first request may cover a small interval. Always cache full epochs.
-        [ssh, sshStd, time, lon, lat] = readGrid(inPath, [], options.BeQuiet, options.CallChain);
+        [ssh, sshStd, time, lon, lat, timeBound] = processGridTime(inPath, stepSize, method, useMean);
         if ~isempty(gridSize)
             [ssh, sshStd, lon, lat] = interpolateGrid(ssh, sshStd, lon, lat, gridSize, lonOrigin, spatialMethod);
         end
-        [ssh, sshStd, time, timeBound] = processGridTime(ssh, sshStd, time, stepSize, method, useMean);
 
-        if options.SaveData && ~isempty(time)
+        if options.SaveData
             saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat);
-
             if options.BeQuiet <= 0.5
                 fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), filehref(outPath, 'SSH grid'));
             end
         end
 
         if ~isempty(timelim)
-            [time, idxs] = ulmo.time.selectTimeRange(time, timelim);
-
+            [time, idxs] = ulmo.time.selectTimeRange(time, timelim, AllowEmpty = false);
             ssh = ssh(:, :, idxs);
             if ~isempty(sshStd)
                 sshStd = sshStd(:, :, idxs);
@@ -190,28 +186,18 @@ end
 outPath = fullfile(dataFolder, sprintf('%s.nc', stem));
 end
 
-function [ssh, sshStd, time, lon, lat] = readGrid(path, limits, beQuiet, callChain)
+function [ssh, sshStd, time, lon, lat] = readGrid(path, timeRange, beQuiet, callChain)
+time = ulmo.nc.readTimeCoordinate(path);
+[time, idxs] = ulmo.time.selectTimeRange(time, timeRange, AllowEmpty = false);
 lon = ncread(path, 'lon');
 lat = ncread(path, 'lat');
 
-% Only central timestamps enter the average. NASA-SSH coverage windows overlap.
-[time, idxs] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), limits);
+start = [1, 1, idxs(1)];
 count = [numel(lat), numel(lon), numel(idxs)];
-
-hasStd = ulmo.nc.hasVariables(path, "ssh_std");
+ssh = ulmo.nc.readVariable(path, 'ssh', start, count);
 sshStd = [];
-
-if isempty(idxs)
-    ssh = zeros(count);
-    if hasStd
-        sshStd = ssh;
-    end
-else
-    start = [1, 1, idxs(1)];
-    ssh = ncread(path, 'ssh', start, count);
-    if hasStd
-        sshStd = ncread(path, 'ssh_std', start, count);
-    end
+if ulmo.nc.hasVariables(path, "ssh_std")
+    sshStd = ulmo.nc.readVariable(path, 'ssh_std', start, count);
 end
 
 if beQuiet <= 0.5
@@ -219,9 +205,61 @@ if beQuiet <= 0.5
 end
 end
 
+function [ssh, sshStd, time, lon, lat, timeBound] = processGridTime(inPath, timeStep, method, useMean)
+timeBound = NaT(0, 2);
+if isempty(timeStep)
+    [ssh, sshStd, time, lon, lat] = readGrid(inPath, [], true, {});
+    return
+end
+
+lon = ncread(inPath, 'lon');
+lat = ncread(inPath, 'lat');
+inTime = ulmo.nc.readTimeCoordinate(inPath);
+sshStd = [];
+hasStd = ulmo.nc.hasVariables(inPath, "ssh_std");
+
+% Interpolation
+if ~useMean
+    [ssh, time] = interptemporal(inTime, ulmo.nc.readVariable(inPath, 'ssh'), ...
+        timeStep, method, BeQuiet = true);
+    time = time(:);
+    if hasStd
+        sshStd = interptemporal(inTime, ulmo.nc.readVariable(inPath, 'ssh_std'), ...
+            timeStep, method, BeQuiet = true);
+    end
+    return
+end
+
+% Temporal averaging
+timeBound = ulmo.time.buildEpochBounds(inTime, timeStep, []);
+assert(~isempty(timeBound), 'ULMO:ssh2lonlatt:EmptyTimeSelection', ...
+    'The native record contains no averaging epochs for the requested TimeStep.');
+time = timeBound(:, 1) + (timeBound(:, 2) - timeBound(:, 1)) / 2;
+sshType = resolveType(inPath, 'ssh');
+stdType = "";
+if hasStd
+    stdType = resolveType(inPath, 'ssh_std');
+end
+
+% Average one epoch at a time, then load only the resulting grids.
+path = [tempname, '.nc'];
+cleanup = onCleanup(@() deletefileifpresent(path));
+createOutputGrid(path, lon, lat, time, timeBound, sshType, stdType);
+
+ulmo.time.averageTemporalToFile(inPath, 'ssh', path, 'ssh', inTime, timeBound);
+if hasStd
+    ulmo.time.averageTemporalToFile(inPath, 'ssh_std', path, 'ssh_std', inTime, timeBound, Method = "rms");
+end
+
+ssh = ulmo.nc.readVariable(path, 'ssh');
+if hasStd
+    sshStd = ulmo.nc.readVariable(path, 'ssh_std');
+end
+end
+
 function [ssh, sshStd, lon, lat] = interpolateGrid(ssh, sshStd, inLon, inLat, spacing, centre, method)
-% Double coordinates preserve double-precision anomalies. For cubic interpolation,
-% promoting rounded 1/6-degree centres can make interp2 switch to a spline.
+% Double coordinates preserve double-precision anomalies
+% For cubic interpolation, promoting rounded 1/6-degree centres can make interp2 switch to a spline
 if method ~= "cubic" || (isuniform(double(inLon)) && isuniform(double(inLat)))
     inLon = double(inLon);
     inLat = double(inLat);
@@ -234,44 +272,68 @@ end
 lat = lat(:);
 end
 
-function [ssh, sshStd, time, timeBound] = processGridTime(ssh, sshStd, time, step, method, useMean)
-fields.ssh = ssh;
+function saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat)
+assert(~isfolder(outPath), 'ULMO:ssh2lonlatt:OutputExists', ...
+    'A folder occupies the SSH cache path %s.', outPath);
+path = [tempname(fileparts(outPath)), '.nc'];
+cleanup = onCleanup(@() deletefileifpresent(path));
+
+stdType = "";
 if ~isempty(sshStd)
-    if useMean
-        fields.sshStd = sshStd.^2;
-    else
-        fields.sshStd = sshStd;
-    end
+    stdType = class(sshStd);
 end
-[fields, time, timeBound] = processfieldtime(fields, time, step, method);
-ssh = fields.ssh;
+createOutputGrid(path, lon, lat, time, timeBound, class(ssh), stdType);
+
+ncwrite(path, 'ssh', ssh);
 if ~isempty(sshStd)
-    sshStd = fields.sshStd;
-    if useMean
-        sshStd = sqrt(sshStd);
+    ncwrite(path, 'ssh_std', sshStd);
+end
+ulmo.nc.writeCreationTime(path);
+
+movefile(path, outPath, 'f');
+end
+
+function dataType = resolveType(path, name)
+% Resolve the decoded floating-point precision without reading variable values.
+info = ncinfo(path, name);
+attrs = info.Attributes;
+packing = [];
+if ~isempty(attrs)
+    declared = attrs(strcmp({attrs.Name}, 'data_type'));
+    if ~isempty(declared) && ismember(string(declared.Value), ["single", "double"])
+        dataType = string(declared.Value);
+        return
     end
+    packing = attrs(ismember({attrs.Name}, {'scale_factor', 'add_offset'}));
+end
+
+dataType = "double";
+if isempty(packing)
+    if strcmp(info.Datatype, 'single')
+        dataType = "single";
+    end
+elseif ismember(info.Datatype, ["int8", "uint8", "int16", "uint16"]) && ...
+        all(arrayfun(@(attr) isa(attr.Value, 'single'), packing))
+    dataType = "single";
 end
 end
 
-function saveGrid(path, ssh, sshStd, time, timeBound, lon, lat)
-tmp = [tempname(fileparts(path)), '.nc'];
-cleanup = onCleanup(@() deletefileifpresent(tmp));
-ulmo.nc.writeTimeCoordinate(tmp, time, timeBound);
-ulmo.nc.writeCoordinate(tmp, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
-ulmo.nc.writeCoordinate(tmp, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
+function createOutputGrid(path, lon, lat, time, timeBound, sshType, stdType)
+ulmo.nc.writeTimeCoordinate(path, time, timeBound);
+ulmo.nc.writeCoordinate(path, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');
+ulmo.nc.writeCoordinate(path, 'lat', lat, 'latitude', 'degrees_north', StandardName = 'latitude');
 
-gridArgs = {'Dimensions', {'lat', 'lon', 'time'}, 'ChunkSize', [numel(lat), numel(lon), 1], ...
-    'DeflateLevel', 4, 'Shuffle', true};
+gridArgs = {'Dimensions', {'lat', numel(lat), 'lon', numel(lon), 'time', numel(time)}, ...
+    'ChunkSize', [numel(lat), numel(lon), 1], 'DeflateLevel', 4, 'Shuffle', true};
 attributes = {'units', 'm', 'long_name', 'geocentric sea level above mean sea level', ...
     'standard_name', 'sea_surface_height_above_mean_sea_level'};
 if ~isempty(timeBound)
     attributes(end + (1:2)) = {'cell_methods', 'time: mean'};
 end
-ulmo.nc.writeVariable(tmp, 'ssh', ssh, gridArgs{:}, FillValue = nan('like', ssh), Attributes = attributes);
-if ~isempty(sshStd)
-    ulmo.nc.writeVariable(tmp, 'ssh_std', sshStd, gridArgs{:}, FillValue = nan('like', sshStd), ...
+ulmo.nc.createVariable(path, 'ssh', gridArgs{:}, Datatype = sshType, FillValue = nan(sshType), ...
+    Attributes = attributes);
+if stdType ~= ""
+    ulmo.nc.createVariable(path, 'ssh_std', gridArgs{:}, Datatype = stdType, FillValue = nan(stdType), ...
         Attributes = {'units', 'm', 'long_name', 'standard deviation of geocentric sea level above mean sea level'});
 end
-ulmo.nc.writeCreationTime(tmp);
-movefile(tmp, path, 'f');
 end

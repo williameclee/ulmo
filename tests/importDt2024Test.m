@@ -57,7 +57,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
             testCase.verifyEqual(netcdf.getVar(ncId, netcdf.inqVarID(ncId, 'ssh_std')), permute(err, [2 1 3]));
             clear closeFile
 
-            % Check that the native reader decodes each field exactly once.
+            % Decode both native fields in metres before casting to the declared precision.
             [ssh, sshStd, actual, lon, lat] = ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
             testCase.verifyEqual(actual, time(2:4));
             testCase.verifyEqual(lon, single([-0.0625 0.0625 0.1875]));
@@ -68,8 +68,49 @@ classdef importDt2024Test < matlab.unittest.TestCase
             expectedStd(expectedStd == fill) = NaN;
             testCase.verifyEqual(ncread(path, 'ssh'), expected * 1e-4);
             testCase.verifyEqual(ncread(path, 'ssh_std'), expectedStd * 1e-4);
-            testCase.verifyEqual(ssh, expected(:, :, 2:4) * 1e-4);
-            testCase.verifyEqual(sshStd, expectedStd(:, :, 2:4) * 1e-4);
+            testCase.verifyClass(ssh, 'single');
+            testCase.verifyClass(sshStd, 'single');
+            testCase.verifyEqual(ssh, single(expected(:, :, 2:4) * 1e-4));
+            testCase.verifyEqual(sshStd, single(expectedStd(:, :, 2:4) * 1e-4));
+        end
+
+        function preservesDecodedMeansAndRmsOnCacheHits(testCase)
+            % Each field has its own missing sample in the second two-day window.
+            dates = 18262:18265;
+            fill = int32(-2147483647);
+            sla = reshape(int32(-12:11), 3, 2, 4);
+            err = reshape(int32(1:24), 3, 2, 4);
+            sla(1, 2, 3) = fill;
+            err(3, 1, 4) = fill;
+            writeSubset("sla", "a", dates, sla);
+            writeSubset("err_sla", "a", dates, err);
+            path = ulmo.ssh.importDt2024("input", BeQuiet = true);
+
+            % Average in metres on the native grid before converting to millimetres.
+            height = single(double(sla) * 1e-4);
+            sigma = single(double(err) * 1e-4);
+            height(sla == fill) = NaN;
+            sigma(err == fill) = NaN;
+            expected = mean(height(:, :, 3:4), 3, 'omitmissing') * 1000;
+            expectedStd = sqrt(mean(sigma(:, :, 3:4).^2, 3, 'omitmissing')) * 1000;
+            target = datetime(2000, 1, 4);
+            args = {'DT2024', [target target], 'TimeStep', days(2), 'Interpolation', 'mean', ...
+                'OutputFormat', 'ndgrid', 'Unit', 'mm', 'TimeFormat', 'datenum', 'BeQuiet', true};
+            [ssh, sshStd, time, lon, lat] = ssh2lonlatt(args{:});
+            testCase.verifyEqual(ssh, expected);
+            testCase.verifyEqual(sshStd, expectedStd);
+            testCase.verifyEqual(time, datenum(target)); %#ok<DATNM>
+            testCase.verifyEqual(lon, single([-0.0625; 0.0625; 0.1875]));
+            testCase.verifyEqual(lat, single([-0.0625 0.0625]));
+
+            delete(path);
+            [cached, cachedStd, cachedTime] = ssh2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(cached, ssh);
+            testCase.verifyEqual(cachedStd, sshStd);
+            testCase.verifyEqual(cachedTime, time);
+            for field = {ssh, sshStd, cached, cachedStd}
+                testCase.verifyClass(field{1}, 'single');
+            end
         end
 
         function replacesOnlyAfterSuccess(testCase)

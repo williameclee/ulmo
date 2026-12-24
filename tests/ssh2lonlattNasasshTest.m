@@ -51,6 +51,19 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyEqual(ncread(t.Source, 'ssh'), t.Values);
         end
 
+        function rejectsRangesBetweenTimestamps(t)
+            limits = t.Time(1) + days([1 2]);
+            id = 'ULMO:selectTimeRange:EmptyTimeSelection';
+            t.verifyError(@() ssh2lonlatt("NASASSH", limits, BeQuiet = true), id);
+            t.verifyError(@() ssh2lonlatt("NASASSH", limits, TimeStep = days(14), BeQuiet = true), id);
+
+            % The full interpolated record was saved before selecting the output.
+            delete(t.Source);
+            [grid, ~, time] = ssh2lonlatt("NASASSH", TimeStep = days(14), BeQuiet = true);
+            t.verifyEqual(time, (t.Time(1):days(14):t.Time(end)).');
+            t.verifyEqual(grid(:, :, 1), t.Values(:, :, 1));
+        end
+
         function rejectsMatFilesWithoutNetcdf(t)
             % Even complete legacy native and derived MAT files must be ignored.
             delete(t.Source);
@@ -81,6 +94,8 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             [savedTime, savedBounds] = ulmo.nc.readTimeCoordinate(cache);
             t.verifyEqual(savedTime, midpoints);
             t.verifyEqual(savedBounds, bounds);
+            t.verifyEqual(ncinfo(cache, 'ssh').Datatype, 'double');
+            t.verifyFalse(ulmo.nc.hasVariables(cache, "ssh_std"));
             t.verifyEqual(ncreadatt(cache, 'ssh', 'cell_methods'), 'time: mean');
             t.verifyNotEmpty(ncreadatt(cache, '/', 'date_created'));
 
@@ -90,9 +105,11 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyEqual(allMonths, cat(3, january, t.Values(:, :, 6), nan(2, 3)));
             t.verifyClass(x, 'single');
             t.verifyClass(y, 'single');
-            [grid, ~, time] = ssh2lonlatt("NASASSH", datetime(2021, 1, [1 2]), args{:});
-            t.verifySize(grid, [2 3 0]);
-            t.verifyEmpty(time);
+            [march, ~, time] = ssh2lonlatt("NASASSH", midpoints([3 3]), args{:});
+            t.verifyEqual(time, midpoints(3));
+            t.verifyTrue(all(isnan(march), 'all'));
+            t.verifyError(@() ssh2lonlatt("NASASSH", datetime(2021, 1, [1 2]), args{:}), ...
+                'ULMO:selectTimeRange:EmptyTimeSelection');
         end
 
         function distinguishesFixedStepMeansAndInterpolation(t)
@@ -109,12 +126,65 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyEqual(ssh2lonlatt(args{:}, Interpolation = "mean"), means);
         end
 
-        function interpolatesBeforeAveraging(t)
-            % At (60,0), one missing corner excludes the first January grid.
+        function selectsWholeMonthsByMidpoint(t)
+            % A request for the January midpoint includes samples on both sides.
+            midpoint = datetime(2020, 1, 16, 12, 0, 0);
+            args = {'TimeStep', 'midmonth', 'SaveData', false, 'BeQuiet', true};
+            [grid, ~, time] = ssh2lonlatt("NASASSH", [midpoint midpoint], args{:});
+            t.verifyEqual(time, midpoint);
+            t.verifyEqual(grid, mean(t.Values(:, :, 2:5), 3, 'omitmissing'));
+
+            t.verifyError(@() ssh2lonlatt("NASASSH", midpoint + days([1 2]), args{:}), ...
+                'ULMO:selectTimeRange:EmptyTimeSelection');
+            t.verifyEqual({dir(fullfile(t.Folder, '*.nc')).name}, {'NASASSH.nc'});
+        end
+
+        function keepsFixedStepOriginAndLastWindow(t)
+            % Both limits are midpoints. The first window starts before the request.
+            limits = t.Time(1) + days([21 35]);
+            args = {'TimeStep', days(14), 'Interpolation', 'mean', 'SaveData', false, 'BeQuiet', true};
+            [grid, ~, time] = ssh2lonlatt("NASASSH", limits, args{:});
+            t.verifyEqual(time, limits.');
+            t.verifyEqual(grid, cat(3, mean(t.Values(:, :, 3:4), 3), mean(t.Values(:, :, 5:6), 3)));
+
+            % A final window starts on the last sample and ends beyond the native span.
+            last = t.Time(end) + days(7);
+            [grid, ~, time] = ssh2lonlatt("NASASSH", [last last], args{:});
+            t.verifyEqual(time, last);
+            t.verifyEqual(grid, t.Values(:, :, end));
+        end
+
+        function preservesGraceOverlapAndGap(t)
+            % The two solutions share 3 February. The missing March window
+            % extends from the end of the second solution to the start of April's.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(folder);
+            windows = ["20200106.0000 20200210.0000"; "20200203.0000 20200224.0000"; ...
+                "20200404.0000 20200501.0000"];
+            for iWindow = 1:numel(windows)
+                writelines(["# End of YAML header"; "GRCOF2 0 0 1 0 0 0 " + windows(iWindow) + " 0"], ...
+                    fullfile(folder, "GSM-2_" + iWindow + "_BA01_0600"));
+            end
+            bounds = [datetime(2020, 1, 6), datetime(2020, 2, 10); ...
+                datetime(2020, 2, 3), datetime(2020, 2, 24); ...
+                datetime(2020, 2, 24), datetime(2020, 4, 4)];
+            midpoints = mean(bounds, 2);
+            args = {'TimeStep', 'GRACE', 'SaveData', false, 'BeQuiet', true};
+            [grid, ~, time] = ssh2lonlatt("NASASSH", midpoints([1 3]), args{:});
+            t.verifyEqual(time, midpoints);
+            t.verifyEqual(grid, ulmo.time.averageTemporal(t.Time, t.Values, bounds));
+            [grid, ~, time] = ssh2lonlatt("NASASSH", midpoints([3 3]), args{:});
+            t.verifyEqual(time, midpoints(3));
+            t.verifyTrue(all(isnan(grid), 'all'));
+        end
+
+        function averagesBeforeInterpolating(t)
+            % At (60, 0), one corner has three January samples and the others have four.
             [grid, ~, ~, x, y] = ssh2lonlatt("NASASSH", MeshSize = 30, LonOrigin = 180, ...
                 TimeStep = "midmonth", SaveData = false, BeQuiet = true);
             t.verifyClass(grid, 'double');
-            t.verifyEqual(grid(y == 0, x == 60, 1), mean(t.Values(:, 1:2, 3:5), 'all'));
+            january = mean(t.Values(:, 1:2, 2:5), 3, 'omitmissing');
+            t.verifyEqual(grid(y == 0, x == 60, 1), mean(january, 'all'));
             t.verifyEqual({dir(fullfile(t.Folder, '*.nc')).name}, {'NASASSH.nc'});
         end
 
@@ -129,6 +199,62 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
                 TimeStep = "GRACE", BeQuiet = true);
             t.verifyEqual(time, datetime(2020, 1, 16, 12, 0, 0));
             t.verifyEqual(grid, mean(t.Values(:, :, 2:4), 3, 'omitmissing'));
+
+            % The same four native means contribute to the interpolated midpoint.
+            [resampled, ~, ~, x, y] = ssh2lonlatt("NASASSH", [time time], ...
+                TimeStep = "GRACE", MeshSize = 30, SaveData = false, BeQuiet = true);
+            t.verifyEqual(resampled(y == 0, x == 60), mean(grid(:, 1:2), 'all'));
+        end
+
+        function selectsUnsavedOutputAfterAveragingAllMonths(t)
+            % January and February each require one read. March has no samples.
+            fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
+            t.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
+            reads = recordNcReads(t);
+            midpoint = datetime(2020, 1, 16, 12, 0, 0);
+            [grid, ~, time, x, y] = ssh2lonlatt("NASASSH", [midpoint midpoint], TimeStep = "midmonth", ...
+                MeshSize = 30, SaveData = false, BeQuiet = true);
+            t.verifyEqual(time, midpoint);
+            t.verifySize(grid, [7 13]);
+            january = mean(t.Values(:, 1:2, 2:5), 3, 'omitmissing');
+            t.verifyEqual(grid(y == 0, x == 60), mean(january, 'all'));
+            t.verifyEqual(nnz(reads.names() == "ssh"), 2);
+        end
+
+        function refreshesOnlyTheRequestedGridWhenSaving(t)
+            % An unsaved refresh leaves the previous spatial result intact.
+            args = {'TimeStep', 'midmonth', 'MeshSize', 30, 'BeQuiet', true};
+            midpoint = datetime(2020, 1, 16, 12, 0, 0);
+            limits = [midpoint midpoint];
+            original = ssh2lonlatt("NASASSH", limits, args{:});
+            spatial = fullfile(t.Folder, 'NASASSH-Tmidmonth-H30O180_linear.nc');
+            before = ulmo.nc.readCreationTime(spatial);
+            ncwrite(t.Source, 'ssh', t.Values + 10);
+            refreshed = ssh2lonlatt("NASASSH", limits, args{:}, ForceNew = true, SaveData = false);
+            t.verifyEqual(refreshed, original + 10, 'AbsTol', 1e-12);
+            t.verifyEqual(ssh2lonlatt("NASASSH", limits, args{:}, SaveData = false), original);
+            t.verifyEqual(ulmo.nc.readCreationTime(spatial), before);
+
+            % A successful refresh updates the cache even when the range misses every midpoint.
+            t.verifyError(@() ssh2lonlatt("NASASSH", limits + days(1), args{:}, ForceNew = true), ...
+                'ULMO:selectTimeRange:EmptyTimeSelection');
+            t.verifyEqual(ssh2lonlatt("NASASSH", limits, args{:}), refreshed);
+            t.verifyEqual(ncread(spatial, 'ssh', [1 1 1], [7 13 1]), refreshed);
+            t.verifyNumElements(dir(fullfile(t.Folder, '*.nc')), 2);
+        end
+
+        function preservesCachedGridOnAveragingFailure(t)
+            % Fail in the second field after the SSH averages have been written.
+            args = {'NASASSH', 'TimeStep', 'midmonth', 'MeshSize', 30, 'BeQuiet', true};
+            original = ssh2lonlatt(args{:});
+            spatial = fullfile(t.Folder, 'NASASSH-Tmidmonth-H30O180_linear.nc');
+            before = ulmo.nc.readCreationTime(spatial);
+            ncwrite(t.Source, 'ssh', t.Values + 10);
+            ulmo.nc.writeVariable(t.Source, 'ssh_std', ones(2, 3, 2), Dimensions = {'lat', 'lon', 'sample'});
+            t.verifyError(@() ssh2lonlatt(args{:}, ForceNew = true), 'ULMO:Epochs:DimensionMismatch');
+            t.verifyEqual(ulmo.nc.readCreationTime(spatial), before);
+            t.verifyEqual(ssh2lonlatt(args{:}), original);
+            t.verifyNumElements(dir(fullfile(t.Folder, '*.nc')), 2);
         end
 
         function rebuildsIncompleteGridAndHonoursRefreshOptions(t)
