@@ -1,4 +1,4 @@
-%% SSHProduct - Identifies prepared sea surface height products.
+%% SSHPRODUCT - Identifies prepared sea surface height products.
 %
 % See also
 %   ulmo.ssh.ssh2lonlatt, ulmo.ssh.ssh2slept
@@ -7,7 +7,7 @@
 %   2025/10/01, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 
 classdef SSHProduct < uint8
     enumeration

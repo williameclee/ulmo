@@ -8,8 +8,7 @@
 %   [__] = ulmo.ssh.ssh2slept(__, OutputFormat="traditional")
 %
 % Input arguments
-%   product - "NASASSH" or ulmo.ssh.SSHProduct.NASASSH, prepared by
-%       ulmo.ssh.importNasassh.
+%   product - Product name.
 %   domain - ulmo.GeoRegion, region name, cell of ulmo.GeoRegion constructor arguments,
 %       or a two-column polygon of longitude and latitude in degrees.
 %   L - Nonnegative integer maximum spherical harmonic degree.

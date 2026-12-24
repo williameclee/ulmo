@@ -4,10 +4,9 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
-
     properties
         Folder
         Dates
@@ -21,7 +20,6 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function nativeFile(t)
             % Use four calendar months with known coefficients and one empty month.
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
@@ -64,7 +62,6 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
     end
 
     methods (Test)
-
         function descendingNonuniformCyclicSource(t)
             % The source is lon-by-lat even when both coordinate vectors are in descending order.
             lon = (360:-30:0).'; lat = [50; 15; -10; -40];
@@ -89,12 +86,12 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             lat = ncread(native, 'lat'); lat([2 3]) = lat([3 2]);
             ncwrite(native, 'lat', lat);
             t.verifyError(@() ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, GVN = {1, 1, 1}), ...
-            'ULMO:ssh2slept:SourceGrid');
+                'ULMO:ssh2slept:SourceGrid');
             lat = sort(lat);
             lat(end) = 91;
             ncwrite(native, 'lat', lat);
             t.verifyError(@() ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, GVN = {1, 1, 1}), ...
-            'ULMO:ssh2slept:SourceGrid');
+                'ULMO:ssh2slept:SourceGrid');
         end
 
         function unsavedComputedBasisCreatesNoCaches(t)
@@ -200,7 +197,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 
             for step = {days(10), 10, 'GRACE'}
                 t.verifyError(@() ulmo.ssh.ssh2slept(args{:}, truncation = 4, TimeStep = step{1}), ...
-                'ULMO:ssh2slept:TimeStep');
+                    'ULMO:ssh2slept:TimeStep');
             end
 
         end
@@ -246,7 +243,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(ulmo.ssh.ssh2slept("NASASSH", t.Polygon, 0), expected);
             t.verifyEqual(ulmo.ssh.ssh2slept(product, t.Polygon, 0), expected);
             t.verifyError(@() ulmo.ssh.ssh2slept(ulmo.ssh.SSHProduct.MEaSUREs, t.Polygon, 0), ...
-            'MATLAB:validators:mustBeMember');
+                'MATLAB:validators:mustBeMember');
         end
 
         function readerAcceptsOpenDateRanges(t)
@@ -260,7 +257,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             [~, ~, dates] = ulmo.ssh.ssh2lonlatt(product, [middle Inf], TimeStep = "midmonth", BeQuiet = true);
             t.verifyEqual(dates, t.Dates(2:end));
             t.verifyError(@() ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 0, [-Inf Inf]), ...
-            'ULMO:notValidTimeRange');
+                'ULMO:notValidTimeRange');
         end
 
         function degreeDependentExteriorFit(t)
@@ -511,7 +508,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 end
 
 function bytes = readbinary(path)
-    file = fopen(path, 'rb');
-    cleanup = onCleanup(@() fclose(file));
-    bytes = fread(file, Inf, '*uint8');
+file = fopen(path, 'rb');
+cleanup = onCleanup(@() fclose(file));
+bytes = fread(file, Inf, '*uint8');
 end

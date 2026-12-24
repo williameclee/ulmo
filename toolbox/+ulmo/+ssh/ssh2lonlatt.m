@@ -3,8 +3,6 @@
 % Syntax
 %   [ssh, sshStd, dates, lon, lat] = ulmo.ssh.ssh2lonlatt()
 %   [ssh, ~, dates] = ulmo.ssh.ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
-%   [ssh, ~, dates] = ulmo.ssh.ssh2lonlatt(ulmo.ssh.SSHProduct.NASASSH, ...
-%       TimeStep="GRACE", MeshSize=1)
 %
 % Input arguments
 %   product (optional) - SSH product name.
@@ -65,7 +63,7 @@
 %   NASA-SSH reference-mission simple grid, version 1. https://doi.org/10.5067/NSREF-SG0V1
 %
 % See also
-%   ulmo.ssh.SSHProduct, ulmo.ssh.ssh2slept
+%   ulmo.ssh.ssh2slept
 %
 % Created by
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
