@@ -75,8 +75,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `ulmo.grace.aod1b2plmt` | Reads GRACE GAC or GAD spherical harmonic coefficients. | slepian_alpha, slepian_delta | GAC or GAD files | |
+| `ulmo.seismic.evaluateFitFunctions` | Evaluates unit steps and exponential relaxation at observation times or as epoch means. | none | none | |
 | `ulmo.seismic.slept2seismic` | Fits earthquake steps jointly in a supplied Slepian basis and returns their coefficients and standard errors. | none | none | |
-| `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the event jumps and independent variances. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
+| `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the co-seismic steps and independent variances. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
 
 ### ESM Data Processing
 
@@ -169,10 +170,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.time.averageTemporal` | Averages gridded samples with equal weights or epoch means by overlap duration. | none | none | |
 | `ulmo.time.averageTemporalToFile` | Writes a mean or root mean square to an existing netCDF variable one target epoch at a time. | none | none | |
 | `ulmo.time.buildEpochBounds` | Builds the time bounds of epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | CSR RL06 degree-60 solutions for GRACE epochs | Selects monthly and GRACE epochs by midpoint and fixed-step epochs by start time. |
-| `ulmo.time.evaluateEventWeights` | Evaluates unit steps and exponential relaxation at observation times or as epoch means. | none | none | |
 | `ulmo.time.mustBeTimeBounds` | Checks epoch bounds and optionally matches their time type and row count to the observations. | none | none | |
 | `ulmo.time.selectTimeRange` | Selects timestamps or epochs that intersect inclusive time limits and returns their original indices. | none | none | |
-| `fittimeseries` | Fits polynomial, periodic, jump and relaxation terms to time series sharing a time axis. | | | |
+| `fittimeseries` | Fits polynomial, periodic, step and relaxation terms to time series sharing a time axis. | | | |
 
 ## Appendices
 
@@ -192,4 +192,4 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ---
 
-Last modified: 2026/12/23, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/24, [@williameclee](mailto:williameclee@gmail.com)

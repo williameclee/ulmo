@@ -1,40 +1,43 @@
-%% FITTIMESERIES - Fits polynomial, periodic, jump and relaxation terms to time series sharing a time axis.
+%% FITTIMESERIES - Fits polynomial, periodic, step and relaxation terms to time series sharing a time axis.
 % Each series is fitted independently by ordinary or weighted least squares.
 % All terms in a series are fitted jointly.
 % The polynomial can be returned as coefficients or interval-average
 % derivatives, with associated standard errors.
 %
 % Syntax
-%   polys = fittimeseries(t, x)
-%   [polys, harmons, xFit] = fittimeseries(t, x, sigma, p, periods)
-%   [polys, harmons, xFit, polySigmas, harmonSigmas] = fittimeseries(__)
-%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs] = fittimeseries(__)
-%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-%       jumps, jumpSigmas] = fittimeseries(__, JumpTimes=eventTimes)
-%   [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-%       jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = ...
-%       fittimeseries(__, JumpTimes=eventTimes, RelaxationTimes=onsets, ...
+%   poly = fittimeseries(t, x)
+%   [poly, harmon, xFit] = fittimeseries(t, x, sigma, p, periods)
+%   [poly, harmon, xFit, polyStd, harmonStd] = fittimeseries(__)
+%   [poly, harmon, xFit, polyStd, harmonStd, polyCov] = fittimeseries(__)
+%   [poly, harmon, xFit, polyStd, harmonStd, polyCov, ...
+%       step, stepStd] = fittimeseries(__, StepTimes=eventTimes)
+%   [poly, harmon, xFit, polyStd, harmonStd, polyCov, ...
+%       step, stepStd, relax, relaxStd, eventCov] = ...
+%       fittimeseries(__, StepTimes=eventTimes, RelaxationTimes=onsets, ...
 %       RelaxationTimeScales=tau, TimeBounds=bounds)
 %   [__] = fittimeseries(__, "Name", Value)
 %
 % Input arguments
 %   t - Observation times.
+%       Size: (nTime, 1) or (1, nTime).
 %   x - Observations.
 %       Nonfinite observations are excluded from fitting separately for each series.
-%       Dimension: (nTime, nSeries)
+%       For square inputs, rows correspond to observation times.
+%       Size: (nTime, nSeries) or (nSeries, nTime).
 %   sigma (optional) - Observation standard deviations used for weighting.
-%       A vector is shared by all series; a matrix supplies individual
-%       uncertainties.
-%       The weights are 1./sigma.^2.
-%       The default value is [], for ordinary least squares.
-%       Unit: same as x
-%       Dimension: (nTime, nSeries) | (nTime, 1)
+%       Supply one vector shared by all series or one value per observation.
+%       Either orientation is accepted independently of x.
+%       Weights are 1./sigma.^2. NaN excludes an observation.
+%       Size: (nTime, 1) or (nTime, nSeries), or their transposes.
+%       Unit: same as x.
+%       Default value: [] for ordinary least squares.
 %   p (optional) - Polynomial degree.
 %       Default degree: 2.
-%   periods (optional) - Periods of the fitted harmonics.
+%   periods (optional) - Periods of the fitted background harmonics.
+%       Unit: years for datetime or duration t, otherwise the units of t.
 %       Default periods: none.
-%   JumpTimes (name-value) - Times of prescribed permanent jumps.
-%       Default jump times: none.
+%   StepTimes (name-value) - Onsets of permanent steps.
+%       Default step times: none.
 %   RelaxationTimes (name-value) - Onsets of exponential relaxations.
 %       Each term is zero through its onset and grows as
 %       1 - exp(-(t - onset)/tau) afterwards.
@@ -43,7 +46,7 @@
 %       Supply one timescale for all onsets or one per onset.
 %       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
-%       When provided, fitting and reconstruction use epoch means for jumps and relaxations.
+%       When provided, fitting and reconstruction use epoch means for steps and relaxations.
 %       Size: (nTime, 2).
 %       Default value: [] for point samples.
 %   PeriodicFormat (name-value) - Representation of the harmonic outputs.
@@ -51,18 +54,18 @@
 %       - "sin-cos": sine and cosine coefficients.
 %       - "amp-phase": amplitude and phase lag, using A*cos(omega*t-phi).
 %   PolynomialFormat (name-value) - Representation of the polynomial outputs.
-%       Applies to polys, polySigmas and polyCovs.
+%       Applies to poly, polyStd and polyCov.
 %       - "coefficients": coefficients in ascending power order (default).
 %       - "average-derivatives": interval averages of derivatives of orders
 %           0 through p over AverageRange. Order 0 is the mean level,
 %           order 1 the mean trend, and order 2 the mean acceleration.
 %   Reconstruction (name-value) - Components included in xFit.
 %       - "includeharmonics": all fitted terms (default).
-%       - "omitharmonics": polynomial, jump and relaxation terms.
+%       - "omitharmonics": polynomial, step and relaxation terms.
 %       - "onlyharmonics": periodic terms only; zero at valid times when
 %           periods is empty, and NaN at nonfinite times.
 %   FitRange (name-value) - Inclusive time interval selecting observations for fitting.
-%       Default interval: [min(t), max(t)]
+%       Default interval: earliest to latest nonmissing observation time.
 %   AverageRange (name-value) - Interval used for average-derivative outputs.
 %       In "average-derivatives" mode, endpoints must be finite and the
 %       interval must have positive length.
@@ -71,7 +74,7 @@
 %       This option has no effect in "coefficients" mode.
 %
 % Output arguments
-%   polys - Polynomial coefficients or average derivatives.
+%   poly - Polynomial coefficients or average derivatives.
 %       Row k+1 corresponds to power/derivative order k, for k = 0:p.
 %       In "average-derivatives" mode, each entry is the integral of the
 %       kth derivative of the fitted polynomial divided by interval length.
@@ -79,58 +82,60 @@
 %       b1+b2*(a+b), and the average acceleration is 2*b2.
 %       Unit: units of x / (time unit)^k; the time unit is years for
 %           datetime/duration input and the units of t for numeric input
-%       Dimension: (p + 1, nSeries)
-%   harmons - Harmonic coefficients or amplitude/phase pairs.
+%       Size: (p + 1, nSeries)
+%   harmon - Harmonic coefficients or amplitude/phase pairs.
 %       The two columns follow PeriodicFormat. For datetime input,
 %       amplitude/phase output expresses the phase lag in days; otherwise
 %       it is in radians. Phase is referenced to the converted time origin.
 %       At exactly zero amplitude, phase is NaN.
 %       Unit: same as x for coefficients/amplitudes; days or radians for phase
-%       Dimension: (nPeriod, 2, nSeries)
+%       Size: (nPeriod, 2, nSeries)
 %   xFit - Reconstructed values at the original input times.
 %       Unit: same as x
-%       Dimension: same as x
-%   polySigmas - Standard errors of polys.
+%       Size: same as x
+%   polyStd - Standard errors of the polynomial outputs.
 %       Average-derivative errors propagate the full fitted polynomial
 %       coefficient covariance, including off-diagonal terms.
-%       The units and dimensions are the same as polys.
-%   harmonSigmas - Standard errors of harmons.
+%       The units and dimensions are the same as poly.
+%   harmonStd - Standard errors of the harmonic outputs.
 %       Amplitude/phase errors use first-order covariance propagation.
 %       At exactly zero amplitude, both transformed errors are NaN.
-%       The units and dimensions are the same as harmons.
-%   polyCovs - Covariance matrix of the returned polys for each series.
+%       The units and dimensions are the same as harmon.
+%   polyCov - Covariance matrix of the polynomial outputs for each series.
 %       In "coefficients" mode, this is the coefficient covariance C.
 %       In "average-derivatives" mode, this is A*C*A.', where A maps
 %       coefficients to average derivatives over AverageRange.
-%       The diagonal gives the squared standard errors in polySigmas.
-%       Unit: product of the units of the corresponding entries in polys.
-%       Dimension: (p+1, p+1, nSeries)
-%   jumps - Signed permanent step amplitudes.
+%       The diagonal gives the squared standard errors in polyStd.
+%       Unit: product of the units of the corresponding entries in poly.
+%       Size: (p+1, p+1, nSeries)
+%   step - Signed permanent step amplitudes.
 %       Unit: same as x
-%       Dimension: (nJump, nSeries)
-%   jumpSigmas - Standard errors of jumps from the joint coefficient covariance.
-%       The units and dimensions are the same as jumps.
-%   relaxs - Signed asymptotic amplitudes of the relaxation terms.
+%       Size: (nSteps, nSeries)
+%   stepStd - Standard errors of the step amplitudes from the joint coefficient covariance.
+%       The units and dimensions are the same as step.
+%   relax - Signed asymptotic amplitudes of the relaxation terms.
 %       Unit: same as x
-%       Dimension: (nRelax, nSeries)
-%   relaxSigmas - Standard errors of relaxations for the prescribed timescales.
-%       The units and dimensions are the same as relaxations.
+%       Size: (nRelaxs, nSeries)
+%   relaxStd - Standard errors of the relaxation amplitudes for the prescribed timescales.
+%       The units and dimensions are the same as relax.
 %   eventCov - Covariance of the event amplitudes scaled by residual variance.
-%       Both axes list jumps first, then relaxations, each in input order.
+%       Both axes list steps first, then relaxations, each in input order.
 %       Unit: squared units of x
-%       Dimension: ((nJump + nRelax), (nJump + nRelax), nSeries)
+%       Size: ((nSteps + nRelaxs), (nSteps + nRelaxs), nSeries)
 %
 % Notes
-%   Each fit excludes invalid times and nonfinite observations.
+%   Specify StepTimes, RelaxationTimes, TimeBounds, FitRange and AverageRange
+%   in the same time type as t. Each fit excludes invalid times and nonfinite
+%   observations.
 %   Each series must retain more valid observations than fitted parameters.
 %   Coefficient covariance is scaled by residual variance, using the
 %   residual degrees of freedom. Weighted fits use weighted residual
 %   variance, so supplied sigma values act as relative uncertainty weights.
-%   Reported uncertainties are standard errors;
-%   the fit does not model temporal correlation in residuals.
+%   Reported uncertainties are standard errors. The fit assumes no temporal
+%   correlation in the residuals.
 %
 % See also
-%   ulmo.time.evaluateEventWeights
+%   ulmo.seismic.evaluateFitFunctions
 %
 % Author
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
@@ -138,366 +143,343 @@
 % Last modified
 %   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
 
-function [polys, harmons, xFit, polySigmas, harmonSigmas, polyCovs, ...
-    jumps, jumpSigmas, relaxs, relaxSigmas, eventCov] = fittimeseries( ...
+function [poly, harmon, xFit, polyStd, harmonStd, polyCov, ...
+    step, stepStd, relax, relaxStd, eventCov] = fittimeseries( ...
     t, x, sigma, p, periods, options)
 
-    arguments (Input)
-        t (:, 1) {mustBeA(t, {'numeric', 'datetime', 'duration'}), mustBeNonempty}
-        x (:, :) {mustBeNumeric, mustBeReal, mustBeNonempty}
-        sigma {mustBeNumeric, mustBeReal, mustBeMatrix} = []
-        p (1, 1) double {mustBeInteger, mustBeNonnegative} = 2
-        periods (1, :) {mustBeA(periods, {'numeric', 'duration'})} = []
-        options.JumpTimes {mustBeCompatibleJumpTimes(options.JumpTimes, t)} = []
-        options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
-        options.RelaxationTimeScales (1, :) = []
-        options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, t)} = []
-        options.PeriodicFormat (1, 1) string ...
-            {mustBeMember(options.PeriodicFormat, ["sin-cos", "cos-sin", "amp-phase"])} ...
-            = "cos-sin"
-        options.PolynomialFormat (1, 1) string ...
-            {mustBeMember(options.PolynomialFormat, ["coefficients", "average-derivatives"])} ...
-            = "coefficients"
-        options.Reconstruction (1, 1) string ...
-            {mustBeMember(options.Reconstruction, ["includeharmonics", "omitharmonics", "onlyharmonics"])} ...
-            = "includeharmonics"
-        options.FitRange (1, 2) {mustBeCompatibleRange(options.FitRange, t)} = ...
-            [min(t(:), [], 'omitmissing'), max(t(:), [], 'omitmissing')]
-        options.AverageRange (1, 2) {mustBeCompatibleRange(options.AverageRange, t)}
-    end
+arguments (Input)
+    t (:, 1) {mustBeA(t, {'numeric', 'datetime', 'duration'}), mustBeNonempty}
+    x (:, :) {mustBeNumeric, mustBeReal, mustBeNonempty}
+    sigma (:, :) {mustBeNumeric, mustBeReal} = []
+    p (1, 1) double {mustBeInteger, mustBeNonnegative} = 2
+    periods (1, :) {mustBeA(periods, {'numeric', 'duration'})} = []
+    options.StepTimes {mustBeCompatibleStepTimes(options.StepTimes, t)} = []
+    options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
+    options.RelaxationTimeScales (1, :) = []
+    options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, t)} = []
+    options.PeriodicFormat (1, 1) string ...
+        {mustBeMember(options.PeriodicFormat, ["sin-cos", "cos-sin", "amp-phase"])} ...
+        = "cos-sin"
+    options.PolynomialFormat (1, 1) string ...
+        {mustBeMember(options.PolynomialFormat, ["coefficients", "average-derivatives"])} ...
+        = "coefficients"
+    options.Reconstruction (1, 1) string ...
+        {mustBeMember(options.Reconstruction, ["includeharmonics", "omitharmonics", "onlyharmonics"])} ...
+        = "includeharmonics"
+    options.FitRange (1, 2) {mustBeCompatibleRange(options.FitRange, t)} = ...
+        [min(t(:), [], 'omitmissing'), max(t(:), [], 'omitmissing')]
+    options.AverageRange (1, 2) {mustBeCompatibleRange(options.AverageRange, t)}
+end
 
-    arguments (Output)
-        polys (:, :) {mustBeNumeric}
-        harmons {mustBeNumeric}
-        xFit (:, :) {mustBeNumeric}
-        polySigmas (:, :) {mustBeNumeric}
-        harmonSigmas {mustBeNumeric}
-        polyCovs {mustBeNumeric}
-        jumps (:, :) {mustBeNumeric}
-        jumpSigmas (:, :) {mustBeNumeric}
-        relaxs (:, :) {mustBeNumeric}
-        relaxSigmas (:, :) {mustBeNumeric}
-        eventCov {mustBeNumeric}
-    end
+arguments (Output)
+    poly (:, :) {mustBeNumeric}
+    harmon {mustBeNumeric}
+    xFit (:, :) {mustBeNumeric}
+    polyStd (:, :) {mustBeNumeric}
+    harmonStd {mustBeNumeric}
+    polyCov {mustBeNumeric}
+    step (:, :) {mustBeNumeric}
+    stepStd (:, :) {mustBeNumeric}
+    relax (:, :) {mustBeNumeric}
+    relaxStd (:, :) {mustBeNumeric}
+    eventCov {mustBeNumeric}
+end
 
-    %% Input sanitisation
-    if ~isfield(options, 'AverageRange')
-        options.AverageRange = options.FitRange;
-    end
+%% Validate inputs and normalise time and data orientation
+if ~isfield(options, 'AverageRange')
+    options.AverageRange = options.FitRange;
+end
 
-    validateRelaxationTimeScales(options.RelaxationTimeScales, options.RelaxationTimes, t);
-    nTime = numel(t);
-    [x, isTrans] = normaliseData(double(x), nTime, 'x');
-    nSeries = size(x, 2);
+validateRelaxationTimeScales(options.RelaxationTimeScales, options.RelaxationTimes, t);
+nTime = numel(t);
+[x, isTransposed] = normaliseData(double(x), nTime, 'x');
+nSeries = size(x, 2);
+
+if ~isempty(sigma)
+    sigma = normaliseData(double(sigma), nTime, 'sigma');
+
+    assert(size(sigma, 2) == 1 || size(sigma, 2) == nSeries, ...
+        'ULMO:fittimeseries:SizeMismatch', ...
+        'Supply one shared column of standard deviations or one per series.');
+    assert(~any(isinf(sigma) | sigma <= 0, 'all'), 'ULMO:fittimeseries:InvalidSigma', ...
+        'Nonmissing sigma values must be finite and positive.');
+
+    if size(sigma, 2) == 1
+        sigma = repmat(sigma, 1, nSeries);
+    end
+end
+
+fitRange = options.FitRange(:);
+averageRange = options.AverageRange(:);
+observationTime = t;
+isDatetime = isdatetime(t);
+
+if isDatetime
+    firstValid = find(~isnat(t), 1);
+
+    assert(~isempty(firstValid), 'fittimeseries:InvalidTime', ...
+        'At least one valid time is required.');
+
+    tRef = dateshift(t(firstValid), 'start', 'year');
+    t = years(t - tRef);
+    fitRange = years(fitRange - tRef);
+    averageRange = years(averageRange - tRef);
+elseif isduration(t)
+    t = years(t);
+    fitRange = years(fitRange);
+    averageRange = years(averageRange);
+else
+    assert(isreal(t), 'fittimeseries:InvalidTime', 'Times must be real.');
+    t = double(t);
+    fitRange = double(fitRange);
+    averageRange = double(averageRange);
+end
+
+if isduration(periods)
+    periods = years(periods);
+end
+periods = double(periods);
+assert(isreal(periods) && all(isfinite(periods) & periods > 0, 'all'), ...
+    'fittimeseries:InvalidPeriods', 'Periods must be finite, real and positive.');
+
+polyTransform = [];
+if options.PolynomialFormat == "average-derivatives"
+    assert(all(isfinite(averageRange)) && averageRange(2) > averageRange(1), ...
+        'ULMO:fittimeseries:InvalidAverageRange', ...
+        'AverageRange must have finite endpoints and positive length.');
+    polyTransform = averagederivativematrix(p, averageRange);
+end
+
+%% Shared design for fitting and reconstruction
+nSteps = numel(options.StepTimes);
+nRelaxs = numel(options.RelaxationTimes);
+nEvents = nSteps + nRelaxs;
+polyIdxs = 1:p + 1;
+harmonIdxs = p + 1 + (1:2 * numel(periods));
+eventIdxs = p + 1 + numel(harmonIdxs) + (1:nEvents);
+stepIdxs = eventIdxs(1:nSteps);
+relaxIdxs = eventIdxs(nSteps + 1:end);
+nParams = p + 1 + numel(harmonIdxs) + nEvents;
+
+inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
+design = zeros(nTime, nParams);
+design(:, polyIdxs) = t .^ (0:p);
+
+% Scale the polynomial once over FitRange. Scaling bounded event and
+% harmonic columns separately can amplify roundoff at sampled zeros.
+polyScales = ones(1, p + 1);
+if any(inRange)
+    polyScales = max(abs(design(inRange, polyIdxs)), [], 1);
+    polyScales(polyScales == 0) = 1;
+    design(:, polyIdxs) = design(:, polyIdxs) ./ polyScales;
+end
+
+for iPeriod = 1:numel(periods)
+    % Preserve exact zeros at half cycles so roundoff cannot mask rank loss.
+    halfCycles = 2 * t / periods(iPeriod);
+    design(:, harmonIdxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
+end
+
+if nEvents > 0
+    [design(:, stepIdxs), design(:, relaxIdxs)] = seismicFitFunctions(observationTime, options);
+end
+
+switch options.Reconstruction
+    case "includeharmonics"
+        reconIdxs = 1:nParams;
+    case "omitharmonics"
+        reconIdxs = [polyIdxs, eventIdxs];
+    case "onlyharmonics"
+        reconIdxs = harmonIdxs;
+end
+
+poly = nan(p + 1, nSeries);
+polyStd = nan(p + 1, nSeries);
+polyCov = nan(p + 1, p + 1, nSeries);
+
+harmon = nan(numel(periods), 2, nSeries);
+harmonStd = harmon;
+step = nan(nSteps, nSeries);
+stepStd = step;
+relax = nan(nRelaxs, nSeries);
+relaxStd = relax;
+eventCov = nan(nEvents, nEvents, nSeries);
+xFit = nan(size(x));
+
+%% Fitting
+for iSeries = 1:nSeries
+    isValid = inRange & isfinite(x(:, iSeries));
+    fitSigma = [];
 
     if ~isempty(sigma)
-        sigma = normaliseData(double(sigma), nTime, 'sigma');
-
-        if size(sigma, 2) == 1
-            sigma = repmat(sigma, 1, nSeries);
-        elseif size(sigma, 2) ~= nSeries
-            error('ULMO:fittimeseries:SizeMismatch', ...
-                'sigma must have the same size as x.');
-        end
-
-        if any(isinf(sigma) | sigma <= 0, 'all')
-            error('ULMO:fittimeseries:InvalidSigma', ...
-                'Nonmissing sigma values must be finite and positive.');
-        end
-
+        isValid = isValid & isfinite(sigma(:, iSeries));
+        fitSigma = sigma(isValid, iSeries);
     end
 
-    fitRange = options.FitRange(:);
-    avgRange = options.AverageRange(:);
-    eventTime = t;
-    isTime = isdatetime(t);
+    nValid = nnz(isValid);
+    assert(nValid > nParams, 'ULMO:fittimeseries:InsufficientData', ...
+        'Series %d needs more than %d valid observations but has %d.', ...
+        iSeries, nParams, nValid);
 
-    if isTime
-        firstValid = find(~isnat(t), 1);
+    [coeffs, covMtx] = fitOneSeries(design(isValid, :), x(isValid, iSeries), ...
+        fitSigma, iSeries);
+    coeffStd = sqrt(diag(covMtx));
+    xFit(:, iSeries) = design(:, reconIdxs) * coeffs(reconIdxs);
 
-        if isempty(firstValid)
-            error('fittimeseries:InvalidTime', 'At least one valid time is required.');
-        end
-
-        tRef = dateshift(t(firstValid), 'start', 'year');
-        t = years(t - tRef);
-        fitRange = years(fitRange - tRef);
-        avgRange = years(avgRange - tRef);
-    elseif isduration(t)
-        t = years(t);
-        fitRange = years(fitRange);
-        avgRange = years(avgRange);
-    else
-        if ~isreal(t)
-            error('fittimeseries:InvalidTime', 'Times must be real.');
-        end
-
-        t = double(t);
-        fitRange = double(fitRange);
-        avgRange = double(avgRange);
+    % Restore polynomial units after reconstruction in the scaled basis.
+    poly(:, iSeries) = coeffs(polyIdxs) ./ polyScales.';
+    seriesPolyCov = covMtx(polyIdxs, polyIdxs) ./ polyScales.' ./ polyScales;
+    if ~isempty(polyTransform)
+        poly(:, iSeries) = polyTransform * poly(:, iSeries);
+        seriesPolyCov = polyTransform * seriesPolyCov * polyTransform.';
+        seriesPolyCov = (seriesPolyCov + seriesPolyCov.') / 2;
     end
+    polyCov(:, :, iSeries) = seriesPolyCov;
+    polyStd(:, iSeries) = sqrt(max(diag(seriesPolyCov), 0));
 
-    if isduration(periods)
-        periods = years(periods);
-    end
-    periods = double(periods);
-    if ~isreal(periods) || any(~isfinite(periods) | periods <= 0)
-        error('fittimeseries:InvalidPeriods', 'Periods must be finite, real, and positive.');
-    end
+    [harmon(:, :, iSeries), harmonStd(:, :, iSeries)] = formatHarmonics( ...
+        coeffs, coeffStd, covMtx, harmonIdxs, periods, options.PeriodicFormat, isDatetime);
 
-    polyTrans = [];
+    step(:, iSeries) = coeffs(stepIdxs);
+    stepStd(:, iSeries) = coeffStd(stepIdxs);
+    relax(:, iSeries) = coeffs(relaxIdxs);
+    relaxStd(:, iSeries) = coeffStd(relaxIdxs);
+    eventCov(:, :, iSeries) = covMtx(eventIdxs, eventIdxs);
+end
 
-    if options.PolynomialFormat == "average-derivatives"
+xFit(~isfinite(t), :) = NaN;
 
-        if any(~isfinite(avgRange)) || avgRange(2) <= avgRange(1)
-            error('ULMO:fittimeseries:InvalidAverageRange', ...
-                'AverageRange must have finite endpoints and positive length.');
-        end
-
-        polyTrans = averagederivativematrix(p, avgRange);
-    end
-
-    %% Shared design for fitting and reconstruction
-    nJumps = numel(options.JumpTimes);
-    nRelaxs = numel(options.RelaxationTimes);
-    nEvents = nJumps + nRelaxs;
-    polyIdxs = 1:p + 1;
-    harmonIdxs = p + 1 + (1:2 * numel(periods));
-    eventIdxs = p + 1 + numel(harmonIdxs) + (1:nEvents);
-    jumpIdxs = eventIdxs(1:nJumps);
-    relaxIdxs = eventIdxs(nJumps + 1:end);
-    nParams = p + 1 + numel(harmonIdxs) + nEvents;
-
-    inRange = isfinite(t) & t >= fitRange(1) & t <= fitRange(2);
-    design = zeros(nTime, nParams);
-    design(:, polyIdxs) = t .^ (0:p);
-
-    % Scale the polynomial once over FitRange. Scaling bounded event and
-    % harmonic columns separately can amplify roundoff at sampled zeros.
-    polyScales = ones(1, p + 1);
-    if any(inRange)
-        polyScales = max(abs(design(inRange, polyIdxs)), [], 1);
-        polyScales(polyScales == 0) = 1;
-        design(:, polyIdxs) = design(:, polyIdxs) ./ polyScales;
-    end
-
-    for iPeriod = 1:numel(periods)
-        % Preserve exact zeros at half cycles so roundoff cannot mask rank loss.
-        halfCycles = 2 * t / periods(iPeriod);
-        design(:, harmonIdxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
-    end
-
-    if nEvents > 0
-        [design(:, jumpIdxs), design(:, relaxIdxs)] = eventWeights(eventTime, options);
-    end
-
-    switch options.Reconstruction
-        case "includeharmonics"
-            reconIdxs = 1:nParams;
-        case "omitharmonics"
-            reconIdxs = [polyIdxs, eventIdxs];
-        case "onlyharmonics"
-            reconIdxs = harmonIdxs;
-    end
-
-    polys = nan(p + 1, nSeries);
-    polySigmas = nan(p + 1, nSeries);
-    polyCovs = nan(p + 1, p + 1, nSeries);
-
-    harmons = nan(numel(periods), 2, nSeries);
-    harmonSigmas = harmons;
-    jumps = nan(nJumps, nSeries);
-    jumpSigmas = jumps;
-    relaxs = nan(nRelaxs, nSeries);
-    relaxSigmas = relaxs;
-    eventCov = nan(nEvents, nEvents, nSeries);
-    xFit = nan(size(x));
-
-    %% Fitting
-    for iSeries = 1:nSeries
-        isValid = inRange & isfinite(x(:, iSeries));
-        sigma_tofit = [];
-
-        if ~isempty(sigma)
-            isValid = isValid & isfinite(sigma(:, iSeries));
-            sigma_tofit = sigma(isValid, iSeries);
-        end
-
-        if nnz(isValid) <= nParams
-            error('ULMO:fittimeseries:InsufficientData', ...
-                'Series %d needs more than %d valid observations but has %d.', ...
-                iSeries, nParams, nnz(isValid));
-        end
-
-        [coeffs, covMtx] = fitOneSeries(design(isValid, :), x(isValid, iSeries), ...
-            sigma_tofit, iSeries);
-        coeffSigmas = sqrt(diag(covMtx));
-        xFit(:, iSeries) = design(:, reconIdxs) * coeffs(reconIdxs);
-
-        % Restore polynomial units after reconstruction in the scaled basis.
-        polys(:, iSeries) = coeffs(polyIdxs) ./ polyScales.';
-        polyCov = covMtx(polyIdxs, polyIdxs) ./ polyScales.' ./ polyScales;
-        if ~isempty(polyTrans)
-            polys(:, iSeries) = polyTrans * polys(:, iSeries);
-            polyCov = polyTrans * polyCov * polyTrans.';
-            polyCov = (polyCov + polyCov.') / 2;
-        end
-        polyCovs(:, :, iSeries) = polyCov;
-        polySigmas(:, iSeries) = sqrt(max(diag(polyCov), 0));
-
-        [harmons(:, :, iSeries), harmonSigmas(:, :, iSeries)] = formatHarmonics( ...
-            coeffs, coeffSigmas, covMtx, harmonIdxs, periods, options.PeriodicFormat, isTime);
-
-        jumps(:, iSeries) = coeffs(jumpIdxs);
-        jumpSigmas(:, iSeries) = coeffSigmas(jumpIdxs);
-        relaxs(:, iSeries) = coeffs(relaxIdxs);
-        relaxSigmas(:, iSeries) = coeffSigmas(relaxIdxs);
-        eventCov(:, :, iSeries) = covMtx(eventIdxs, eventIdxs);
-    end
-
-    xFit(~isfinite(t), :) = NaN;
-
-    if isTrans
-        xFit = xFit.';
-    end
+if isTransposed
+    xFit = xFit.';
+end
 end
 
 %% Subfunctions
-function [data, isTrans] = normaliseData(data, nTimes, name)
-    isTrans = false;
+function [data, isTransposed] = normaliseData(data, nTime, name)
+isTransposed = false;
 
-    if size(data, 1) == nTimes
-        return
-    elseif size(data, 2) == nTimes
-        data = data.';
-        isTrans = true;
-    else
-        error('ULMO:fittimeseries:SizeMismatch', ...
-            '%s must have a dimension matching the shared time axis (%d).', name, nTimes);
+if size(data, 1) == nTime
+    return
+elseif size(data, 2) == nTime
+    data = data.';
+    isTransposed = true;
+else
+    error('ULMO:fittimeseries:SizeMismatch', ...
+        '%s must have a dimension matching the shared time axis (%d).', name, nTime);
+end
+end
+
+function [step, relax] = seismicFitFunctions(t, options)
+stepTimes = options.StepTimes;
+relaxTimes = options.RelaxationTimes;
+scales = options.RelaxationTimeScales;
+bounds = options.TimeBounds;
+
+% Numeric axes have arbitrary units. Represent one unit as one second
+% throughout so the evaluator preserves elapsed time divided by timescale.
+if isnumeric(t)
+    t = seconds(double(t));
+    if ~isempty(stepTimes)
+        stepTimes = seconds(double(stepTimes));
+    end
+    if ~isempty(relaxTimes)
+        relaxTimes = seconds(double(relaxTimes));
+        scales = seconds(double(scales));
+    end
+    if ~isempty(bounds)
+        bounds = seconds(double(bounds));
     end
 end
 
-function [step, relax] = eventWeights(t, options)
-    jumps = options.JumpTimes;
-    onsets = options.RelaxationTimes;
-    scales = options.RelaxationTimeScales;
-    bounds = options.TimeBounds;
-
-    % Numeric axes have arbitrary units. Represent one unit as one second
-    % throughout so the evaluator preserves elapsed time divided by timescale.
-    if isnumeric(t)
-        t = seconds(double(t));
-        if ~isempty(jumps)
-            jumps = seconds(double(jumps));
-        end
-        if ~isempty(onsets)
-            onsets = seconds(double(onsets));
-            scales = seconds(double(scales));
-        end
-        if ~isempty(bounds)
-            bounds = seconds(double(bounds));
-        end
-    end
-
-    [step, relax] = ulmo.time.evaluateEventWeights(t, JumpTimes = jumps, ...
-        RelaxationTimes = onsets, RelaxationTimeScales = scales, TimeBounds = bounds);
+[step, relax] = ulmo.seismic.evaluateFitFunctions(t, StepTimes = stepTimes, ...
+    RelaxationTimes = relaxTimes, RelaxationTimeScales = scales, TimeBounds = bounds);
 end
 
 function [coeffs, covMtx] = fitOneSeries(X, x, sigma, iSeries)
-    if ~isempty(sigma)
-        X = X ./ sigma;
-        x = x ./ sigma;
-    end
-
-    % Check identifiability after selection and weighting for each series.
-    [nObs, nParams] = size(X);
-    if rank(X) < nParams
-        error('ULMO:fittimeseries:RankDeficient', ...
-            'Series %d has linearly dependent model columns after data selection.', iSeries);
-    end
-
-    % Use the same factorisation for the fit and its residual-scaled covariance.
-    [Q, R] = qr(X, "econ");
-    coeffs = R \ (Q.' * x);
-    resid = x - X * coeffs;
-    residVar = sum(resid .^ 2) / (nObs - nParams);
-    inverseR = R \ eye(nParams);
-    covMtx = residVar * (inverseR * inverseR.');
+if ~isempty(sigma)
+    X = X ./ sigma;
+    x = x ./ sigma;
 end
 
-function [harmons, harmonSigmas] = formatHarmonics(coeffs, coeffSigmas, covMtx, ...
-    harmonIndxs, periods, harmonFmt, isTime)
-    harmons = coeffs(harmonIndxs);
-    harmonSigmas = coeffSigmas(harmonIndxs);
+% Check identifiability after selection and weighting for each series.
+[nObs, nParams] = size(X);
+assert(rank(X) == nParams, 'ULMO:fittimeseries:RankDeficient', ...
+    'Series %d has linearly dependent model columns after data selection.', iSeries);
 
-    harmons = reshape(harmons, [2, numel(periods)])';
-    harmonSigmas = reshape(harmonSigmas, [2, numel(periods)])';
+% Use the same factorisation for the fit and its residual-scaled covariance.
+[Q, R] = qr(X, "econ");
+coeffs = R \ (Q.' * x);
+resid = x - X * coeffs;
+residVar = sum(resid .^ 2) / (nObs - nParams);
+inverseR = R \ eye(nParams);
+covMtx = residVar * (inverseR * inverseR.');
+end
 
-    %% Post-processing coefficients
-    if strcmpi(harmonFmt, "sin-cos")
-        harmons = harmons(:, [2, 1]);
-        harmonSigmas = harmonSigmas(:, [2, 1]);
-    elseif strcmp(harmonFmt, "amp-phase")
-        nPeriods = numel(periods);
-        harmons = nan(nPeriods, 2);
-        harmonSigmas = nan(nPeriods, 2);
+function [harmon, harmonStd] = formatHarmonics(coeffs, coeffStd, covMtx, ...
+    harmonIdxs, periods, periodicFormat, isDatetime)
+harmon = coeffs(harmonIdxs);
+harmonStd = coeffStd(harmonIdxs);
 
-        for iPeriod = 1:nPeriods
-            % Indices in the original coefficient vector and full covariance.
-            idx = harmonIndxs(2 * (iPeriod - 1) + [1, 2]);
-            c = coeffs(idx(1));
-            s = coeffs(idx(2));
-            Ccs = covMtx(idx, idx);
+harmon = reshape(harmon, [2, numel(periods)])';
+harmonStd = reshape(harmonStd, [2, numel(periods)])';
 
-            A = hypot(c, s);
-            harmons(iPeriod, 1) = A;
+%% Post-processing coefficients
+if strcmpi(periodicFormat, "sin-cos")
+    harmon = harmon(:, [2, 1]);
+    harmonStd = harmonStd(:, [2, 1]);
+elseif strcmp(periodicFormat, "amp-phase")
+    nPeriods = numel(periods);
+    harmon = nan(nPeriods, 2);
+    harmonStd = nan(nPeriods, 2);
 
-            % At zero amplitude, phase and this linearisation are undefined.
-            if A == 0
-                continue
-            end
+    for iPeriod = 1:nPeriods
+        % Indices in the original coefficient vector and full covariance.
+        idx = harmonIdxs(2 * (iPeriod - 1) + [1, 2]);
+        c = coeffs(idx(1));
+        s = coeffs(idx(2));
+        Ccs = covMtx(idx, idx);
 
-            phi = mod(atan2(s, c), 2 * pi);
+        A = hypot(c, s);
+        harmon(iPeriod, 1) = A;
 
-            J = [c / A, s / A;
-                -s / A ^ 2, c / A ^ 2];
-
-            Cap = J * Ccs * J.';
-            Cap = (Cap + Cap.') / 2; % Remove roundoff asymmetry
-
-            % Phase in days for datetime input, otherwise in radians.
-            if isTime
-                phaseScale = days(years(periods(iPeriod))) / (2 * pi);
-                phi = phi * phaseScale;
-
-                D = diag([1, phaseScale]);
-                Cap = D * Cap * D.';
-            end
-
-            harmons(iPeriod, :) = [A, phi];
-
-            % Clamp tiny negative variances caused by roundoff.
-            harmonSigmas(iPeriod, :) = sqrt(max(diag(Cap), 0)).';
+        % At zero amplitude, phase and this linearisation are undefined.
+        if A == 0
+            continue
         end
+
+        phi = mod(atan2(s, c), 2 * pi);
+
+        J = [c / A, s / A;
+            -s / A ^ 2, c / A ^ 2];
+
+        Cap = J * Ccs * J.';
+        Cap = (Cap + Cap.') / 2; % Remove roundoff asymmetry
+
+        % Phase in days for datetime input, otherwise in radians.
+        if isDatetime
+            phaseScale = days(years(periods(iPeriod))) / (2 * pi);
+            phi = phi * phaseScale;
+
+            D = diag([1, phaseScale]);
+            Cap = D * Cap * D.';
+        end
+
+        harmon(iPeriod, :) = [A, phi];
+
+        % Clamp tiny negative variances caused by roundoff.
+        harmonStd(iPeriod, :) = sqrt(max(diag(Cap), 0)).';
     end
 end
+end
 
-function mustBeCompatibleJumpTimes(value, t)
-    validType = isnumeric(value) || isdatetime(value) || isduration(value);
-    sameType = (isnumeric(t) && isnumeric(value)) ...
-        || (isdatetime(t) && isdatetime(value)) ...
-        || (isduration(t) && isduration(value));
-
-    if ~validType || (~isempty(value) && (~sameType || ~isvector(value))) ...
-            || (isnumeric(value) && ~isreal(value))
-        error('ULMO:fittimeseries:InvalidJumpTimes', ...
-            'JumpTimes must be a real vector of the same time type as t, or empty.');
-    end
-
-    if any(~isfinite(value(:))) || numel(unique(value)) ~= numel(value)
-        error('ULMO:fittimeseries:InvalidJumpTimes', ...
-            'JumpTimes must contain finite, distinct event times.');
-    end
+function mustBeCompatibleStepTimes(value, t)
+if isempty(value) && ((isnumeric(value) && isreal(value)) || isdatetime(value) || isduration(value))
+    return
+end
+assert(matchesTimeType(value, t) && isvector(value), 'ULMO:fittimeseries:InvalidStepTimes', ...
+    'StepTimes must be a real vector of the same time type as t, or empty.');
+assert(all(isfinite(value), 'all') && numel(unique(value)) == numel(value), ...
+    'ULMO:fittimeseries:InvalidStepTimes', 'StepTimes must contain finite, distinct event times.');
 end
 
 function valid = matchesTimeType(value, t)
@@ -511,10 +493,9 @@ if isempty(onsets) && (isnumeric(onsets) || isdatetime(onsets) || isduration(ons
     return
 end
 
-if ~matchesTimeType(onsets, t) || ~isvector(onsets) || any(~isfinite(onsets))
-    error('ULMO:fittimeseries:InvalidRelaxationTimes', ...
-        'RelaxationTimes must be a vector of finite onsets of the same time type as t.');
-end
+assert(matchesTimeType(onsets, t) && isvector(onsets) && all(isfinite(onsets)), ...
+    'ULMO:fittimeseries:InvalidRelaxationTimes', ...
+    'RelaxationTimes must be a vector of finite onsets of the same time type as t.');
 end
 
 function validateRelaxationTimeScales(scales, onsets, t)
@@ -550,19 +531,10 @@ if isscalar(scales) || height(unique(table(onsets(:), scales(:)))) < numel(onset
 end
 end
 
-% Make sure the input time range is valid
 function mustBeCompatibleRange(value, t)
-    sameType = (isnumeric(t) && isnumeric(value)) ...
-        || (isdatetime(t) && isdatetime(value)) ...
-        || (isduration(t) && isduration(value));
-
-    if ~sameType || (isnumeric(value) && ~isreal(value)) || any(ismissing(value), 'all')
-        error('ULMO:fittimeseries:InvalidRange', ...
-            'Ranges must contain real, nonmissing endpoints of the same time type as t.');
-    end
-
-    if value(1) > value(2)
-        error('ULMO:fittimeseries:InvalidRange', ...
-            'Range endpoints must be in ascending order.');
-    end
+assert(matchesTimeType(value, t) && ~any(ismissing(value)), ...
+    'ULMO:fittimeseries:InvalidRange', ...
+    'Ranges must contain real, nonmissing endpoints of the same time type as t.');
+assert(value(1) <= value(2), 'ULMO:fittimeseries:InvalidRange', ...
+    'Range endpoints must be in ascending order.');
 end
