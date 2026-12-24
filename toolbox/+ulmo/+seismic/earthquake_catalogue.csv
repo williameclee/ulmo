@@ -1,4 +1,4 @@
-name,time,longitude,latitude,aliases
-Sumatra,2004-12-26,95.982,3.295,sumatra2004/sumatraandaman/indianocean
-Chile,2010-02-27,-72.733,-35.909,chile2010/maule
-Tohoku,2011-03-11,142.373,38.297,tohoku2011/japan
+name,time,longitude,latitude,aliases,relaxation_timescale_yr
+Sumatra,2004-12-26,95.982,3.295,sumatra2004/sumatraandaman/indianocean,
+Chile,2010-02-27,-72.733,-35.909,chile2010/maule,
+Tohoku,2011-03-11,142.373,38.297,tohoku2011/japan,

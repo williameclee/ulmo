@@ -4,6 +4,9 @@
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
     properties (Access = private)
@@ -56,12 +59,12 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function catalogueDatesAndFlagsFollowEventOrder(testCase)
             % Unmatched coordinates can be resolved without supplying a date.
             events = {'Maule', [142.373, 38.297], [121, 20]};
-            [~, ~, dates, isCanonical] = resolveEarthquakeSpecs(events);
+            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs(events);
             testCase.verifyEqual(dates(1:2), [datetime(2010, 2, 27); datetime(2011, 3, 11)]);
             testCase.verifyTrue(isnat(dates(3)));
             testCase.verifyEqual(isCanonical, [true; true; false]);
 
-            [~, ~, dates, isCanonical] = resolveEarthquakeSpecs(events, [NaT, NaT, datetime(2010, 2, 27)]);
+            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs(events, [NaT, NaT, datetime(2010, 2, 27)]);
             testCase.verifyEqual(dates(3), datetime(2010, 2, 27));
             testCase.verifyEqual(isCanonical, [true; true; false]);
         end
@@ -71,7 +74,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             noon = datetime(2004, 12, 26, 12, 0, 0);
             times = [noon - seconds(1), noon, NaT];
             events = ["Sumatra", "Indian Ocean", "Chile"];
-            [~, ~, dates, isCanonical] = resolveEarthquakeSpecs(events, times);
+            [~, ~, dates, ~, isCanonical] = resolveEarthquakeSpecs(events, times);
             testCase.verifyEqual(dates, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
             testCase.verifyEqual(isCanonical, [true; false; true]);
         end
@@ -98,12 +101,40 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function catalogueEditsApplyOnNextCall(testCase)
             % Replace only the temporary catalogue and check both lookup paths.
             testCase.verifyError(@() resolveEarthquakeSpecs("TestEvent"), 'ULMO:resolveEarthquakeSpecs:UnknownName');
-            writelines(["name,time,longitude,latitude,aliases"; ...
-                "TestEvent,2020-04-05,12,-34,First/Second Alias"], testCase.CatalogueFile);
-            [xy, names, dates] = resolveEarthquakeSpecs({"testEVENT", 'fIrSt', "SECOND-ALIAS", [12, -34]});
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "TestEvent,2020-04-05,12,-34,First/Second Alias,2.5"], testCase.CatalogueFile);
+            [xy, names, dates, timescales] = resolveEarthquakeSpecs( ...
+                {"testEVENT", 'fIrSt', "SECOND-ALIAS", [12, -34]});
             testCase.verifyEqual(xy, repmat([12, -34], 4, 1));
             testCase.verifyEqual(names, repmat("TestEvent", 4, 1));
             testCase.verifyEqual(dates, repmat(datetime(2020, 4, 5), 4, 1));
+            testCase.verifyEqual(timescales, years(2.5 * ones(4, 1)));
+        end
+
+        function blankTimescalesAreMissingDurations(testCase)
+            % The timescale column can be empty for every catalogue event.
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "North,2020-04-05,12,34,First,"; ...
+                "South,2021-05-06,-15,-34,Second,"], testCase.CatalogueFile);
+            [~, ~, ~, timescales] = resolveEarthquakeSpecs(["North", "South"]);
+            testCase.verifyClass(timescales, 'duration');
+            testCase.verifyEqual(ismissing(timescales), true(2, 1));
+        end
+
+        function timescalesFollowMatchesAcrossDateOverrides(testCase)
+            % Match a wrapped longitude and an alias, then a blank and an unmatched event.
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "North,2020-04-05,12,34,First,1.5"; ...
+                "South,2021-05-06,-15,-34,Second,3"; ...
+                "East,2022-06-07,90,0,Third,"], testCase.CatalogueFile);
+            events = {[345, -34], "First", "East", [45, 0]};
+            override = datetime(2020, 4, 8);
+            [~, ~, times, timescales, isCanonical] = resolveEarthquakeSpecs( ...
+                events, [NaT, override, NaT, override], MustHaveTime = true);
+            testCase.verifyEqual(times(2), override);
+            testCase.verifyEqual(isCanonical, [true; false; true; false]);
+            testCase.verifyEqual(timescales(1:2), years([3; 1.5]));
+            testCase.verifyTrue(all(ismissing(timescales(3:4))));
         end
 
         function wrappedLongitudesAndPolesHaveCanonicalNames(testCase)

@@ -1,7 +1,7 @@
-%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres and dates.
+%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres, dates and relaxation timescales.
 %
 % Syntax
-%   [coords, names, times, isCanonical] = resolveEarthquakeSpecs(events)
+%   [coords, names, times, timescales, isCanonical] = resolveEarthquakeSpecs(events)
 %   [__] = resolveEarthquakeSpecs(events, eqTimes)
 %
 % Input arguments
@@ -18,13 +18,19 @@
 %   coords - Epicentre coordinates.
 %   names - Normalised event names or encoded coordinates.
 %   times - Resolved UTC days, or NaT if neither input nor catalogue gives a date.
+%   timescales - Post-seismic relaxation durations in event order.
+%       A blank catalogue value or unmatched epicentre gives years(NaN).
+%       Overriding an event date preserves its catalogue timescale.
 %   isCanonical - Logical column vector. True when the epicentre matches a
 %       catalogue entry and the resolved day equals its catalogue date.
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
-function [coords, names, times, isCanonical] = resolveEarthquakeSpecs(events, eqTimes, options)
+function [coords, names, times, timescales, isCanonical] = resolveEarthquakeSpecs(events, eqTimes, options)
 
 arguments (Input)
     events
@@ -36,6 +42,7 @@ arguments (Output)
     coords (:, 2) double
     names (:, 1) string
     times (:, 1) datetime
+    timescales (:, 1) duration
     isCanonical (:, 1) logical
 end
 
@@ -57,9 +64,10 @@ assert(iscell(events) && isvector(events) && ~isempty(events), ...
 coords = zeros(numel(events), 2);
 names = strings(numel(events), 1);
 catTimes = NaT(numel(events), 1);
+timescales = years(NaN(numel(events), 1));
 
 for iEvent = 1:numel(events)
-    [coords(iEvent, :), names(iEvent), catTimes(iEvent)] = resolveoneearthquake( ...
+    [coords(iEvent, :), names(iEvent), catTimes(iEvent), timescales(iEvent)] = resolveoneearthquake( ...
         events{iEvent}, catalog, aliases);
 end
 
@@ -92,8 +100,13 @@ end
 
 function [catalog, aliases] = loadEqCatelogue()
 folder = fileparts(fileparts(mfilename('fullpath')));
-catalog = readtable(fullfile(folder, "earthquake_catalogue.csv"), ...
-    TextType = "string", DatetimeType = "text");
+path = fullfile(folder, "earthquake_catalogue.csv");
+opts = detectImportOptions(path, TextType = "string");
+opts = setvartype(opts, "time", "string");
+% Read blank timescales as NaN even when the entire column is empty.
+opts = setvartype(opts, "relaxation_timescale_yr", "double");
+opts.ImportErrorRule = "error";
+catalog = readtable(path, opts);
 catalog.time = datetime(catalog.time, InputFormat = "yyyy-MM-dd");
 aliases = cell(height(catalog), 1);
 
@@ -104,7 +117,7 @@ for iEvent = 1:height(catalog)
 end
 end
 
-function [coord, name, time] = resolveoneearthquake(event, catalog, aliases)
+function [coord, name, time, timescale] = resolveoneearthquake(event, catalog, aliases)
 if ischar(event)
     assert(isrow(event), ...
         'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Each name must be scalar text.');
@@ -143,9 +156,11 @@ if isempty(iCatEvent)
     % Use the epicentre as the name
     name = string(num2filename(coord(1))) + "_" + num2filename(coord(2));
     time = NaT;
+    timescale = years(NaN);
 else
     coord = [catalog.longitude(iCatEvent),catalog.latitude(iCatEvent)];
     name = catalog.name(iCatEvent);
     time = catalog.time(iCatEvent);
+    timescale = years(catalog.relaxation_timescale_yr(iCatEvent));
 end
 end
