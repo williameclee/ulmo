@@ -1,6 +1,6 @@
 %% SLEPT2SEISMIC - Fits co-seismic steps and optional post-seismic relaxation in a supplied Slepian basis.
 % Fits all events jointly with a polynomial and periodic background in each
-% mode. Output rows follow the input event order.
+% mode.
 %
 % Syntax
 %   [step, stepStd] = ulmo.seismic.slept2seismic(slept, time, eventTime)
