@@ -6,7 +6,7 @@
 %   [step, stepStd] = ulmo.seismic.slept2seismic(slept, time, eventTime)
 %   [step, stepStd] = ulmo.seismic.slept2seismic(slept, time, eventTime, stdSlept)
 %   [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
-%       __, RelaxationTimeScales = tau, TimeBounds = timeBound)
+%       __, RelaxationTimescales = tau, TimeBounds = timeBound)
 %
 % Input arguments
 %   slept - Slepian coefficients for J retained modes.
@@ -28,7 +28,7 @@
 %   FitRange (name-value) - Inclusive interval selecting observations to fit.
 %       Size: (1, 2).
 %       Default interval: earliest to latest nonmissing observation time.
-%   RelaxationTimeScales (name-value) - Prescribed relaxation timescales.
+%   RelaxationTimescales (name-value) - Prescribed relaxation timescales.
 %       Supply one positive finite duration for all events or one per event.
 %       Default value: [] to fit steps only.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
@@ -79,7 +79,7 @@ arguments (Input)
     options.Periods (1, :) {mustBeA(options.Periods, {'numeric', 'duration'})} = years([1, 0.5])
     options.FitRange (1, 2) {mustBeTimeRange} = ...
         [min(time, [], 'omitmissing'), max(time, [], 'omitmissing')]
-    options.RelaxationTimeScales (1, :) = []
+    options.RelaxationTimescales (1, :) = []
     options.TimeBounds {mustBeA(options.TimeBounds, {'numeric', 'datetime'})} = []
 end
 
@@ -95,14 +95,14 @@ fitRange = convertTime(options.FitRange);
 timeBound = convertTime(options.TimeBounds);
 
 relaxTime = [];
-if ~isempty(options.RelaxationTimeScales)
+if ~isempty(options.RelaxationTimescales)
     relaxTime = eventTime;
 end
 
 [~, ~, ~, ~, ~, ~, step, stepStd, relax, relaxStd, eventCov] = fittimeseries( ...
     time, slept, stdSlept, options.PolynomialDegree, options.Periods, ...
     StepTimes = eventTime, RelaxationTimes = relaxTime, ...
-    RelaxationTimeScales = options.RelaxationTimeScales, ...
+    RelaxationTimescales = options.RelaxationTimescales, ...
     TimeBounds = timeBound, FitRange = fitRange);
 
 stepRelaxCov = zeros(size(step));

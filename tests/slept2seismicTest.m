@@ -16,7 +16,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
         eventCount = {1, 2}
         modeCount = {1, 3}
         useBounds = {false, true}
-        timeScales = struct('shared', days(180), 'perEvent', days([300, 90]))
+        timescales = struct('shared', days(180), 'perEvent', days([300, 90]))
         scale = {1, -1000}
     end
 
@@ -79,7 +79,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
 
             [~, ~, ~, ~, ~, ~, expectedStep, expectedStepStd, expectedRelax, expectedRelaxStd, eventCov] = ...
                 fittimeseries(time, slept, stdSlept, 1, 1, StepTimes = eventTime, ...
-                RelaxationTimes = eventTime, RelaxationTimeScales = tau, ...
+                RelaxationTimes = eventTime, RelaxationTimescales = tau, ...
                 FitRange = fitRange, TimeBounds = timeBound);
             expectedCov = zeros(eventCount, modeCount);
             for iEvent = 1:eventCount
@@ -94,7 +94,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             eventTime = datenum(eventTime.'); %#ok<DATNM>
             [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
                 slept, time, eventTime, stdSlept, PolynomialDegree = 1, Periods = 1, ...
-                RelaxationTimeScales = tau.', FitRange = fitRange, TimeBounds = timeBound);
+                RelaxationTimescales = tau.', FitRange = fitRange, TimeBounds = timeBound);
             testCase.verifyEqual(step, expectedStep);
             testCase.verifyEqual(stepStd, expectedStepStd);
             testCase.verifyEqual(relax, expectedRelax);
@@ -102,17 +102,17 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(stepRelaxCov, expectedCov);
         end
 
-        function recoversSignedRelaxationFields(testCase, timeScales)
+        function recoversSignedRelaxationFields(testCase, timescales)
             % Construct both signals independently of the fitter and its evaluator.
             [time, eventTime, ~, ~, backgroundSignal, stepAmp] = syntheticseries();
             relaxAmp = [-3, 2, 1; 4, -1, -5];
             elapsed = time - eventTime;
             stepFun = double(elapsed >= seconds(0));
-            relaxFun = 1 - exp(-max(elapsed, seconds(0)) ./ timeScales);
+            relaxFun = 1 - exp(-max(elapsed, seconds(0)) ./ timescales);
             slept = backgroundSignal + stepFun * stepAmp + relaxFun * relaxAmp;
 
             [step, stepStd, relax, relaxStd] = ulmo.seismic.slept2seismic( ...
-                slept, time, eventTime, RelaxationTimeScales = timeScales);
+                slept, time, eventTime, RelaxationTimescales = timescales);
             testCase.verifyEqual(step, stepAmp, AbsTol = 1e-10);
             testCase.verifyEqual(relax, relaxAmp, AbsTol = 1e-10);
             testCase.verifyLessThan(max([stepStd, relaxStd], [], 'all'), 1e-10);
@@ -123,10 +123,10 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             [time, eventTime, slept, stdSlept] = syntheticseries();
             tau = days([300, 90]);
             [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
-                slept, time, eventTime, stdSlept(:, 1), RelaxationTimeScales = tau);
+                slept, time, eventTime, stdSlept(:, 1), RelaxationTimescales = tau);
             [newStep, newStepStd, newRelax, newRelaxStd, newCov] = ulmo.seismic.slept2seismic( ...
                 scale * slept, time, fliplr(eventTime), abs(scale) * stdSlept(:, 1), ...
-                RelaxationTimeScales = fliplr(tau));
+                RelaxationTimescales = fliplr(tau));
             testCase.verifyEqual(newStep, scale * flipud(step), AbsTol = 1e-8);
             testCase.verifyEqual(newStepStd, abs(scale) * flipud(stepStd), AbsTol = 1e-8);
             testCase.verifyEqual(newRelax, scale * flipud(relax), AbsTol = 1e-8);
@@ -186,7 +186,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             stepFun = double(time > eventTime) + 0.5 * (time == eventTime);
             slept = backgroundSignal + stepFun * stepAmp;
             [step, ~, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
-                slept, datenum(time), eventTime, TimeBounds = timeBound, RelaxationTimeScales = []); %#ok<DATNM>
+                slept, datenum(time), eventTime, TimeBounds = timeBound, RelaxationTimescales = []); %#ok<DATNM>
             testCase.verifyEqual(step, stepAmp, AbsTol = 1e-10);
             testCase.verifyEqual(relax, zeros(size(stepAmp)));
             testCase.verifyEqual(relaxStd, zeros(size(stepAmp)));
@@ -224,13 +224,13 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, dates(1:end - 1), events), identifier);
         end
 
-        function inheritsTimeScaleValidation(testCase)
+        function inheritsTimescaleValidation(testCase)
             % Two events require one shared duration or two finite positive durations.
             [time, eventTime, slept] = syntheticseries();
             for tau = {days([10, 20, 30]), days(0), days(-1), days(NaN), days(Inf), 10}
                 testCase.verifyError(@() ulmo.seismic.slept2seismic( ...
-                    slept, time, eventTime, RelaxationTimeScales = tau{1}), ...
-                    'ULMO:fittimeseries:InvalidRelaxationTimeScales');
+                    slept, time, eventTime, RelaxationTimescales = tau{1}), ...
+                    'ULMO:fittimeseries:InvalidRelaxationTimescales');
             end
         end
 

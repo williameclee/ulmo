@@ -1,10 +1,10 @@
 %% EVALUATEFITFUNCTIONS - Evaluates unit steps and exponential relaxation at samples or over epochs.
 % Each step changes from zero to one at its onset. Each relaxation is zero
-% up to its onset and then grows as 1 - exp(-elapsedTime / timeScale).
+% up to its onset and then grows as 1 - exp(-elapsedTime / timescale).
 %
 % Syntax
 %   [step, relax] = ulmo.seismic.evaluateFitFunctions(time, StepTimes = stepTimes, ...
-%       RelaxationTimes = relaxTimes, RelaxationTimeScales = tau)
+%       RelaxationTimes = relaxTimes, RelaxationTimescales = tau)
 %   [step, relax] = ulmo.seismic.evaluateFitFunctions(__, TimeBounds = bounds)
 %
 % Input arguments
@@ -15,7 +15,7 @@
 %       Default value: [].
 %   RelaxationTimes (name-value) - Relaxation onsets.
 %       Default value: [].
-%   RelaxationTimeScales (name-value) - Relaxation timescales.
+%   RelaxationTimescales (name-value) - Relaxation timescales.
 %       Unit: years for numeric values. Durations are accepted with any time type.
 %       Default value: [] for no relaxation.
 %   TimeBounds (name-value) - Start and exclusive end of each epoch.
@@ -45,7 +45,7 @@ arguments (Input)
     time (:, 1) {mustBeA(time, {'numeric', 'datetime', 'duration'}), mustBeNonempty}
     options.StepTimes (1, :) {mustBeOnsets(options.StepTimes, time)} = []
     options.RelaxationTimes (1, :) {mustBeOnsets(options.RelaxationTimes, time)} = []
-    options.RelaxationTimeScales (1, :) {mustBeA(options.RelaxationTimeScales, {'numeric', 'duration'})} = []
+    options.RelaxationTimescales (1, :) {mustBeA(options.RelaxationTimescales, {'numeric', 'duration'})} = []
     options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, time)} = []
 end
 
@@ -138,19 +138,19 @@ stepTimes = stepTimes - origin;
 relaxTimes = relaxTimes - origin;
 
 % Convert numeric timescales from years to durations.
-relaxTscale = options.RelaxationTimeScales;
+relaxTscale = options.RelaxationTimescales;
 assert(numel(relaxTscale) == numel(relaxTimes) || (isscalar(relaxTscale) && ~isempty(relaxTimes)), ...
-    'ULMO:evaluateFitFunctions:InvalidTimeScales', ...
+    'ULMO:evaluateFitFunctions:InvalidTimescales', ...
     'Supply one shared timescale or one per relaxation onset.')
 
 if isnumeric(relaxTscale)
-    assert(isreal(relaxTscale), 'ULMO:evaluateFitFunctions:InvalidTimeScales', ...
+    assert(isreal(relaxTscale), 'ULMO:evaluateFitFunctions:InvalidTimescales', ...
         'Timescales must be real.')
     relaxTscale = years(double(relaxTscale));
 end
 
 assert(all(isfinite(relaxTscale) & relaxTscale > seconds(0)), ...
-    'ULMO:evaluateFitFunctions:InvalidTimeScales', ...
+    'ULMO:evaluateFitFunctions:InvalidTimescales', ...
     'Timescales must be finite and positive.')
 end
 
