@@ -75,7 +75,7 @@
 function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
 
     arguments (Input)
-        product (1, 1) SSHProduct = "NASASSH"
+        product (1, 1) ulmo.ssh.SSHProduct = "NASASSH"
         timelim {mustBeTimeRange} = []
         options.TimeStep {mustBeTimeStep} = []
         options.MeshSize = []
@@ -98,7 +98,7 @@ function [ssh, sshStd, time, lon, lat] = ssh2lonlatt(product, timelim, options)
         lat (:, :) {mustBeReal, mustBeVector}
     end
 
-    options.CallChain = [options.CallChain, {mfilename}];
+    options.CallChain = [options.CallChain, {['ulmo.ssh.', mfilename]}];
 
     % Resolve spatial interpolation configurations
     [gridSize, lonOrigin] = ulmo.grid.resolveGridSpecs(options.MeshSize, options.LonOrigin);
