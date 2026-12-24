@@ -138,6 +138,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyEqual(subset(2, 2), 90 + 16);
 
             testCase.assertTrue(isfile(fullfile(sshFolder, 'MEaSUREs-Tgrace-H90O180_linear.nc')));
+            testCase.verifyFalse(isfile(fullfile(sshFolder, 'MEaSUREs-Tgrace.nc')));
 
             % A cache hit must work without the raw grid or reference epochs.
             delete(rawPath);

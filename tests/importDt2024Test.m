@@ -57,7 +57,7 @@ classdef importDt2024Test < matlab.unittest.TestCase
             testCase.verifyEqual(netcdf.getVar(ncId, netcdf.inqVarID(ncId, 'ssh_std')), permute(err, [2 1 3]));
             clear closeFile
 
-            % Check that the native reader decodes each field exactly once.
+            % Decode both native fields in metres before casting to the declared precision.
             [ssh, sshStd, actual, lon, lat] = ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
             testCase.verifyEqual(actual, time(2:4));
             testCase.verifyEqual(lon, single([-0.0625 0.0625 0.1875]));
@@ -68,8 +68,10 @@ classdef importDt2024Test < matlab.unittest.TestCase
             expectedStd(expectedStd == fill) = NaN;
             testCase.verifyEqual(ncread(path, 'ssh'), expected * 1e-4);
             testCase.verifyEqual(ncread(path, 'ssh_std'), expectedStd * 1e-4);
-            testCase.verifyEqual(ssh, expected(:, :, 2:4) * 1e-4);
-            testCase.verifyEqual(sshStd, expectedStd(:, :, 2:4) * 1e-4);
+            testCase.verifyClass(ssh, 'single');
+            testCase.verifyClass(sshStd, 'single');
+            testCase.verifyEqual(ssh, single(expected(:, :, 2:4) * 1e-4));
+            testCase.verifyEqual(sshStd, single(expectedStd(:, :, 2:4) * 1e-4));
         end
 
         function replacesOnlyAfterSuccess(testCase)
