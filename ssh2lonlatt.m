@@ -8,7 +8,7 @@
 % Input arguments
 %   product (optional) - Name of SSH product.
 %       Default product: "NASASSH" (weekly reference-mission maps).
-%   timelim (optional) - Inclusive limits on output timestamps.
+%   timelim (optional) - Inclusive limits that must contain at least one output timestamp.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - A number of days, duration, "midmonth" or "GRACE".
 %       "midmonth" averages calendar months. "GRACE" averages over solution
@@ -44,7 +44,7 @@
 %   lon, lat - Longitude and latitude coordinate values in degrees.
 %
 % Output arguments
-%   ssh - Anomalies in the requested unit. NASA-SSH retains double precision.
+%   ssh - Sea surface height anomalies.
 %       Size: (nLat, nLon, nTime) for "meshgrid", (nLon, nLat, nTime) for "ndgrid".
 %   sshStd - Uncertainties in the same units and order. Empty for NASA-SSH.
 %       Temporal means use the root mean square of the contributing uncertainties.
@@ -61,6 +61,7 @@
 %
 % Notes
 %   Temporal processing (interpolation or averaging) happens before spatial interpolation.
+%   NASA-SSH uses double precision. MEaSUREs and DT2024 use single precision.
 %
 % See also
 %   ssh2slept

@@ -4,12 +4,13 @@
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
 
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         Reader = struct('SSH', @ssh2lonlatt, 'Steric', @ulmo.steric.steric2lonlatt)
+        SSHTimeStep = struct('native', [], 'monthly', "midmonth")
     end
 
     methods (TestMethodSetup)
@@ -75,6 +76,28 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             limits = datetime(2021, 1, [1 2]);
             testCase.verifyError(@() ssh2lonlatt('MEaSUREs', limits, MeshSize = 45, ...
                 OutputFormat = "ndgrid", BeQuiet = true), 'ULMO:selectTimeRange:EmptyTimeSelection');
+        end
+
+        function readsOnlyRequestedSlicesOfBothFields(testCase, SSHTimeStep)
+            % Use fields without fill values so the fixture can record the ncread calls.
+            folder = fullfile(getenv('IFILES'), 'SSH');
+            if isempty(SSHTimeStep)
+                path = fullfile(folder, 'MEaSUREs.nc');
+                dates = datetime(2020, 1, (1:4).');
+            else
+                path = fullfile(folder, 'MEaSUREs-Tmidmonth.nc');
+                starts = datetime(2020, (1:4).', 1);
+                dates = mean([starts, starts + calmonths(1)], 2);
+            end
+            values = reshape(single(1:48), 4, 3, 4);
+            writeSSHGridFixture(path, dates, (0:90:270).', [-90; 0; 90], values, 2 * values);
+            reads = recordNcReads(testCase);
+            [ssh, sigma, time] = ssh2lonlatt("MEaSUREs", dates([2 3]), TimeStep = SSHTimeStep, BeQuiet = true);
+            testCase.verifyEqual(time, dates(2:3));
+            testCase.verifyEqual(ssh, permute(values(:, :, 2:3), [2 1 3]));
+            testCase.verifyEqual(sigma, 2 * ssh);
+            reads.verifySlab('ssh', [1 1 2], [3 4 2]);
+            reads.verifySlab('ssh_std', [1 1 2], [3 4 2]);
         end
 
         function keepsCubicInterpolationOnMeasuresGrid(testCase)
