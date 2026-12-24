@@ -147,8 +147,9 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90)');
             testCase.verifyEqual(ssh(2, 2, 2), 90 + mean(32:60));
-            testCase.verifyEqual(sigma(2, 2, 2), sqrt(mean((2 * (90 + (32:60))) .^ 2)), ...
-                'RelTol', 1e-12);
+            % At (90, 0), interpolate the February RMS from all four native cells.
+            februaryRms = sqrt(mean(sshErrors(:, :, 32:60).^2, 3));
+            testCase.verifyEqual(sigma(2, 2, 2), mean(februaryRms, 'all'), 'RelTol', 1e-12);
         end
 
         function testStericGraceCache(testCase)

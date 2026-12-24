@@ -109,12 +109,66 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyEqual(ssh2lonlatt(args{:}, Interpolation = "mean"), means);
         end
 
-        function interpolatesBeforeAveraging(t)
-            % At (60,0), one missing corner excludes the first January grid.
+        function selectsWholeMonthsByMidpoint(t)
+            % A request for the January midpoint includes samples on both sides.
+            midpoint = datetime(2020, 1, 16, 12, 0, 0);
+            args = {'TimeStep', 'midmonth', 'SaveData', false, 'BeQuiet', true};
+            [grid, ~, time] = ssh2lonlatt("NASASSH", [midpoint midpoint], args{:});
+            t.verifyEqual(time, midpoint);
+            t.verifyEqual(grid, mean(t.Values(:, :, 2:5), 3, 'omitmissing'));
+
+            [grid, ~, time] = ssh2lonlatt("NASASSH", midpoint + days([1 2]), args{:});
+            t.verifyEmpty(time);
+            t.verifySize(grid, [2 3 0]);
+            t.verifyEqual({dir(fullfile(t.Folder, '*.nc')).name}, {'NASASSH.nc'});
+        end
+
+        function keepsFixedStepOriginAndLastWindow(t)
+            % Both limits are midpoints. The first window starts before the request.
+            limits = t.Time(1) + days([21 35]);
+            args = {'TimeStep', days(14), 'Interpolation', 'mean', 'SaveData', false, 'BeQuiet', true};
+            [grid, ~, time] = ssh2lonlatt("NASASSH", limits, args{:});
+            t.verifyEqual(time, limits.');
+            t.verifyEqual(grid, cat(3, mean(t.Values(:, :, 3:4), 3), mean(t.Values(:, :, 5:6), 3)));
+
+            % A final window starts on the last sample and ends beyond the native span.
+            last = t.Time(end) + days(7);
+            [grid, ~, time] = ssh2lonlatt("NASASSH", [last last], args{:});
+            t.verifyEqual(time, last);
+            t.verifyEqual(grid, t.Values(:, :, end));
+        end
+
+        function preservesGraceOverlapAndGap(t)
+            % The two solutions share 3 February. The missing March window
+            % extends from the end of the second solution to the start of April's.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(folder);
+            windows = ["20200106.0000 20200210.0000"; "20200203.0000 20200224.0000"; ...
+                "20200404.0000 20200501.0000"];
+            for iWindow = 1:numel(windows)
+                writelines(["# End of YAML header"; "GRCOF2 0 0 1 0 0 0 " + windows(iWindow) + " 0"], ...
+                    fullfile(folder, "GSM-2_" + iWindow + "_BA01_0600"));
+            end
+            bounds = [datetime(2020, 1, 6), datetime(2020, 2, 10); ...
+                datetime(2020, 2, 3), datetime(2020, 2, 24); ...
+                datetime(2020, 2, 24), datetime(2020, 4, 4)];
+            midpoints = mean(bounds, 2);
+            args = {'TimeStep', 'GRACE', 'SaveData', false, 'BeQuiet', true};
+            [grid, ~, time] = ssh2lonlatt("NASASSH", midpoints([1 3]), args{:});
+            t.verifyEqual(time, midpoints);
+            t.verifyEqual(grid, ulmo.time.averageTemporal(t.Time, t.Values, bounds));
+            [grid, ~, time] = ssh2lonlatt("NASASSH", midpoints([3 3]), args{:});
+            t.verifyEqual(time, midpoints(3));
+            t.verifyTrue(all(isnan(grid), 'all'));
+        end
+
+        function averagesBeforeInterpolating(t)
+            % At (60, 0), one corner has three January samples and the others have four.
             [grid, ~, ~, x, y] = ssh2lonlatt("NASASSH", MeshSize = 30, LonOrigin = 180, ...
                 TimeStep = "midmonth", SaveData = false, BeQuiet = true);
             t.verifyClass(grid, 'double');
-            t.verifyEqual(grid(y == 0, x == 60, 1), mean(t.Values(:, 1:2, 3:5), 'all'));
+            january = mean(t.Values(:, 1:2, 2:5), 3, 'omitmissing');
+            t.verifyEqual(grid(y == 0, x == 60, 1), mean(january, 'all'));
             t.verifyEqual({dir(fullfile(t.Folder, '*.nc')).name}, {'NASASSH.nc'});
         end
 
@@ -129,6 +183,11 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
                 TimeStep = "GRACE", BeQuiet = true);
             t.verifyEqual(time, datetime(2020, 1, 16, 12, 0, 0));
             t.verifyEqual(grid, mean(t.Values(:, :, 2:4), 3, 'omitmissing'));
+
+            % The same four native means contribute to the interpolated midpoint.
+            [resampled, ~, ~, x, y] = ssh2lonlatt("NASASSH", [time time], ...
+                TimeStep = "GRACE", MeshSize = 30, SaveData = false, BeQuiet = true);
+            t.verifyEqual(resampled(y == 0, x == 60), mean(grid(:, 1:2), 'all'));
         end
 
         function rebuildsIncompleteGridAndHonoursRefreshOptions(t)

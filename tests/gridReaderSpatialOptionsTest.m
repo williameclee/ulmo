@@ -158,6 +158,73 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyEmpty(sigma);
         end
 
+        function interpolatesInTimeBeforeSpace(testCase)
+            % Nonlinear interpolation in time and longitude depends on the order.
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            lon = (0:90:270).';
+            lat = -90:45:90;
+            dates = datetime(2020, 1, (1:2:9).');
+            samples = [1 4 2 3 1; 2 1 6 4 2; 5 3 1 3 4; 3 2 2 4 6];
+            values = repmat(reshape(samples, 4, 1, []), 1, numel(lat), 1);
+            writeSSHGridFixture(path, dates, lon, lat, values, values.^2);
+
+            % Interpolate 4 January at each longitude, then evaluate at 135 degrees.
+            % All latitudes have identical values. Extend longitude periodically.
+            target = datetime(2020, 1, 4);
+            args = {'TimeStep', days(3), 'Interpolation', 'makima', 'MeshSize', 45, 'BeQuiet', true};
+            [ssh, sigma, time, x, y] = ssh2lonlatt("MEaSUREs", [target target], args{:});
+            testCase.verifyEqual(time, target);
+            native = interp1(dates, samples.', target, 'makima');
+            nativeStd = interp1(dates, samples.'.^2, target, 'makima');
+            periodic = [4 1:4 1];
+            testCase.verifyEqual(ssh(y == 0, x == 135), ...
+                interp1(-90:90:360, native(periodic), 135, 'makima'), 'AbsTol', 1e-12);
+            testCase.verifyEqual(sigma(y == 0, x == 135), ...
+                interp1(-90:90:360, nativeStd(periodic), 135, 'makima'), 'AbsTol', 1e-12);
+
+            % A limited request saves all fixed-step timestamps and both fields.
+            delete(path);
+            [cached, cachedStd, time] = ssh2lonlatt("MEaSUREs", args{:});
+            testCase.verifyEqual(time, datetime(2020, 1, [1; 4; 7]));
+            testCase.verifyEqual(cached(:, :, 2), ssh);
+            testCase.verifyEqual(cachedStd(:, :, 2), sigma);
+        end
+
+        function interpolatesNativeMeansAndRmsIndependently(testCase)
+            % No single timestamp supplies all four corners of either field.
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            lon = (0:90:270).';
+            lat = [-90; 0; 90];
+            values = cat(3, 2 * ones(4, 3), 10 * ones(4, 3));
+            values(1, 1, 1) = NaN;
+            values(2, 1, 2) = NaN;
+            errors = cat(3, ones(4, 3), 7 * ones(4, 3));
+            errors(1, 2, 2) = NaN;
+            errors(2, 2, 1) = NaN;
+            writeSSHGridFixture(path, datetime(2020, 1, [1; 2]), lon, lat, values, errors);
+
+            [ssh, sigma, ~, x, y] = ssh2lonlatt("MEaSUREs", TimeStep = days(2), ...
+                Interpolation = "mean", MeshSize = 45, SaveData = false, BeQuiet = true);
+            % At (45, -45), bilinear interpolation gives equal weight to each corner.
+            testCase.verifyEqual(ssh(y == -45, x == 45), mean([10 2 6 6]));
+            testCase.verifyEqual(sigma(y == -45, x == 45), mean([5 5 1 7]));
+        end
+
+        function keepsOutputGridForEmptyMonthlySchedule(testCase)
+            % A single 15 January sample does not span the January midpoint.
+            path = fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs.nc');
+            writeSSHGridFixture(path, datetime(2020, 1, 15), (0:90:270).', [-90; 0; 90], ...
+                ones(4, 3), ones(4, 3));
+            [ssh, sigma, time, x, y] = ssh2lonlatt("MEaSUREs", TimeStep = "midmonth", ...
+                MeshSize = 45, BeQuiet = true);
+            testCase.verifyEmpty(time);
+            testCase.verifyEqual(x, 0:45:360);
+            testCase.verifyEqual(y, (-90:45:90).');
+            testCase.verifySize(ssh, [5 9 0]);
+            testCase.verifySize(sigma, [5 9 0]);
+            testCase.verifyEmpty(dir(fullfile(getenv('IFILES'), 'SSH', 'MEaSUREs-*.nc')));
+        end
+
         function keepsSpacingAndCentreSuffixesDistinct(testCase, Reader)
             [prefix, ~, ext] = gridInfo(Reader);
             [grid, ~, ~, lon] = Reader(MeshSize = 90, BeQuiet = true);
