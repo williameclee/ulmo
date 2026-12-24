@@ -43,6 +43,28 @@ classdef selectTimeRangeTest < matlab.unittest.TestCase
             testCase.verifyEmpty(idxs);
         end
 
+        function guardsEmptySelectionsOnlyWhenRequested(testCase)
+            limits = datetime(2020, 1, [3 4]);
+            timestamps = datetime(2020, 1, [1; 5]);
+            bounds = [timestamps, timestamps + days(1)];
+            for input = {timestamps, bounds}
+                [selected, idxs] = ulmo.time.selectTimeRange(input{1}, limits, AllowEmpty = true);
+                testCase.verifySize(selected, [0, size(input{1}, 2)]);
+                testCase.verifyEmpty(idxs);
+                testCase.verifyError(@() ulmo.time.selectTimeRange(input{1}, limits, AllowEmpty = false), ...
+                    'ULMO:selectTimeRange:EmptyTimeSelection');
+            end
+        end
+
+        function requiresRowsEvenWithUnrestrictedLimits(testCase)
+            time = datetime(2020, 1, [1; 5]);
+            [selected, idxs] = ulmo.time.selectTimeRange(time, [], AllowEmpty = false);
+            testCase.verifyEqual(selected, time);
+            testCase.verifyEqual(idxs, [1; 2]);
+            testCase.verifyError(@() ulmo.time.selectTimeRange(NaT(0, 1), [], AllowEmpty = false), ...
+                'ULMO:selectTimeRange:EmptyTimeSelection');
+        end
+
         function rejectsExtraColumns(testCase)
             % A non-vector matrix must contain exactly two columns.
             testCase.verifyError(@() ulmo.time.selectTimeRange(NaT(2, 3), []), ...
