@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -90,7 +90,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             text = strrep(text, 'value: 3.986004415e14', 'missing: 3.986004415e14');
             fid = fopen(f, 'w'); fprintf(fid, '%s', text); fclose(fid);
             testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, SaveData=false), ...
-                'ULMO:readGraceStokes:InvalidHeader');
+                'ULMO:parseGraceHeader:InvalidHeader');
         end
 
         function mixedJplDegrees(testCase)

@@ -4,6 +4,9 @@
 %
 % Created by
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceepochsTest < matlab.unittest.TestCase
 
@@ -58,7 +61,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
             [epochs, synthetic] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyEqual(epochs(~synthetic, :), testCase.Windows);
-            testCase.verifyError(@() readreference(spec), 'ULMO:readGraceStokes:InvalidHeader');
+            testCase.verifyError(@() readreference(spec), 'ULMO:parseGraceHeader:InvalidHeader');
         end
 
         function radiusCheckIsOptionalAndIncludesTheFullRecord(testCase)

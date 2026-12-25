@@ -4,7 +4,7 @@
 %   2026/11/01, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceSourceEpochTest < matlab.unittest.TestCase
     properties (Constant, Access = private)
@@ -43,7 +43,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
             product = {'CSR', 'RL06', 60};
             testCase.verifyEqual(ulmo.grace.graceepochs(product), [datetime(2002, 4, 4), datetime(2002, 5, 1)]);
             testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', Deg1Correction=false, ...
-                C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:readGraceStokes:InvalidHeader');
+                C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:parseGraceHeader:InvalidHeader');
         end
 
         function padsJplFullField(testCase)
