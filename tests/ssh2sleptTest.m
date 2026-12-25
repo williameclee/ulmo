@@ -591,7 +591,9 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             writeProjection(path, t.Dates(1:2), [99 99]);
             actual = ulmo.ssh.ssh2slept('NASASSH', 'arctic', 0, Unit = 'm');
             t.verifyEqual(actual, [2 NaN], 'AbsTol', 1e-12);
-            delete(fullfile(fileparts(t.Folder), 'SSH', 'NASASSH.nc'));
+            t.verifyTrue(isfile(fullfile(folder, ...
+                'ssh2slept-NASASSH-Tmidmonth-Arctic-rotb-0-1-m.nc')));
+            delete(fullfile(t.Folder, 'NASASSH*.nc'));
             t.verifyEqual(ulmo.ssh.ssh2slept('NASASSH', 'arctic', 0, ...
                 Truncation = 1, Unit = 'm'), actual);
         end
