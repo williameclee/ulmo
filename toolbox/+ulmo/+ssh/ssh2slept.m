@@ -15,7 +15,7 @@
 %   Lmax - Maximum spherical harmonic degree.
 %       The fit includes cells up to 90/Lmax degrees outside the target for
 %       positive Lmax. At degree zero it uses only the target.
-%   timeRange (optional) - Range of the output timestamp.
+%   timeRange (optional) - Range of the output timestamps.
 %       The fit always uses the full record.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - Calendar-month means from ulmo.ssh.ssh2lonlatt.
@@ -32,8 +32,8 @@
 %       A supplied basis bypasses projection cache reads and writes.
 %       Default basis: {} (compute or load the region basis).
 %   ForceNew (name-value) - Whether to refit the projection.
-%       This does not affected the grid used for fitting. Regenerate the grid
-%       independently though ulmo.ssh.ssh2lonlatt.
+%       This does not affect the grid used for fitting. Regenerate the grid
+%       independently through ulmo.ssh.ssh2lonlatt.
 %       Default flag: false.
 %   SaveData (name-value) - Whether to save the projection result.
 %       Default flag: true.
@@ -123,7 +123,7 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
 
     assert((isa(region, 'ulmo.region.GeoRegion') && isscalar(region)) || ...
         (isnumeric(region) && ismatrix(region) && size(region, 2) == 2), ...
-        'ULMO:ssh2slept:Domain', 'Supply a ulmo.GeoRegion, region name, or polygon.');
+        'ULMO:ssh2slept:InvalidRegion', 'Supply a ulmo.GeoRegion, region name, or polygon.');
 
     % Only the standard basis has a corresponding projection cache.
     standardBasis = isempty(options.GVN);
