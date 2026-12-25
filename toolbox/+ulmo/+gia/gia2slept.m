@@ -1,14 +1,16 @@
-%% GIA2SLEPT
-% Computes the GIA correction time series projected onto the Slepian basis.
+%% GIA2SLEPT - Projects GIA surface load or geoid height onto a Slepian basis.
 %
 % Syntax
-%   [date, slept] = gia2slept(model, domain)
-%   [date, slept] = gia2slept(model, domain, L)
-%   [date, slept] = gia2slept(model, r, L, phi, theta, omega)
-%   [date, slept] = gia2slept(days, __)
-%   [date, slept] = gia2slept(time, __)
-%   [date, slept] = gia2slept(__, 'Name', Value)
-%   [date, slept, sleptU, sleptL, total] = gia2slept(__)
+%   slept = ulmo.gia.gia2slept(model, domain)
+%   slept = ulmo.gia.gia2slept(model, domain, L)
+%   slept = ulmo.gia.gia2slept(model, r, L, phi, theta, omega)
+%   [slept, sleptU, sleptL, total] = ulmo.gia.gia2slept(model, domain, L)
+%   [time, slept] = ulmo.gia.gia2slept(time, model, domain, L)
+%   [time, slept, sleptU, sleptL, total] = ulmo.gia.gia2slept(time, model, domain, L)
+%   [__] = ulmo.gia.gia2slept(__, 'Name', Value)
+%
+% Omit time to obtain the change over one year. For a vector of dates,
+% the first output contains the dates and the second contains the coefficients.
 %
 % Input arguments
 %   model - Name of the GIA model
@@ -33,7 +35,7 @@
 %       - 'LM17.3'
 %       - 'Caron18' and 'Caron19'
 %       The input can also be the path to the model file.
-%		The default model is 'Steffen_ice6g_vm5a'.
+%       Default model: 'Caron18'.
 %   r - The angular extent of the spherical cap radius in degrees
 %   domain - The domain of interest
 %       - A string of the domain of interest. It must be a function that
@@ -48,7 +50,6 @@
 %       - A scalar L, denoting the maximum degree of the SH coefficients.
 %       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
 %           degree of the SH coefficients.
-%   days - Number of days to calculate the GIA change for
 %   time - Vector of dates to calculate the GIA change for
 %		The input can be in DATENUM or DATETIME format.
 %   L - Maximum degree of the GIA model
@@ -68,6 +69,9 @@
 %
 % Notes
 %   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
+%
+% See also
+%   ulmo.gia.gia2plmt, ulmo.gia.giaz2slept
 %
 % Last modified
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)

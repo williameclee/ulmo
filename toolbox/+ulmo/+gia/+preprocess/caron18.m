@@ -1,3 +1,14 @@
+%% CARON18 - Prepares Caron18 surface load and vertical displacement coefficients.
+%
+% Syntax
+%   ulmo.gia.preprocess.caron18
+%
+% This script uses the caller's workspace. It overwrites Caron18_SD.mat
+% and Caron18_VLM.mat in $IFILES/GIA/Caron18 and redraws figures 1 and 2.
+%
+% See also
+%   ulmo.gia.gia2plmt, ulmo.gia.giaz2plmt
+
 dataFolder = fullfile(getenv('IFILES'), 'GIA', 'Caron18');
 inputFile = 'GIA_maps_Caron_et_al_2018.txt';
 inputPath = fullfile(dataFolder, inputFile);

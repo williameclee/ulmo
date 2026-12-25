@@ -99,12 +99,21 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ### GIA Model Processing
 
-| Function name | Description | Package dependencies | Data dependencies | Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| `gia2plmt` | Reads and converts *geoid* data from different GIA models to spherical harmonic fields. | | | Replacement and extension for `correct4gia` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
-| `gia2slept` | Projects *geoid* data from different GIA models to Slepian functions of a specific domain. | | See `gia2plmt` | Replacement and extension for `correct4gia` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
-| `giaz2plmt` | Reads and converts *VLM* data from different GIA models to spherical harmonic fields. | | | |
-| `gia2slept` | Projects *VLM* data from different GIA models to Slepian functions of a specific domain. | | See `giaz2plmt` | |
+Use the qualified names below. The arguments and output order are unchanged.
+
+| Previous name | Qualified name | Purpose | Input data |
+| :--- | :--- | :--- | :--- |
+| `gia2plmt` | `ulmo.gia.gia2plmt` | Reads GIA surface load or geoid height as spherical harmonic coefficients. | GIA model coefficients |
+| `gia2slept` | `ulmo.gia.gia2slept` | Projects GIA surface load or geoid height onto a regional Slepian basis. | Same as `ulmo.gia.gia2plmt`, plus region geometry |
+| `giaz2plmt` | `ulmo.gia.giaz2plmt` | Reads GIA vertical displacement as spherical harmonic coefficients. | Vertical displacement coefficients or model grids |
+| `giaz2slept` | `ulmo.gia.giaz2slept` | Projects GIA vertical displacement onto a regional Slepian basis. | Same as `ulmo.gia.giaz2plmt`, plus region geometry |
+| `caron18` | `ulmo.gia.preprocess.caron18` | Prepares surface load and vertical displacement coefficients and their bounds. | Caron et al. (2018) text file |
+| `caron19` | `ulmo.gia.preprocess.caron19` | Prepares surface load and vertical displacement coefficients and their bounds. | Caron and Ivins (2019) text file |
+| `lm17_sd` | `ulmo.gia.preprocess.lm17_sd` | Converts geoid height to surface load coefficients. | LM17.3 geoid grid |
+| `lm17_vup` | `ulmo.gia.preprocess.lm17_vup` | Loads or computes vertical displacement coefficients. | LM17.3 uplift grid or saved coefficients |
+
+The first two readers extend `correct4gia` from [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git).
+Run the Caron scripts without parentheses. They use the caller's workspace, overwrite the model's `_SD.mat` and `_VLM.mat` files and redraw figures 1 and 2.
 
 ### Hydrology
 

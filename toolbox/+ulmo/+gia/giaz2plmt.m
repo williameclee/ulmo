@@ -1,16 +1,12 @@
-%% GIAZ2PLMT
-% Reads the vertical displacement provided by a GIA model and converts it
-% to the spheircal harmonic format in mm.
+%% GIAZ2PLMT - Reads GIA vertical displacement as spherical harmonic coefficients.
 %
 % Syntax
-%   plm = gia2plmt(model, L)
-%		Returns the GIA vertical displacement in one year, truncated to
-%       degree L.
-%   plm = gia2plmt(years, __)
-%		Returns the GIA vertical displacement in the given number of years.
-%   plmt = gia2plmt(time, __)
-%		Returns the GIA vertical displacements at the given dates.
-%   plmt = gia2plmt(__, 'Name', Value)
+%   plm = ulmo.gia.giaz2plmt(model, L)
+%   plm = ulmo.gia.giaz2plmt(years, model, L)
+%   plmt = ulmo.gia.giaz2plmt(time, model, L)
+%   plmt = ulmo.gia.giaz2plmt(__, 'Name', Value)
+%
+% Omit time to obtain the vertical displacement in mm over one year.
 %
 % Input arguments
 %   model - Name of the GIA model
@@ -42,7 +38,7 @@
 %       Format: addmup(L) x 4 x ndates double array.
 %
 % See also
-%   GIA2PLMT, GIAZ2SLEPT
+%   ulmo.gia.gia2plmt, ulmo.gia.giaz2slept, ulmo.gia.preprocess.lm17_vup
 %
 % Notes
 %   ICE6GD (Peltier et al., 2018) and Purcell2016 (ICE6G_ANU) use

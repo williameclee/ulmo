@@ -1,5 +1,11 @@
-%% LM17_SD
-% Processes the LM17.3 GIA model to spherical harmonics surface density.
+%% LM17_SD - Converts LM17.3 geoid height to surface load coefficients.
+%
+% Syntax
+%   ulmo.gia.preprocess.lm17_sd()
+%   ulmo.gia.preprocess.lm17_sd(inputFolder, outputPath)
+%
+% See also
+%   ulmo.gia.gia2plmt
 %
 % Last modified by
 %   2024/10/03, williameclee@arizona.edu (@williameclee)

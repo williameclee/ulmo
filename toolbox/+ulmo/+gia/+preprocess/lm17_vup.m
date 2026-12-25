@@ -1,5 +1,11 @@
-%% LM17_VUP
-% Processes the LM17.3 GIA model to spherical harmonics vertical uplift.
+%% LM17_VUP - Loads or computes LM17.3 vertical displacement coefficients.
+%
+% Syntax
+%   lmcosiM = ulmo.gia.preprocess.lm17_vup()
+%   lmcosiM = ulmo.gia.preprocess.lm17_vup(inputFolder, outputPath)
+%
+% See also
+%   ulmo.gia.giaz2plmt
 %
 % Last modified by
 %   2024/10/03, williameclee@arizona.edu (@williameclee)

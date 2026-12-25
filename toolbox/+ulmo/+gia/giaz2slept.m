@@ -1,14 +1,12 @@
-%% GIA2SLEPT
-% Computes the vertical displacement provided by a GIA model projected onto
-% the Slepian basis.
+%% GIAZ2SLEPT - Projects GIA vertical displacement onto a Slepian basis.
 %
 % Syntax
-%   slep = giaz2slept(model, [r, phi, theta, omega], L)
-%   slep = giaz2slept(model, domain, L)
-%   slept = giaz2slept(years, __)
-%   slept = giaz2slept(time, __)
-%   slept = giaz2slept(__, 'Name', Value)
-%   [slept, total] = giaz2slept(__)
+%   slep = ulmo.gia.giaz2slept(model, [r, phi, theta, omega], L)
+%   slep = ulmo.gia.giaz2slept(model, domain, L)
+%   slept = ulmo.gia.giaz2slept(years, model, domain, L)
+%   slept = ulmo.gia.giaz2slept(time, model, domain, L)
+%   slept = ulmo.gia.giaz2slept(__, 'Name', Value)
+%   [slept, sleptU, sleptL, total] = ulmo.gia.giaz2slept(__)
 %
 % Input arguments
 %   model - Name of the GIA model
@@ -57,12 +55,13 @@
 %   slept - The GIA displacement time series projected onto the Slepian
 %       basis
 %       Format: (L+1)^2 x ndates double array.
-%   total - Total GIA displacment over the domain
-%       The unit is m^3.
-%       Format: numeric 1 x ndates vector.
+%   sleptU, sleptL - Upper and lower bounds of the coefficients, if available.
+%   total - Mean vertical displacement over the region.
+%       Size: (ndates, 1).
+%       Unit: mm.
 %
 % See also
-%   GIA2PLMT, GIAZ2PLMT
+%   ulmo.gia.giaz2plmt, ulmo.gia.gia2slept
 %
 % Data source
 %   Steffen, H. (2021). Surface Deformations from Glacial Isostatic

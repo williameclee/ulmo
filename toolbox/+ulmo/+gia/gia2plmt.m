@@ -1,18 +1,14 @@
-%% GIA2PLMT - Reads a GIA model and converts it to the spheircal harmonic format.
+%% GIA2PLMT - Reads GIA surface load or geoid height as spherical harmonic coefficients.
 %
 % Syntax
-%   Plmt = gia2plmt(model)
-%		Returns the GIA geoid change in one year.
-%   Plmt = gia2plmt(days, model)
-%		Returns the GIA geoid change in the given number of days.
-%   Plmt = gia2plmt(time, model)
-%		Returns the GIA geoid changes at the given times.
-%   Plmt = gia2plmt(time, model, L)
-%		Returns the GIA geoid changes truncated to degree L.
-%   Plmt = gia2plmt(__, 'Name', Value)
-%   [Plmt, PlmtU, PlmtL] = gia2plmt(__)
-%		Also returns the upper and lower bounds of the GIA model, if
-%       available.
+%   plmt = ulmo.gia.gia2plmt(model)
+%   plmt = ulmo.gia.gia2plmt(days, model)
+%   plmt = ulmo.gia.gia2plmt(time, model)
+%   plmt = ulmo.gia.gia2plmt(time, model, L)
+%   plmt = ulmo.gia.gia2plmt(__, 'Name', Value)
+%   [plmt, plmtU, plmtL] = ulmo.gia.gia2plmt(__)
+%
+% Omit time to obtain the change over one year.
 %
 % Input arguments
 %   model - Name of the GIA model
@@ -39,16 +35,15 @@
 %         - 'W12a_v1': A 'best' model from Whitehouse et al. (2012).
 %           Suitable only for Antarctica.
 %       The input can also be the path to the model file.
-%		The default model is 'Steffen_ice6g_vm5a'.
+%       Default model: 'Caron18'.
 %   days - Number of days to calculate the GIA change for
 %   time - Vector of dates to calculate the GIA change for
 %		The input can be in DATENUM or DATETIME format.
 %   L - Maximum degree of the GIA model
 %		If empty, the model is not truncated.
-%   OutputField - Field to output
-%       - 'massdensity': Surface mass density
-%       - 'geoid': Geoid change
-%       The default field is 'massdensity'.
+%   Unit (name-value) - Output quantity.
+%       'SD' or 'massdensity' for surface load, 'POT' or 'geoid' for geoid height.
+%       Default value: 'SD'.
 %   OutputFormat - Format of the output
 %       - 'timefirst': The first dimension is time
 %       - 'traditional': The first dimension is degree
@@ -61,7 +56,7 @@
 %   plmtU, plmtL - Upper and lower bounds of the GIA change, if available
 %
 % See also
-%   CORRECT4GIA
+%   ulmo.gia.gia2slept, ulmo.gia.giaz2plmt
 %
 % Data source
 %   Paulson, A., S. Zhong, and J. Wahr. (2007). Inference of mantle
