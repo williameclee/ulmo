@@ -2,7 +2,7 @@
 %
 % Syntax
 %   [gsm, gsmStd] = readGraceStokes(dataPath)
-%   [gsm, gsmStd, time, timeBounds, gravParam, eqRad] = ...
+%   [gsm, gsmStd, time, timeBound, gravParam, eqRad] = ...
 %       readGraceStokes(dataPath)
 %
 % Input arguments
@@ -13,7 +13,7 @@
 %       Columns are degree, order, cosine coefficient and sine coefficient.
 %   gsmStd - Standard deviations of the GSM coefficients.
 %   time - Midpoint of each epoch.
-%   timeBounds - Start and end times of the epoch.
+%   timeBound - Start and end times of the epoch.
 %       Size: (1, 2).
 %   gravParam - Earth's gravitational parameter from the header.
 %       Unit: m^3/s^2.
@@ -33,7 +33,7 @@
 % Last modified
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function [gsm, gsmStd, time, timeBounds, gravParam, eqRad] = readGraceStokes(...
+function [gsm, gsmStd, time, timeBound, gravParam, eqRad] = readGraceStokes(...
     dataPath)
 
     arguments (Input)
@@ -44,7 +44,7 @@ function [gsm, gsmStd, time, timeBounds, gravParam, eqRad] = readGraceStokes(...
         gsm (:, 4) double
         gsmStd (:, 4) double
         time (1, 1) datetime
-        timeBounds (1, 2) datetime
+        timeBound (1, 2) datetime
         gravParam (1, 1) double
         eqRad (1, 1) double
     end
@@ -106,8 +106,8 @@ function [gsm, gsmStd, time, timeBounds, gravParam, eqRad] = readGraceStokes(...
         "InputFormat", 'yyyyMMdd.HHmm', "Format", 'yyyy/MM/dd HH:mm');
     endDate = datetime(data{9}{1}, ...
         "InputFormat", 'yyyyMMdd.HHmm', "Format", 'yyyy/MM/dd HH:mm');
-    timeBounds = [startDate, endDate];
-    time = mean(timeBounds);
+    timeBound = [startDate, endDate];
+    time = mean(timeBound);
 
     if nargout <= 4
         return
