@@ -4,12 +4,11 @@
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef jointLowDegreeTest < matlab.unittest.TestCase
 
     methods (TestClassSetup)
-
         function configure(testCase)
             import matlab.unittest.fixtures.PathFixture
             repo = fileparts(fileparts(mfilename('fullpath')));
@@ -19,17 +18,28 @@ classdef jointLowDegreeTest < matlab.unittest.TestCase
             testCase.assertEqual(which('ulmo.sle.locateLowDegreeCoefficients'), ...
                 fullfile(repo, 'toolbox', '+ulmo', '+sle', 'locateLowDegreeCoefficients.m'));
         end
-
     end
 
     methods (Test)
+        function sleHelpersArePrivate(testCase)
+            % Private SLE helpers and removed bare entry points are unavailable outside ulmo.sle.
+            privateNames = ["prepareSleKernels", "solveSleSystem", ...
+                "prepareLowDegreeMap", "propagateSleVariance"];
+            for name = privateNames
+                testCase.verifyEmpty(which(name));
+                testCase.verifyEmpty(which("ulmo.sle." + name));
+            end
+
+            removedNames = ["solvesle", "solvedegree1", "lowdegreecoefficients", ...
+                "prepareslekernels", "solveslesystem", "preparelowdegreemap", "slevariance"];
+            for name = removedNames
+                testCase.verifyEmpty(which(name));
+            end
+        end
 
         function kernelOrdering(testCase)
-
             for c20 = [false, true]
-
                 for c30 = [false, true]
-
                     for c21 = [false, true]
                         [locs, ids, degrees] = ulmo.sle.locateLowDegreeCoefficients(c20, c30, c21);
                         % Independently index a labelled lmcosi array in kernel order.
@@ -39,11 +49,8 @@ classdef jointLowDegreeTest < matlab.unittest.TestCase
                         testCase.verifyEqual(packed(ids(:)), labels(linear));
                         testCase.verifyEqual(numel(degrees), 3 + c20 + c30 + 2 * c21);
                     end
-
                 end
-
             end
-
         end
 
         function cachedJointUnitConversion(testCase)
@@ -81,9 +88,7 @@ classdef jointLowDegreeTest < matlab.unittest.TestCase
             testCase.verifyEqual(actualDates, dates);
             testCase.verifyGreaterThan(uncertainty, zeros(2, 5));
         end
-
     end
-
 end
 
 function restoreFolder(original, folder)

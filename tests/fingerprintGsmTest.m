@@ -5,7 +5,7 @@
 %   2026/10/25, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef fingerprintGsmTest < matlab.unittest.TestCase
 
@@ -19,7 +19,6 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function configure(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
@@ -27,6 +26,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             repo = fileparts(testFolder);
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
+            testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             temp = testCase.applyFixture(TemporaryFolderFixture);
             testCase.Folder = temp.Folder;
 
@@ -44,11 +44,9 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             DEGREE1_CONVERGENCE_FIXTURE.gia(:, :, 3:4) = reshape(1:36, 3, 6, 2) / 100;
             testCase.assertEqual(which('grace2fingerprint'), fullfile(repo, 'grace2fingerprint.m'));
         end
-
     end
 
     methods (Test)
-
         function forwardsJointOptions(testCase, redoDegree1)
             global DEGREE1_CONVERGENCE_FIXTURE
             runFingerprint('RecomputeDegree1', redoDegree1, ...
@@ -120,9 +118,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             testCase.verifyEqual(actual(:, 3:4, :), expected(:, 3:4, :), 'AbsTol', 1e-14);
             testCase.verifyEqual(actualStd(:, 3:4, :), expectedStd(:, 3:4, :), 'AbsTol', 1e-14);
         end
-
     end
-
 end
 
 function varargout = runFingerprint(varargin)
