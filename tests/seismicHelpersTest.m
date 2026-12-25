@@ -6,7 +6,7 @@
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
     properties (Access = private)
@@ -50,81 +50,81 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function identifiersUseCatalogueNamesAndRoundedDays(testCase)
             % Aliases and coordinates share the name. A different UTC day
             % distinguishes an override from a canonical origin time.
-            events = {"Japan", [142.373, 38.297], "Tohoku", "Maule"};
+            eqs = {"Japan", [142.373, 38.297], "Tohoku", "Maule"};
             noon = datetime(2011, 3, 11, 12, 0, 0);
-            [~, eventIDs] = resolveEarthquakeSpecs(events, ...
-                EventTimes = [noon - seconds(1), NaT, noon, NaT]);
-            testCase.verifyEqual(eventIDs, ["Tohoku"; "Tohoku"; "Tohoku20110312"; "Chile"]);
+            [~, eqIds] = resolveEarthquakeSpecs(eqs, ...
+                Origins = [noon - seconds(1), NaT, noon, NaT]);
+            testCase.verifyEqual(eqIds, ["Tohoku"; "Tohoku"; "Tohoku20110312"; "Chile"]);
         end
 
         function identifiersUseNormalisedUnmatchedCoordinates(testCase)
             % At the poles the longitude is zero. The antimeridian uses -180.
-            events = [121.48, -30.72; 180, 0; 77, 90];
+            eqs = [121.48, -30.72; 180, 0; 77, 90];
             origin = datetime(2009, 10, 27, 12, 0, 0);
-            [~, eventIDs] = resolveEarthquakeSpecs(events, EventTimes = repmat(origin, 3, 1));
-            testCase.verifyEqual(eventIDs, ["X121p48Yn30p72O20091028"; "Xn180Y0O20091028"; "X0Y90O20091028"]);
+            [~, eqIds] = resolveEarthquakeSpecs(eqs, Origins = repmat(origin, 3, 1));
+            testCase.verifyEqual(eqIds, ["X121p48Yn30p72O20091028"; "Xn180Y0O20091028"; "X0Y90O20091028"]);
         end
 
         function catalogueNamesCannotContainUnderscores(testCase)
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "Test_Event,2020-04-05,12,-34,First,2.5"], testCase.CatalogueFile);
+                "Test_Earthquake,2020-04-05,12,-34,First,2.5"], testCase.CatalogueFile);
             testCase.verifyError(@() resolveEarthquakeSpecs("First"), ...
                 'ULMO:resolveEarthquakeSpecs:InvalidCatalogueName');
         end
 
         function aliasesAndMixedCellsResolveInOrder(testCase)
-            [xy, names, dates] = resolveEarthquakeSpecs({'Maule', [142.373, 38.297], 'Indian Ocean'});
-            testCase.verifyEqual(xy, [-72.733, -35.909; 142.373, 38.297; 95.982, 3.295]);
-            testCase.verifyEqual(names, ["Chile"; "Tohoku"; "Sumatra"]);
-            testCase.verifyEqual(dates, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2004, 12, 26)]);
-            [~, names] = resolveEarthquakeSpecs(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
-            testCase.verifyEqual(names, ["Tohoku"; "Sumatra"; "Chile"; "Tohoku"]);
+            [coords, eqIds, origins] = resolveEarthquakeSpecs({'Maule', [142.373, 38.297], 'Indian Ocean'});
+            testCase.verifyEqual(coords, [-72.733, -35.909; 142.373, 38.297; 95.982, 3.295]);
+            testCase.verifyEqual(eqIds, ["Chile"; "Tohoku"; "Sumatra"]);
+            testCase.verifyEqual(origins, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2004, 12, 26)]);
+            [~, eqIds] = resolveEarthquakeSpecs(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
+            testCase.verifyEqual(eqIds, ["Tohoku"; "Sumatra"; "Chile"; "Tohoku"]);
         end
 
-        function everyEventRequiresAResolvedDate(testCase)
-            events = {'Maule', [142.373, 38.297], [121, 20]};
-            testCase.verifyError(@() resolveEarthquakeSpecs(events), ...
+        function everyEarthquakeRequiresAnOrigin(testCase)
+            eqs = {'Maule', [142.373, 38.297], [121, 20]};
+            testCase.verifyError(@() resolveEarthquakeSpecs(eqs), ...
                 'ULMO:resolveEarthquakeSpecs:MissingOriginTime');
-            testCase.verifyError(@() resolveEarthquakeSpecs(events, EventTimes = NaT(3, 1)), ...
+            testCase.verifyError(@() resolveEarthquakeSpecs(eqs, Origins = NaT(3, 1)), ...
                 'ULMO:resolveEarthquakeSpecs:MissingOriginTime');
 
-            [~, eventIDs, dates] = resolveEarthquakeSpecs( ...
-                events, EventTimes = [NaT, NaT, datetime(2010, 2, 27)]);
-            testCase.verifyEqual(dates, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2010, 2, 27)]);
-            testCase.verifyEqual(eventIDs, ["Chile"; "Tohoku"; "X121Y20O20100227"]);
+            [~, eqIds, origins] = resolveEarthquakeSpecs( ...
+                eqs, Origins = [NaT, NaT, datetime(2010, 2, 27)]);
+            testCase.verifyEqual(origins, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2010, 2, 27)]);
+            testCase.verifyEqual(eqIds, ["Chile"; "Tohoku"; "X121Y20O20100227"]);
         end
 
         function canonicalDayUsesUtcNoonCutoff(testCase)
             % The second before noon stays on the catalogue day.
             noon = datetime(2004, 12, 26, 12, 0, 0);
-            times = [noon - seconds(1), noon, NaT];
-            events = ["Sumatra", "Indian Ocean", "Chile"];
-            [~, eventIDs, dates] = resolveEarthquakeSpecs(events, EventTimes = times);
-            testCase.verifyEqual(dates, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
-            testCase.verifyEqual(eventIDs, ["Sumatra"; "Sumatra20041227"; "Chile"]);
+            userOrigins = [noon - seconds(1), noon, NaT];
+            eqs = ["Sumatra", "Indian Ocean", "Chile"];
+            [~, eqIds, origins] = resolveEarthquakeSpecs(eqs, Origins = userOrigins);
+            testCase.verifyEqual(origins, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
+            testCase.verifyEqual(eqIds, ["Sumatra"; "Sumatra20041227"; "Chile"]);
         end
 
-        function zonedTimesRoundAtUtcNoon(testCase)
+        function zonedOriginsRoundAtUtcNoon(testCase)
             noon = datetime(2011, 3, 11, 21, 0, 0, TimeZone = 'Asia/Tokyo');
-            [~, eventIDs, dates] = resolveEarthquakeSpecs(["Japan", "Japan"], ...
-                EventTimes = [noon - seconds(1), noon]);
-            testCase.verifyEqual(dates, [datetime(2011, 3, 11); datetime(2011, 3, 12)]);
-            testCase.verifyEqual(eventIDs, ["Tohoku"; "Tohoku20110312"]);
+            [~, eqIds, origins] = resolveEarthquakeSpecs(["Japan", "Japan"], ...
+                Origins = [noon - seconds(1), noon]);
+            testCase.verifyEqual(origins, [datetime(2011, 3, 11); datetime(2011, 3, 12)]);
+            testCase.verifyEqual(eqIds, ["Tohoku"; "Tohoku20110312"]);
         end
 
-        function serialEventDatesAreRejected(testCase)
-            % The resolver accepts only datetime values for supplied dates.
+        function serialOriginsAreRejected(testCase)
+            % The resolver accepts only datetime values for supplied origins.
             serialDate = datenum(datetime(2010, 2, 27)); %#ok<DATNM>
-            testCase.verifyError(@() resolveEarthquakeSpecs("Chile", EventTimes = serialDate), ...
+            testCase.verifyError(@() resolveEarthquakeSpecs("Chile", Origins = serialDate), ...
                 'MATLAB:validation:UnableToConvert');
         end
 
         function characterVectorsAndStringsResolveIdentically(testCase)
-            [xy, name, time] = resolveEarthquakeSpecs('mAuLe');
-            [coords, names, times] = resolveEarthquakeSpecs({"Maule", 'CHILE', xy});
-            testCase.verifyEqual(coords, repmat(xy, 3, 1));
-            testCase.verifyEqual(names, repmat(name, 3, 1));
-            testCase.verifyEqual(times, repmat(time, 3, 1));
+            [coord, eqId, origin] = resolveEarthquakeSpecs('mAuLe');
+            [coords, eqIds, origins] = resolveEarthquakeSpecs({"Maule", 'CHILE', coord});
+            testCase.verifyEqual(coords, repmat(coord, 3, 1));
+            testCase.verifyEqual(eqIds, repmat(eqId, 3, 1));
+            testCase.verifyEqual(origins, repmat(origin, 3, 1));
             testCase.verifyError(@() resolveEarthquakeSpecs(["Chile", string(missing)]), ...
                 'ULMO:resolveEarthquakeSpecs:InvalidInput');
             testCase.verifyError(@() resolveEarthquakeSpecs(['Chile'; 'Maule']), ...
@@ -133,19 +133,19 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
 
         function catalogueEditsApplyOnNextCall(testCase)
             % Replace only the temporary catalogue and check both lookup paths.
-            testCase.verifyError(@() resolveEarthquakeSpecs("TestEvent"), 'ULMO:resolveEarthquakeSpecs:UnknownName');
+            testCase.verifyError(@() resolveEarthquakeSpecs("TestEarthquake"), 'ULMO:resolveEarthquakeSpecs:UnknownName');
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "TestEvent,2020-04-05,12,-34,First/Second Alias,2.5"], testCase.CatalogueFile);
-            [xy, names, dates, timescales] = resolveEarthquakeSpecs( ...
-                {"testEVENT", 'fIrSt', "SECOND-ALIAS", [12, -34]});
-            testCase.verifyEqual(xy, repmat([12, -34], 4, 1));
-            testCase.verifyEqual(names, repmat("TestEvent", 4, 1));
-            testCase.verifyEqual(dates, repmat(datetime(2020, 4, 5), 4, 1));
+                "TestEarthquake,2020-04-05,12,-34,First/Second Alias,2.5"], testCase.CatalogueFile);
+            [coords, eqIds, origins, timescales] = resolveEarthquakeSpecs( ...
+                {"testEARTHQUAKE", 'fIrSt', "SECOND-ALIAS", [12, -34]});
+            testCase.verifyEqual(coords, repmat([12, -34], 4, 1));
+            testCase.verifyEqual(eqIds, repmat("TestEarthquake", 4, 1));
+            testCase.verifyEqual(origins, repmat(datetime(2020, 4, 5), 4, 1));
             testCase.verifyEqual(timescales, years(2.5 * ones(4, 1)));
         end
 
         function blankTimescalesAreMissingDurations(testCase)
-            % The timescale column can be empty for every catalogue event.
+            % The timescale column can be empty for every catalogue earthquake.
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
                 "North,2020-04-05,12,34,First,"; ...
                 "South,2021-05-06,-15,-34,Second,"], testCase.CatalogueFile);
@@ -155,41 +155,41 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function timescalesFollowMatchesAcrossDateOverrides(testCase)
-            % Match a wrapped longitude and an alias, then a blank and an unmatched event.
+            % Match a wrapped longitude and an alias, then a blank and an unmatched earthquake.
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
                 "North,2020-04-05,12,34,First,1.5"; ...
                 "South,2021-05-06,-15,-34,Second,3"; ...
                 "East,2022-06-07,90,0,Third,"], testCase.CatalogueFile);
-            events = {[345, -34], "First", "East", [45, 0]};
+            eqs = {[345, -34], "First", "East", [45, 0]};
             override = datetime(2020, 4, 8);
-            [~, eventIDs, times, timescales] = resolveEarthquakeSpecs( ...
-                events, EventTimes = [NaT, override, NaT, override]);
-            testCase.verifyEqual(times(2), override);
-            testCase.verifyEqual(eventIDs, ["South"; "North20200408"; "East"; "X45Y0O20200408"]);
+            [~, eqIds, origins, timescales] = resolveEarthquakeSpecs( ...
+                eqs, Origins = [NaT, override, NaT, override]);
+            testCase.verifyEqual(origins(2), override);
+            testCase.verifyEqual(eqIds, ["South"; "North20200408"; "East"; "X45Y0O20200408"]);
             testCase.verifyEqual(timescales(1:2), years([3; 1.5]));
             testCase.verifyTrue(all(ismissing(timescales(3:4))));
 
-            % Override the date and timescale of different events independently.
-            [~, eventIDs, times, timescales] = resolveEarthquakeSpecs(events, ...
-                EventTimes = [NaT, override, NaT, override], ...
+            % Override the date and timescale of different earthquakes independently.
+            [~, eqIds, origins, timescales] = resolveEarthquakeSpecs(eqs, ...
+                Origins = [NaT, override, NaT, override], ...
                 RelaxationTimescales = years([2, NaN, NaN, 4]));
-            testCase.verifyEqual(times(1:2), [datetime(2021, 5, 6); override]);
+            testCase.verifyEqual(origins(1:2), [datetime(2021, 5, 6); override]);
             testCase.verifyEqual(timescales, years([2; 1.5; NaN; 4]));
-            testCase.verifyEqual(eventIDs, ["South"; "North20200408"; "East"; "X45Y0O20200408"]);
+            testCase.verifyEqual(eqIds, ["South"; "North20200408"; "East"; "X45Y0O20200408"]);
         end
 
         function sharedAndEmptyTimescalesOverrideTheCatalogue(testCase)
             % A shared duration also enables relaxation for an unmatched epicentre.
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
                 "North,2020-04-05,12,34,First,1.5"], testCase.CatalogueFile);
-            events = {"First", [45, 0]};
-            times = [NaT, datetime(2020, 4, 8)];
-            [~, ~, ~, shared] = resolveEarthquakeSpecs(events, EventTimes = times, RelaxationTimescales = days(90));
+            eqs = {"First", [45, 0]};
+            origins = [NaT, datetime(2020, 4, 8)];
+            [~, ~, ~, shared] = resolveEarthquakeSpecs(eqs, Origins = origins, RelaxationTimescales = days(90));
             testCase.verifyEqual(shared, days([90; 90]));
-            [~, ~, ~, disabled] = resolveEarthquakeSpecs(events, EventTimes = times, RelaxationTimescales = []);
+            [~, ~, ~, disabled] = resolveEarthquakeSpecs(eqs, Origins = origins, RelaxationTimescales = []);
             testCase.verifyEqual(ismissing(disabled), true(2, 1));
-            [~, ~, ~, singleEvent] = resolveEarthquakeSpecs("North", RelaxationTimescales = years(NaN));
-            testCase.verifyEqual(singleEvent, years(1.5));
+            [~, ~, ~, singleEq] = resolveEarthquakeSpecs("North", RelaxationTimescales = years(NaN));
+            testCase.verifyEqual(singleEq, years(1.5));
         end
 
         function missingEntriesKeepIndividualCatalogueTimescales(testCase)
@@ -198,24 +198,24 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
                 "North,2020-04-05,12,34,First,1.5"; ...
                 "South,2021-05-06,-15,-34,Second,3"; ...
                 "East,2022-06-07,90,0,Third,"], testCase.CatalogueFile);
-            events = {"East", "Second", [12, 34]};
+            eqs = {"East", "Second", [12, 34]};
             overrides = years([NaN, 0.5, NaN]);
-            [~, ~, ~, timescales] = resolveEarthquakeSpecs(events, RelaxationTimescales = overrides);
+            [~, ~, ~, timescales] = resolveEarthquakeSpecs(eqs, RelaxationTimescales = overrides);
             testCase.verifyTrue(ismissing(timescales(1)));
             testCase.verifyEqual(timescales(2:3), years([0.5; 1.5]));
-            [~, ~, ~, column] = resolveEarthquakeSpecs(events, RelaxationTimescales = overrides.');
+            [~, ~, ~, column] = resolveEarthquakeSpecs(eqs, RelaxationTimescales = overrides.');
             testCase.verifyEqual(column, timescales);
         end
 
         function invalidTimescaleOverridesAreRejected(testCase)
-            % Only a nonmissing duration scalar can be shared by multiple events.
-            events = ["Chile", "Tohoku"];
+            % Only a nonmissing duration scalar can be shared by multiple earthquakes.
+            eqs = ["Chile", "Tohoku"];
             for value = {years(NaN), years([1, 2, 3])}
-                testCase.verifyError(@() resolveEarthquakeSpecs(events, RelaxationTimescales = value{1}), ...
+                testCase.verifyError(@() resolveEarthquakeSpecs(eqs, RelaxationTimescales = value{1}), ...
                     'ULMO:grace2seismic:EventCount');
             end
             for value = {1, "1", years(0), days(-1), years(Inf), years([NaN, -Inf]), years(ones(2))}
-                testCase.verifyError(@() resolveEarthquakeSpecs(events, RelaxationTimescales = value{1}), ...
+                testCase.verifyError(@() resolveEarthquakeSpecs(eqs, RelaxationTimescales = value{1}), ...
                     'ULMO:grace2seismic:InvalidRelaxationTimescales');
             end
         end
@@ -231,12 +231,12 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function wrappedLongitudesAndPolesHaveCanonicalNames(testCase)
-            events = [287.267, -35.909; 180, 0; -180, 0; 77, 90; -42, 90];
-            [xy, names] = resolveEarthquakeSpecs(events, EventTimes = repmat(datetime(2010, 2, 27), 5, 1));
-            testCase.verifyEqual(names(1), "Chile");
-            testCase.verifyEqual(names(2), names(3));
-            testCase.verifyEqual(names(4), names(5));
-            testCase.verifyEqual(xy(4:5, 1), [0; 0]);
+            eqs = [287.267, -35.909; 180, 0; -180, 0; 77, 90; -42, 90];
+            [coords, eqIds] = resolveEarthquakeSpecs(eqs, Origins = repmat(datetime(2010, 2, 27), 5, 1));
+            testCase.verifyEqual(eqIds(1), "Chile");
+            testCase.verifyEqual(eqIds(2), eqIds(3));
+            testCase.verifyEqual(eqIds(4), eqIds(5));
+            testCase.verifyEqual(coords(4:5, 1), [0; 0]);
         end
 
         function invalidEntriesAreRejected(testCase)
@@ -270,16 +270,16 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function capRotatesToEpicentreAndPreservesModeSpectrum(testCase)
-            L = 4;
+            Lmax = 4;
             centre = [121.48, -30.72];
-            polar = seismiccapbasis([0, 90], 60, L, Truncation=4, SaveData=false);
-            rotated = seismiccapbasis(centre, 60, L, Truncation=4, SaveData=false);
+            polar = seismiccapbasis([0, 90], 60, Lmax, Truncation=4, SaveData=false);
+            rotated = seismiccapbasis(centre, 60, Lmax, Truncation=4, SaveData=false);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'DLMB')));
             testCase.verifyEqual(rotated{1}.' * rotated{1}, eye(4), AbsTol=1e-12);
             testCase.verifyEqual(rotated{2}, polar{2}, AbsTol=1e-12);
             testCase.verifyEqual(rotated{1}(1:4, :), zeros(4, 4));
             % Integrate the rotated modes over the actual epicentral cap.
-            [weights, z] = gausslegendrecof(2*L, [], [cosd(60), 1]);
+            [weights, z] = gausslegendrecof(2*Lmax, [], [cosd(60), 1]);
             azimuth = (0:19) * 2*pi/20;
             east = [-sind(centre(1)); cosd(centre(1)); 0];
             north = [-sind(centre(2))*cosd(centre(1)); ...
@@ -289,15 +289,15 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             [z, azimuth] = ndgrid(z, azimuth);
             points = axis*z(:).' + east*(sqrt(1-z(:).^2).*cos(azimuth(:))).' + ...
                 north*(sqrt(1-z(:).^2).*sin(azimuth(:))).';
-            Y = ylm([0, L], [], acos(points(3, :)), atan2(points(2, :), points(1, :)), ...
+            Y = ylm([0, Lmax], [], acos(points(3, :)), atan2(points(2, :), points(1, :)), ...
                 [], [], 0, 1);
-            orders = addmout(L);
+            orders = addmout(Lmax);
             values = (Y .* ((-1).^orders(:))).' * rotated{1};
             concentration = values.' * (values .* repmat(weights(:), 20, 1)) * 2*pi/20;
             testCase.verifyEqual(concentration, diag(rotated{2}), AbsTol=1e-11);
 
             % Saving the rotation matrix must preserve the retained modes.
-            saved = seismiccapbasis(centre, 60, L, Truncation=4, SaveData=true);
+            saved = seismiccapbasis(centre, 60, Lmax, Truncation=4, SaveData=true);
             testCase.verifyTrue(isfile(fullfile(getenv('IFILES'), 'DLMB', 'dlmb-004.mat')));
             testCase.verifyEqual(saved{1}, rotated{1}, AbsTol=1e-12);
         end
@@ -344,8 +344,8 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyEqual(basis{3}, 1.25, AbsTol=1e-12);
             testCase.verifyError(@() seismiccapbasis([0, 90], 60, 2, Truncation=6, SaveData=false), ...
                 'ULMO:prepareslepianbasis:Truncation');
-            for L = [0, 1]
-                testCase.verifyError(@() seismiccapbasis([0, 90], 60, L, SaveData=false), ...
+            for Lmax = [0, 1]
+                testCase.verifyError(@() seismiccapbasis([0, 90], 60, Lmax, SaveData=false), ...
                     'MATLAB:validators:mustBeGreaterThanOrEqual');
             end
         end

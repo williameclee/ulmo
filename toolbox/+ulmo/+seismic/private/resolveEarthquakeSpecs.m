@@ -2,16 +2,16 @@
 %
 % Syntax
 %   [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs)
-%   [__] = resolveEarthquakeSpecs(eqs, EventTimes = eqTimes)
-%   [__] = resolveEarthquakeSpecs(eqs, EventTimes = eqTimes, ...
+%   [__] = resolveEarthquakeSpecs(eqs, Origins = origins)
+%   [__] = resolveEarthquakeSpecs(eqs, Origins = origins, ...
 %       RelaxationTimescales = years([2, NaN]))
 %
 % Input arguments
 %   eqs - Earthquake names, aliases, [longitude, latitude] pairs in degrees,
 %       or a cell vector mixing names and pairs.
 %       Text matching ignores case, spaces and punctuation.
-%   EventTimes (name-value) - Origin times.
-%       A supplied origin overrides the catalogue origin. NaT keeps that time.
+%   Origins (name-value) - Origin times.
+%       A supplied origin overrides the catalogue origin. NaT keeps the catalogue origin.
 %       Supply an origin for every epicentre without a catalogue origin.
 %       Default origin: catalogue origin.
 %   RelaxationTimescales (name-value) - Relaxation timescale shared by
@@ -41,7 +41,7 @@ function [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs, option
 
 arguments (Input)
     eqs
-    options.EventTimes (:, 1) datetime = NaT(0, 1)
+    options.Origins (:, 1) datetime = NaT(0, 1)
     options.RelaxationTimescales
 end
 
@@ -78,11 +78,11 @@ for iEq = 1:numel(eqs)
 end
 
 origins = catOrigins;
-userOrigins = options.EventTimes;
+userOrigins = options.Origins;
 if ~isempty(userOrigins)
     % Preserve the public error identifiers for invalid origin times.
     assert(numel(userOrigins) == numel(eqs), 'ULMO:grace2seismic:EventCount', ...
-        'Supply one origin time per earthquake or omit the times to use catalogue origins.');
+        'Supply one origin time per earthquake or omit the argument to use catalogue origins.');
 
     supplied = ~isnat(userOrigins);
     assert(all(isfinite(userOrigins(supplied))), 'ULMO:grace2seismic:InvalidDates', ...
@@ -102,11 +102,10 @@ assert(all(ismissing(timescales) | (isfinite(timescales) & timescales > seconds(
     'Each resolved relaxation timescale must be finite and positive.');
 
 unresolved = find(isnat(origins), 1);
-if ~isempty(unresolved)
-    error('ULMO:resolveEarthquakeSpecs:MissingOriginTime', ...
-        'Supply an origin time for earthquake %d at [%g, %g]. No catalogue origin is available.', ...
-        unresolved, coords(unresolved, 1), coords(unresolved, 2));
-end
+assert(isempty(unresolved), ...
+    'ULMO:resolveEarthquakeSpecs:MissingOriginTime', ...
+    'Supply an origin time for earthquake %d at [%g, %g]. No catalogue origin is available.', ...
+    unresolved, coords(unresolved, 1), coords(unresolved, 2));
 
 % Append the origin day for unmatched epicentres and overrides on a different day.
 needsOrigin = isnat(catOrigins) | origins ~= catOrigins;
@@ -156,7 +155,7 @@ for iEq = 1:height(catalog)
 end
 end
 
-function [coord, id, time, timescale] = resolveOneEarthquake(eq, catalog, aliases)
+function [coord, id, origin, timescale] = resolveOneEarthquake(eq, catalogue, aliases)
 if ischar(eq)
     assert(isrow(eq), ...
         'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Each name must be scalar text.');
@@ -187,20 +186,20 @@ else
         coord(1) = 0;
     end
 
-    iCatEq = find(all(abs([catalog.longitude, catalog.latitude] - coord) <= 1e-10, 2), 1);
+    iCatEq = find(all(abs([catalogue.longitude, catalogue.latitude] - coord) <= 1e-10, 2), 1);
 end
 
 % Build the identifier
 if isempty(iCatEq) % No catalogue match
     id = "X" + num2filename(coord(1)) + "Y" + num2filename(coord(2)) + "O";
-    time = NaT;
+    origin = NaT;
     timescale = years(NaN);
 else
-    coord = [catalog.longitude(iCatEq),catalog.latitude(iCatEq)];
-    id = catalog.name(iCatEq);
+    coord = [catalogue.longitude(iCatEq), catalogue.latitude(iCatEq)];
+    id = catalogue.name(iCatEq);
     assert(~contains(id, "_"), 'ULMO:resolveEarthquakeSpecs:InvalidCatalogueName', ...
         'Catalogue names must not contain underscores.');
-    time = catalog.time(iCatEq);
-    timescale = years(catalog.relaxation_timescale_yr(iCatEq));
+    origin = catalogue.time(iCatEq);
+    timescale = years(catalogue.relaxation_timescale_yr(iCatEq));
 end
 end

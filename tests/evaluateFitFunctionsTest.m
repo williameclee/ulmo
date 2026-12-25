@@ -4,7 +4,7 @@
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
 
@@ -57,14 +57,14 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             % Integrate in days, including a short active interval and a very slow response.
             bounds = [-2.5 -1; -0.25 0.125; 0.75 1.25; 3.5 19.75];
             onsets = [1.125, -0.125, 0];
-            tau = [0.025, 2, 1e12];
+            timescales = [0.025, 2, 1e12];
             [~, actual] = ulmo.seismic.evaluateFitFunctions(days(mean(bounds, 2)), ...
                 TimeBounds = days(bounds), RelaxationTimes = days(onsets), ...
-                RelaxationTimescales = days(tau));
+                RelaxationTimescales = days(timescales));
 
             expected = zeros(size(bounds, 1), numel(onsets));
             for iOnset = 1:numel(onsets)
-                response = @(t) -expm1(-(t - onsets(iOnset)) ./ tau(iOnset));
+                response = @(t) -expm1(-(t - onsets(iOnset)) ./ timescales(iOnset));
                 for iEpoch = 1:size(bounds, 1)
                     first = bounds(iEpoch, 1);
                     last = bounds(iEpoch, 2);
@@ -184,9 +184,9 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
 
         function rejectsInvalidTimescales(testCase)
             % Require one positive finite value or one per relaxation onset.
-            for tau = {[], 0, -1, Inf, NaN, days([1, 0]), [1, 2, 3]}
+            for timescale = {[], 0, -1, Inf, NaN, days([1, 0]), [1, 2, 3]}
                 testCase.verifyError(@() ulmo.seismic.evaluateFitFunctions(days(1), ...
-                    RelaxationTimes = days([0, 1]), RelaxationTimescales = tau{1}), ...
+                    RelaxationTimes = days([0, 1]), RelaxationTimescales = timescale{1}), ...
                     'ULMO:evaluateFitFunctions:InvalidTimescales');
             end
             testCase.verifyError(@() ulmo.seismic.evaluateFitFunctions(days(1), ...

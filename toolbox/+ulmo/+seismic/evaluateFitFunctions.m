@@ -4,7 +4,7 @@
 %
 % Syntax
 %   [step, relax] = ulmo.seismic.evaluateFitFunctions(time, StepTimes = stepTimes, ...
-%       RelaxationTimes = relaxTimes, RelaxationTimescales = tau)
+%       RelaxationTimes = relaxTimes, RelaxationTimescales = timescales)
 %   [step, relax] = ulmo.seismic.evaluateFitFunctions(__, TimeBounds = bounds)
 %
 % Input arguments
