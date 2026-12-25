@@ -10,6 +10,11 @@
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
+    properties (TestParameter)
+        quantity = {"GRAV", "POT", "SD"}
+        outputFormat = {"timefirst", "traditional"}
+    end
+
     properties
         Root
         Scratch
@@ -334,14 +339,14 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             end
         end
 
-        function relaxationMatchesDirectModeCalculation(testCase)
+        function relaxationMatchesDirectModeCalculation(testCase, quantity, outputFormat)
             % Combine amplitudes and their covariance in each Slepian mode
             % before projecting to harmonic coefficients.
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             onset = testCase.Events(1);
             tau = years(1.5);
             [seis, sigma, dates, steps, relaxations] = testCase.call('Sumatra', 60, onset, ...
-                Quantity = "GRAV", RelaxationTimescales = tau);
+                Quantity = quantity, OutputFormat = outputFormat, RelaxationTimescales = tau);
             testCase.verifyEqual(dates, testCase.Dates);
             testCase.prepareCapReference();
             basis = seismiccapbasis([95.982, 3.295], 60, testCase.L, SaveData = false);
@@ -363,10 +368,11 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             expectedStd = sqrt(variance * (G .^ 2).');
             testCase.verifyTrue(any(abCov < 0));
             testCase.verifyEqual(H(H > 0 & H < 1), 6 / 31);
-            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(steps), G * a.', AbsTol = 1e-23);
-            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(relaxations), G * b.', AbsTol = 1e-23);
-            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seis), expected.', AbsTol = 1e-23);
-            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(sigma), expectedStd.', AbsTol = 1e-24);
+            toStokes = @(field) outputStokes(field, quantity, outputFormat);
+            testCase.verifyEqual(toStokes(steps), G * a.', AbsTol = 1e-23);
+            testCase.verifyEqual(toStokes(relaxations), G * b.', AbsTol = 1e-23);
+            testCase.verifyEqual(toStokes(seis), expected.', AbsTol = 1e-23);
+            testCase.verifyEqual(toStokes(sigma), expectedStd.', AbsTol = 1e-24);
 
             % The cache stores the signed covariance in the same harmonic basis.
             path = testCase.cache('Sumatra_T1p5-R60-L4');
@@ -397,13 +403,48 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
             % Reconstruct the partial epoch and its uncertainty from the cache.
             [cached, cachedStd, cachedDates, cachedSteps, cachedRelax] = testCase.call( ...
-                'Indian Ocean', 60, NaT, Quantity = "GRAV", RelaxationTimescales = tau, SaveData = false);
+                'Indian Ocean', 60, NaT, Quantity = quantity, OutputFormat = outputFormat, ...
+                RelaxationTimescales = tau, SaveData = false);
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
             testCase.verifyEqual(cachedDates, dates);
             testCase.verifyEqual(cached, seis);
             testCase.verifyEqual(cachedStd, sigma);
             testCase.verifyEqual(cachedSteps, steps);
             testCase.verifyEqual(cachedRelax, relaxations);
+        end
+
+        function catalogueAndExplicitTimescalesShareCache(testCase)
+            % Use a temporary package so the production catalogue stays unchanged.
+            root = fullfile(testCase.Scratch, 'catalogue');
+            package = fullfile(root, '+ulmo', '+seismic');
+            mkdir(package);
+            copyfile(fullfile(testCase.Root, 'toolbox', '+ulmo', '+seismic'), package);
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "Sumatra,2004-12-26,95.982,3.295,Indian Ocean,"; ...
+                "Chile,2010-02-27,-72.733,-35.909,Maule,1.5"], fullfile(package, 'earthquake_catalogue.csv'));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+            testCase.assertEqual(which('ulmo.seismic.grace2seismic'), fullfile(package, 'grace2seismic.m'));
+
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            [seis, sigma, dates, steps, relaxs] = testCase.call(["Sumatra", "Maule"], [60, 70], NaT(0, 1));
+            testCase.verifyTrue(isfile(testCase.cache('Sumatra-R60-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('Chile_T1p5-R70-L4')));
+            testCase.verifyTrue(any(relaxs(2, :, 3:4) ~= 0, 'all'));
+
+            [cached, cachedStd, cachedDates, cachedSteps, cachedRelax] = testCase.call( ...
+                ["Sumatra", "Chile"], [60, 70], testCase.Events, RelaxationTimescales = years([NaN, 1.5]));
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
+            testCase.verifyEqual(cached, seis);
+            testCase.verifyEqual(cachedStd, sigma);
+            testCase.verifyEqual(cachedDates, dates);
+            testCase.verifyEqual(cachedSteps, steps);
+            testCase.verifyEqual(cachedRelax, relaxs);
+
+            % Disabling the catalogue relaxation selects a separate step fit.
+            [~, ~, ~, ~, disabled] = testCase.call('Chile', 70, NaT, RelaxationTimescales = []);
+            testCase.verifyEqual(disabled(:, :, 3:4), zeros(1, 15, 2));
+            testCase.verifyTrue(isfile(testCase.cache('Chile-R70-L4')));
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
         end
 
         function mixedRelaxationUsesTheMatchingStep(testCase)
@@ -890,6 +931,22 @@ end
 
 function clearfixture()
 clear global ULMO_SEISMIC_FIXTURE
+end
+
+function modes = outputStokes(field, quantity, outputFormat)
+% Undo the layout and the synthetic fixture's degree-dependent unit factors.
+if outputFormat == "traditional"
+    field = permute(field, [3, 1, 2]);
+end
+modes = ulmo.sh.shlmcs2shmode(field);
+if quantity ~= "GRAV"
+    modes = modes / 6378136.3;
+end
+if quantity == "SD"
+    [~, degree] = addmout(max(field(1, :, 1)));
+    love = -0.01 * degree;
+    modes = modes .* (1 + love) ./ (2 * degree + 1) * (3 / 5517);
+end
 end
 
 function writeStepFixture(path, origin, L, step, stepStd)
