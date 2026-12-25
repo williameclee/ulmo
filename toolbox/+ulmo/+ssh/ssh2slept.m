@@ -47,7 +47,7 @@
 %       Unit: m or mm, as specified by Unit.
 %   time - timestamps.
 %       Size: (nTime, 1).
-%   fit - Diagnostic table with one row per returned date. nObs counts fitted
+%   fit - Diagnostic table with one row per returned date. nObs counts observed
 %       cells in the target and buffer. areaFraction measures observed area
 %       within the target. condNum is the fit condition number, residualRms
 %       is the weighted residual RMS in the requested unit.
@@ -78,8 +78,10 @@
 % Notes
 %   The fit uses cell areas on the native grid and preserves the source
 %   reference level. SSH uncertainties do not enter the fit.
-%   An empty month has NaN coefficients, condition number and residual RMS.
-%   A wholly empty record or an underdetermined nonempty month raises an error.
+%   Months with fewer than J positive-weight observations retain nObs and
+%   areaFraction but have NaN coefficients, condition number and residual RMS.
+%   At least one month in the full record must have J or more observations.
+%   A rank-deficient fit with enough observations raises an error.
 %
 % See also
 %   ulmo.ssh.ssh2lonlatt, prepareslepianbasis, fitgriddedslepian
@@ -224,7 +226,8 @@ function [sshSlep, time, fit, basis, obsBuf] = fitRecord(product, region, Lmax, 
         basis = prepareslepianbasis(region, Lmax, options.Truncation, options.GVN, ...
             SaveData = options.SaveData);
         [coeffs, fits, obsBuf] = fitgriddedslepian(struct('ssh', sshLonlat), time, lon, lat, ...
-            region, Lmax, basis, SaveData = options.SaveData && isempty(options.GVN));
+            region, Lmax, basis, SkipUnderdeterminedEpochs = true, ...
+            SaveData = options.SaveData && isempty(options.GVN));
     catch cause
         errId = 'ULMO:ssh2slept:FitFailed';
 

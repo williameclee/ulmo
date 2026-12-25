@@ -18,6 +18,9 @@
 %   GVN - Retained {G, V, N} from PREPARESLEPIANBASIS. The fit uses every column of G.
 %   RequireGlobalLongitude (name-value) - Whether to require a complete longitude cycle.
 %       Default flag: false.
+%   SkipUnderdeterminedEpochs (name-value) - Whether to skip fitting epochs
+%       with fewer positive-weight observations than retained modes.
+%       Default flag: false.
 %   SaveData (name-value) - Whether to save eligible target and exterior masks.
 %       Default flag: true.
 %   ForceNew (name-value) - Whether to recompute the exterior mask.
@@ -37,8 +40,10 @@
 %   wghtMthd - Relative area convention returned by PREPAREGRIDCOORDINATES.
 %
 % Notes
-%   Empty epochs have zero counts and coverage, and NaN fit outputs.
-%   Entirely empty fields and underdetermined fits raise errors.
+%   Empty and skipped epochs retain their observation counts and area
+%   fractions. Their coefficients, condition numbers and residual RMS are NaN.
+%   Each field must have at least one usable epoch. A rank-deficient
+%   fit with enough observations still raises an error.
 %
 % See also
 %   preparegridcoordinates, prepareslepianbasis, xyzs2slep, ulmo.region.regionmask
@@ -47,7 +52,7 @@
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
         fields, dates, lon, lat, region, L, GVN, options)
@@ -61,6 +66,7 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         GVN cell {mustBeGVN}
         options.RequireGlobalLongitude (1, 1) logical = false
+        options.SkipUnderdeterminedEpochs (1, 1) logical = false
         options.SaveData (1, 1) logical = true
         options.ForceNew (1, 1) logical = false
     end
@@ -125,12 +131,17 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
             areaFraction = min(1, (wghts(target).' * observed(target, :)).' / totalArea);
         end
 
-        epochs = find(nObs > 0);
-        assert(~isempty(epochs), 'ULMO:fitgriddedslepian:EmptyRecord', ...
+        assert(any(nObs > 0), 'ULMO:fitgriddedslepian:EmptyRecord', ...
             'No observed cells for %s across all epochs.', name);
+        if options.SkipUnderdeterminedEpochs
+            epochs = find(nObs >= J);
+            assert(~isempty(epochs), 'ULMO:fitgriddedslepian:FitFailed', ...
+                'No epoch of %s has enough observations to fit %d modes.', name, J);
+        else
+            epochs = find(nObs > 0);
+        end
 
         try
-
             if isempty(design)
                 [c, ~, ~, stats, design] = xyzs2slep( ...
                     vals(:, epochs), gridLon(pts), gridLat(pts), ...
@@ -139,7 +150,6 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
                 [c, ~, ~, stats] = xyzs2slep(vals(:, epochs), design = design, ...
                     weight = wghts, missingPolicy = "omit");
             end
-
         catch cause
             field = regexpi(cause.message, '\bfield (\d+)\b', 'tokens', 'once');
             ctx = "Fit failed for " + name;
