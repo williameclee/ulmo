@@ -18,7 +18,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
 
@@ -71,8 +71,10 @@ classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
             save(fullfile(folder.Folder, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
                 'loadinggravitationalpotential', 'loadingverticaldisplacement', ...
                 'tidalgravitationalpotential', 'tidalverticaldisplacement');
-            testCase.assertEqual(which('solvedegree1'), fullfile(repo, 'solvedegree1.m'));
-            testCase.assertEqual(which('solvesle'), fullfile(repo, 'solvesle.m'));
+            testCase.assertEqual(which('ulmo.sle.solveDegree1'), ...
+                fullfile(repo, 'toolbox', '+ulmo', '+sle', 'solveDegree1.m'));
+            testCase.assertEqual(which('ulmo.sle.solveSle'), ...
+                fullfile(repo, 'toolbox', '+ulmo', '+sle', 'solveSle.m'));
         end
 
     end

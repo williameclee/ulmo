@@ -4,7 +4,7 @@
 %   2026/10/25, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef degree1ConvergenceTest < matlab.unittest.TestCase
 
@@ -22,6 +22,7 @@ classdef degree1ConvergenceTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
+            testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             temp = testCase.applyFixture(TemporaryFolderFixture); testCase.Folder = temp.Folder;
             testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
             installSolverFixtures(testCase, temp.Folder, "degree1convergence");
@@ -40,7 +41,8 @@ classdef degree1ConvergenceTest < matlab.unittest.TestCase
                 'tidalgravitationalpotential', 'tidalverticaldisplacement');
             global DEGREE1_CONVERGENCE_FIXTURE
             DEGREE1_CONVERGENCE_FIXTURE = struct('x', reshape(sin(1:27), 9, 3), 'sigma', ones(9, 3) * .1);
-            testCase.assertEqual(which('solvedegree1'), fullfile(repo, 'solvedegree1.m'));
+            testCase.assertEqual(which('ulmo.sle.solveDegree1'), ...
+                fullfile(repo, 'toolbox', '+ulmo', '+sle', 'solveDegree1.m'));
         end
 
     end

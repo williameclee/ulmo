@@ -1,28 +1,67 @@
 # Linear sea-level and low-degree solvers
 
-`solvesle` and `solvedegree1` compute new results with the linear solver. Both use the same
-elastic Earth response, fixed ocean geometry and mass constraint. Internal
-coefficients have kernel order, fields are columns, and loads use kg/m².
+`ulmo.sle.solveSle` computes the relative sea-level load for a prescribed
+surface load. `ulmo.sle.solveDegree1` estimates missing low-degree GRACE
+coefficients from an ocean constraint. Both solvers use the same elastic
+Earth response, fixed ocean geometry and mass constraint for fingerprints.
+
+## Full sea-level solution
+
+The examples use the standard ULMO paths, Earth constants, ISSM Love numbers
+and whole-ocean geometry. The second example also needs CSR RL06 degree-60
+GRACE data, TN14 and the ICE6GD GIA model.
+
+This example applies a unit C20 load in kg/m² with a formal standard
+deviation of 0.1 kg/m². Rows follow the usual degree and order sequence.
+The two columns hold cosine and sine coefficients.
+
+```matlab
+L = 60;
+ocean = ulmo.GeoRegion('alloceans', Buffer=0.5);
+oceanKernel = kernelcp_new(L, ocean, BeQuiet=true);
+forcing = zeros((L+1)*(L+2)/2, 2);
+forcing(4, 1) = 1;
+forcingStd = 0.1 * forcing;
+[rslLoad, rslStd, meanLevel, meanStd] = ulmo.sle.solveSle( ...
+    forcing, forcingStd, L, ocean, OceanKernel=oceanKernel, BeQuiet=true);
+```
+
+The solver accepts `cosi` or `lmcosi` arrays and applies the forcing as
+supplied. Localise it to land first if required. The relative sea-level load
+and its standard deviation use kg/m². Barystatic sea level and its standard
+deviation use mm. Pass `[]` for `forcingStd` to skip uncertainty propagation.
+
+## Selected low-degree estimates
+
+Reuse the ocean kernel above to estimate C10, C11, S11, C21 and S21.
+The locator returns one row per output column. Each row gives the
+`lmcosi` row and the cosine or sine selector (1 or 2). Add 2 to the selector
+to obtain the corresponding column in a four-column `lmcosi` array.
+
+```matlab
+[locations, kernelIds, degrees] = ulmo.sle.locateLowDegreeCoefficients(false, false, true);
+[coeffs, coeffStds, dates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, L, ...
+    Lsle=L, OceanDomain=ocean, OceanKernel=oceanKernel, IncludeC21S21=true, ...
+    ForceNew=true, SaveData=false, BeQuiet=true);
+```
+
+The locator accepts independent C20, C30 and C21/S21 flags. The solver
+always estimates degree 1. Set `IncludeC2030=true` to estimate C20 and C30
+together, before the optional C21/S21 pair. Both internal GRACE reads then
+skip SLR replacement. Otherwise `C2030Correction` selects the C20/C30 inputs.
+
+The solver removes GIA from degrees 2 and above before estimation and restores
+it to estimated coefficients of those degrees. Degree 1 remains GIA-free.
+The default output is surface load in kg/m², with one row per epoch.
 
 ## Shared matrices
 
-```matlab
-L = 96;
-ocean = ulmo.GeoRegion('alloceans', Buffer=0.5);
-oceanKernel = kernelcp_new(L, ocean, BeQuiet=true);
-[earthResponseKernel, forcingKernel, waterDensity] = ...
-    prepareslekernels(L, oceanKernel, Frame="CF", ...
-    LoveNumSource="ISSM", RotationFeedback=true);
-```
-
-The first two outputs are ordinary sparse numeric matrices: `earthResponseKernel`
-is `G+R`, and `forcingKernel` is the mass-constrained forcing matrix `KF`.
-The optional third output, `waterDensity`, is the scalar conversion factor
-from metres of sea level to kg/m². The ocean matrix stays with the caller;
-its first column is the ocean function and its `(1,1)` entry is the ocean
-area fraction. No kernel struct or model-metadata output is returned.
-
-Writing `O = oceanKernel` and `e` for the constant-harmonic unit vector, the system is
+Internally, each column holds one epoch in kernel order. Let `O` denote
+the ocean localisation matrix, `e` the constant-harmonic unit vector, `F`
+the forcing and `S` the relative sea-level load. The first column of `O`
+is the ocean function and `O(1,1)` is the ocean area fraction. The elastic
+Earth response `G+R` includes rotation when enabled. The mass constraint
+gives the forcing matrix `KF` and the linear system
 
 ```text
 P  = I - e*O(1,:)/O(1,1)
@@ -31,107 +70,89 @@ A  = I - P*(G+R)*O
 A*S = KF*F
 ```
 
-`solveslesystem` uses products of these matrices in GMRES, without allocating
-another dense matrix for `A`. This is a concrete memory saving even when the
-ocean matrix is stored explicitly. Preparation returns no function handles.
-The finite-bandwidth ocean matrix is not treated as an idempotent projection.
+The private helper [`prepareSleKernels`](../toolbox/+ulmo/+sle/private/prepareSleKernels.m)
+constructs the sparse matrices `G+R` and `KF` and supplies the water density
+for converting metres of sea level to kg/m².
+[`solveSleSystem`](../toolbox/+ulmo/+sle/private/solveSleSystem.m)
+uses matrix products in GMRES to apply `A` or its transpose without
+constructing another dense matrix. At finite bandwidth, applying `O` twice
+can change the result, so the solver retains both applications.
+The internal relative residual and iteration count are both zero for a
+zero right-hand side.
 
-```matlab
-% F is an M-by-N matrix of forcing coefficients, M=(L+1)^2.
-[solutionCoefficients, relativeResiduals, iterationCounts] = ...
-    solveslesystem(oceanKernel, earthResponseKernel, forcingKernel*F);
+For the fingerprint method, let `U` be the selected kernel indices and
+`K` the remaining indices. The private helper
+[`prepareLowDegreeMap`](../toolbox/+ulmo/+sle/private/prepareLowDegreeMap.m)
+obtains `H` from one transposed solve per selected coefficient. It then
+solves the small ocean constraint once for the matrix `T`, which the
+solver applies to all epochs.
+
+```text
+H*A = O(U,:)
+D = H*KF*(I-O)
+B = D(:,U) - O(U,U)
+C = O(U,K) - D(:,K)
+T = B \ C
+loads(U,:) = T * loads(K,:)
+variances(U,:) = (T.^2) * variances(K,:)
 ```
 
-`relativeResiduals` and `iterationCounts` are separate numeric row vectors,
-with one entry per right-hand side. Both entries are zero for a zero
-right-hand side. The same output convention applies to `Transpose=true`.
+With `Method="uniform"`, the solver uses
+`D = -O(U,1)/O(1,1) * e.' * (I-O)` and skips the elastic system.
+Neither method needs a full sea-level solution for each epoch.
 
-The public `solvesle` function handles lmcosi/cosi packing, units and formatting.
-It does not localize the supplied forcing to land.
+## Supplied kernels and coefficient caches
 
-## Selected low-degree estimates
+Both solvers accept an `OceanKernel` matching the ocean geometry, bandwidth
+and harmonic ordering. For `ulmo.sle.solveSle`, use the specified
+`KernelOrder` or its default `kernelorder(L)`. For `ulmo.sle.solveDegree1`,
+use `kernelorder(Lsle)`.
 
-```matlab
-[~, unknownIds] = lowdegreecoefficients(false, false, true);
-[knownToUnknownMap, knownIds] = preparelowdegreemap( ...
-    oceanKernel, earthResponseKernel, forcingKernel, unknownIds);
-unknownLoads = knownToUnknownMap*knownLoads(knownIds,:);
-unknownStds = sqrt((knownToUnknownMap.^2)*knownVariances(knownIds,:));
-```
+For fingerprints, `ulmo.sle.solveDegree1` can also use a precomputed
+`EarthResponseKernel` (`G+R`) and `ForcingKernel` (`KF`). Supply both
+together, or omit both to let the solver construct them. They must match
+the ocean kernel, bandwidth, ordering and `RotationFeedback` setting,
+with the CF reference frame and ISSM Love numbers. The uniform method
+ignores the response and forcing matrices.
 
-Here `knownLoads` and `knownVariances` are full-bandwidth packed arrays; the
-unknown rows are ignored. GIA removal and restoration remain the caller's
-responsibility when using this low-level interface.
+A complete coefficient cache takes precedence over supplied kernels.
+Use `ForceNew=true` to recompute after changing kernels, observations or
+solver settings. Use `SaveData=false` to prevent coefficient cache writes.
+The MAT file stores `coeffs`, `coeffStds`, `dates` and the UTC timestamp
+`creationDate`. The solver converts the saved surface loads to the requested
+units when returning them.
 
-The map builder solves `H*A = O(unknownIds,:)` using only one transposed system
-per selected coefficient, then forms `oceanResponseMap = H*KF*(I-O)` and
-
-```matlab
-unknownConstraint = oceanResponseMap(:,unknownIds) - oceanKernel(unknownIds,unknownIds);
-knownConstraint = oceanKernel(unknownIds,knownIds) - oceanResponseMap(:,knownIds);
-knownToUnknownMap = unknownConstraint \ knownConstraint;
-```
-
-The matrices, `knownIds`, reciprocal condition number, relative residuals and
-iteration counts are returned as separate outputs. The first two outputs are
-sufficient for applying the map; additional outputs expose the ocean-response
-and constraint matrices for inspection.
-
-`solvedegree1` performs these steps once for all epochs and handles GRACE
-loading, GIA, coefficient selection, units and dates. It never
-calls `solvesle`. `Method="uniform"` builds the analytical uniform-ocean map
-without an SLE solve; its low-level call is
-`preparelowdegreemap(oceanKernel, [], [], unknownIds, Method="uniform")`.
-Both methods always estimate C10, C11 and S11. Set `IncludeC2030=true` to
-estimate C20 and C30 together. Both internal GRACE reads then skip SLR
-replacement. With the default `IncludeC2030=false`, `C2030Correction`
-selects the C20/C30 inputs. `IncludeC21S21` independently adds C21 and S21.
-
-`preparelowdegreemap` builds a map on every call and performs no file I/O.
-The returned map can be reused in memory while the kernels, coefficient
-selection and numerical settings remain fixed.
-
-`solvedegree1` retains its coefficient-result cache. `ForceNew=true` bypasses
-that cache and prepares a fresh map; `SaveData=false` prevents new coefficient
-result writes. Solver filenames start with the product, optional input technical
-note and GIA model, for example `CSR0660_TN11e-ICE6GD`. Using the original
-GRACE coefficients gives `CSR0660-ICE6GD`. Estimating both zonal coefficients
-gives `CSR0660-ICE6GD-WC2030` for every SLR selection. The additional-coefficient
+For example, `CSR0660_TN11e-ICE6GD-Ld60_Ls96-Alloceans0-0.5-SLFrot-SD.mat`
+uses TN11e and rotational feedback. Using the original GRACE coefficients
+gives the prefix `CSR0660-ICE6GD`. Estimating both zonal coefficients gives
+`CSR0660-ICE6GD-WC2030` for every SLR selection. The additional-coefficient
 flag is `-WC21S21` for C21/S21 alone or `-WC2030C21S21` for both pairs.
-A complete filename is `CSR0660_TN11e-ICE6GD-Ld60_Ls96-Alloceans0-0.5-SLFrot-SD.mat`.
-
-Fingerprint cache filenames end in `-SLFrot-SD.mat` with
-rotational feedback and `-SLF-SD.mat` without it. Uniform caches use
-`-uniform-SD.mat`. After upgrading, the first fingerprint request creates a
-cache under the new name if saving is enabled. Use `ForceNew` after changing
-solver settings, observations or models when a fresh calculation is required.
+Fingerprint filenames end in `-SLF-SD.mat` without rotational feedback.
+Uniform solutions share the suffix `-uniform-SD.mat` for both rotation settings.
 
 ## Uncertainty and numerical settings
 
-The linear solver propagates independent input variances through the **complete**
-response. It retains correlations induced by localization, ocean feedback and
-mass conservation. Its standard deviations therefore differ from the legacy
-intermediate diagonal approximation. GIA/model uncertainty is not included.
+Both solvers propagate independent input variances through the complete
+response. They retain the correlations induced by localisation, ocean
+feedback and mass conservation. They exclude GIA model uncertainty.
+For full fields, the private helper
+[`propagateSleVariance`](../toolbox/+ulmo/+sle/private/propagateSleVariance.m)
+computes columns of `A \ KF` in blocks and multiplies their element-wise
+squares by the corresponding forcing variances. Each uncertain mode
+requires a solve. Modes with zero variance at every epoch are skipped.
 
-For full SLE fields, `slevariance` computes response columns in blocks and omits
-exactly zero input variances. This bounds temporary memory but may still require
-one large solve for every uncertain input harmonic. Low-degree uncertainty uses
-only the small prepared `knownToUnknownMap` and is inexpensive.
+The default `RelativeTolerance` is `1e-12` for each GMRES solve. Failure to
+converge raises an error. Both solvers require a positive `Tolerance`.
 
-`RelativeTolerance` controls the relative Euclidean residual of each linear
-solve; its default is `1e-12`. `MaxIter` in `solvesle`, and `SleMaxIter` in
-`solvedegree1`, cap the GMRES iterations per right-hand side. Unconverged solves
-raise an error. `Tolerance` additionally checks ocean mass balance in metres for
-`solvesle`, and the low-degree constraint in kg/m² for `solvedegree1`.
+| Function | Iteration limit per right-hand side | Absolute check and default tolerance |
+| --- | --- | --- |
+| `ulmo.sle.solveSle` | `MaxIter=100` | Ocean mass balance, 1e-9 m |
+| `ulmo.sle.solveDegree1` | `SleMaxIter=100` | Low-degree constraint, 1e-6 kg/m² |
 
-The public functions no longer accept `Solver` or zero `Tolerance`. Legacy-only
-options (`InitialRSL` and `OceanVarianceKernel` in `solvesle`; `MaxIter` and
-`SleTolerance` in `solvedegree1`) have also been removed.
+The linear solvers do not accept `Solver` or the legacy iteration options
+`InitialRSL` and `OceanVarianceKernel` for the full solution or `MaxIter`
+and `SleTolerance` for degree 1.
 
-For regression testing, the previous implementations live in
-`legacy/solvesle_iteration.m` and `legacy/solvedegree1_iteration.m`.
-Their diagonal-variance helper is `legacy/prepareoceanvariancekernel.m`.
-The suffix identifies the solvers’ fixed-point iteration method. These references retain
-fixed-step execution and the previous variance recurrences. Tests add `legacy/`
-to the MATLAB path through a path fixture; the production functions do not call
-these references.
+The tests use `legacy/solvesle_iteration.m`, `legacy/solvedegree1_iteration.m`
+and `legacy/prepareoceanvariancekernel.m` as independent references for
+fixed-point iteration and the earlier diagonal variance approximation.

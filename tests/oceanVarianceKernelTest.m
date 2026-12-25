@@ -11,7 +11,7 @@
 %   2026/10/27, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef oceanVarianceKernelTest < matlab.unittest.TestCase
 
@@ -34,7 +34,8 @@ classdef oceanVarianceKernelTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
-            testCase.assertEqual(which('solvesle'), fullfile(repo, 'solvesle.m'));
+            testCase.assertEqual(which('ulmo.sle.solveSle'), ...
+                fullfile(repo, 'toolbox', '+ulmo', '+sle', 'solveSle.m'));
             testCase.assertEqual(which('prepareoceanvariancekernel'), ...
                 fullfile(repo, 'legacy', 'prepareoceanvariancekernel.m'));
             folder = testCase.applyFixture(TemporaryFolderFixture);

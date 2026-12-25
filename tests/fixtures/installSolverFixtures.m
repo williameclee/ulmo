@@ -2,30 +2,31 @@
 % A later fixture set can replace a reader from an earlier set.
 function installSolverFixtures(testCase, folder, sets, names)
     root = fileparts(mfilename('fullpath'));
-    graceFolder = fullfile(folder, '+ulmo', '+grace');
-    mkdir(graceFolder);
+    filesBySet = arrayfun(@(name) dir(fullfile(root, name, '*.m.txt')), sets, UniformOutput = false);
+    files = vertcat(filesBySet{:});
+    if nargin == 4
+        files = files(ismember({files.name}, strcat(names, '.m.txt')));
+    end
 
-    for name = sets
-        files = dir(fullfile(root, name, '*.m.txt'));
-        if nargin == 4
-            files = files(ismember({files.name}, strcat(names, '.m.txt')));
+    targets = erase(string({files.name}), ".m.txt");
+    for iFile = 1:numel(files)
+        file = files(iFile);
+        path = fixtureFile(folder, targets(iFile));
+        if ~isfolder(fileparts(path))
+            mkdir(fileparts(path));
         end
-        for iFile = 1:numel(files)
-            file = files(iFile);
-            target = erase(file.name, '.txt');
-            if startsWith(target, 'ulmo.grace.')
-                path = fullfile(graceFolder, extractAfter(target, 'ulmo.grace.'));
-            else
-                path = fullfile(folder, target);
-            end
-            copyfile(fullfile(file.folder, file.name), path);
-        end
+        copyfile(fullfile(file.folder, file.name), path);
     end
 
     testCase.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
-    readers = dir(fullfile(graceFolder, '*.m'));
-    for iReader = 1:numel(readers)
-        file = readers(iReader).name;
-        testCase.assertEqual(which(['ulmo.grace.', erase(file, '.m')]), fullfile(graceFolder, file));
+    for name = unique(targets(startsWith(targets, "ulmo.")))
+        testCase.assertEqual(which(name), fixtureFile(folder, name));
     end
+end
+
+function path = fixtureFile(folder, name)
+    % For example, ulmo.sle.solveSle becomes +ulmo/+sle/solveSle.m.
+    parts = split(name, ".");
+    packages = cellstr("+" + parts(1:end-1));
+    path = fullfile(folder, packages{:}, [char(parts(end)), '.m']);
 end
