@@ -93,7 +93,7 @@
 %   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, ulmo.sle.solveDegree1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)

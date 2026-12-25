@@ -120,7 +120,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveSle(varargin)
     %% Initialisation

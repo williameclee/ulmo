@@ -71,7 +71,7 @@
 %   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [rslLoads, rltvResids, iterCnts] = solveSleSystem( ...
         ocnKer, earthRespKer, forcIndLoads, options)

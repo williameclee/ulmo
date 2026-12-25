@@ -113,7 +113,7 @@
 %   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [known2unknownMap, knownIds, ocnRespMap, unknownConstraint, knownConstraint, reciprocalCondition, relativeResiduals, iterCnts] = ...
         prepareLowDegreeMap(ocnKer, earthRespKer, forcKer, unknownIds, options)
