@@ -82,7 +82,6 @@
 %
 % Output files
 %   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<event>[_T<years>]-R<radius>[-L<Lmax>].nc
-%       Append _NOAH21 to the GRACE product when removing GLDAS.
 %       Use the catalogue name and append yyyyMMdd for a different UTC day.
 %       For an unmatched epicentre use X<lon>Y<lat>O<yyyyMMdd>.
 %       Omit _T<years> for a step alone and -L<Lmax> at the product degree.
