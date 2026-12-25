@@ -3,6 +3,9 @@
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
@@ -348,7 +351,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.seedGraceCache();
             delete(fullfile(testCase.Folder, 'CSR063-TN14.mat'), ...
                 fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat'));
-            testCase.installFixtures('jointlowdegreesolver', {'gia2plmt', 'kernelcp_new'});
+            testCase.installFixtures('jointlowdegreesolver', {'ulmo.gia.gia2plmt', 'kernelcp_new'});
             product = {'CSR', 'RL06', 3};
             domain = ulmo.GeoRegion('alloceans');
             args = {product, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...

@@ -134,5 +134,45 @@
         "purpose": "whether to suppress output messages"
       }
     ]
+  },
+  "ulmo.gia.gia2plmt": {
+    "inputs": [
+      {
+        "name": "time",
+        "kind": "ordered",
+        "type": [["duration"], ["numeric"], ["datetime"]],
+        "purpose": "time stamp of GIA"
+      },
+      {
+        "name": "model",
+        "kind": "ordered",
+        "type": ["char", "choices={'Caron18', 'Caron19', 'A13', 'ICE6GD', 'Paulson07','LM17.3'}"],
+        "purpose": "name of the GIA model"
+      },
+      {
+        "name": "L",
+        "kind": "ordered",
+        "type": ["numeric"],
+        "purpose": "SH d/o"
+      },
+      {
+        "name": "Unit",
+        "kind": "namevalue",
+        "type": ["char", "choices={'SD','POT'}"],
+        "purpose": "output field"
+      },
+      {
+        "name": "OutputFormat",
+        "kind": "namevalue",
+        "type": ["char", "choices={'timefirst','traditional'}"],
+        "purpose": "dimension order of output"
+      },
+      {
+        "name": "BeQuiet",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "log to screen?"
+      }
+    ]
   }
 }

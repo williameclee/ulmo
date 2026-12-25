@@ -1,5 +1,24 @@
-%% EXAMPLE: GIA COMPARISON
-% Compares how different GIA models affect the trend in mass in different ocean basins.
+%% GIACOMPARISON_EXAMPLE - Compares regional GRACE trends across GIA models.
+%
+% Syntax
+%   [trend, giaTrend] = giacomparison_example()
+%
+% Output arguments
+%   trend - Regional GRACE trends after the GIA correction.
+%   giaTrend - Regional GIA trends. Both arrays have one row per region
+%       and one column per model, in mm/year.
+%
+% Output files
+%   giacomparison_example.mat - Cached trends beside the example.
+%
+% See also
+%   ulmo.gia.gia2slept
+%
+% Created by
+%   2024/08/20, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [trend, giaTrend] = giacomparison_example
     L = 60;
@@ -26,7 +45,7 @@ function [trend, giaTrend] = giacomparison_example
 
             parfor iModel = 1:nModels
                 model = modelList{iModel};
-                [~, giaSlept] = gia2slept(date, model, region, L, "BeQuiet", true);
+                [~, giaSlept] = ulmo.gia.gia2slept(date, model, region, L, "BeQuiet", true);
                 calSlept = slept - giaSlept;
                 [~, ~, ~, ~, ~, ~, totalparams, ~, ~] = ...
                     slept2resid_new(calSlept, date, [3, 365.0, 181.0], ...

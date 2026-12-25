@@ -6,7 +6,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef giaModelIdentityTest < matlab.unittest.TestCase
     properties
@@ -41,30 +41,30 @@ classdef giaModelIdentityTest < matlab.unittest.TestCase
                 'MATLAB:load:variableNotFound'));
 
             for alias = {'ICE6GD', 'ice6gd', 'ICE-6G_D', 'ice6g-d'}
-                data = gia2plmt([], alias{1}, 'L', 2, 'BeQuiet', true);
+                data = ulmo.gia.gia2plmt([], alias{1}, 'L', 2, 'BeQuiet', true);
                 testCase.verifyEqual(data(4:6, 3), ones(3, 1));
             end
             for alias = {'Purcell2016', 'purcell2016', 'purcell-2016', 'PURCELL_2016'}
-                data = gia2plmt([], alias{1}, 'L', 2, 'BeQuiet', true);
+                data = ulmo.gia.gia2plmt([], alias{1}, 'L', 2, 'BeQuiet', true);
                 testCase.verifyEqual(data(4:6, 3), 2 * ones(3, 1));
             end
         end
 
         function vlmAliasesRespectBandwidth(testCase)
             for alias = {'ICE6GD', 'ice6gd', 'ICE-6G_D', 'ice6g-d'}
-                data = giaz2plmt(alias{1}, 2, 'MakePlot', false);
+                data = ulmo.gia.giaz2plmt(alias{1}, 2, 'MakePlot', false);
                 testCase.verifySize(data, [6, 4]);
                 testCase.verifyEqual(data(:, 3), ones(6, 1));
             end
             for alias = {'Purcell2016', 'purcell2016', 'purcell-2016', 'PURCELL_2016'}
-                data = giaz2plmt(alias{1}, 2, 'MakePlot', false);
+                data = ulmo.gia.giaz2plmt(alias{1}, 2, 'MakePlot', false);
                 testCase.verifySize(data, [6, 4]);
                 testCase.verifyEqual(data(:, 3), 2 * ones(6, 1));
             end
         end
 
         function vlmScalesYearsAndPadsMissingDegrees(testCase)
-            data = giaz2plmt(3, 'purcell2016', 5, 'MakePlot', false);
+            data = ulmo.gia.giaz2plmt(3, 'purcell2016', 5, 'MakePlot', false);
             testCase.verifySize(data, [21, 4]);
             testCase.verifyEqual(data(1:15, 3), 6 * ones(15, 1));
             testCase.verifyEqual(data(16:21, 3:4), zeros(6, 2));
@@ -72,7 +72,7 @@ classdef giaModelIdentityTest < matlab.unittest.TestCase
 
         function missingCanonicalVlmDoesNotUseLegacy(testCase)
             delete(fullfile(testCase.Folder, 'ICE6GD', 'ICE6GD_VLM.mat'));
-            testCase.verifyError(@() giaz2plmt('ice6gd', 2, 'MakePlot', false), ...
+            testCase.verifyError(@() ulmo.gia.giaz2plmt('ice6gd', 2, 'MakePlot', false), ...
                 'MATLAB:load:couldNotReadFile');
         end
     end

@@ -1,76 +1,62 @@
-%% GIA2SLEPT
-% Computes the vertical displacement provided by a GIA model projected onto
-% the Slepian basis.
+%% GIAZ2SLEPT - Projects GIA vertical displacement onto a Slepian basis.
 %
 % Syntax
-%   slep = giaz2slept(model, [r, phi, theta, omega], L)
-%   slep = giaz2slept(model, domain, L)
-%   slept = giaz2slept(years, __)
-%   slept = giaz2slept(time, __)
-%   slept = giaz2slept(__, 'Name', Value)
-%   [slept, total] = giaz2slept(__)
+%   slep = ulmo.gia.giaz2slept(model, [r, phi, theta, omega], L)
+%   slep = ulmo.gia.giaz2slept(model, domain, L)
+%   slept = ulmo.gia.giaz2slept(years, model, domain, L)
+%   slept = ulmo.gia.giaz2slept(time, model, domain, L)
+%   slept = ulmo.gia.giaz2slept(__, 'Name', Value)
+%   [slept, sleptU, sleptL, total] = ulmo.gia.giaz2slept(__)
 %
 % Input arguments
-%   model - Name of the GIA model
-%       - Name of a model computed by H. Steffen. It can be specified as,
-%           e.g. 'Steffen_ice6g_vm5a' or {'Steffen', 'ice6g', 'vm5a'}.
-%       Other models are specified in the same way.
-%       - The input can also be the path to the model file.
-%		The default model is 'Steffen_ice6g_vm5a'.
-%       Format: string or 1 x 3 cell array.
-%   L - The bandwith of the spherical harmonic coefficients
-%       - A scalar L, denoting the maximum degree of the SH coefficients.
-%       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
-%           degree of the SH coefficients.
-%       The default value is 18.
-%       Format: numeric scalar or 1 x 2 vector.
-%   years - Number of years to calculate the GIA change for
-%		Format: numeric scalar.
-%   time - Vector of dates to calculate the GIA change for
-%		Format: numeric (datenum), datetime, or duration vector.
-%   r - The angular extent of the spherical cap radius in degrees
-%   domain - The domain of interest
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A ulmo.GeoRegion object.
-%       The default domain is the global ocean with a buffer of 1 degree.
-%       Format: string, cell array, numeric matrix, or ulmo.GeoRegion object.
-%   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
-%       rotation of the centre of the tapers in degrees
-%       The default values are 0.
-%       Format: scalar.
-%   BeQuiet - Whether to surpress output messages
-%		The default option is true.
-%       Format: logical scalar.
-%   MakePlot - Whether to plot the GIA change
-%		The default option is true if no output is requested.
-%       Format: logical scalar.
+%   model - GIA model identifier, such as 'ICE6GD', 'Purcell2016',
+%       'Caron18', 'Caron19' or 'LM17.3'. For a Steffen model, use its
+%       name, a three-element cell array such as {'Steffen','ice6g','vm5a'},
+%       or the path to the Steffen file.
+%       Default value: 'Steffen_ice6g_vm5a'.
+%   years - Elapsed time in years for a single change.
+%   time - Datetime values or serial date numbers relative to the first
+%       date, or durations measured from the reference epoch.
+%   L (optional) - Requested maximum spherical harmonic degree.
+%       Default value: 18.
+%   domain - Region specified by a ulmo.GeoRegion object, a region name,
+%       a name and buffer in a cell array, or longitude and latitude pairs.
+%       Default value: the oceans region with a 1-degree buffer.
+%   r - Angular radius of a spherical cap in degrees.
+%   phi, theta, omega - Longitude, colatitude and anticlockwise rotation
+%       of the cap in degrees. Each defaults to zero.
+%   BeQuiet (name-value) - Whether to suppress output messages.
+%       Default value: true.
+%   MakePlot (name-value) - Whether to plot displacement when the caller
+%       requests no outputs.
+%       Default value: true.
 %
 % Output arguments
 %   slep - The GIA displacement projected onto the Slepian basis
-%       Format: (L+1)^2 x 1 double array.
+%       Size: ((L+1)^2, 1).
+%       Unit: mm.
 %   slept - The GIA displacement time series projected onto the Slepian
 %       basis
-%       Format: (L+1)^2 x ndates double array.
-%   total - Total GIA displacment over the domain
-%       The unit is m^3.
-%       Format: numeric 1 x ndates vector.
+%       Size: ((L+1)^2, nDates).
+%       Unit: mm.
+%   sleptU, sleptL - Upper and lower bounds of the coefficients, or [] if unavailable.
+%   total - Mean vertical displacement over the region.
+%       Size: (nDates, 1).
+%       Unit: mm.
 %
-% See also
-%   GIA2PLMT, GIAZ2PLMT
-%
-% Data source
+% Data sources
 %   Steffen, H. (2021). Surface Deformations from Glacial Isostatic
 %       Adjustment Models with Laterally Homogeneous, Compressible Earth
 %       Structure (1.0) [Dataset]. Zenodo. doi: 10.5281/zenodo.5560862.
 %
+% See also
+%   ulmo.gia.giaz2plmt, ulmo.gia.gia2slept
+%
+% Created by
+%   2024/08/15, En-Chi Lee (williameclee@gmail.com)
+%
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2slept(varargin)
     %% Initialisation
@@ -80,7 +66,7 @@ function varargout = giaz2slept(varargin)
 
     %% Loading the model
     % Get the yearly trend
-    [wPlm, wUPlm, wLPlm] = giaz2plmt(model, L);
+    [wPlm, wUPlm, wLPlm] = ulmo.gia.giaz2plmt(model, L);
     [wSlep, ~, N, ~, G] = ...
         plm2slep_new(wPlm, domain, L, "BeQuiet", beQuiet);
     wSlept = wSlep * dYear;

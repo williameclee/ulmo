@@ -1,8 +1,11 @@
 %% GIA2PLMTDEGREETEST - Verifies degree selection for native GIA model files.
-% Uses temporary surface-density models with and without uncertainty bounds.
+% Uses temporary surface load models with and without uncertainty bounds.
 %
 % Created by
 %   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef gia2plmtDegreeTest < matlab.unittest.TestCase
 
@@ -19,7 +22,7 @@ classdef gia2plmtDegreeTest < matlab.unittest.TestCase
             lmcosiL(2:3, 3) = [-2; -3];
             save(path, 'lmcosiM', 'lmcosiU', 'lmcosiL');
 
-            [model, upperBound, lowerBound] = testCase.verifyWarning(@() gia2plmt(path, 2), ...
+            [model, upperBound, lowerBound] = testCase.verifyWarning(@() ulmo.gia.gia2plmt(path, 2), ...
                 'ULMO:LoadData:InsufficientResolution');
             testCase.verifyEqual(model, [lmcosiM; degreeTwo]);
             testCase.verifyEqual(upperBound, lmcosiU(1:6, :));
@@ -34,7 +37,7 @@ classdef gia2plmtDegreeTest < matlab.unittest.TestCase
             testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture( ...
                 'MATLAB:load:variableNotFound'));
 
-            [model, upperBound, lowerBound] = gia2plmt(path, 1, 'BeQuiet', true);
+            [model, upperBound, lowerBound] = ulmo.gia.gia2plmt(path, 1, 'BeQuiet', true);
             testCase.verifyEqual(model, lmcosiM(1:3, :));
             testCase.verifyEmpty(upperBound);
             testCase.verifyEmpty(lowerBound);
