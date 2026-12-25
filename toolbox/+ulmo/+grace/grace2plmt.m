@@ -34,7 +34,7 @@
 %       false: retain the field after the selected replacement corrections.
 %       true: solve at Lsle=180 with the product bandwidth and default ocean domain.
 %       A GIA model name selects that model for the preset. A cell array passes explicit arguments
-%       to SOLVEDEGREE1, including IncludeC2030 and IncludeC21S21.
+%       to ulmo.sle.solveDegree1, including IncludeC2030 and IncludeC21S21.
 %       All returned coefficients and uncertainties are inserted by harmonic
 %       location and matched date; missing dates fail.
 %       Default option: false.
@@ -90,10 +90,10 @@
 %   NASA PO.DAAC GRACE data. https://podaac.jpl.nasa.gov/
 %
 % See also
-%   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, SOLVEDEGREE1, CONVERTGRAVITY
+%   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, ulmo.sle.solveDegree1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)
@@ -188,7 +188,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
             redoDeg1 = [redoDeg1(:).', {'SaveData', false}];
         end
         [myDeg1, myDeg1Std, myDeg1Dates, ~, coeffLocs] = ...
-            solvedegree1(product, redoDeg1{:}, "Unit", unit, ...
+            ulmo.sle.solveDegree1(product, redoDeg1{:}, "Unit", unit, ...
             "C2030Correction", corrections.C2030Correction, ...
             "BeQuiet", options.BeQuiet, "CallChain", callChain);
 

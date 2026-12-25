@@ -1,8 +1,8 @@
-%% LOWDEGREECOEFFICIENTS - Maps jointly estimated coefficients to harmonic indices.
+%% LOCATELOWDEGREECOEFFICIENTS - Maps jointly estimated coefficients to harmonic indices.
 %
 % Syntax
-%   [locs, kernelIds, degrees] = lowdegreecoefficients()
-%   [locs, kernelIds, degrees] = lowdegreecoefficients(c20, c30, c21s21)
+%   [locs, kernelIds, degrees] = ulmo.sle.locateLowDegreeCoefficients()
+%   [locs, kernelIds, degrees] = ulmo.sle.locateLowDegreeCoefficients(c20, c30, c21s21)
 %
 % Input arguments
 %   c20 (optional) - Include C20.
@@ -31,12 +31,15 @@
 %   Degree-1 coefficients are always included.
 %
 % See also
-%   SOLVEDEGREE1, KERNELORDER, CONVERTGRAVITY
+%   ulmo.sle.solveDegree1, KERNELORDER, CONVERTGRAVITY
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function [locs, kernelIds, degrees] = lowdegreecoefficients(c20, c30, c21s21)
+function [locs, kernelIds, degrees] = locateLowDegreeCoefficients(c20, c30, c21s21)
 
     arguments (Input)
         c20 (1, 1) logical = false

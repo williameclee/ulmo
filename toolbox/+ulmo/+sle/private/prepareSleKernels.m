@@ -1,13 +1,13 @@
 %% PREPARESLEKERNELS - Prepares matrices for the fixed-ocean elastic SLE.
 %
 % Syntax
-%   [earthRespKer, forcKer, waterDen] = prepareslekernels(L, oceanKernel)
-%   [earthRespKer, forcKer] = prepareslekernels(__, Frame="CF", RotationFeedback=true)
+%   [earthRespKer, forcKer, waterDen] = prepareSleKernels(L, oceanKernel)
+%   [earthRespKer, forcKer] = prepareSleKernels(__, Frame="CF", RotationFeedback=true)
 %
 % Input arguments
 %   L - Maximum harmonic degree.
 %       Integer >= 1 (>= 2 with rotation).
-%   oceanKernel - Ocean localization matrix in kernel order.
+%   oceanKernel - Ocean localisation matrix in kernel order.
 %       Size: ((L+1)^2, (L+1)^2).
 %       Unit: dimensionless.
 %   Frame (name-value) - Reference frame, CF or CM.
@@ -21,8 +21,7 @@
 %
 % Output arguments
 %   earthRespKer - Sparse elastic Earth response G+R, including rotation.
-%       Maps total surface mass density to RSL load before the ocean mass 
-%       adjustment.
+%       Converts total surface load to RSL load before the ocean mass adjustment.
 %       Size: ((L+1)^2, (L+1)^2).
 %       Unit: dimensionless.
 %   forcKer - Sparse mass-constrained forcing matrix KF.
@@ -46,12 +45,15 @@
 %     - e00: unit vector with its first entry equal to 1
 %
 % See also
-%   SOLVESLE, SOLVESLESYSTEM, PREPARELOWDEGREEMAP, LOVENUMBER
+%   ulmo.sle.solveSle, solveSleSystem, prepareLowDegreeMap, LOVENUMBER
 %
 % Created by
 %   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function [earthRespKer, forcKer, waterDen] = prepareslekernels(L, ocnKer, options)
+function [earthRespKer, forcKer, waterDen] = prepareSleKernels(L, ocnKer, options)
 
     arguments (Input)
         L (1, 1) double {mustBeInteger, mustBePositive}

@@ -86,7 +86,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `ulmo.esm.importEsm` | Imports ESAESM2 GFC files into one netCDF file per component. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | ESAESM2 six-hour GFC files | |
 | `ulmo.esm.esm2plmt` | Loads ESAESM2 fields. | | Prepared ESAESM2 NetCDF files | [Download, processing and plotting guide](earth-system-model-data.md). |
 
-### Sea Level Fingerprint/Geocentric Motion Computation
+### Sea Level Fingerprints and Geocentre Motion
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
@@ -94,8 +94,9 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `lovenumber` | Reads the elastic Love numbers for geoid/VLM/HLM. | | [ISSM](https://github.com/ISSMteam/ISSM.git), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git), or [ALMA3](https://github.com/danielemelini/ALMA3.git) | Replacement for `lovenums` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `slfa2plmt` | Reads and converts the *RSL* SLF calculated by [Adhikari et al. (2019)](https://doi.org/10.5194/essd-11-629-2019) to spherical harmonic fields. | | [Adhikari et al. (2019)](https://doi.org/10.5194/essd-11-629-2019) | WIP |
 | `slfa2slept` | Projects the *RSL* SLF calculated by [Adhikari et al. (2019)](https://doi.org/10.5194/essd-11-629-2019) to Slepian coefficients. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | See `slfa2plmt` | WIP |
-| `solvesle` | Solves the fixed-ocean elastic SLE with full-response uncertainty propagation. | | Love numbers, ocean geometry | [Linear solver guide](linear-sle.md). |
-| `solvedegree1` | Estimates degree 1 and optional low-degree coefficients through a prepared linear response map. | | GRACE, GIA, Love numbers, ocean geometry | [Linear solver guide](linear-sle.md). |
+| `ulmo.sle.solveSle` | Solves the fixed-ocean elastic SLE and propagates uncertainty through the full response. | | Love numbers, ocean geometry | [Linear solver guide](linear-sle.md). |
+| `ulmo.sle.solveDegree1` | Estimates degree 1 and optional C20/C30 and C21/S21 pairs from GRACE. | | GRACE, GIA, Love numbers, ocean geometry | [Linear solver guide](linear-sle.md). |
+| `ulmo.sle.locateLowDegreeCoefficients` | Returns harmonic locations, kernel indices and degrees in the estimated coefficient order. | none | none | [Coefficient selection](linear-sle.md#selected-low-degree-estimates). |
 
 ### GIA Model Processing
 

@@ -10,7 +10,7 @@
 %   2026/10/24, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/10/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef solvesleMassConservationTest < matlab.unittest.TestCase
 
@@ -31,8 +31,10 @@ classdef solvesleMassConservationTest < matlab.unittest.TestCase
             testCase.applyFixture(PathFixture(repo));
             testCase.applyFixture(PathFixture(fullfile(repo, 'aux')));
             testCase.applyFixture(PathFixture(fullfile(repo, 'legacy')));
+            testCase.applyFixture(PathFixture(fullfile(repo, 'toolbox')));
             testCase.assertNotEmpty(which('addmon'), 'Add slepian_alpha to the path.');
-            testCase.assertEqual(which('solvesle'), fullfile(repo, 'solvesle.m'));
+            testCase.assertEqual(which('ulmo.sle.solveSle'), ...
+                fullfile(repo, 'toolbox', '+ulmo', '+sle', 'solveSle.m'));
             folder = testCase.applyFixture(TemporaryFolderFixture);
             previous = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', previous));

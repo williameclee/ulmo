@@ -1,12 +1,12 @@
-%% SOLVESLE - Solves the elastic sea-level equation for a fixed ocean domain.
+%% SOLVESLE - Solves the elastic sea-level equation for a fixed ocean region.
 % Computes the relative sea-level load and barystatic sea level from
 % spherical harmonic forcing, with optional formal uncertainty propagation.
 %
 % Syntax
-%   rslSd = solvesle(forcing)
-%   [rslSd, rslSdStd, gmsl, gmslStd] = solvesle(forcing, forcingStd, L, ocean)
-%   [rslSd, rslSdStd, gmsl, gmslStd] = solvesle(forcing, [], L, ocean)
-%   rslSd = solvesle(__, "Name", value)
+%   rslSd = ulmo.sle.solveSle(forcing)
+%   [rslSd, rslSdStd, gmsl, gmslStd] = ulmo.sle.solveSle(forcing, forcingStd, L, ocean)
+%   [rslSd, rslSdStd, gmsl, gmslStd] = ulmo.sle.solveSle(forcing, [], L, ocean)
+%   rslSd = ulmo.sle.solveSle(__, "Name", value)
 %
 % Input arguments
 %   forcing - Surface mass density spherical harmonic coefficients.
@@ -43,6 +43,7 @@
 %   MaxIter (name-value) - Maximum iterations.
 %       Default iteration limit: 100.
 %   OceanKernel (name-value) - Precomputed ocean-localisation matrix.
+%       Must match the ocean geometry, bandwidth L and KernelOrder.
 %       The first column gives the ocean function; entry (1,1) gives
 %       the positive ocean area fraction used for mass conservation.
 %       An empty value computes or loads the kernel.
@@ -93,7 +94,7 @@
 %       V[S] = (T.^2) * V[F],
 %       V[gmsl] = (1e3 / (rhoW * O00))^2 * V[F00].
 %   where:
-%     - T: Full forcing-to-RSL response, computed in blocks by SLEVARIANCE
+%     - T: Full forcing-to-RSL response, computed in blocks
 %     - V[F]: Forcing variances (forcSdStdPlms.^2)
 %     - V[S]: RSL load variances
 %
@@ -113,16 +114,15 @@
 %       doi: 10.5194/essd-11-629-2019.
 %
 % See also
-%   GRACE2FINGERPRINT, SOLVEDEGREE1, KERNELCP_NEW, KERNELORDER, LOVENUMBER,
-%   PREPARESLEKERNELS, SOLVESLESYSTEM
+%   GRACE2FINGERPRINT, ulmo.sle.solveDegree1, KERNELCP_NEW, KERNELORDER, LOVENUMBER
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = solvesle(varargin)
+function varargout = solveSle(varargin)
     %% Initialisation
     % Load all missing variables and convert to correct formats
 
@@ -182,7 +182,7 @@ function varargout = solvesle(varargin)
         waitbar(0, wbar, 'Constructing SLE kernel');
     end
 
-    [earthRespKer, forcKer, waterDen] = prepareslekernels( ...
+    [earthRespKer, forcKer, waterDen] = prepareSleKernels( ...
         L, ocnKer, Frame = frame, ...
         LoveNumSource = loveNumSrc, RotationFeedback = doRotation, ...
         KernelOrder = kerOrder);
@@ -193,7 +193,7 @@ function varargout = solvesle(varargin)
 
     %% SLE solution
     % Solve A * S = KF * F for all epochs
-    rslSdPlms = solveslesystem(ocnKer, earthRespKer, forcKer * forcSdPlms, ...
+    rslSdPlms = solveSleSystem(ocnKer, earthRespKer, forcKer * forcSdPlms, ...
         RelativeTolerance = solverTol, MaxIter = maxIter);
     % Convert S to metres, then apply O for the ocean mass check
     rslPlms = rslSdPlms / waterDen;
@@ -208,7 +208,7 @@ function varargout = solvesle(varargin)
 
     %% Variance propagation
     if doError
-        rslSdStdPlms = sqrt(slevariance(ocnKer, earthRespKer, forcKer, forcSdStdPlms .^ 2, ...
+        rslSdStdPlms = sqrt(propagateSleVariance(ocnKer, earthRespKer, forcKer, forcSdStdPlms .^ 2, ...
             RelativeTolerance = solverTol, MaxIter = maxIter));
         % Mass conservation gives sigma[(O*S)00] = sigma[F00].
         gmslStd = abs(forcSdStdPlms(1, :)) / ocnArea / waterDen * 1e3; % kg/m^2 -> mm

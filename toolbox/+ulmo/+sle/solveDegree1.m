@@ -3,13 +3,13 @@
 % constraint and the specified GIA model, following Sun et al. (2016).
 %
 % Syntax
-%   [coeffs, coeffStds, dates] = solvedegree1()
-%   [coeffs, coeffStds, dates] = solvedegree1(product, ...
+%   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1()
+%   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(product, ...
 %       Ltruncation, Lsle=96, GiaModel="ice6gd", OceanDomain=domain)
-%   [coeffs, coeffStds, dates, gracePlmt, coeffLocs] = solvedegree1(__)
-%   [coeffs, coeffStds, dates] = solvedegree1(__, "IncludeC21S21", true)
-%   [coeffs, coeffStds, dates] = solvedegree1(__, RotationFeedback=false)
-%   [coeffs, coeffStds, dates] = solvedegree1(__, OceanKernel=O, ...
+%   [coeffs, coeffStds, dates, gracePlmt, coeffLocs] = ulmo.sle.solveDegree1(__)
+%   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(__, "IncludeC21S21", true)
+%   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(__, RotationFeedback=false)
+%   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(__, OceanKernel=O, ...
 %       EarthResponseKernel=G, ForcingKernel=F, RotationFeedback=false)
 %
 % Input arguments
@@ -45,13 +45,14 @@
 %       Size: ((Lsle+1)^2, (Lsle+1)^2). Unit: dimensionless.
 %       When omitted, KERNELCP_NEW computes or loads the kernel.
 %   EarthResponseKernel (name-value) - Precomputed elastic Earth response.
-%       Supply together with ForcingKernel, as returned by PREPARESLEKERNELS
-%       for the same ocean kernel, Lsle and RotationFeedback, using its
-%       default CF frame and ISSM Love numbers. Ignored for Method='uniform'.
+%       Supply together with ForcingKernel. Both matrices must use the
+%       same ocean geometry, Lsle, kernelorder(Lsle) and RotationFeedback
+%       as this solution, with the CF frame and ISSM Love numbers.
+%       Ignored for Method='uniform'.
 %       Size and ordering: same as OceanKernel. Unit: dimensionless.
 %       When omitted, the solver constructs both SLE kernels.
 %   ForcingKernel (name-value) - Precomputed mass-constrained forcing matrix.
-%       Supply together with EarthResponseKernel; see its matching requirements.
+%       Supply together with EarthResponseKernel under the same conditions.
 %       Ignored for Method='uniform'.
 %       Size and ordering: same as OceanKernel. Unit: dimensionless.
 %       When omitted, the solver constructs both SLE kernels.
@@ -120,11 +121,11 @@
 %       LU = T * LnotU.
 %   where:
 %     - O: Ocean localisation kernel (ocnKer)
-%     - KS: RSL load's response kernel to itself, applied by SOLVESLESYSTEM
+%     - KS: RSL load's response kernel to itself
 %     - KF: RSL load's response kernel to forcing (forcKer)
 %     - EU: Unit vectors selecting the unknown coefficients (coeffIds)
 %     - EnotU: Unit vectors selecting the known coefficients (knownIds)
-%     - D: Selected ocean response, constructed by PREPARELOWDEGREEMAP
+%     - D: Selected ocean response
 %     - DU: Unknown-coefficient constraint matrix (unknownConstraint)
 %     - DnotU: Known-coefficient constraint matrix (knownConstraint)
 %     - T: Map from known to unknown loads (known2unknownMap)
@@ -159,7 +160,8 @@
 %       doi: 10.1002/2016JB013073.
 %
 % See also
-%   ulmo.gia.gia2plmt, ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE, PREPARESLEKERNELS, PREPARELOWDEGREEMAP
+%   ulmo.gia.gia2plmt, ulmo.grace.grace2plmt, GRACE2FINGERPRINT, ulmo.sle.solveSle,
+%   ulmo.sle.locateLowDegreeCoefficients
 %
 % Created by
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
@@ -167,7 +169,7 @@
 % Last modified
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function varargout = solvedegree1(product, Lused, options)
+function varargout = solveDegree1(product, Lused, options)
     arguments (Input)
         product {mustBeGraceSHProduct(product, "GSM")} = {'CSR', 'RL06', 60}
         Lused (1,1) double {mustBePositive} = graceSHSourceDegree(product, "GSM")
@@ -197,7 +199,7 @@ function varargout = solvedegree1(product, Lused, options)
     giaMdl = options.GiaModel;
     timelim = graceTimeRange(options);
     beQuiet = options.BeQuiet * 2;
-    callChain = {mfilename};
+    callChain = {['ulmo.sle.', mfilename]};
     if isfield(options, 'CallChain')
         callChain = [options.CallChain, callChain];
     end
@@ -218,7 +220,8 @@ function varargout = solvedegree1(product, Lused, options)
         giaMdl = replace(giaMdl, 'paulson', 'Paulson');
     end
 
-    [coeffLocs, coeffIds, degrees] = lowdegreecoefficients(options.IncludeC2030, options.IncludeC2030, options.IncludeC21S21);
+    [coeffLocs, coeffIds, degrees] = ulmo.sle.locateLowDegreeCoefficients( ...
+        options.IncludeC2030, options.IncludeC2030, options.IncludeC21S21);
     dataPath = getoutputfile(product, Lused, giaMdl, options);
 
     vars = {'coeffs', 'coeffStds', 'dates'};
@@ -240,7 +243,7 @@ function varargout = solvedegree1(product, Lused, options)
 
     end
 
-    [coeffs, coeffStds, dates] = solvedegree1Core( ...
+    [coeffs, coeffStds, dates] = solveDegree1Core( ...
         product, Lused, giaMdl, coeffLocs, coeffIds, beQuiet, options);
 
     if options.SaveData
@@ -260,7 +263,7 @@ function varargout = solvedegree1(product, Lused, options)
 end
 
 % Heart of the programme
-function [coeffs, coeffStds, dates] = solvedegree1Core( ...
+function [coeffs, coeffStds, dates] = solveDegree1Core( ...
         product, Lused, giaMdl, coeffLocs, coeffIds, beQuiet, options)
     %% Initialisation
     nCoeffs = numel(coeffIds);
@@ -282,7 +285,7 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
             earthRespKer = options.EarthResponseKernel;
             forcKer = options.ForcingKernel;
         else
-            [earthRespKer, forcKer] = prepareslekernels(options.Lsle, ocnKer, ...
+            [earthRespKer, forcKer] = prepareSleKernels(options.Lsle, ocnKer, ...
                 RotationFeedback = options.RotationFeedback);
         end
     else
@@ -292,7 +295,7 @@ function [coeffs, coeffStds, dates] = solvedegree1Core( ...
 
     %% Ocean constraint
     % T = DU \ DnotU; reuse the map for every epoch
-    [kn2unknMap, knIds, ~, unknCstr, knCstr] = preparelowdegreemap( ...
+    [kn2unknMap, knIds, ~, unknCstr, knCstr] = prepareLowDegreeMap( ...
         ocnKer, earthRespKer, forcKer, coeffIds, Method = options.Method, ...
         RelativeTolerance = options.RelativeTolerance, MaxIter = options.SleMaxIter);
     % Pack loads and standard deviations with epochs in columns

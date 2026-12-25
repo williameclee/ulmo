@@ -38,7 +38,7 @@
 %       Scalar logical.
 %       Default option: false.
 %   Method (name-value) - Method used for the ocean constraint.
-%       'fingerprint': use SOLVESLE; 'uniform': use a uniform ocean load.
+%       'fingerprint' uses solvesle_iteration. 'uniform' uses a uniform ocean load.
 %       Default method: 'fingerprint'.
 %   TimeRange (name-value) - Inclusive start and end dates for the output.
 %       Size: (1, 2) or (2, 1).
@@ -118,7 +118,7 @@
 %       doi: 10.1002/2016JB013073.
 %
 % See also
-%   ulmo.gia.gia2plmt, ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE
+%   ulmo.gia.gia2plmt, ulmo.grace.grace2plmt, GRACE2FINGERPRINT, solvesle_iteration
 %
 % Created by
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
@@ -184,7 +184,7 @@ function [coeffs, coeffStds, dates] = ...
         cleanup = onCleanup(@() deleteWaitbar(wbar));
     end
 
-    [coeffLocs, coeffIds] = lowdegreecoefficients(inclC20, inclC30, inclC21S21);
+    [coeffLocs, coeffIds] = ulmo.sle.locateLowDegreeCoefficients(inclC20, inclC30, inclC21S21);
     nCoeffs = numel(coeffIds);
     kerOrder = kernelorder(Lsle);
 
@@ -222,7 +222,7 @@ function [coeffs, coeffStds, dates] = ...
     coeffStds = extractcoeffs(sdStdPlmt, coeffLocs);
     clear sdStdPlmt
 
-    % Precompute variance kernel to avoid repeated reconstruction in SOLVESLE
+    % Precompute variance kernel to avoid repeated reconstruction in solvesle_iteration
     % Construct only after fixed-field projection temporaries are released.
     if strcmp(mthd, 'fingerprint')
         ocnVarKer = prepareoceanvariancekernel(ocnKer);
@@ -586,7 +586,8 @@ end
 % Format the output
 function out = formatoutput( ...
         coeffs, coeffStds, dates, timelim, unit, nOut, includeC2030, product, beQuiet)
-    [coeffLocs, ~, degrees] = lowdegreecoefficients(includeC2030(1), includeC2030(2), includeC2030(3));
+    [coeffLocs, ~, degrees] = ulmo.sle.locateLowDegreeCoefficients( ...
+        includeC2030(1), includeC2030(2), includeC2030(3));
 
     for iCoeff = 1:numel(degrees)
         coeffs(:, iCoeff) = convertgravity(coeffs(:, iCoeff), 'SD', unit, ...

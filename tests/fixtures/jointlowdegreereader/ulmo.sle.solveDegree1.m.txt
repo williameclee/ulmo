@@ -2,8 +2,11 @@
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function [c, s, dates, p, locs] = solvedegree1(varargin)
+function [c, s, dates, p, locs] = solveDegree1(varargin)
     global JOINT_LOW_DEGREE_FIXTURE
     if isfield(JOINT_LOW_DEGREE_FIXTURE, 'solverSeries')
         names = cellfun(@(arg) isequal(arg, "C2030Correction"), varargin);

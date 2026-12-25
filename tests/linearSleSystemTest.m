@@ -7,12 +7,12 @@
 %   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef linearSleSystemTest < matlab.unittest.TestCase
-
     properties
         Folder
+        PrivateFolder
     end
 
     properties (TestParameter)
@@ -24,8 +24,8 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function configure(testCase)
+            import matlab.unittest.fixtures.CurrentFolderFixture
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
             testFolder = fileparts(mfilename('fullpath'));
@@ -38,6 +38,9 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             testCase.Folder = temp.Folder;
             testCase.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
             installSolverFixtures(testCase, temp.Folder, "jointlowdegreesolver");
+            % Keep public solver calls outside private/ and enter private/ only for direct helper checks.
+            testCase.PrivateFolder = fullfile(repo, 'toolbox', '+ulmo', '+sle', 'private');
+            testCase.applyFixture(CurrentFolderFixture(temp.Folder));
 
             for name = {'IFILES', 'GRACEDATA'}
                 previous = getenv(name{1});
@@ -71,17 +74,16 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
     end
 
     methods (Test)
-
         function forwardAndTransposeMatchDense(testCase, rotation)
             ocnKer = ocean();
             [earthRespKer, forcKer, waterDen] = ...
-                prepareslekernels(3, ocnKer, RotationFeedback = rotation);
+                testCase.callPrivate('prepareSleKernels', 3, ocnKer, RotationFeedback = rotation);
             [A, KF] = explicitSystem(ocnKer, earthRespKer);
             rhss = reshape(sin(1:48), 16, 3);
             rhss(:, 2) = 0;
-            [solCoeffs, relResids, iterCnt] = solveslesystem(ocnKer, earthRespKer, rhss);
+            [solCoeffs, relResids, iterCnt] = testCase.callPrivate('solveSleSystem', ocnKer, earthRespKer, rhss);
             [transSolCoeffs, transRelResids, transIterCnt] = ...
-                solveslesystem(ocnKer, earthRespKer, rhss, Transpose = true);
+                testCase.callPrivate('solveSleSystem', ocnKer, earthRespKer, rhss, Transpose = true);
             testCase.verifyEqual(solCoeffs, A \ rhss, 'AbsTol', 2e-11);
             testCase.verifyEqual(transSolCoeffs, A.' \ rhss, 'AbsTol', 2e-11);
             testCase.verifyEqual(full(forcKer), KF, 'AbsTol', 1e-14);
@@ -120,13 +122,13 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         function massAndFullCovariance(testCase, rotation)
             ocnKer = ocean();
             [earthRespKer, ~] = ...
-                prepareslekernels(3, ocnKer, RotationFeedback = rotation);
+                testCase.callPrivate('prepareSleKernels', 3, ocnKer, RotationFeedback = rotation);
             [A, KF] = explicitSystem(ocnKer, earthRespKer);
             fullSleResp = A \ KF;
             f = reshape(sin(1:48), 16, 3);
             sigma = reshape(abs(cos(1:48)), 16, 3) / 10;
             sigma(:, 1) = 0;
-            [s, ss, meanLevel, meanStd] = solvesle(unpack(f), unpack(sigma), ...
+            [s, ss, meanLevel, meanStd] = ulmo.sle.solveSle(unpack(f), unpack(sigma), ...
                 3, ulmo.GeoRegion('alloceans'), 'OceanKernel', ocnKer, ...
                 'RotationFeedback', rotation, 'BeQuiet', true);
             testCase.verifyEqual(pack(s), fullSleResp * f, 'AbsTol', 2e-11);
@@ -147,9 +149,9 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             global JOINT_LOW_DEGREE_FIXTURE
             f = JOINT_LOW_DEGREE_FIXTURE;
             ocnKer = f.kernel;
-            [earthRespKer, forcKer] = prepareslekernels(3, ocnKer, RotationFeedback = rotation);
+            [earthRespKer, forcKer] = testCase.callPrivate('prepareSleKernels', 3, ocnKer, RotationFeedback = rotation);
             [A, KF] = explicitSystem(ocnKer, earthRespKer);
-            [locs, ids] = lowdegreecoefficients(c2030, c2030, cs21);
+            [locs, ids] = ulmo.sle.locateLowDegreeCoefficients(c2030, c2030, cs21);
 
             if method == "fingerprint"
                 expOcnResp = f.kernel(ids, :) * (A \ KF) * (eye(16) - f.kernel);
@@ -159,7 +161,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             end
 
             [kn2unknMap, knIds, ocnRespMsp, unknCstr, knCtsr, rCond, relResid, iterCnt] = ...
-                preparelowdegreemap(ocnKer, earthRespKer, forcKer, ids, Method = method);
+                testCase.callPrivate('prepareLowDegreeMap', ocnKer, earthRespKer, forcKer, ids, Method = method);
             known = setdiff(1:16, ids);
             expLoadResp = (expOcnResp(:, ids) - f.kernel(ids, ids)) \ (f.kernel(ids, known) - expOcnResp(:, known));
             testCase.verifyEqual(ocnRespMsp, expOcnResp, 'AbsTol', 2e-11);
@@ -193,7 +195,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
 
             opts = {'IncludeC21S21', cs21, ...
                         'Method', char(method), 'ForceNew', true, 'SaveData', false, 'BeQuiet', true};
-            [actlCoeffs, actlCoeffStds, dates, ~, actlLocs] = solvedegree1( ...
+            [actlCoeffs, actlCoeffStds, dates, ~, actlLocs] = ulmo.sle.solveDegree1( ...
                 {'CSR', 'RL06', 3}, 3, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), opts{:}, 'IncludeC2030', c2030, ...
                 'RotationFeedback', rotation);
             testCase.verifyEqual(actlCoeffs, expLoad.', 'AbsTol', 2e-11);
@@ -212,7 +214,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         function suppliedKernelsRespectCacheAndSkipConstruction(testCase, rotation, kernelSource)
             global JOINT_LOW_DEGREE_FIXTURE
             args = solverArgs();
-            [expected, expectedStd, dates] = solvedegree1(args{:}, ...
+            [expected, expectedStd, dates] = ulmo.sle.solveDegree1(args{:}, ...
                 'RotationFeedback', rotation, 'SaveData', true);
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
             testCase.assertNumElements(files, 1);
@@ -221,7 +223,7 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             coeffStds = expectedStd + 100;
             save(fullfile(files.folder, files.name), 'coeffs', 'coeffStds', 'dates');
             ocnKer = ocean();
-            [earthRespKer, forcKer] = prepareslekernels(3, ocnKer, RotationFeedback = rotation);
+            [earthRespKer, forcKer] = testCase.callPrivate('prepareSleKernels', 3, ocnKer, RotationFeedback = rotation);
             supplied = {};
 
             if kernelSource == "ocean" || kernelSource == "all"
@@ -237,12 +239,12 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
                     fullfile(testCase.Folder, 'saved-lovenumbers.mat'));
             end
 
-            [cached, cachedStd, cachedDates] = solvedegree1(args{:}, supplied{:}, ...
+            [cached, cachedStd, cachedDates] = ulmo.sle.solveDegree1(args{:}, supplied{:}, ...
                 'RotationFeedback', rotation, 'SaveData', false);
             testCase.verifyEqual(cached, coeffs);
             testCase.verifyEqual(cachedStd, coeffStds);
             testCase.verifyEqual(cachedDates, dates);
-            [actual, actualStd, actualDates] = solvedegree1(args{:}, supplied{:}, ...
+            [actual, actualStd, actualDates] = ulmo.sle.solveDegree1(args{:}, supplied{:}, ...
                 'RotationFeedback', rotation, 'ForceNew', true, 'SaveData', false);
             testCase.verifyEqual(actual, expected, 'AbsTol', 2e-11);
             testCase.verifyEqual(actualStd, expectedStd, 'AbsTol', 2e-11);
@@ -254,8 +256,8 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
         function rotationCachesAreSeparate(testCase)
             global JOINT_LOW_DEGREE_FIXTURE
             args = solverArgs();
-            [withRotation, withStd] = solvedegree1(args{:}, 'SaveData', true);
-            [withoutRotation, withoutStd] = solvedegree1(args{:}, ...
+            [withRotation, withStd] = ulmo.sle.solveDegree1(args{:}, 'SaveData', true);
+            [withoutRotation, withoutStd] = ulmo.sle.solveDegree1(args{:}, ...
                 'RotationFeedback', false, 'SaveData', true);
             testCase.verifyGreaterThan(norm(withRotation - withoutRotation), 1e-8);
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
@@ -264,18 +266,18 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             testCase.verifyEqual(sort({files.name}), sort({[stem, '-SLFrot-SD.mat'], [stem, '-SLF-SD.mat']}));
             % Remove valid source data to verify each filename is read independently.
             JOINT_LOW_DEGREE_FIXTURE.p = [];
-            [actual, actualStd] = solvedegree1(args{:}, 'RotationFeedback', true);
+            [actual, actualStd] = ulmo.sle.solveDegree1(args{:}, 'RotationFeedback', true);
             testCase.verifyEqual(actual, withRotation);
             testCase.verifyEqual(actualStd, withStd);
-            [actual, actualStd] = solvedegree1(args{:}, 'RotationFeedback', false);
+            [actual, actualStd] = ulmo.sle.solveDegree1(args{:}, 'RotationFeedback', false);
             testCase.verifyEqual(actual, withoutRotation);
             testCase.verifyEqual(actualStd, withoutStd);
         end
 
         function uniformIgnoresRotationAndSleKernels(testCase)
             args = solverArgs();
-            [expected, expectedStd] = solvedegree1(args{:}, 'Method', 'uniform', 'SaveData', true);
-            [actual, actualStd] = solvedegree1(args{:}, 'Method', 'uniform', ...
+            [expected, expectedStd] = ulmo.sle.solveDegree1(args{:}, 'Method', 'uniform', 'SaveData', true);
+            [actual, actualStd] = ulmo.sle.solveDegree1(args{:}, 'Method', 'uniform', ...
                 'RotationFeedback', false, 'OceanKernel', ocean(), ...
                 'EarthResponseKernel', zeros(16), 'ForcingKernel', zeros(16), ...
                 'ForceNew', true, 'SaveData', true);
@@ -288,33 +290,33 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
 
         function invalidKernelsFailOnRecomputation(testCase)
             args = solverArgs();
-            solvedegree1(args{:}, 'SaveData', true);
+            ulmo.sle.solveDegree1(args{:}, 'SaveData', true);
             args = [args, {'ForceNew', true}];
             names = {'OceanKernel', 'EarthResponseKernel', 'ForcingKernel'};
             bad = {eye(9), NaN(16), complex(eye(16), eye(16)), Inf(16), ones(16, 16, 2)};
 
             for k = 1:numel(names)
                 for j = 1:numel(bad)
-                    testCase.verifyError(@() solvedegree1(args{:}, names{k}, bad{j}), ...
+                    testCase.verifyError(@() ulmo.sle.solveDegree1(args{:}, names{k}, bad{j}), ...
                         'ULMO:solvedegree1:InvalidKernel');
                 end
             end
 
-            testCase.verifyError(@() solvedegree1(args{:}, 'OceanKernel', zeros(16)), ...
+            testCase.verifyError(@() ulmo.sle.solveDegree1(args{:}, 'OceanKernel', zeros(16)), ...
                 'ULMO:solvedegree1:InvalidKernel');
-            testCase.verifyError(@() solvedegree1(args{:}, 'EarthResponseKernel', eye(16)), ...
+            testCase.verifyError(@() ulmo.sle.solveDegree1(args{:}, 'EarthResponseKernel', eye(16)), ...
                 'ULMO:solvedegree1:IncompleteSleKernels');
-            testCase.verifyError(@() solvedegree1(args{:}, 'ForcingKernel', eye(16)), ...
+            testCase.verifyError(@() ulmo.sle.solveDegree1(args{:}, 'ForcingKernel', eye(16)), ...
                 'ULMO:solvedegree1:IncompleteSleKernels');
         end
 
         function paddedInputsIgnoreImportedUnknowns(testCase, method)
             global JOINT_LOW_DEGREE_FIXTURE
             f = JOINT_LOW_DEGREE_FIXTURE;
-            [~, ids] = lowdegreecoefficients(true, true, true);
+            [~, ids] = ulmo.sle.locateLowDegreeCoefficients(true, true, true);
             ocnKer = f.kernel;
-            [earthRespKer, forcKer] = prepareslekernels(3, ocnKer);
-            [kn2unknMap, knIds] = preparelowdegreemap(ocnKer, earthRespKer, forcKer, ids, Method = method);
+            [earthRespKer, forcKer] = testCase.callPrivate('prepareSleKernels', 3, ocnKer);
+            [kn2unknMap, knIds] = testCase.callPrivate('prepareLowDegreeMap', ocnKer, earthRespKer, forcKer, ids, Method = method);
             x = pack(permute(f.p(:, :, 3:4), [2, 3, 1]));
             sigma = pack(permute(f.s(:, :, 3:4), [2, 3, 1]));
             gia = pack(permute(f.gia(:, :, 3:4), [2, 3, 1]));
@@ -325,62 +327,62 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             args = {{'CSR', 'RL06', 3}, 2, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), ...
                         'IncludeC2030', true, 'IncludeC21S21', true, 'Method', char(method), ...
                         'SaveData', false, 'BeQuiet', true};
-            [actl, actlStd] = solvedegree1(args{:});
+            [actl, actlStd] = ulmo.sle.solveDegree1(args{:});
             testCase.verifyEqual(actl, expd.', 'AbsTol', 2e-11);
             testCase.verifyEqual(actlStd, sqrt((kn2unknMap .^ 2) * (sigma(knIds, :) .^ 2)).', 'AbsTol', 2e-11);
-            [locs, ~] = lowdegreecoefficients(true, true, true);
+            [locs, ~] = ulmo.sle.locateLowDegreeCoefficients(true, true, true);
 
             for j = 1:size(locs, 1)
                 JOINT_LOW_DEGREE_FIXTURE.p(:, locs(j, 1), locs(j, 2) + 2) = 1e9;
                 JOINT_LOW_DEGREE_FIXTURE.s(:, locs(j, 1), locs(j, 2) + 2) = 1e8;
             end
 
-            [again, againStd] = solvedegree1(args{:});
+            [again, againStd] = ulmo.sle.solveDegree1(args{:});
             testCase.verifyEqual(again, actl);
             testCase.verifyEqual(againStd, actlStd);
         end
 
         function varianceBlocksAndZeroRhs(testCase)
             ocnKer = ocean();
-            [earthRespKer, forcKer] = prepareslekernels(3, ocnKer);
+            [earthRespKer, forcKer] = testCase.callPrivate('prepareSleKernels', 3, ocnKer);
             v = zeros(16, 3); v([1, 7, 16], 3) = [1; 1e-20; 2];
-            a = slevariance(ocnKer, earthRespKer, forcKer, v, BlockSize = 1);
-            b = slevariance(ocnKer, earthRespKer, forcKer, v, BlockSize = 16);
+            a = testCase.callPrivate('propagateSleVariance', ocnKer, earthRespKer, forcKer, v, BlockSize = 1);
+            b = testCase.callPrivate('propagateSleVariance', ocnKer, earthRespKer, forcKer, v, BlockSize = 16);
             [A, KF] = explicitSystem(ocnKer, earthRespKer);
             testCase.verifyEqual(a, ((A \ KF) .^ 2) * v, 'AbsTol', 2e-12);
             testCase.verifyEqual(a, b, 'AbsTol', 2e-14);
-            testCase.verifyEqual(solveslesystem(ocnKer, earthRespKer, zeros(16, 2)), zeros(16, 2));
+            testCase.verifyEqual(testCase.callPrivate('solveSleSystem', ocnKer, earthRespKer, zeros(16, 2)), zeros(16, 2));
         end
 
         function linearFailureContracts(testCase)
             ocnKer = ocean();
-            [earthRespKer, forcKer] = prepareslekernels(3, ocnKer);
-            testCase.verifyError(@() solveslesystem(ocnKer, earthRespKer, (1:16)', MaxIter = 1), ...
+            [earthRespKer, forcKer] = testCase.callPrivate('prepareSleKernels', 3, ocnKer);
+            testCase.verifyError(@() testCase.callPrivate('solveSleSystem', ocnKer, earthRespKer, (1:16)', MaxIter = 1), ...
             'ULMO:solveslesystem:NonConvergence');
-            testCase.verifyError(@() solveslesystem(ocnKer, eye(3), ones(16, 1)), ...
+            testCase.verifyError(@() testCase.callPrivate('solveSleSystem', ocnKer, eye(3), ones(16, 1)), ...
             'ULMO:solveslesystem:InvalidKernels');
-            testCase.verifyError(@() slevariance(ocnKer, earthRespKer, eye(3), zeros(16, 1)), ...
+            testCase.verifyError(@() testCase.callPrivate('propagateSleVariance', ocnKer, earthRespKer, eye(3), zeros(16, 1)), ...
             'ULMO:slevariance:InvalidSize');
-            testCase.verifyError(@() preparelowdegreemap(ocnKer, earthRespKer, eye(3), 2:4), ...
+            testCase.verifyError(@() testCase.callPrivate('prepareLowDegreeMap', ocnKer, earthRespKer, eye(3), 2:4), ...
             'ULMO:preparelowdegreemap:InvalidForcingKernel');
-            testCase.verifyError(@() preparelowdegreemap(ocnKer, earthRespKer, forcKer, [2, 2]), ...
+            testCase.verifyError(@() testCase.callPrivate('prepareLowDegreeMap', ocnKer, earthRespKer, forcKer, [2, 2]), ...
             'ULMO:preparelowdegreemap:InvalidIndices');
             badOcnKer = zeros(16); badOcnKer(1, 1) = 1;
-            testCase.verifyError(@() preparelowdegreemap(badOcnKer, [], [], 2:4, Method = "uniform"), ...
+            testCase.verifyError(@() testCase.callPrivate('prepareLowDegreeMap', badOcnKer, [], [], 2:4, Method = "uniform"), ...
             'ULMO:preparelowdegreemap:SingularSystem');
             f = unpack((1:16)');
             args = {f, [], 3, ulmo.GeoRegion('alloceans'), 'OceanKernel', ocnKer, ...
                         'Tolerance', 0, 'MaxIter', 3, 'BeQuiet', true};
-            testCase.verifyError(@() solvesle(args{:}), ...
+            testCase.verifyError(@() ulmo.sle.solveSle(args{:}), ...
             'ULMO:solvesle:InvalidTolerance');
-            testCase.verifyError(@() solvedegree1('Tolerance', 0, 'BeQuiet', true), ...
+            testCase.verifyError(@() ulmo.sle.solveDegree1('Tolerance', 0, 'BeQuiet', true), ...
             'MATLAB:validators:mustBePositive');
         end
 
         function mapFailureIsReported(testCase)
             ocnKer = ocean();
-            [earthRespKer, forcKer] = prepareslekernels(3, ocnKer);
-            testCase.verifyError(@() preparelowdegreemap(ocnKer, earthRespKer, forcKer, 2:4, MaxIter = 1), ...
+            [earthRespKer, forcKer] = testCase.callPrivate('prepareSleKernels', 3, ocnKer);
+            testCase.verifyError(@() testCase.callPrivate('prepareLowDegreeMap', ocnKer, earthRespKer, forcKer, 2:4, MaxIter = 1), ...
             'ULMO:solveslesystem:NonConvergence');
         end
 
@@ -393,19 +395,30 @@ classdef linearSleSystemTest < matlab.unittest.TestCase
             dom = ulmo.GeoRegion('alloceans');
             testCase.verifyEqual(files.name, ...
                 sprintf('CSRRL063_ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', dom.Id));
-            [fresh, freshStd] = solvedegree1(args{:});
+            [fresh, freshStd] = ulmo.sle.solveDegree1(args{:});
             testCase.verifyGreaterThan(norm(freshStd - legacyStd), 1e-8);
             stored = load(fullfile(files.folder, files.name));
             testCase.verifyEqual(stored.coeffStds, legacyStd);
-            [loaded, loadedStd] = solvedegree1(args{:}, 'RelativeTolerance', 1e-10, 'Tolerance', 1e-5);
+            [loaded, loadedStd] = ulmo.sle.solveDegree1(args{:}, 'RelativeTolerance', 1e-10, 'Tolerance', 1e-5);
             testCase.verifyEqual(loaded, fresh);
             testCase.verifyEqual(loadedStd, freshStd);
             testCase.verifyNumElements(dir(fullfile(files.folder, '*.mat')), 2);
             testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'Degree1', 'maps')));
         end
-
     end
 
+    methods (Access = private)
+        function varargout = callPrivate(testCase, name, varargin)
+            previous = cd(testCase.PrivateFolder);
+            cleanup = onCleanup(@() cd(previous)); %#ok<NASGU>
+
+            if nargout == 0
+                feval(name, varargin{:});
+            else
+                [varargout{1:nargout}] = feval(name, varargin{:});
+            end
+        end
+    end
 end
 
 function O = ocean()

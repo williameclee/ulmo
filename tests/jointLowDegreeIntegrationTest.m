@@ -82,15 +82,15 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.grace.grace2plmt(OutputFormat="trad"), id);
             testCase.verifyError(@() grace2slept_new(TimeFormat="DATENUM"), id);
             testCase.verifyError(@() grace2slept_new(OutputFormat="trad"), id);
-            testCase.verifyError(@() solvedegree1(Method="uni"), id);
-            testCase.verifyError(@() solvedegree1(Unit="grav"), id);
+            testCase.verifyError(@() ulmo.sle.solveDegree1(Method="uni"), id);
+            testCase.verifyError(@() ulmo.sle.solveDegree1(Unit="grav"), id);
         end
 
         function rejectsEmptyInputs(testCase)
             sizeError = 'MATLAB:validation:IncompatibleSize';
             emptyError = 'MATLAB:validators:mustBeNonempty';
-            testCase.verifyError(@() solvedegree1({'CSR', 'RL06', 60}, []), sizeError);
-            testCase.verifyError(@() solvedegree1(OceanKernel=[]), emptyError);
+            testCase.verifyError(@() ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, []), sizeError);
+            testCase.verifyError(@() ulmo.sle.solveDegree1(OceanKernel=[]), emptyError);
             testCase.verifyError(@() ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, []), sizeError);
             testCase.verifyError(@() ulmo.grace.grace2plmt(TimeRange=[]), emptyError);
             testCase.verifyError(@() grace2slept_new(SaveData=[]), sizeError);
@@ -105,7 +105,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = datetime(2003, [1 2], 15);
             badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
             testCase.verifyError(@() ulmo.grace.grace2plmt(product{:}), 'MATLAB:TooManyInputs');
-            testCase.verifyError(@() solvedegree1(product{:}), 'MATLAB:TooManyInputs');
+            testCase.verifyError(@() ulmo.sle.solveDegree1(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() grace2slept_new(product{:}), badProduct);
             testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
             invalidCases = {
@@ -117,7 +117,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 {'unknown','RL06',60}, 'MATLAB:unrecognizedStringChoice'};
             for iProduct = 1:size(invalidCases, 1)
                 invalid = invalidCases{iProduct, 1};
-                calls = {@() ulmo.grace.grace2plmt(invalid), @() solvedegree1(invalid), ...
+                calls = {@() ulmo.grace.grace2plmt(invalid), @() ulmo.sle.solveDegree1(invalid), ...
                     @() grace2slept_new(invalid), @() grace2trend(domain, 3, dates, 1, invalid)};
                 for iCall = 1:numel(calls)
                     testCase.verifyError(calls{iCall}, invalidCases{iProduct, 2});
@@ -162,7 +162,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             coeffStds = coeffs / 10;
             name = sprintf('JPL0590-ICE6GD-Ld90_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
-            actual = solvedegree1(requested, Lsle=3, OceanDomain=domain, Method="uniform");
+            actual = ulmo.sle.solveDegree1(requested, Lsle=3, OceanDomain=domain, Method="uniform");
             testCase.verifyEqual(actual, coeffs);
 
             id = 'ULMO:grace2plmt:UnsupportedCorrection';
@@ -233,7 +233,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.seedJointCache(coeffs, coeffStds, dates);
             opts = solverOptions(true);
             [actual, actualStd, actualDates, field, locs] = ...
-                solvedegree1({'CSR', 'RL06', 3}, opts{:});
+                ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, opts{:});
             testCase.verifyEqual(actual, coeffs);
             testCase.verifyEqual(actualStd, coeffStds);
             testCase.verifyEqual(actualDates, dates);
@@ -327,12 +327,12 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             product = {'CSR', 'RL06', 3};
             for series = ["TN14", "TN11e", "none"]
                 JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
-                [value, sigma, ~, field] = solvedegree1(product, opts{:}, ...
+                [value, sigma, ~, field] = ulmo.sle.solveDegree1(product, opts{:}, ...
                     C2030Correction=series);
                 selection = {false, series};
                 testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {selection, selection});
                 JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
-                [cached, cachedStd, ~, cachedField] = solvedegree1(product, opts{:}, ...
+                [cached, cachedStd, ~, cachedField] = ulmo.sle.solveDegree1(product, opts{:}, ...
                     C2030Correction=series);
                 testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {selection});
                 testCase.verifyEqual(cached, value);
@@ -365,14 +365,14 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                     'coeffs', 'coeffStds', 'dates');
             end
 
-            [values, sigma, dates, field, locations] = solvedegree1(args{:}, C2030Correction="TN11e");
+            [values, sigma, dates, field, locations] = ulmo.sle.solveDegree1(args{:}, C2030Correction="TN11e");
             testCase.verifyEqual(locations, [2 1; 3 1; 3 2; 4 1; 7 1]);
             testCase.verifyTrue(all(isfinite(values), 'all'));
             testCase.verifyTrue(all(isfinite(sigma), 'all'));
             path = fullfile(folder, "CSR063-ICE6GD-WC2030" + suffix);
             before = load(path, 'creationDate');
             for selection = ["TN14", "none"]
-                [cached, cachedStd, cachedDates, cachedField] = solvedegree1(args{:}, C2030Correction=selection);
+                [cached, cachedStd, cachedDates, cachedField] = ulmo.sle.solveDegree1(args{:}, C2030Correction=selection);
                 testCase.verifyEqual(cached, values);
                 testCase.verifyEqual(cachedStd, sigma);
                 testCase.verifyEqual(cachedDates, dates);
@@ -391,7 +391,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             filename = sprintf('JPL0590-ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), 'coeffs', 'coeffStds', 'dates');
             args = {{'JPL', 'RL05', 60}, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', 'BeQuiet', true};
-            [actual, sigma] = solvedegree1(args{:});
+            [actual, sigma] = ulmo.sle.solveDegree1(args{:});
             testCase.verifyEqual(actual, coeffs);
             testCase.verifyEqual(sigma, coeffStds);
         end
@@ -401,13 +401,13 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.installFixtures('jointlowdegreesolver');
             opts = solverOptions(false);
             args = [{{'CSR', 'RL06', 3}}, opts, {'ForceNew', true, 'SaveData', false}];
-            [value, sigma, dates, field] = solvedegree1(args{:});
+            [value, sigma, dates, field] = ulmo.sle.solveDegree1(args{:});
             % Missing C10, C11, S11 and their uncertainties cannot affect a fresh solve.
             JOINT_LOW_DEGREE_FIXTURE.p(:, 2:3, 3) = NaN;
             JOINT_LOW_DEGREE_FIXTURE.p(:, 3, 4) = NaN;
             JOINT_LOW_DEGREE_FIXTURE.s(:, 2:3, 3) = NaN;
             JOINT_LOW_DEGREE_FIXTURE.s(:, 3, 4) = NaN;
-            [actual, actualStd, actualDates, actualField] = solvedegree1(args{:});
+            [actual, actualStd, actualDates, actualField] = ulmo.sle.solveDegree1(args{:});
             testCase.verifyEqual(actual, value);
             testCase.verifyEqual(actualStd, sigma);
             testCase.verifyEqual(actualDates, dates);
@@ -472,9 +472,10 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function restoresNonzeroGia(testCase, includeC2030)
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreesolver');
-            testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
+            testCase.assertEqual(which('ulmo.sle.solveDegree1'), ...
+                fullfile(testCase.Repo, 'toolbox', '+ulmo', '+sle', 'solveDegree1.m'));
             opts = solverOptions(includeC2030);
-            [baseline, baselineStd, dates] = solvedegree1({'CSR', 'RL06', 3}, ...
+            [baseline, baselineStd, dates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
             gia = zeros(size(JOINT_LOW_DEGREE_FIXTURE.p));
             gia(:, :, 3:4) = reshape(1:60, 3, 10, 2) / 20;
@@ -483,7 +484,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % degrees 0/1 must be ignored, while estimated higher degrees return.
             JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) = ...
                 JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) + gia(:, 4:end, 3:4);
-            [actual, actualStd, actualDates] = solvedegree1({'CSR', 'RL06', 3}, ...
+            [actual, actualStd, actualDates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
             locs = expectedLocations(includeC2030);
             expected = baseline;
@@ -500,7 +501,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function formatsMixedDegreeOutputs(testCase, includeC2030, unit, filtered)
             global JOINT_LOW_DEGREE_FIXTURE
             % Use the real reader and solver together, backed only by synthetic caches.
-            testCase.assertEqual(which('solvedegree1'), fullfile(testCase.Repo, 'solvedegree1.m'));
+            testCase.assertEqual(which('ulmo.sle.solveDegree1'), ...
+                fullfile(testCase.Repo, 'toolbox', '+ulmo', '+sle', 'solveDegree1.m'));
             testCase.assertEqual(which('ulmo.grace.grace2plmt'), ...
                 fullfile(testCase.Repo, 'toolbox', '+ulmo', '+grace', 'grace2plmt.m'));
             testCase.seedGraceCache();
@@ -526,7 +528,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             end
 
             [actual, actualStd, actualDates, actualPlmt, actualLocs] = ...
-                solvedegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
+                ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
             factors = densityFactors(degrees, unit);
             expected = coeffs(keep, :) .* factors;
             expectedStd = coeffStds(keep, :) .* abs(factors);
@@ -543,7 +545,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(actualLocs, locs);
             testCase.verifyEqual(actualPlmt, expectedPlmt, 'RelTol', 1e-13);
             [fourC, fourS, fourDates, fourPlmt] = ...
-                solvedegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
+                ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
             testCase.verifyEqual(fourC, actual);
             testCase.verifyEqual(fourS, actualStd);
             testCase.verifyEqual(fourDates, actualDates);
@@ -597,7 +599,7 @@ function varargout = readJoint()
 end
 
 function [locs, degrees] = expectedLocations(c2030)
-    % Explicit harmonic locations, independent of lowdegreecoefficients.
+    % Explicit harmonic locations, independent of ulmo.sle.locateLowDegreeCoefficients.
     locs = [2, 1; 3, 1; 3, 2];
     degrees = [1, 1, 1];
 
