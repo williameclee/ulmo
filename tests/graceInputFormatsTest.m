@@ -76,6 +76,20 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(sigma(1, 5, 3), 1e-12 * radius, 'RelTol', 1e-12);
         end
 
+        function readsLegacyRadiusWithInvalidGM(testCase)
+            % The second EARTH field is identifiable even if the first is nonnumeric.
+            path = testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
+            lines = readlines(path);
+            lines(startsWith(lines, "EARTH ")) = "EARTH invalid 6.3781363D+06";
+            writelines(lines, path);
+
+            product = {'CSR', 'RL05', 60};
+            [~, ~, radius] = ulmo.grace.graceepochs(product);
+            testCase.verifyEqual(radius, 6378136.3);
+            testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', ...
+                SaveData=false, BeQuiet=true), 'ULMO:parseGraceHeader:InvalidHeader');
+        end
+
         function yamlMetadataAndValidation(testCase)
             % Force a fresh read after removing the GM value from the YAML header.
             f = testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
@@ -89,6 +103,8 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             % Do not accidentally use the next attribute's value as GM.
             text = strrep(text, 'value: 3.986004415e14', 'missing: 3.986004415e14');
             fid = fopen(f, 'w'); fprintf(fid, '%s', text); fclose(fid);
+            [~, ~, radius] = ulmo.grace.graceepochs(args{1});
+            testCase.verifyEqual(radius, 6378136.3);
             testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, SaveData=false), ...
                 'ULMO:parseGraceHeader:InvalidHeader');
         end

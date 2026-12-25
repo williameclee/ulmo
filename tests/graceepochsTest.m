@@ -13,14 +13,19 @@ classdef graceepochsTest < matlab.unittest.TestCase
     properties
         Folder
         Windows = [datetime(2003, 1, 1), datetime(2003, 2, 1); ...
-                       datetime(2003, 3, 1), datetime(2003, 4, 1)]
+            datetime(2003, 3, 1), datetime(2003, 4, 1)]
     end
 
     properties (TestParameter)
         product = { ...
-                       {'CSR', 'RL06', 60}, {'GFZ', 'RL06', 96}, {'JPL', 'RL06', 60}, ...
-                       {'CSR', 'RL05', 60}, {'GFZ', 'RL05', 90}, {'JPL', 'RL05', 90}, ...
-                       {'CSR mascon', 'RL06', 720}}
+            {'CSR', 'RL06', 60}, {'GFZ', 'RL06', 96}, {'JPL', 'RL06', 60}, ...
+            {'CSR', 'RL05', 60}, {'GFZ', 'RL05', 90}, {'JPL', 'RL05', 90}, ...
+            {'CSR mascon', 'RL06', 720}}
+        invalidRecords = struct( ...
+            'missing', "# No coefficient records", ...
+            'incomplete', ["GRCOF2 0 0 1 0 0 0 20030101.0000"; ...
+            "GRCOF2 1 0 0 0 0 0 20030101.0000 20030201.0000 0"])
+        invalidEnd = struct('equal', datetime(2003, 3, 1), 'reversed', datetime(2003, 2, 28))
     end
 
     methods (TestMethodSetup)
@@ -50,6 +55,37 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyEqual(synthetic, expectedSynthetic);
             testCase.verifyEqual(epochs(~synthetic, :), testCase.Windows);
             testCase.verifyEqual(sum(synthetic), 1);
+            testCase.verifyEqual(radius, 6378136.3);
+        end
+
+        function rejectsMissingOrIncompleteFirstRecord(testCase, invalidRecords)
+            % A later complete record cannot supply a missing first end time.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(folder);
+            writelines(invalidRecords, fullfile(folder, 'GSM-2_january_BA01_0600'));
+            testCase.verifyError(@() ulmo.grace.graceepochs(), 'ULMO:readGraceEpochs:InvalidFormat');
+        end
+
+        function rejectsNonpositiveEpochWidths(testCase, invalidEnd)
+            % Validate the second epoch even when the first epoch is valid.
+            windows = testCase.Windows;
+            windows(2, 2) = invalidEnd;
+            testCase.writeFiles({'CSR', 'RL06', 60}, windows, [0; 0], getenv('ORIGINALGRACEDATA'), false);
+            testCase.verifyError(@() ulmo.grace.graceepochs(), 'ULMO:mustBeTimeBounds:InvalidTimeBounds');
+        end
+
+        function readsPastLongHeader(testCase)
+            % Put the radius and first coefficient beyond 16 KiB of header text.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(folder);
+            header = ["header:"; repmat("# Additional metadata", 1000, 1); ...
+                "  mean_equator_radius:"; "    value: 6378136.3"];
+            record = "GRCOF2 0 0 1 0 0 0 20030101.0000 20030201.0000 0";
+            writelines([header; record], fullfile(folder, 'GSM-2_january_BA01_0600'));
+
+            [epochs, synthetic, radius] = ulmo.grace.graceepochs();
+            testCase.verifyEqual(epochs, testCase.Windows(1, :));
+            testCase.verifyFalse(synthetic);
             testCase.verifyEqual(radius, 6378136.3);
         end
 
@@ -99,7 +135,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
         function rootsUseTheExistingPriority(testCase)
             spec = {'CSR', 'RL06', 60};
             roots = {getenv('ORIGINALGRACEDATA'), fullfile(getenv('GRACEDATA'), 'raw'), ...
-                         fullfile(getenv('IFILES'), 'GRACE', 'raw')};
+                fullfile(getenv('IFILES'), 'GRACE', 'raw')};
             % Give GRACEDATA a separate root to distinguish both fallbacks.
             setenv('GRACEDATA', fullfile(testCase.Folder, 'alternate'));
             roots{2} = fullfile(getenv('GRACEDATA'), 'raw');
@@ -130,7 +166,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
         function multipleSolutionsInOneMonthArePreserved(testCase)
             spec = {'CSR', 'RL06', 60};
             windows = [datetime(2003, 1, 1), datetime(2003, 1, 20); ...
-                           datetime(2003, 1, 15), datetime(2003, 2, 1); testCase.Windows(2, :)];
+                datetime(2003, 1, 15), datetime(2003, 2, 1); testCase.Windows(2, :)];
             testCase.writeFiles(spec, windows, [1; 1; 1], getenv('ORIGINALGRACEDATA'), true);
             [epochs, synthetic] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs(~synthetic, :), windows);
@@ -179,10 +215,10 @@ end
 
 function radius = readreference(spec, range)
 
-    arguments (Input)
-        spec
-        range = []
-    end
+arguments (Input)
+    spec
+    range = []
+end
 
-    [~, ~, radius] = ulmo.grace.graceepochs(spec, range);
+[~, ~, radius] = ulmo.grace.graceepochs(spec, range);
 end

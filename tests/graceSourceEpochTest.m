@@ -46,6 +46,23 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
                 C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:parseGraceHeader:InvalidHeader');
         end
 
+        function onlyFullReaderRequiresCompleteCoefficients(testCase)
+            % Degree 1 is missing order 1. The first record still defines the epoch.
+            folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');
+            mkdir(folder);
+            records = ["GRCOF2 0 0 1 0 0 0 20020404.0000 20020501.0000 nnnn"; ...
+                "GRCOF2 1 0 0 0 0 0 20020404.0000 20020501.0000 nnnn"];
+            writelines([testCase.YamlHeader; records], fullfile(folder, 'GSM-2_april_BA01_0600'));
+
+            product = {'CSR', 'RL06', 60};
+            [bounds, synthetic, radius] = ulmo.grace.graceepochs(product);
+            testCase.verifyEqual(bounds, [datetime(2002, 4, 4), datetime(2002, 5, 1)]);
+            testCase.verifyFalse(synthetic);
+            testCase.verifyEqual(radius, 6378136.3);
+            testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', Deg1Correction=false, ...
+                C2030Correction="none", SaveData=false, BeQuiet=true), 'ULMO:readGraceStokes:DataSizeNotMatch');
+        end
+
         function padsJplFullField(testCase)
             % GAC retains the unit C00 inserted for a source starting at degree 2.
             folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'JPL');
@@ -82,7 +99,7 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
         end
 
         function readsEpochAndReferenceParameters(testCase, release)
-            % The epoch starts at 11:00. Both readers must preserve the sub-day offset.
+            % Both readers must preserve hours and minutes at each endpoint.
             folder = fullfile(getenv('ORIGINALGRACEDATA'), release, 'CSR');
             mkdir(folder);
             if strcmp(release, 'RL05')
@@ -92,12 +109,12 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
                 header = testCase.YamlHeader;
                 name = 'GSM-2_2002094-2002120_TEST_BA01_0600';
             end
-            record = "GRCOF2 0 0 1 0 0.25 0 20020404.1100 20020501.0000 nnnn";
+            record = "GRCOF2 0 0 1 0 0.25 0 20020404.1517 20020501.0902 nnnn";
             writelines([header; record], fullfile(folder, name));
 
             product = {'CSR', release, 60};
             [bounds, synthetic, radius] = ulmo.grace.graceepochs(product);
-            expected = [datetime(2002, 4, 4, 11, 0, 0), datetime(2002, 5, 1)];
+            expected = [datetime(2002, 4, 4, 15, 17, 0), datetime(2002, 5, 1, 9, 2, 0)];
             testCase.verifyEqual(bounds, expected);
             testCase.verifyFalse(synthetic);
             testCase.verifyEqual(radius, 6378136.3);
