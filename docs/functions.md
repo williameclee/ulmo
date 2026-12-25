@@ -121,8 +121,8 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) | Reads netCDF SSH grids and averages samples over target epochs. | none | Native SSH grid, such as `NASASSH.nc` from [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m). For GRACE epochs, CSR RL06 degree-60 solutions. |
-| [`ulmo.ssh.ssh2slept`](../toolbox/+ulmo/+ssh/ssh2slept.m) | Fits monthly NASA-SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Monthly means from [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) |
+| [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) | Reads netCDF SSH grids and averages samples over target epochs. | none | Native SSH grid. For GRACE epochs, CSR RL06 degree-60 solutions. |
+| [`ulmo.ssh.ssh2slept`](../toolbox/+ulmo/+ssh/ssh2slept.m) | Fits monthly SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Same as [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) plus boundary data for named regions. |
 | [`ulmo.steric.buildFilePath`](../toolbox/+ulmo/+steric/buildFilePath.m) | Returns the path to a native or derived steric MAT file without creating files or folders. | | |
 | [`ulmo.steric.inspectProduct`](../toolbox/+ulmo/+steric/inspectProduct.m) | Reports the native depth range, available fields and depth splits without loading the grids. | | Prepared native steric MAT file |
 | [`ulmo.steric.steric2lonlatt`](../toolbox/+ulmo/+steric/steric2lonlatt.m) | Loads and resamples gridded steric sea level. The sixth output gives the global mean halosteric sea level. | none | Prepared steric MAT file. For GRACE epochs, CSR RL06 degree-60 solutions. |
