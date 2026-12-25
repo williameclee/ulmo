@@ -12,47 +12,42 @@
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
-%   product - GRACE {centre, release, degree} cell, as in ulmo.grace.grace2plmt.
+%   product - GRACE {centre, release, degree} cell.
 %       Supported releases are "RL05" and "RL06".
-%   eqs - Name, name vector, (nEvents, 2) [longitude, latitude]
-%       matrix, or cell vector mixing scalar names and coordinate pairs.
-%       Unit: degrees.
-%   radius - Positive cap radius, at most 180 degrees; scalar or event vector.
-%   eqTimes (optional) - Datetime vector, one time per event.
-%       Omit eqTimes or pass NaT(0, 1) to use all catalogue dates.
-%       Use NaT for individual catalogue dates.
-%       Supply a date for each epicentre that has no catalogue match.
-%       Times are rounded to the nearest UTC midnight. Noon rounds to the next day.
-%       Supplied dates are authoritative even for named events.
-%   L (optional) - Maximum localisation/output degree, from 2 to the product degree.
+%   eqs - Name or coordinates that identifies an earthquake.
+%       Unit: degrees for coordinates.
+%   radius - Cap radius for the fit.
+%       Unit: degree
+%   eqTimes (optional) - Earthquake origin time.
+%       Use NaT or NaT(0, 1) to use individual or all catalogue origins.
+%       Supply a origin for each epicentre that has no catalogue match.
+%       Supplied origins are authoritative even for named events.
+%   L (optional) - Maximum localisation/output degree.
 %       Default degree: product{3}.
 %       The Slepian basis uses degrees 2:L; degrees 0 and 1 are excluded.
-%   RelaxationTimescales (name-value) - Positive finite duration shared by
-%       all events or a duration vector with one entry per event.
+%   RelaxationTimescales (name-value) - Relaxation timescale shared by
+%       all events or one per event.
 %       A missing entry keeps that event's catalogue timescale, even if
 %       eqTimes overrides the catalogue origin time. An event
-%       without a timescale has only a co-seismic step. Use [] to fit
-%       steps alone for all events.
+%       without a timescale has only a co-seismic step.
 %       Default timescales: matched catalogue values.
 %   Quantity (name-value) - Output quantity: SD, POT or GRAV.
 %       Default quantity: SD (kg/m^2).
 %   OutputFormat (name-value) - timefirst or traditional.
 %       Default format: timefirst.
 %   TimeRange (name-value) - Inclusive range of GRACE midpoints to return.
-%       Specify two datetimes. The fit is unchanged.
+%       This does not affect the fit.
 %       Default range: all available GRACE observations.
 %   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
 %       before fitting.
 %       Default flag: false.
-%   Truncation (name-value) - Positive integer number of Slepian modes to retain.
+%   Truncation (name-value) - Number of Slepian modes to retain.
 %       Default count: max(1, round(N)), bounded by the cap basis size.
-%   PolynomialDegree (name-value) - Nonnegative polynomial degree.
+%   PolynomialDegree (name-value) - Polynomial degree for the background in the fit.
 %       Default degree: 2.
 %   Periods (name-value) - Harmonic periods for the background in the fit.
-%       Use years([]) to omit harmonics.
 %       Default periods: years([1, 0.5]).
 %   FitRange (name-value) - Inclusive range of GRACE midpoints to fit.
-%       Specify two datetimes.
 %       Default range: all available GRACE observations.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement.
 %       Omit this option to use the GRACE loader default for the release.
@@ -64,7 +59,7 @@
 %       or a nonempty cell array of solver arguments.
 %       Default option: false.
 %   ForceNew (name-value) - Whether to bypass event, GRACE and GLDAS caches.
-%       Default flag: false. Does not refresh reusable geometric caches.
+%       Default flag: false.
 %   SaveData (name-value) - Whether to save event and supported upstream caches.
 %       Default flag: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
