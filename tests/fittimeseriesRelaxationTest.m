@@ -23,13 +23,13 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             t = (0:0.125:12).';
             stepTimes = [7.03125, 3];
             onsets = [3, 5.5, 3];
-            tau = [1.75, 0.75, 0.3125];
+            timescales = [1.75, 0.75, 0.3125];
             bounds = [];
             if useBounds
                 % Asymmetric epochs distinguish the timestamps from the midpoints.
                 bounds = [t - 0.046875, t + 0.0625];
             end
-            events = referenceEvents(t, bounds, stepTimes, onsets, tau);
+            events = referenceEvents(t, bounds, stepTimes, onsets, timescales);
             design = [ones(size(t)), t, cos(pi * t), sin(pi * t), events];
             amplitudes = [2, -1; 0.3, 0.5; 1, 3; -2, 0.1; 4, -3; ...
                 -1, 2; 0.5, -0.75; -2, 1; 3, 0.25];
@@ -45,7 +45,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             [poly, harmon, fitted, ~, ~, ~, step, stepStd, relax, relaxStd, eventCov] = ...
                 fittimeseries(t.', x.', sigma.', 1, 2, ...
                 StepTimes = stepTimes.', RelaxationTimes = onsets.', ...
-                RelaxationTimeScales = tau.', TimeBounds = bounds, ...
+                RelaxationTimescales = timescales.', TimeBounds = bounds, ...
                 FitRange = [0.5, 11], Reconstruction = reconstruction);
 
             testCase.verifySize(fitted, size(x.'));
@@ -103,7 +103,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             growth = referenceEvents(u, bounds, [], onsets, 2);
             amplitudes = [3, -2, 1; -1, 4, 0.5];
             x = 2 + growth * amplitudes;
-            tau = 2;
+            timescale = 2;
             switch timeType
                 case "numeric"
                     t = u;
@@ -111,18 +111,18 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
                     t = days(u);
                     onsets = days(onsets);
                     bounds = days(bounds);
-                    tau = days(2);
+                    timescale = days(2);
                 case "datetime"
                     origin = datetime(2020, 2, 25, 'TimeZone', 'UTC');
                     t = origin + days(u);
                     onsets = origin + days(onsets);
                     bounds = origin + days(bounds);
-                    tau = days(2);
+                    timescale = days(2);
             end
 
             [~, ~, fitted, ~, ~, ~, step, stepStd, relax, relaxStd, eventCov] = ...
                 fittimeseries(t, x, [], 0, [], ...
-                RelaxationTimes = onsets, RelaxationTimeScales = tau, TimeBounds = bounds);
+                RelaxationTimes = onsets, RelaxationTimescales = timescale, TimeBounds = bounds);
             testCase.verifySize(step, [0, 3]);
             testCase.verifySize(stepStd, [0, 3]);
             testCase.verifySize(eventCov, [2, 2, 3]);
@@ -148,7 +148,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             % Empty bounds give the same point samples as omitted bounds.
             t = (0:10).';
             x = 1 + double(t >= 4) + sin(t);
-            args = {'StepTimes', 4, 'RelaxationTimes', 2, 'RelaxationTimeScales', 3};
+            args = {'StepTimes', 4, 'RelaxationTimes', 2, 'RelaxationTimescales', 3};
             expected = cell(1, 11);
             actual = cell(1, 11);
             [expected{:}] = fittimeseries(t, x, [], 0, [], args{:});
@@ -166,7 +166,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             actual = cell(1, 11);
             [original{:}] = fittimeseries(t, x, [], 1);
             [actual{:}] = fittimeseries(t, x, [], 1, [], ...
-                RelaxationTimes = [], RelaxationTimeScales = [], TimeBounds = []);
+                RelaxationTimes = [], RelaxationTimescales = [], TimeBounds = []);
             testCase.verifyEqual(actual(1:8), original);
             testCase.verifySize(actual{9}, [0, 2]);
             testCase.verifySize(actual{10}, [0, 2]);
@@ -179,7 +179,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             x = [t, t];
             x(end, 2) = NaN;
             testCase.verifyError(@() fittimeseries(t, x, [], 1, [], StepTimes = 2, ...
-                RelaxationTimes = [1, 2], RelaxationTimeScales = [1, 2]), ...
+                RelaxationTimes = [1, 2], RelaxationTimescales = [1, 2]), ...
                 'ULMO:fittimeseries:InsufficientData');
         end
 
@@ -205,7 +205,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
                 StepTimes = onset), id);
             testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
-                StepTimes = onset, RelaxationTimes = onset, RelaxationTimeScales = 2), id);
+                StepTimes = onset, RelaxationTimes = onset, RelaxationTimescales = 2), id);
         end
 
         function rejectsRankLossAfterSelection(testCase)
@@ -216,21 +216,21 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             sigma(t > 5, 2) = NaN;
             id = 'ULMO:fittimeseries:RankDeficient';
             testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [], ...
-                RelaxationTimes = 5, RelaxationTimeScales = 2), id);
+                RelaxationTimes = 5, RelaxationTimescales = 2), id);
             testCase.verifyError(@() fittimeseries(t, x, [], 1, [], FitRange = [0, 5], ...
-                RelaxationTimes = 5, RelaxationTimeScales = 2), id);
+                RelaxationTimes = 5, RelaxationTimescales = 2), id);
             % After both onsets the two exponential responses differ only
             % by a scale and a constant, so the intercept makes them dependent.
             x(t < 4, 2) = NaN;
             testCase.verifyError(@() fittimeseries(t, x, [], 0, [], ...
-                RelaxationTimes = [1, 3], RelaxationTimeScales = 2), id);
+                RelaxationTimes = [1, 3], RelaxationTimescales = 2), id);
         end
 
         function rejectsInvalidRelaxations(testCase)
             % Distinguish duplicate pairs from repeated onsets with different scales.
             t = (0:10).';
-            fit = @(onsets, tau) fittimeseries(t, t, [], 0, [], ...
-                RelaxationTimes = onsets, RelaxationTimeScales = tau);
+            fit = @(onsets, timescales) fittimeseries(t, t, [], 0, [], ...
+                RelaxationTimes = onsets, RelaxationTimescales = timescales);
             duplicate = 'ULMO:fittimeseries:DuplicateRelaxation';
             testCase.verifyError(@() fit([2, 2], 1), duplicate);
             testCase.verifyError(@() fit([2, 3, 2], [1, 4, 1]), duplicate);
@@ -238,15 +238,15 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             for onset = {NaN, Inf, 2 + 1i, days(2)}
                 testCase.verifyError(@() fit(onset{1}, 1), 'ULMO:fittimeseries:InvalidRelaxationTimes');
             end
-            invalidScale = 'ULMO:fittimeseries:InvalidRelaxationTimeScales';
-            for tau = {[], 0, -1, Inf, NaN, 1i, days(1), [1, 2, 3], [1, -1]}
-                testCase.verifyError(@() fit([2, 3], tau{1}), invalidScale);
+            invalidScale = 'ULMO:fittimeseries:InvalidRelaxationTimescales';
+            for timescale = {[], 0, -1, Inf, NaN, 1i, days(1), [1, 2, 3], [1, -1]}
+                testCase.verifyError(@() fit([2, 3], timescale{1}), invalidScale);
             end
             testCase.verifyError(@() fit([], 2), invalidScale);
             testCase.verifyError(@() fittimeseries(days(t), t, [], 0, [], ...
-                RelaxationTimes = days(2), RelaxationTimeScales = 1), invalidScale);
+                RelaxationTimes = days(2), RelaxationTimescales = 1), invalidScale);
             testCase.verifyError(@() fittimeseries(days(t), t, [], 0, [], ...
-                RelaxationTimes = days(2), RelaxationTimeScales = days(NaN)), invalidScale);
+                RelaxationTimes = days(2), RelaxationTimescales = days(NaN)), invalidScale);
         end
 
         function rejectsInvalidBounds(testCase)
@@ -265,17 +265,17 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
     end
 end
 
-function events = referenceEvents(t, bounds, stepTimes, onsets, tau)
+function events = referenceEvents(t, bounds, stepTimes, onsets, timescales)
 % Evaluate the analytic antiderivatives at both ends of each epoch.
 stepTimes = reshape(stepTimes, 1, []);
 if isempty(bounds)
     step = double(t >= stepTimes);
-    relax = 1 - exp(-max(t - onsets, 0) ./ tau);
+    relax = 1 - exp(-max(t - onsets, 0) ./ timescales);
 else
     a = bounds(:, 1);
     b = bounds(:, 2);
     step = (max(b - stepTimes, 0) - max(a - stepTimes, 0)) ./ (b - a);
-    integralGrowth = @(u) u - tau .* (1 - exp(-u ./ tau));
+    integralGrowth = @(u) u - timescales .* (1 - exp(-u ./ timescales));
     relax = (integralGrowth(max(b - onsets, 0)) - ...
         integralGrowth(max(a - onsets, 0))) ./ (b - a);
 end

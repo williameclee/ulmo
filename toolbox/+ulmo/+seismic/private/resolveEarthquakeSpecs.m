@@ -1,130 +1,181 @@
-%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres and dates.
+%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres, origin times, and relaxation timescales.
 %
 % Syntax
-%   [coords, names, times, isCanonical] = resolveEarthquakeSpecs(events)
-%   [__] = resolveEarthquakeSpecs(events, eqTimes)
+%   [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs)
+%   [__] = resolveEarthquakeSpecs(eqs, Origins = origins)
+%   [__] = resolveEarthquakeSpecs(eqs, Origins = origins, ...
+%       RelaxationTimescales = years([2, NaN]))
 %
 % Input arguments
-%   events - Event names, aliases, [longitude, latitude] pairs in degrees,
-%       or a cell vector mixing names and pairs. Text matching ignores case,
-%       spaces and punctuation.
-%   eqTimes (optional) - Datetime vector, one time per event.
-%       Supplied times override catalogue dates.
-%       Default value: NaT(0, 1).
-%   MustHaveTime (name-value) - Whether all events must have a resolved time.
-%       Default flag: false.
+%   eqs - Earthquake names, aliases, [longitude, latitude] pairs in degrees,
+%       or a cell vector mixing names and pairs.
+%       Text matching ignores case, spaces and punctuation.
+%   Origins (name-value) - Origin times.
+%       A supplied origin overrides the catalogue origin. NaT keeps the catalogue origin.
+%       Supply an origin for every epicentre without a catalogue origin.
+%       Default origin: catalogue origin.
+%   RelaxationTimescales (name-value) - Relaxation timescale shared by
+%       all earthquakes or relaxation timescales per earthquake.
+%       A missing entry keeps that earthquake's catalogue value. For multiple
+%       earthquakes, supply a full vector when any entry is missing.
+%       Use [] to fit co-seismic steps alone for all earthquakes.
+%       Default timescales: matched catalogue values.
 %
 % Output arguments
 %   coords - Epicentre coordinates.
-%   names - Normalised event names or encoded coordinates.
-%   times - Resolved UTC days, or NaT if neither input nor catalogue gives a date.
-%   isCanonical - Logical column vector. True when the epicentre matches a
-%       catalogue entry and the resolved day equals its catalogue date.
+%   ids - Earthquake identifiers.
+%       Catalogue names with yyyyMMdd appended for a different
+%       origin day, or X<lon>Y<lat>O<yyyyMMdd> for unmatched epicentres.
+%   origins - Origin times rounded to the nearest UTC day.
+%   timescales - Resolved post-seismic relaxation timescales.
+%       A blank catalogue value or unmatched epicentre without an override
+%       gives years(NaN), which selects a co-seismic step alone.
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
-function [coords, names, times, isCanonical] = resolveEarthquakeSpecs(events, eqTimes, options)
+function [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs, options)
 
 arguments (Input)
-    events
-    eqTimes (:, 1) datetime = NaT(0, 1)
-    options.MustHaveTime (1, 1) logical = false
+    eqs
+    options.Origins (:, 1) datetime = NaT(0, 1)
+    options.RelaxationTimescales
 end
 
 arguments (Output)
     coords (:, 2) double
-    names (:, 1) string
-    times (:, 1) datetime
-    isCanonical (:, 1) logical
+    ids (:, 1) string
+    origins (:, 1) datetime
+    timescales (:, 1) duration
 end
 
-if isnumeric(events)
-    assert(ismatrix(events) && size(events, 2) == 2, ...
+if isnumeric(eqs)
+    assert(ismatrix(eqs) && size(eqs, 2) == 2, ...
         'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Epicentres must have two columns.');
-    events = num2cell(events, 2);
-elseif ischar(events)
-    events = {events};
-elseif isstring(events)
-    events = num2cell(events);
+    eqs = num2cell(eqs, 2);
+elseif ischar(eqs)
+    eqs = {eqs};
+elseif isstring(eqs)
+    eqs = num2cell(eqs);
 end
 
-assert(iscell(events) && isvector(events) && ~isempty(events), ...
-    'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Supply a nonempty event vector.');
+assert(iscell(eqs) && isvector(eqs) && ~isempty(eqs), ...
+    'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Supply a nonempty earthquake vector.');
 
-[catalog, aliases] = loadEqCatelogue();
+[catalog, aliases] = loadCatalogue();
 
-coords = zeros(numel(events), 2);
-names = strings(numel(events), 1);
-catTimes = NaT(numel(events), 1);
+coords = zeros(numel(eqs), 2);
+ids = strings(numel(eqs), 1);
+catOrigins = NaT(numel(eqs), 1);
+timescales = years(NaN(numel(eqs), 1));
 
-for iEvent = 1:numel(events)
-    [coords(iEvent, :), names(iEvent), catTimes(iEvent)] = resolveoneearthquake( ...
-        events{iEvent}, catalog, aliases);
+for iEq = 1:numel(eqs)
+    [coords(iEq, :), ids(iEq), catOrigins(iEq), timescales(iEq)] = resolveOneEarthquake( ...
+        eqs{iEq}, catalog, aliases);
 end
 
-times = catTimes;
-if ~isempty(eqTimes)
-    % Preserve the public error identifiers for invalid event dates.
-    assert(numel(eqTimes) == numel(events), 'ULMO:grace2seismic:EventCount', ...
-        'Supply one time per event or omit eqTimes to use catalogue dates.');
+origins = catOrigins;
+userOrigins = options.Origins;
+if ~isempty(userOrigins)
+    % Preserve the public error identifiers for invalid origin times.
+    assert(numel(userOrigins) == numel(eqs), 'ULMO:grace2seismic:EventCount', ...
+        'Supply one origin time per earthquake or omit the argument to use catalogue origins.');
 
-    supplied = ~isnat(eqTimes);
-    assert(all(isfinite(eqTimes(supplied))), 'ULMO:grace2seismic:InvalidDates', ...
-        'Supplied event times must be finite.');
-    times(supplied) = dateshift(eqTimes(supplied) + hours(12), 'start', 'day');
+    supplied = ~isnat(userOrigins);
+    assert(all(isfinite(userOrigins(supplied))), 'ULMO:grace2seismic:InvalidDates', ...
+        'Supplied origin times must be finite.');
+    if ~isempty(userOrigins.TimeZone)
+        userOrigins.TimeZone = 'UTC';
+        userOrigins.TimeZone = '';
+    end
+    origins(supplied) = dateshift(userOrigins(supplied) + hours(12), 'start', 'day');
 end
 
-isCanonical = ~isnat(catTimes) & times == catTimes;
-
-unresolved = find(isnat(times), 1);
-if options.MustHaveTime && ~isempty(unresolved)
-    error('ULMO:resolveEarthquakeSpecs:MissingEventTime', ...
-        'Supply a date for event %d at [%g, %g]. No catalogue date is available.', ...
-        unresolved, coords(unresolved, 1), coords(unresolved, 2));
+if isfield(options, 'RelaxationTimescales')
+    timescales = applyTimescaleOverrides(timescales, options.RelaxationTimescales);
 end
+assert(all(ismissing(timescales) | (isfinite(timescales) & timescales > seconds(0))), ...
+    'ULMO:grace2seismic:InvalidRelaxationTimescales', ...
+    'Each resolved relaxation timescale must be finite and positive.');
+
+unresolved = find(isnat(origins), 1);
+assert(isempty(unresolved), ...
+    'ULMO:resolveEarthquakeSpecs:MissingOriginTime', ...
+    'Supply an origin time for earthquake %d at [%g, %g]. No catalogue origin is available.', ...
+    unresolved, coords(unresolved, 1), coords(unresolved, 2));
+
+% Append the origin day for unmatched epicentres and overrides on a different day.
+needsOrigin = isnat(catOrigins) | origins ~= catOrigins;
+ids(needsOrigin) = ids(needsOrigin) + string(origins(needsOrigin), 'yyyyMMdd');
 end
 
 %% Subfunctions
-function names = normalisename(names)
+function timescales = applyTimescaleOverrides(timescales, overrides)
+if isempty(overrides) && (isnumeric(overrides) || isduration(overrides))
+    timescales(:) = years(NaN);
+    return
+end
+
+assert(isduration(overrides) && isvector(overrides), ...
+    'ULMO:grace2seismic:InvalidRelaxationTimescales', ...
+    'Supply a duration scalar, a duration vector or [].');
+if isscalar(overrides) && ~ismissing(overrides)
+    timescales(:) = overrides;
+else
+    assert(numel(overrides) == numel(timescales), 'ULMO:grace2seismic:EventCount', ...
+        'Supply one timescale per earthquake or a shared timescale.');
+    supplied = ~ismissing(overrides);
+    timescales(supplied) = overrides(supplied);
+end
+end
+
+function names = normaliseName(names)
 names = regexprep(replace(lower(names), "ō", "o"), '[^a-z0-9]', '');
 end
 
-function [catalog, aliases] = loadEqCatelogue()
+function [catalog, aliases] = loadCatalogue()
 folder = fileparts(fileparts(mfilename('fullpath')));
-catalog = readtable(fullfile(folder, "earthquake_catalogue.csv"), ...
-    TextType = "string", DatetimeType = "text");
+path = fullfile(folder, "earthquake_catalogue.csv");
+opts = detectImportOptions(path, TextType = "string");
+opts = setvartype(opts, "time", "string");
+% Read blank timescales as NaN even when the entire column is empty.
+opts = setvartype(opts, "relaxation_timescale_yr", "double");
+opts.ImportErrorRule = "error";
+catalog = readtable(path, opts);
 catalog.time = datetime(catalog.time, InputFormat = "yyyy-MM-dd");
 aliases = cell(height(catalog), 1);
 
-for iEvent = 1:height(catalog)
-    eventAliases = normalisename(...
-        [catalog.name(iEvent); split(catalog.aliases(iEvent), "/")]);
-    aliases{iEvent} = eventAliases(strlength(eventAliases) > 0);
+for iEq = 1:height(catalog)
+    eqAliases = normaliseName(...
+        [catalog.name(iEq); split(catalog.aliases(iEq), "/")]);
+    aliases{iEq} = eqAliases(strlength(eqAliases) > 0);
 end
 end
 
-function [coord, name, time] = resolveoneearthquake(event, catalog, aliases)
-if ischar(event)
-    assert(isrow(event), ...
+function [coord, id, origin, timescale] = resolveOneEarthquake(eq, catalogue, aliases)
+if ischar(eq)
+    assert(isrow(eq), ...
         'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Each name must be scalar text.');
-    event = string(event);
+    eq = string(eq);
 end
 
-if isstring(event)
-    assert(isscalar(event) && ~ismissing(event), ...
+if isstring(eq)
+    assert(isscalar(eq) && ~ismissing(eq), ...
         'ULMO:resolveEarthquakeSpecs:InvalidInput', 'Each name must be a nonmissing string scalar.');
-    iCatEvent = find(cellfun(@(list) any(list == normalisename(event)), aliases), 1);
-    assert(~isempty(iCatEvent), ...
+    iCatEq = find(cellfun(@(list) any(list == normaliseName(eq)), aliases), 1);
+    assert(~isempty(iCatEq), ...
         'ULMO:resolveEarthquakeSpecs:UnknownName', ...
         'Unknown earthquake "%s". Supply a catalogue name, alias or [longitude, latitude].', ...
-        event);
+        eq);
 else
-    assert(isnumeric(event) && isreal(event) && isequal(size(event), [1, 2]) && ...
-        all(isfinite(event)) && abs(event(2)) <= 90, ...
+    assert(isnumeric(eq) && isreal(eq) && isequal(size(eq), [1, 2]) && ...
+        all(isfinite(eq)) && abs(eq(2)) <= 90, ...
         'ULMO:resolveEarthquakeSpecs:InvalidInput', ...
         'Each coordinate entry must be a finite [longitude, latitude] pair with latitude in [-90, 90].');
-    coord = double(event);
+    coord = double(eq);
 
     % Standardise coordinates
     if coord(1) < -180 || coord(1) >= 180
@@ -135,17 +186,20 @@ else
         coord(1) = 0;
     end
 
-    iCatEvent = find(all(abs([catalog.longitude, catalog.latitude] - coord) <= 1e-10, 2), 1);
+    iCatEq = find(all(abs([catalogue.longitude, catalogue.latitude] - coord) <= 1e-10, 2), 1);
 end
 
-if isempty(iCatEvent)
-    % Doesn't match any earthquake in the catalogue:
-    % Use the epicentre as the name
-    name = string(num2filename(coord(1))) + "_" + num2filename(coord(2));
-    time = NaT;
+% Build the identifier
+if isempty(iCatEq) % No catalogue match
+    id = "X" + num2filename(coord(1)) + "Y" + num2filename(coord(2)) + "O";
+    origin = NaT;
+    timescale = years(NaN);
 else
-    coord = [catalog.longitude(iCatEvent),catalog.latitude(iCatEvent)];
-    name = catalog.name(iCatEvent);
-    time = catalog.time(iCatEvent);
+    coord = [catalogue.longitude(iCatEq), catalogue.latitude(iCatEq)];
+    id = catalogue.name(iCatEq);
+    assert(~contains(id, "_"), 'ULMO:resolveEarthquakeSpecs:InvalidCatalogueName', ...
+        'Catalogue names must not contain underscores.');
+    origin = catalogue.time(iCatEq);
+    timescale = years(catalogue.relaxation_timescale_yr(iCatEq));
 end
 end

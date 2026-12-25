@@ -75,8 +75,8 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
 | `ulmo.grace.aod1b2plmt` | Reads GRACE GAC or GAD spherical harmonic coefficients. | slepian_alpha, slepian_delta | GAC or GAD files | |
 | `ulmo.seismic.evaluateFitFunctions` | Evaluates unit steps and exponential relaxation at observation times or as epoch means. | none | none | |
-| `ulmo.seismic.slept2seismic` | Jointly fits co-seismic steps and optional post-seismic relaxation in a supplied Slepian basis. | none | none | |
-| `ulmo.seismic.grace2seismic` | Fits each earthquake in its own cap and combines the co-seismic steps and independent variances. | Slepian packages | GRACE and optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
+| `ulmo.seismic.slept2seismic` | Fits co-seismic steps and post-seismic relaxation to Slepian coefficient time series. | none | none | |
+| `ulmo.seismic.grace2seismic` | Fits co-seismic steps and post-seismic relaxation in independent caps. | Slepian packages | GRACE, optional GLDAS Noah 2.1 on CSR RL06 degree-60 epochs | |
 
 ### ESM Data Processing
 
@@ -192,4 +192,4 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 ---
 
-Last modified: 2026/12/24, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/25, [@williameclee](mailto:williameclee@gmail.com)

@@ -14,7 +14,7 @@
 %   [poly, harmon, xFit, polyStd, harmonStd, polyCov, ...
 %       step, stepStd, relax, relaxStd, eventCov] = ...
 %       fittimeseries(__, StepTimes=eventTimes, RelaxationTimes=onsets, ...
-%       RelaxationTimeScales=tau, TimeBounds=bounds)
+%       RelaxationTimescales=tau, TimeBounds=bounds)
 %   [__] = fittimeseries(__, "Name", Value)
 %
 % Input arguments
@@ -42,7 +42,7 @@
 %       Each term is zero through its onset and grows as
 %       1 - exp(-(t - onset)/tau) afterwards.
 %       Default relaxations: none.
-%   RelaxationTimeScales (name-value) - Prescribed relaxation timescales.
+%   RelaxationTimescales (name-value) - Prescribed relaxation timescales.
 %       Supply one timescale for all onsets or one per onset.
 %       Default timescales: none.
 %   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
@@ -155,7 +155,7 @@ arguments (Input)
     periods (1, :) {mustBeA(periods, {'numeric', 'duration'})} = []
     options.StepTimes {mustBeCompatibleStepTimes(options.StepTimes, t)} = []
     options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
-    options.RelaxationTimeScales (1, :) = []
+    options.RelaxationTimescales (1, :) = []
     options.TimeBounds {ulmo.time.mustBeTimeBounds(options.TimeBounds, t)} = []
     options.PeriodicFormat (1, 1) string ...
         {mustBeMember(options.PeriodicFormat, ["sin-cos", "cos-sin", "amp-phase"])} ...
@@ -190,7 +190,7 @@ if ~isfield(options, 'AverageRange')
     options.AverageRange = options.FitRange;
 end
 
-validateRelaxationTimeScales(options.RelaxationTimeScales, options.RelaxationTimes, t);
+validateRelaxationTimescales(options.RelaxationTimescales, options.RelaxationTimes, t);
 nTime = numel(t);
 [x, isTransposed] = normaliseData(double(x), nTime, 'x');
 nSeries = size(x, 2);
@@ -372,7 +372,7 @@ end
 function [step, relax] = seismicFitFunctions(t, options)
 stepTimes = options.StepTimes;
 relaxTimes = options.RelaxationTimes;
-scales = options.RelaxationTimeScales;
+scales = options.RelaxationTimescales;
 bounds = options.TimeBounds;
 
 % Numeric axes have arbitrary units. Represent one unit as one second
@@ -392,7 +392,7 @@ if isnumeric(t)
 end
 
 [step, relax] = ulmo.seismic.evaluateFitFunctions(t, StepTimes = stepTimes, ...
-    RelaxationTimes = relaxTimes, RelaxationTimeScales = scales, TimeBounds = bounds);
+    RelaxationTimes = relaxTimes, RelaxationTimescales = scales, TimeBounds = bounds);
 end
 
 function [coeffs, covMtx] = fitOneSeries(X, x, sigma, iSeries)
@@ -498,26 +498,26 @@ assert(matchesTimeType(onsets, t) && isvector(onsets) && all(isfinite(onsets)), 
     'RelaxationTimes must be a vector of finite onsets of the same time type as t.');
 end
 
-function validateRelaxationTimeScales(scales, onsets, t)
+function validateRelaxationTimescales(scales, onsets, t)
 if isempty(onsets) && isempty(scales) && (isnumeric(scales) || isduration(scales))
     return
 end
 
 if ~isvector(scales) || isempty(onsets) || ...
         ~(isscalar(scales) || numel(scales) == numel(onsets))
-    error('ULMO:fittimeseries:InvalidRelaxationTimeScales', ...
+    error('ULMO:fittimeseries:InvalidRelaxationTimescales', ...
         'Supply one shared timescale or one per relaxation onset.');
 end
 
 if ~isnumeric(t) && isduration(scales)
     scales = seconds(scales);
 elseif ~isnumeric(t) || ~isnumeric(scales) || ~isreal(scales)
-    error('ULMO:fittimeseries:InvalidRelaxationTimeScales', ...
+    error('ULMO:fittimeseries:InvalidRelaxationTimescales', ...
         'Use real numeric timescales for numeric t and durations for datetime or duration t.');
 end
 
 if any(~isfinite(scales) | scales <= 0)
-    error('ULMO:fittimeseries:InvalidRelaxationTimeScales', ...
+    error('ULMO:fittimeseries:InvalidRelaxationTimescales', ...
         'Relaxation timescales must be finite and positive.');
 end
 

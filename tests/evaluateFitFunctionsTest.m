@@ -4,7 +4,7 @@
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
 
@@ -26,7 +26,7 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             time = days([2, -1, 0, 1]);
             [step, relax] = ulmo.seismic.evaluateFitFunctions(time, ...
                 StepTimes = days([1; 0]), RelaxationTimes = days([0, 2, 0]), ...
-                RelaxationTimeScales = days([2; 1; 4]));
+                RelaxationTimescales = days([2; 1; 4]));
             testCase.verifyEqual(step, [1 1; 0 0; 0 1; 1 1]);
             expected = 1 - exp(-[1 0 0.5; 0 0 0; 0 0 0; 0.5 0 0.25]);
             testCase.verifyEqual(relax, expected, AbsTol = 2e-15);
@@ -37,7 +37,7 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             bounds = days([-3 -2; -1 0; -1 1; 0 1; 1 2]);
             [step, relax] = ulmo.seismic.evaluateFitFunctions(mean(bounds, 2), ...
                 StepTimes = days(0), RelaxationTimes = days(0), ...
-                RelaxationTimeScales = days(1), TimeBounds = bounds);
+                RelaxationTimescales = days(1), TimeBounds = bounds);
             testCase.verifyEqual(step, [0; 0; 0.5; 1; 1]);
             testCase.verifyEqual(relax, ...
                 [0; 0; exp(-1)/2; exp(-1); 1 - exp(-1) + exp(-2)], AbsTol = 2e-15);
@@ -57,14 +57,14 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             % Integrate in days, including a short active interval and a very slow response.
             bounds = [-2.5 -1; -0.25 0.125; 0.75 1.25; 3.5 19.75];
             onsets = [1.125, -0.125, 0];
-            tau = [0.025, 2, 1e12];
+            timescales = [0.025, 2, 1e12];
             [~, actual] = ulmo.seismic.evaluateFitFunctions(days(mean(bounds, 2)), ...
                 TimeBounds = days(bounds), RelaxationTimes = days(onsets), ...
-                RelaxationTimeScales = days(tau));
+                RelaxationTimescales = days(timescales));
 
             expected = zeros(size(bounds, 1), numel(onsets));
             for iOnset = 1:numel(onsets)
-                response = @(t) -expm1(-(t - onsets(iOnset)) ./ tau(iOnset));
+                response = @(t) -expm1(-(t - onsets(iOnset)) ./ timescales(iOnset));
                 for iEpoch = 1:size(bounds, 1)
                     first = bounds(iEpoch, 1);
                     last = bounds(iEpoch, 2);
@@ -98,9 +98,9 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             args = {'StepTimes', asTime(0), 'RelaxationTimes', asTime([0.5, 0]), ...
                 'TimeBounds', bounds};
             [step, relax] = ulmo.seismic.evaluateFitFunctions(time, args{:}, ...
-                RelaxationTimeScales = 2);
+                RelaxationTimescales = 2);
             [~, withDurations] = ulmo.seismic.evaluateFitFunctions(time, args{:}, ...
-                RelaxationTimeScales = years([2, 2]));
+                RelaxationTimescales = years([2, 2]));
             testCase.verifyEqual(relax, withDurations);
             if useBounds
                 testCase.verifyEqual(step, [0.5; 1; 1]);
@@ -117,7 +117,7 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
         function samplesPointsForEmptyBounds(testCase)
             % Empty schedules of any supported type must bypass epoch validation.
             time = datenum(2020, 1, 1) + [0; 1; 2]; %#ok<DATNM>
-            args = {'StepTimes', time(2), 'RelaxationTimes', time(1), 'RelaxationTimeScales', days(1)};
+            args = {'StepTimes', time(2), 'RelaxationTimes', time(1), 'RelaxationTimescales', days(1)};
             [step, relax] = ulmo.seismic.evaluateFitFunctions(time, args{:});
             for bounds = {[], NaT(0, 2), days(zeros(0, 2))}
                 [actualStep, actualRelax] = ulmo.seismic.evaluateFitFunctions(time, args{:}, ...
@@ -141,7 +141,7 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
                 TimeBounds = bounds, StepTimes = time(2));
             testCase.verifySize(relax, [3, 0]);
             step = ulmo.seismic.evaluateFitFunctions(time, TimeBounds = bounds, ...
-                RelaxationTimes = time(2), RelaxationTimeScales = 1);
+                RelaxationTimes = time(2), RelaxationTimescales = 1);
             testCase.verifySize(step, [3, 0]);
         end
 
@@ -150,7 +150,7 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             onset = datetime(2020, 1, 1);
             for time = {[NaT; onset; onset + days(1)], NaT(3, 1)}
                 [step, relax] = ulmo.seismic.evaluateFitFunctions(time{1}, ...
-                    StepTimes = onset, RelaxationTimes = onset, RelaxationTimeScales = days(1));
+                    StepTimes = onset, RelaxationTimes = onset, RelaxationTimescales = days(1));
                 missing = isnat(time{1});
                 testCase.verifyEqual(isnan(step), missing);
                 testCase.verifyEqual(isnan(relax), missing);
@@ -164,7 +164,7 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.seismic.evaluateFitFunctions(time, StepTimes = NaT), ...
                 'ULMO:evaluateFitFunctions:InvalidOnsets');
             testCase.verifyError(@() ulmo.seismic.evaluateFitFunctions(time, ...
-                RelaxationTimes = days(0), RelaxationTimeScales = 1), ...
+                RelaxationTimes = days(0), RelaxationTimescales = 1), ...
                 'ULMO:evaluateFitFunctions:TimeTypeMismatch');
         end
 
@@ -182,15 +182,15 @@ classdef evaluateFitFunctionsTest < matlab.unittest.TestCase
             end
         end
 
-        function rejectsInvalidTimeScales(testCase)
+        function rejectsInvalidTimescales(testCase)
             % Require one positive finite value or one per relaxation onset.
-            for tau = {[], 0, -1, Inf, NaN, days([1, 0]), [1, 2, 3]}
+            for timescale = {[], 0, -1, Inf, NaN, days([1, 0]), [1, 2, 3]}
                 testCase.verifyError(@() ulmo.seismic.evaluateFitFunctions(days(1), ...
-                    RelaxationTimes = days([0, 1]), RelaxationTimeScales = tau{1}), ...
-                    'ULMO:evaluateFitFunctions:InvalidTimeScales');
+                    RelaxationTimes = days([0, 1]), RelaxationTimescales = timescale{1}), ...
+                    'ULMO:evaluateFitFunctions:InvalidTimescales');
             end
             testCase.verifyError(@() ulmo.seismic.evaluateFitFunctions(days(1), ...
-                RelaxationTimeScales = 1), 'ULMO:evaluateFitFunctions:InvalidTimeScales');
+                RelaxationTimescales = 1), 'ULMO:evaluateFitFunctions:InvalidTimescales');
         end
     end
 end
