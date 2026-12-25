@@ -127,15 +127,10 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             folder = fullfile(getenv('GRACEDATA'), 'Seismic');
             mkdir(folder);
             path = fullfile(folder, 'GRACE2SEISMIC-CSR0660-Sumatra-R60.nc');
-            ulmo.nc.writeTimeCoordinate(path, testCase.Events(1));
-            ulmo.nc.writeShCoordinate(path, 60);
             % The first and last modes of degree 60 are C60,60 and S60,60.
             values = zeros(61^2, 1);
             values([60^2 + 1, end]) = [2; -3];
-            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, ...
-                LongName = 'seismic Stokes coefficients', Units = '1');
-            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', zeros(size(values)), ...
-                LongName = 'standard deviation', Units = '1');
+            writeStepFixture(path, testCase.Events(1), 60, values, zeros(size(values)));
             [p, s, ~, event] = ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, ...
                 testCase.Events(1), 60, Quantity = "GRAV", BeQuiet = true);
             % Omitting both times and degree must reuse the same catalogue cache.
@@ -168,13 +163,13 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [sd, sdStd, ~, sdEvent] = testCase.call(args{:});
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.unit, "GRAV");
             path = testCase.cache('Sumatra-R60-L4');
-            testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'units'), '1');
+            testCase.verifyEqual(ncreadatt(path, 'seismic_step_stokes', 'units'), '1');
             [grav, gravStd, ~, gravEvent] = testCase.call(args{:}, Quantity = "GRAV");
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.L);
             field = squeeze(gravEvent(1, :, 3:4));
             sigma = squeeze(gravStd(end, :, 3:4));
-            testCase.verifyEqual(field(mapping), ncread(path, 'seismic_stokes'));
-            testCase.verifyEqual(sigma(mapping), ncread(path, 'seismic_stokes_std'));
+            testCase.verifyEqual(field(mapping), ncread(path, 'seismic_step_stokes'));
+            testCase.verifyEqual(sigma(mapping), ncread(path, 'seismic_step_stokes_std'));
             [pot, potStd, ~, potEvent] = testCase.call(args{:}, Quantity = "POT");
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
             testCase.verifyNumElements(dir(fullfile(fileparts(path), '*.nc')), 1);
@@ -310,8 +305,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             actual = reshape(event(1, :, 3:4), [], 2);
             testCase.verifyEqual(actual(mapping), G * step.', AbsTol = 1e-23);
             path = testCase.cache('Sumatra-R60-L4');
-            testCase.verifyEqual(ncread(path, 'seismic_stokes'), actual(mapping));
-            testCase.verifyEqual(ncread(path, 'seismic_stokes_std'), sqrt((G .^ 2) * stepStd.' .^ 2), AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'seismic_step_stokes'), actual(mapping));
+            testCase.verifyEqual(ncread(path, 'seismic_step_stokes_std'), sqrt((G .^ 2) * stepStd.' .^ 2), AbsTol = 1e-23);
             testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(size(G, 2)));
             testCase.verifyEqual(ncread(path, 'shannon_number'), GVN{3});
             testCase.verifyEmpty(ncinfo(path, 'max_slep_mode').Dimensions);
@@ -319,15 +314,19 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncreadatt(path, 'max_slep_mode', 'long_name'), 'maximum retained Slepian mode index');
             testCase.verifyEqual(ncreadatt(path, 'shannon_number', 'long_name'), 'Shannon number');
             testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(testCase.L));
-            testCase.verifyEqual(ncread(path, 'time'), seconds(testCase.Events(1) - datetime(2000, 1, 1)));
+            verifyOriginTime(testCase, path, testCase.Events(1));
             testCase.verifyTrue(ulmo.nc.hasVariables(path, ["sh_mode", "sh_degree", "sh_order"]));
             testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
             testCase.verifyEqual(ncreadatt(path, '/', 'love_number_source'), 'ISSM');
             testCase.verifyFalse(ulmo.nc.hasVariables(path, "time_bounds"));
-            testCase.verifyEqual(ncreadatt(path, 'seismic_stokes', 'ancillary_variables'), 'seismic_stokes_std');
-            for name = ["seismic_stokes", "seismic_stokes_std"]
+            testCase.verifyEqual(ncreadatt(path, 'seismic_step_stokes', 'ancillary_variables'), 'seismic_step_stokes_std');
+            for name = ["seismic_relaxation_stokes", "seismic_relaxation_stokes_std", ...
+                    "seismic_step_relaxation_covariance", "relaxation_timescale"]
+                testCase.verifyFalse(ulmo.nc.hasVariables(path, name));
+            end
+            for name = ["seismic_step_stokes", "seismic_step_stokes_std"]
                 info = ncinfo(path, name);
-                testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'time'});
+                testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'origin_time'});
                 testCase.verifyEqual(info.Size, [(testCase.L + 1)^2, 1]);
                 testCase.verifyEqual(ncreadatt(path, name, 'coordinates'), 'sh_degree sh_order');
                 testCase.verifyEqual(ncreadatt(path, name, 'units'), '1');
@@ -342,7 +341,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             onset = testCase.Events(1);
             tau = years(1.5);
             [seis, sigma, dates, steps, relaxations] = testCase.call('Sumatra', 60, onset, ...
-                Quantity = "GRAV", RelaxationTimescales = tau, SaveData = false);
+                Quantity = "GRAV", RelaxationTimescales = tau);
             testCase.verifyEqual(dates, testCase.Dates);
             testCase.prepareCapReference();
             basis = seismiccapbasis([95.982, 3.295], 60, testCase.L, SaveData = false);
@@ -368,6 +367,43 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(ulmo.sh.shlmcs2shmode(relaxations), G * b.', AbsTol = 1e-23);
             testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seis), expected.', AbsTol = 1e-23);
             testCase.verifyEqual(ulmo.sh.shlmcs2shmode(sigma), expectedStd.', AbsTol = 1e-24);
+
+            % The cache stores the signed covariance in the same harmonic basis.
+            path = testCase.cache('Sumatra_T1p5-R60-L4');
+            testCase.assertTrue(isfile(path));
+            testCase.verifyEqual(ncread(path, 'seismic_step_stokes'), G * a.', AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'seismic_relaxation_stokes'), G * b.', AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'seismic_step_stokes_std'), ...
+                sqrt((G .^ 2) * (aStd.' .^ 2)), AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'seismic_relaxation_stokes_std'), ...
+                sqrt((G .^ 2) * (bStd.' .^ 2)), AbsTol = 1e-23);
+            testCase.verifyEqual(ncread(path, 'seismic_step_relaxation_covariance'), ...
+                (G .^ 2) * abCov.', AbsTol = 1e-35);
+            verifyOriginTime(testCase, path, onset);
+            testCase.verifyEqual(ncread(path, 'relaxation_timescale'), seconds(tau));
+            testCase.verifyEmpty(ncinfo(path, 'relaxation_timescale').Dimensions);
+            testCase.verifyEqual(ncreadatt(path, 'relaxation_timescale', 'units'), 's');
+            testCase.verifyEqual(ncreadatt(path, 'seismic_relaxation_stokes', 'ancillary_variables'), ...
+                'seismic_relaxation_stokes_std');
+            testCase.verifyNotEmpty(ncreadatt(path, '/', 'date_created'));
+            for name = ["seismic_relaxation_stokes", "seismic_relaxation_stokes_std", ...
+                    "seismic_step_relaxation_covariance"]
+                info = ncinfo(path, name);
+                testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode', 'origin_time'});
+                testCase.verifyEqual(info.Size, [(testCase.L + 1)^2, 1]);
+                testCase.verifyEqual(ncreadatt(path, name, 'coordinates'), 'sh_degree sh_order');
+                testCase.verifyEqual(ncreadatt(path, name, 'units'), '1');
+            end
+
+            % Reconstruct the partial epoch and its uncertainty from the cache.
+            [cached, cachedStd, cachedDates, cachedSteps, cachedRelax] = testCase.call( ...
+                'Indian Ocean', 60, NaT, Quantity = "GRAV", RelaxationTimescales = tau, SaveData = false);
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
+            testCase.verifyEqual(cachedDates, dates);
+            testCase.verifyEqual(cached, seis);
+            testCase.verifyEqual(cachedStd, sigma);
+            testCase.verifyEqual(cachedSteps, steps);
+            testCase.verifyEqual(cachedRelax, relaxations);
         end
 
         function mixedRelaxationUsesTheMatchingStep(testCase)
@@ -376,7 +412,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             tau = years(2);
             range = testCase.Dates(testCase.Dates >= datetime(2010, 2, 1) & ...
                 testCase.Dates < datetime(2010, 4, 1));
-            args = {'SaveData', false, 'TimeRange', range.'};
+            args = {'TimeRange', range.'};
             [combined, sigma, dates, steps, relaxations] = testCase.call( ...
                 ["Sumatra", "Chile"], [60, 70], NaT(0, 1), args{:}, ...
                 RelaxationTimescales = [years(NaN), tau], OutputFormat = "traditional");
@@ -384,6 +420,10 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 'Sumatra', 60, NaT, args{:}, RelaxationTimescales = []);
             [second, secondStd, ~, secondStep, secondRelax] = testCase.call( ...
                 'Chile', 70, NaT, args{:}, RelaxationTimescales = tau);
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 1);
+            testCase.verifyTrue(isfile(testCase.cache('Sumatra-R60-L4')));
+            testCase.verifyTrue(isfile(testCase.cache('Chile_T2-R70-L4')));
             testCase.verifyEqual(dates, range);
             testCase.verifyEqual(firstRelax(:, :, 3:4), zeros(1, 15, 2));
             testCase.verifyTrue(any(secondRelax(:, :, 3:4) ~= 0, 'all'));
@@ -501,15 +541,11 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             errors = [1, 4; 3, 2];
             for iEvent = 1:2
                 path = paths(iEvent);
-                ulmo.nc.writeTimeCoordinate(path, testCase.Events(iEvent));
-                ulmo.nc.writeShCoordinate(path, testCase.L);
                 values = zeros((testCase.L + 1)^2, 1);
+                stds = zeros(size(values));
                 values([5, 9]) = steps(:, iEvent);
-                ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', values, ...
-                    LongName = 'seismic Stokes coefficients', Units = '1');
-                values([5, 9]) = errors(:, iEvent);
-                ulmo.nc.writeShmodeVariable(path, 'seismic_stokes_std', values, ...
-                    LongName = 'seismic Stokes coefficients standard deviation', Units = '1');
+                stds([5, 9]) = errors(:, iEvent);
+                writeStepFixture(path, testCase.Events(iEvent), testCase.L, values, stds);
             end
 
             % The February 2010 solution contains the last two days after the Chile earthquake.
@@ -540,10 +576,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function incompleteCacheRegeneratesInPlace(testCase)
             mkdir(fullfile(getenv('GRACEDATA'), 'Seismic'));
             path = testCase.cache('Sumatra-R60-L4');
-            ulmo.nc.writeTimeCoordinate(path, testCase.Events(1));
-            ulmo.nc.writeShCoordinate(path, testCase.L);
-            ulmo.nc.writeShmodeVariable(path, 'seismic_stokes', zeros((testCase.L + 1)^2, 1), ...
-                LongName = 'seismic Stokes coefficients', Units = '1');
+            writeStepFixture(path, testCase.Events(1), testCase.L, zeros((testCase.L + 1)^2, 1));
             contents = readbytes(path);
             expected = testCase.call('Sumatra', 60, testCase.Events(1), SaveData = false);
             testCase.verifyEqual(readbytes(path), contents);
@@ -551,9 +584,71 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
-            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["seismic_stokes", "seismic_stokes_std"]));
-            testCase.verifyGreaterThan(norm(ncread(path, 'seismic_stokes')), 0);
+            testCase.verifyTrue(ulmo.nc.hasVariables(path, ["seismic_step_stokes", "seismic_step_stokes_std"]));
+            testCase.verifyGreaterThan(norm(ncread(path, 'seismic_step_stokes')), 0);
             testCase.verifyNumElements(dir(fullfile(getenv('GRACEDATA'), 'Seismic', '*.nc')), 1);
+        end
+
+        function incompleteRelaxationCacheRequiresEveryField(testCase)
+            % Remove one variable at a time without changing the other fields.
+            args = {'Sumatra', 60, NaT, 'RelaxationTimescales', years(2)};
+            expected = testCase.call(args{:});
+            path = testCase.cache('Sumatra_T2-R60-L4');
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            for name = ["seismic_step_stokes", "seismic_step_stokes_std", ...
+                    "seismic_relaxation_stokes", "seismic_relaxation_stokes_std", ...
+                    "seismic_step_relaxation_covariance", "relaxation_timescale"]
+                hideVariable(path, name);
+                contents = readbytes(path);
+                calls = ULMO_SEISMIC_FIXTURE.calls;
+                actual = testCase.call(args{:}, SaveData = false);
+                testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
+                testCase.verifyEqual(readbytes(path), contents);
+                actual = testCase.call(args{:});
+                testCase.verifyEqual(actual, expected, AbsTol = 1e-13);
+                testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, calls + 2);
+                testCase.verifyTrue(ulmo.nc.hasVariables(path, name));
+            end
+            testCase.verifyNumElements(dir(fullfile(fileparts(path), '*.nc')), 1);
+        end
+
+        function changingTimescaleOnlyRefitsOneEarthquake(testCase)
+            % Change the input signal so an unnecessary refit is observable.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            args = {["Sumatra", "Chile"], 60, NaT(0, 1), 'Quantity', "GRAV"};
+            [~, ~, ~, steps, relaxs] = testCase.call(args{:}, RelaxationTimescales = years([1, 2]));
+            first = testCase.cache('Sumatra_T1-R60-L4');
+            second = testCase.cache('Chile_T2-R60-L4');
+            savedFirst = readbytes(first);
+            savedSecond = readbytes(second);
+            ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4) = 2 * ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4);
+            [~, ~, ~, newSteps, newRelaxs] = testCase.call(args{:}, RelaxationTimescales = years([1, 3]));
+            testCase.verifyEqual(newSteps(1, :, :), steps(1, :, :));
+            testCase.verifyEqual(newRelaxs(1, :, :), relaxs(1, :, :));
+            testCase.verifyNotEqual(newRelaxs(2, :, :), relaxs(2, :, :));
+            testCase.verifyEqual(readbytes(first), savedFirst);
+            testCase.verifyEqual(readbytes(second), savedSecond);
+            testCase.verifyTrue(isfile(testCase.cache('Chile_T3-R60-L4')));
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
+        end
+
+        function relaxationRefreshRespectsSaveData(testCase)
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            args = {'Chile', 60, NaT, 'RelaxationTimescales', years(2)};
+            path = testCase.cache('Chile_T2-R60-L4');
+            testCase.call(args{:}, SaveData = false);
+            testCase.verifyFalse(isfile(path));
+            [original, ~, ~, ~, relax] = testCase.call(args{:});
+            contents = readbytes(path);
+            ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4) = 2 * ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4);
+            [fresh, ~, ~, ~, freshRelax] = testCase.call(args{:}, ForceNew = true, SaveData = false);
+            testCase.verifyEqual(fresh(:, :, 3:4), 2 * original(:, :, 3:4), AbsTol = 1e-12);
+            testCase.verifyEqual(freshRelax(:, :, 3:4), 2 * relax(:, :, 3:4), AbsTol = 1e-12);
+            testCase.verifyEqual(readbytes(path), contents);
+            testCase.verifyEqual(testCase.call(args{:}), original);
+            testCase.call(args{:}, ForceNew = true);
+            testCase.verifyEqual(testCase.call(args{:}), fresh, AbsTol = 1e-12);
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 4);
         end
 
         function forcedRefreshAndSaveDisabled(testCase)
@@ -795,6 +890,35 @@ end
 
 function clearfixture()
 clear global ULMO_SEISMIC_FIXTURE
+end
+
+function writeStepFixture(path, origin, L, step, stepStd)
+ulmo.nc.writeCoordinate(path, 'origin_time', seconds(origin - datetime(2000, 1, 1)), ...
+    'earthquake origin time', 'seconds since 2000-01-01 00:00:00', StandardName = 'time');
+ulmo.nc.writeShCoordinate(path, L);
+dims = {'sh_mode', 'origin_time'};
+ulmo.nc.writeVariable(path, 'seismic_step_stokes', step, Dimensions = dims);
+if nargin == 5
+    ulmo.nc.writeVariable(path, 'seismic_step_stokes_std', stepStd, Dimensions = dims);
+end
+end
+
+function verifyOriginTime(testCase, path, origin)
+info = ncinfo(path, 'origin_time');
+testCase.verifyEqual({info.Dimensions.Name}, {'origin_time'});
+testCase.verifyEqual(info.Size, 1);
+testCase.verifyEqual(ncread(path, 'origin_time'), seconds(origin - datetime(2000, 1, 1)));
+testCase.verifyEqual(ncreadatt(path, 'origin_time', 'standard_name'), 'time');
+testCase.verifyEqual(ncreadatt(path, 'origin_time', 'units'), 'seconds since 2000-01-01 00:00:00');
+testCase.verifyEqual(ncreadatt(path, 'origin_time', 'calendar'), 'proleptic_gregorian');
+testCase.verifyFalse(ulmo.nc.hasVariables(path, "time"));
+end
+
+function hideVariable(path, name)
+ncid = netcdf.open(path, 'WRITE');
+cleanup = onCleanup(@() netcdf.close(ncid));
+varid = netcdf.inqVarID(ncid, char(name));
+netcdf.renameVar(ncid, varid, 'hidden');
 end
 
 function data = readbytes(path)

@@ -83,14 +83,19 @@
 %       For an unmatched epicentre use X<lon>Y<lat>O<yyyyMMdd>.
 %       Omit _T<years> for a step alone and -L<Lmax> at the product degree.
 %       The radius is in degrees. Earlier cache files are left untouched.
-%   seismic_stokes, seismic_stokes_std - Dimensionless Stokes coefficients
+%   seismic_step_stokes, seismic_step_stokes_std - Co-seismic step amplitudes
 %       and their standard deviations.
-%   time - Rounded event day in seconds since 2000-01-01 UTC.
-%   sh_mode, sh_degree, sh_order - Mode index, degree and signed order.
+%   seismic_relaxation_stokes, seismic_relaxation_stokes_std - Asymptotic
+%       post-seismic amplitudes and their standard deviations.
+%   seismic_step_relaxation_covariance - Signed covariance of the two
+%       amplitudes for each harmonic mode.
+%   relaxation_timescale - Prescribed scalar timescale.
+%       Only joint fits store the relaxation fields, covariance and timescale.
+%   origin_time - Earthquake origin time.
+%       Each harmonic field has dimensions (origin_time, sh_mode) in netCDF
+%       with one origin time per file.
 %   max_sh_degree, max_slep_mode, shannon_number - Maximum degree, retained
 %       mode count and Shannon number of the restricted cap basis.
-%   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
-%   love_number_source - Global attribute set to ISSM.
 %   Attributes record the epicentre, radius, background, fit dates and GLDAS.
 %
 % Notes
@@ -194,7 +199,9 @@ eventStdShmode = zeros(nModes, nEvents);
 relaxs = zeros(nModes, nEvents);
 relaxStdShmode = zeros(nModes, nEvents);
 stepRelaxCovShmode = zeros(nModes, nEvents);
-reqVars = ["seismic_stokes", "seismic_stokes_std"];
+stepVars = ["seismic_step_stokes", "seismic_step_stokes_std"];
+jointVars = [stepVars, "seismic_relaxation_stokes", "seismic_relaxation_stokes_std", ...
+    "seismic_step_relaxation_covariance", "relaxation_timescale"];
 gsm = [];
 options.CallChain = {['ulmo.seismic.', mfilename]};
 
@@ -208,12 +215,13 @@ for iEvent = 1:nEvents
     outPath = locateEventCacheFile(folder, product, gldasProduct, eqId, ...
         timescales(iEvent), radius(iEvent), L);
 
-    % The cache currently stores only the co-seismic step and its uncertainty.
-    if ~hasRelax(iEvent) && ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars)
-        steps(:, iEvent) = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes', ...
-            ShFormat = "mode", DimensionOrder = "timelast");
-        eventStdShmode(:, iEvent) = ulmo.nc.readShmodeVariable(outPath, 'seismic_stokes_std', ...
-            ShFormat = "mode", DimensionOrder = "timelast");
+    reqVars = stepVars;
+    if hasRelax(iEvent)
+        reqVars = jointVars;
+    end
+    if ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars)
+        [steps(:, iEvent), eventStdShmode(:, iEvent), relaxs(:, iEvent), ...
+            relaxStdShmode(:, iEvent), stepRelaxCovShmode(:, iEvent)] = loadCache(outPath, hasRelax(iEvent));
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqId)));
@@ -231,9 +239,11 @@ for iEvent = 1:nEvents
         relaxStdShmode(:, iEvent), stepRelaxCovShmode(:, iEvent)] = fitOneEarthquake( ...
         gsm, GVN{1}, time, eqTimes(iEvent), timescales(iEvent), fitArgs);
 
-    if options.SaveData && ~hasRelax(iEvent)
-        saveEventCache(outPath, steps(:, iEvent), eventStdShmode(:, iEvent), ...
-            eqTimes(iEvent), L, size(GVN{1}, 2), GVN{3}, eqCoords(iEvent, :), radius(iEvent), time, options);
+    if options.SaveData
+        saveCache(outPath, steps(:, iEvent), eventStdShmode(:, iEvent), ...
+            relaxs(:, iEvent), relaxStdShmode(:, iEvent), stepRelaxCovShmode(:, iEvent), ...
+            eqTimes(iEvent), timescales(iEvent), eqCoords(iEvent, :), radius(iEvent), ...
+            L, size(GVN{1}, 2), GVN{3}, time, options);
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqId)));
@@ -370,17 +380,47 @@ end
 path = fullfile(folder, stem + ".nc");
 end
 
-function saveEventCache(path, event, eventStd, eqTime, L, truncation, shannonNum, ...
-    eqCoord, radius, times, options)
+function [step, stepStd, relax, relaxStd, stepRelaxCov] = loadCache(path, hasRelax)
+step = ulmo.nc.readShmodeVariable(path, 'seismic_step_stokes');
+stepStd = ulmo.nc.readShmodeVariable(path, 'seismic_step_stokes_std');
+if hasRelax
+    relax = ulmo.nc.readShmodeVariable(path, 'seismic_relaxation_stokes');
+    relaxStd = ulmo.nc.readShmodeVariable(path, 'seismic_relaxation_stokes_std');
+    stepRelaxCov = ulmo.nc.readShmodeVariable(path, 'seismic_step_relaxation_covariance');
+else
+    relax = zeros(size(step));
+    relaxStd = zeros(size(step));
+    stepRelaxCov = zeros(size(step));
+end
+end
+
+function saveCache(path, step, stepStd, relax, relaxStd, stepRelaxCov, ...
+    origin, timescale, eqCoord, radius, L, truncation, shannonNum, times, options)
 tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
-ulmo.nc.writeTimeCoordinate(tmpPath, eqTime);
+ulmo.nc.writeCoordinate(tmpPath, 'origin_time', seconds(origin - datetime(2000, 1, 1)), ...
+    'earthquake origin time', 'seconds since 2000-01-01 00:00:00', StandardName = 'time');
+ncwriteatt(tmpPath, 'origin_time', 'calendar', 'proleptic_gregorian');
 ulmo.nc.writeShCoordinate(tmpPath, L);
-ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes', event, ...
-    LongName = 'seismic Stokes coefficients', Units = '1');
-ulmo.nc.writeShmodeVariable(tmpPath, 'seismic_stokes_std', eventStd, ...
-    LongName = 'seismic Stokes coefficients standard deviation', Units = '1');
-ncwriteatt(tmpPath, 'seismic_stokes', 'ancillary_variables', 'seismic_stokes_std');
+writeSeismicField(tmpPath, 'seismic_step_stokes', step, ...
+    'co-seismic step Stokes coefficients');
+writeSeismicField(tmpPath, 'seismic_step_stokes_std', stepStd, ...
+    'co-seismic step Stokes coefficients standard deviation');
+ncwriteatt(tmpPath, 'seismic_step_stokes', 'ancillary_variables', 'seismic_step_stokes_std');
+
+description = 'Independent co-seismic step';
+if ~ismissing(timescale)
+    writeSeismicField(tmpPath, 'seismic_relaxation_stokes', relax, ...
+        'asymptotic post-seismic relaxation Stokes coefficients');
+    writeSeismicField(tmpPath, 'seismic_relaxation_stokes_std', relaxStd, ...
+        'asymptotic post-seismic relaxation Stokes coefficients standard deviation');
+    ncwriteatt(tmpPath, 'seismic_relaxation_stokes', 'ancillary_variables', 'seismic_relaxation_stokes_std');
+    writeSeismicField(tmpPath, 'seismic_step_relaxation_covariance', stepRelaxCov, ...
+        'covariance of co-seismic step and post-seismic relaxation Stokes coefficients');
+    ulmo.nc.writeVariable(tmpPath, 'relaxation_timescale', seconds(timescale), ...
+        Attributes = {'long_name', 'prescribed post-seismic relaxation timescale', 'units', 's'});
+    description = 'Joint co-seismic step and post-seismic relaxation';
+end
 
 ulmo.nc.writeVariable(tmpPath, 'max_slep_mode', int32(truncation), ...
     Attributes = {'long_name', 'maximum retained Slepian mode index'});
@@ -401,7 +441,12 @@ ncwriteatt(tmpPath, '/', 'fit_end', char(string(times(end), 'yyyy-MM-dd HH:mm:ss
 ncwriteatt(tmpPath, '/', 'love_number_source', 'ISSM');
 ncwriteatt(tmpPath, '/', 'gldas_removed', double(options.RemoveGLDAS));
 ncwriteatt(tmpPath, '/', 'gldas_product', gldasDesc);
-ncwriteatt(tmpPath, '/', 'description', 'Independent co-seismic step');
+ncwriteatt(tmpPath, '/', 'description', description);
 ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, path, 'f');
+end
+
+function writeSeismicField(path, name, values, longName)
+ulmo.nc.writeVariable(path, name, values, Dimensions = {'sh_mode', 'origin_time'}, ...
+    FillValue = NaN, Attributes = {'long_name', longName, 'units', '1', 'coordinates', 'sh_degree sh_order'});
 end
