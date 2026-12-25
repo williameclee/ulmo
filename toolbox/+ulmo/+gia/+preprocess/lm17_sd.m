@@ -1,10 +1,31 @@
-%% LM17_VUP
-% Processes the LM17.3 GIA model to spherical harmonics vertical uplift.
+%% LM17_SD - Converts LM17.3 geoid height to surface load coefficients.
 %
-% Last modified by
-%   2024/10/03, williameclee@arizona.edu (@williameclee)
+% Syntax
+%   ulmo.gia.preprocess.lm17_sd()
+%   ulmo.gia.preprocess.lm17_sd(inputFolder, outputPath)
+%
+% Input arguments
+%   inputFolder (optional) - Folder containing the LM17.3 grid.
+%       Default value: $IFILES/GIA/LM17.3.
+%   outputPath (optional) - Path to the coefficient file.
+%       Default value: LM17.3_SD.mat in inputFolder.
+%
+% Input files
+%   LM17.3_0.5x0.5_geoid_globe.txt - Global geoid grid.
+%
+% Output files
+%   LM17.3_SD.mat - Degree-180 coefficients stored as lmcosiM.
+%
+% See also
+%   ulmo.gia.gia2plmt
+%
+% Created by
+%   2024/10/03, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2024/10/29, En-Chi Lee (williameclee@gmail.com)
 
-function lmcosiM = lm17_vup(varargin)
+function lm17_sd(varargin)
     %% Initialisation
     % Parse inputs
     ip = inputParser;
@@ -20,20 +41,10 @@ function lmcosiM = lm17_vup(varargin)
     end
 
     if isempty(outputPath)
-        outputPath = fullfile(inputFolder, 'LM17.3_vup.mat');
+        outputPath = fullfile(inputFolder, 'LM17.3_SD.mat');
     end
 
-    if exist(outputPath, 'file')
-        load(outputPath, 'lmcosiM')
-
-        if exist('lmcosiM', 'var')
-            fprintf('%s loaded %s\n', upper(mfilename), outputPath)
-            return
-        end
-
-    end
-
-    inputPath = fullfile(inputFolder, 'LM17.3_0.5x0.5_uplift_globe.txt');
+    inputPath = fullfile(inputFolder, 'LM17.3_0.5x0.5_geoid_globe.txt');
 
     if ~isfile(inputPath)
         error('File not found: %s\nPlease download it from %s', ...
@@ -52,12 +63,14 @@ function lmcosiM = lm17_vup(varargin)
     [lonn, latt] = meshgrid(lon, lat);
     F = scatteredInterpolant(T.Long, T.Lat, T{:, 3}, 'linear', 'nearest');
     z = F(lonn, latt);
+    z = z / 1000; % convert to m/yr
 
     % Convert to spherical harmonics surface density
-    wPlm = xyz2plm(z, 180);
+    geoidPlm = xyz2plm(z, 180);
+    sdPlm = plm2pot(geoidPlm, [], [], [], 4);
 
     %% Save data
-    lmcosiM = wPlm;
+    lmcosiM = sdPlm;
     save(outputPath, 'lmcosiM')
     fprintf('%s saved %s\n', upper(mfilename), outputPath)
 end

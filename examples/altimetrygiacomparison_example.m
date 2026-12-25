@@ -1,3 +1,14 @@
+%% ALTIMETRYGIACOMPARISON_EXAMPLE - Compares GIA corrections to altimetry and GRACE trends by basin.
+%
+% See also
+%   ulmo.gia.giaz2slept, ulmo.gia.gia2slept
+%
+% Created by
+%   2024/10/03, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+
 %% Getting GIA displacement trends
 L = 60;
 timeRange = datetime([2003, 2022], [1, 12], [1, 31]);
@@ -170,7 +181,7 @@ function GiaCorrAltimetry = getdisplacementdata(domainList, modelList, L)
 
         for iDomain = 1:nDomains
             domain = ulmo.GeoRegion(domainList{iDomain}, "Buffer", 1, "DefaultParams", true); %#ok<PFBNS>
-            [~, trend] = giaz2slept(modelList{iModel}, L, domain);
+            [~, trend] = ulmo.gia.giaz2slept(modelList{iModel}, L, domain);
             trend = trend / domain.Area * 1e3;
             GiaCorrAltimetry{iModel, iDomain} = trend;
         end
@@ -250,7 +261,7 @@ function [Grace, GiaCorrMass] = getgracedata(domainList, modelList, L, timeRange
                 model = 'mascon';
             end
 
-            [~, ~, ~, ~, total] = gia2slept(model, region, L, "BeQuiet", true);
+            [~, ~, ~, ~, total] = ulmo.gia.gia2slept(model, region, L, "BeQuiet", true);
             % calSlept = slept - giaSlept;
             GiaCorrMass{iModel, iDomain} = mass2weq(total, region, 'seawater', 'mm');
         end

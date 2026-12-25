@@ -1,5 +1,29 @@
-dataFolder = fullfile(getenv('IFILES'), 'GIA', 'Caron19');
-inputFile = 'GIA_maps_Caron_Ivins_2019.txt';
+%% CARON18 - Prepares Caron18 surface load and vertical displacement coefficients.
+%
+% Syntax
+%   ulmo.gia.preprocess.caron18
+%
+% Input files
+%   $IFILES/GIA/Caron18/GIA_maps_Caron_et_al_2018.txt - Model grid and uncertainties.
+%
+% Output files
+%   Caron18_SD.mat - Apparent surface load coefficients.
+%   Caron18_VLM.mat - Vertical displacement coefficients.
+%   Both files contain degree-60 coefficients (lmcosiM) and their upper
+%   and lower bounds (lmcosiU and lmcosiL).
+%
+% Notes
+%   This script uses the caller's workspace. It overwrites both MAT files
+%   in the input folder and redraws figures 1 and 2.
+%
+% See also
+%   ulmo.gia.gia2plmt, ulmo.gia.giaz2plmt
+%
+% Created by
+%   2024/10/29, En-Chi Lee (williameclee@gmail.com)
+
+dataFolder = fullfile(getenv('IFILES'), 'GIA', 'Caron18');
+inputFile = 'GIA_maps_Caron_et_al_2018.txt';
 inputPath = fullfile(dataFolder, inputFile);
 
 gia = readmatrix(inputPath, "HeaderLines", 6);
@@ -39,7 +63,7 @@ lmcosiU(:, 3:4) = giaSdPlm(:, 3:4) + giaSdErrPlm(:, 3:4);
 lmcosiL = giaSdPlm;
 lmcosiL(:, 3:4) = giaSdPlm(:, 3:4) - giaSdErrPlm(:, 3:4);
 
-save(fullfile(dataFolder, 'Caron19_SD.mat'), 'lmcosiM', 'lmcosiU', 'lmcosiL')
+save(fullfile(dataFolder, 'Caron18_SD.mat'), 'lmcosiM', 'lmcosiU', 'lmcosiL')
 
 % Vertical land motion
 lmcosiM = giaVlmPlm;
@@ -48,7 +72,7 @@ lmcosiU(:, 3:4) = giaVlmPlm(:, 3:4) + giaVlmErrPlm(:, 3:4);
 lmcosiL = giaVlmPlm;
 lmcosiL(:, 3:4) = giaVlmPlm(:, 3:4) - giaVlmErrPlm(:, 3:4);
 
-save(fullfile(dataFolder, 'Caron19_VLM.mat'), 'lmcosiM', 'lmcosiU', 'lmcosiL')
+save(fullfile(dataFolder, 'Caron18_VLM.mat'), 'lmcosiM', 'lmcosiU', 'lmcosiL')
 
 %% Plotting
 figure(1)

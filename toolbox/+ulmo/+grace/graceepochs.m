@@ -50,7 +50,7 @@
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
 
@@ -110,25 +110,15 @@ function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
         error('ULMO:Epochs:MissingReference', 'No reference GRACE files found in %s.', folder);
     end
 
-    epochs = NaT(numel(files), 2);
-    eqRad = NaN;
-    radii = zeros(numel(files), 1);
-
-    for iFile = 1:numel(files)
-        path = fullfile(files(iFile).folder, files(iFile).name);
-
-        if nargout >= 3
-            [~, ~, ~, epochs(iFile, :), ~, radii(iFile)] = readGraceStokes(path);
-        else
-            [~, ~, ~, epochs(iFile, :)] = readGraceStokes(path);
-        end
-
-    end
+    dataPaths = fullfile(folder, string({files.name}).');
 
     if nargout >= 3
+        [epochs, radii] = readGraceEpochs(dataPaths);
         assert(all(abs(radii - radii(1)) < 1e-6), 'ULMO:Epochs:Reference', ...
-        'GRACE source files must use a common reference radius.');
+            'GRACE source files must use a common reference radius.');
         eqRad = radii(1);
+    else
+        epochs = readGraceEpochs(dataPaths);
     end
 
     [epochs, synthetic] = fillgraceepochs(epochs, timelim);

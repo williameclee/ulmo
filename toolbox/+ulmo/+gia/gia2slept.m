@@ -1,14 +1,16 @@
-%% GIA2SLEPT
-% Computes the GIA correction time series projected onto the Slepian basis.
+%% GIA2SLEPT - Projects GIA surface load or geoid height onto a Slepian basis.
 %
 % Syntax
-%   [date, slept] = gia2slept(model, domain)
-%   [date, slept] = gia2slept(model, domain, L)
-%   [date, slept] = gia2slept(model, r, L, phi, theta, omega)
-%   [date, slept] = gia2slept(days, __)
-%   [date, slept] = gia2slept(time, __)
-%   [date, slept] = gia2slept(__, 'Name', Value)
-%   [date, slept, sleptU, sleptL, total] = gia2slept(__)
+%   slept = ulmo.gia.gia2slept(model, domain)
+%   slept = ulmo.gia.gia2slept(model, domain, L)
+%   slept = ulmo.gia.gia2slept(model, r, L, phi, theta, omega)
+%   [slept, sleptU, sleptL, total] = ulmo.gia.gia2slept(model, domain, L)
+%   [time, slept] = ulmo.gia.gia2slept(time, model, domain, L)
+%   [time, slept, sleptU, sleptL, total] = ulmo.gia.gia2slept(time, model, domain, L)
+%   [__] = ulmo.gia.gia2slept(__, 'Name', Value)
+%
+% Omit time to obtain the change over one year. For a vector of dates,
+% the first output contains the dates and the second contains the coefficients.
 %
 % Input arguments
 %   model - Name of the GIA model
@@ -33,44 +35,41 @@
 %       - 'LM17.3'
 %       - 'Caron18' and 'Caron19'
 %       The input can also be the path to the model file.
-%		The default model is 'Steffen_ice6g_vm5a'.
-%   r - The angular extent of the spherical cap radius in degrees
-%   domain - The domain of interest
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A ulmo.GeoRegion object.
-%   L - The bandwith of the spherical harmonic coefficients
-%       - A scalar L, denoting the maximum degree of the SH coefficients.
-%       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
-%           degree of the SH coefficients.
-%   days - Number of days to calculate the GIA change for
-%   time - Vector of dates to calculate the GIA change for
-%		The input can be in DATENUM or DATETIME format.
-%   L - Maximum degree of the GIA model
-%		If empty, the model is not truncated.
-%   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
-%       rotation of the centre of the tapers in degrees
-%       The default values are 0.
-%   BeQuiet - Whether to surpress output messages
-%		The default option is false.
+%       Default model: 'Caron18'.
+%   time - Vector of datetime values or serial date numbers.
+%       Changes are relative to the first date.
+%   domain - Region specified by a ulmo.GeoRegion object, a region name,
+%       a name and buffer in a cell array, or longitude and latitude pairs.
+%       Default value: {'greenland', 0.5}.
+%   r - Angular radius of a spherical cap in degrees.
+%   L (optional) - Maximum spherical harmonic degree.
+%       Default value: [] (native degree).
+%   phi, theta, omega - Longitude, colatitude and anticlockwise rotation
+%       of the cap in degrees. Each defaults to zero.
+%   Unit (name-value) - 'SD' for surface load or 'POT' for geoid height.
+%       Default value: 'SD'.
+%   BeQuiet (name-value) - Controls progress messages.
+%       Default value: 0.5.
 %
 % Output arguments
-%   time - Time vector
-%   slept - GIA correction time series projected onto the Slepian basis
-%   sleptU, sleptL - Upper and lower bounds of the GIA correction time
-%       series, if available
-%   total - Total GIA correction
+%   time - Dates returned only for a time series.
+%   slept - Slepian coefficients with one row per epoch.
+%       Unit: kg/m^2 for surface load or m for geoid height.
+%   sleptU, sleptL - Upper and lower bounds, or NaN if unavailable.
+%   total - Integrated regional mass or mean regional geoid height change.
+%       Unit: Gt for surface load or mm for geoid height.
 %
 % Notes
-%   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
+%   For 'POT', the reader adjusts degree zero to conserve ocean mass.
+%
+% See also
+%   ulmo.gia.gia2plmt, ulmo.gia.giaz2slept
+%
+% Created by
+%   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2slept(varargin)
     %% Initialisation
@@ -80,7 +79,7 @@ function varargout = gia2slept(varargin)
 
     %% Loading the model
     warning('off', 'SLEPIAN:gia2plmt:noBoundsToReturn');
-    [plm, plmU, plmL] = gia2plmt( ...
+    [plm, plmU, plmL] = ulmo.gia.gia2plmt( ...
         [], model, L, "Unit", unit, "BeQuiet", beQuiet, "CallChain", callChain);
 
     switch unit
@@ -89,7 +88,7 @@ function varargout = gia2slept(varargin)
 
             try
                 oceanDomain = ulmo.GeoRegion('alloceans', "Buffer", 0.5);
-                zplm = giaz2plmt(model, L, "BeQuiet", beQuiet);
+                zplm = ulmo.gia.giaz2plmt(model, L, "BeQuiet", beQuiet);
                 plmLcl = localise(plm, oceanDomain, L);
                 zplm = localise(zplm, oceanDomain, L);
                 zOffset = plmLcl(1, 3) - zplm(1, 3) / 1e3;
@@ -222,7 +221,7 @@ function varargout = parseinputs(varargin)
     omega = conddefval(ip.Results.omega, omegaD);
     unit = ip.Results.Unit;
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.gia.', mfilename]}];
 
     if isnumeric(time)
         time = datetime(time, 'ConvertFrom', 'datenum');

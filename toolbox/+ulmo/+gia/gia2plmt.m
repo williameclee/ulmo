@@ -1,18 +1,14 @@
-%% GIA2PLMT - Reads a GIA model and converts it to the spheircal harmonic format.
+%% GIA2PLMT - Reads GIA surface load or geoid height as spherical harmonic coefficients.
 %
 % Syntax
-%   Plmt = gia2plmt(model)
-%		Returns the GIA geoid change in one year.
-%   Plmt = gia2plmt(days, model)
-%		Returns the GIA geoid change in the given number of days.
-%   Plmt = gia2plmt(time, model)
-%		Returns the GIA geoid changes at the given times.
-%   Plmt = gia2plmt(time, model, L)
-%		Returns the GIA geoid changes truncated to degree L.
-%   Plmt = gia2plmt(__, 'Name', Value)
-%   [Plmt, PlmtU, PlmtL] = gia2plmt(__)
-%		Also returns the upper and lower bounds of the GIA model, if
-%       available.
+%   plmt = ulmo.gia.gia2plmt(model)
+%   plmt = ulmo.gia.gia2plmt(days, model)
+%   plmt = ulmo.gia.gia2plmt(time, model)
+%   plmt = ulmo.gia.gia2plmt(time, model, L)
+%   plmt = ulmo.gia.gia2plmt(__, 'Name', Value)
+%   [plmt, plmtU, plmtL] = ulmo.gia.gia2plmt(__)
+%
+% Omit time to obtain the change over one year.
 %
 % Input arguments
 %   model - Name of the GIA model
@@ -39,31 +35,41 @@
 %         - 'W12a_v1': A 'best' model from Whitehouse et al. (2012).
 %           Suitable only for Antarctica.
 %       The input can also be the path to the model file.
-%		The default model is 'Steffen_ice6g_vm5a'.
-%   days - Number of days to calculate the GIA change for
-%   time - Vector of dates to calculate the GIA change for
-%		The input can be in DATENUM or DATETIME format.
-%   L - Maximum degree of the GIA model
-%		If empty, the model is not truncated.
-%   OutputField - Field to output
-%       - 'massdensity': Surface mass density
-%       - 'geoid': Geoid change
-%       The default field is 'massdensity'.
-%   OutputFormat - Format of the output
-%       - 'timefirst': The first dimension is time
-%       - 'traditional': The first dimension is degree
-%		The default format is 'timefirst'.
-%   BeQuiet - Whether to surpress output messages
-%		The default option is false.
+%       Default model: 'Caron18'.
+%   days - Elapsed time in days for a single change.
+%   time - Dates as a datetime or serial date number vector. Changes
+%       are relative to the first date.
+%   L (optional) - Maximum spherical harmonic degree. The reader truncates
+%       or zero-pads the coefficients and bounds to this degree.
+%       Default value: [] (native degree).
+%   Unit (name-value) - Output quantity. Use 'SD' or 'massdensity' for
+%       surface load and 'POT' or 'geoid' for geoid height.
+%       Default value: 'SD'.
+%   OutputFormat (name-value) - Position of the time dimension.
+%       Default value: 'timefirst'.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default value: false.
 %
 % Output arguments
-%   plmt - GIA change in spherical harmonic format
-%   plmtU, plmtL - Upper and lower bounds of the GIA change, if available
+%   plmt - Degree, order, cosine and sine coefficients. For a time
+%       series, nModes is the number of degree and order pairs.
+%       Size: (nModes, 4) for a single change in 'timefirst' format.
+%       Size: (4, 1, nModes) for a single change in 'traditional' format.
+%       Size: (nDates, nModes, 4) for 'timefirst' time series.
+%       Size: (nModes, 4, nDates) for 'traditional' time series.
+%       Unit: kg/m^2 for surface load or m for geoid height.
+%   plmtU, plmtL - Upper and lower bounds in the same layout, or []
+%       when the model provides no bounds.
 %
-% See also
-%   CORRECT4GIA
+% Input files
+%   Model MAT files contain lmcosiM and optional lmcosiU and lmcosiL.
+%   The reader searches $GIA or, if unset, $IFILES/GIA.
 %
-% Data source
+% Output files
+%   If only the other quantity is available, the reader saves the
+%   converted coefficients and available bounds at the requested path.
+%
+% Data sources
 %   Paulson, A., S. Zhong, and J. Wahr. (2007). Inference of mantle
 %       viscosity from GRACE and relative sea level data, Geophys. J. Int.
 %       171, 497–508. doi: 10.1111/j.1365-246X.2007.03556.x
@@ -96,8 +102,14 @@
 %       land motion model of glacial isostatic adjustment [dataset].
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
+% See also
+%   ulmo.gia.gia2slept, ulmo.gia.giaz2plmt
+%
+% Created by
+%   2024/08/15, En-Chi Lee (williameclee@gmail.com)
+%
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2plmt(varargin)
     %% Initialisation
@@ -176,7 +188,7 @@ function varargout = gia2plmt(varargin)
 
         try
             Linput = max(data.lmcosiM(:, 1));
-            vlmLmcosi = giaz2plmt(model, Linput);
+            vlmLmcosi = ulmo.gia.giaz2plmt(model, Linput);
             vlmLmcosi(:, 3:4) = vlmLmcosi(:, 3:4) * 1e-3; % mm/yr -> m/yr
             rslLmcosi = data.lmcosiM;
             rslLmcosi(:, 3:4) = data.lmcosiM(:, 3:4) - vlmLmcosi(1:size(data.lmcosiM, 1), 3:4);
@@ -353,7 +365,7 @@ function varargout = parseinputs(varargin)
     beQuiet = ip.Results.BeQuiet;
     unit = ip.Results.Unit;
     outputFmt = ip.Results.OutputFormat;
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.gia.', mfilename]}];
 
     if isdatetime(time)
         time = datenum(time); %#ok<DATNM>

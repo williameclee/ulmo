@@ -61,8 +61,14 @@
 %       Remove outdated trend files containing the former Domain field.
 %   creationDate - UTC datetime when the cache was written.
 %
+% See also
+%   ulmo.gia.gia2slept, GRACE2SLEPT_NEW
+%
+% Created by
+%   2024/08/13, En-Chi Lee (williameclee@gmail.com)
+%
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = grace2trend(region, L, timeRange, fitwhat, product, options)
     arguments (Input)
@@ -148,7 +154,7 @@ function varargout = grace2trend(region, L, timeRange, fitwhat, product, options
     % Correct for GIA
     if gia
         [~, giaSlept] = ...
-            gia2slept(date, gia, region, L, "BeQuiet", options.BeQuiet);
+            ulmo.gia.gia2slept(date, gia, region, L, "BeQuiet", options.BeQuiet);
         slept = slept - giaSlept;
     end
 
