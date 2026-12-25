@@ -7,6 +7,8 @@
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius, NaT(0, 1), L)
 %   [__] = ulmo.seismic.grace2seismic(__, RelaxationTimescales = years(2))
+%   [__] = ulmo.seismic.grace2seismic(product, ["Sumatra", "Chile"], 60, ...
+%       RelaxationTimescales = years([NaN, 1.5]))
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
@@ -27,7 +29,8 @@
 %       The Slepian basis uses degrees 2:L; degrees 0 and 1 are excluded.
 %   RelaxationTimescales (name-value) - Positive finite duration shared by
 %       all events or a duration vector with one entry per event.
-%       A missing entry keeps that event's catalogue timescale. An event
+%       A missing entry keeps that event's catalogue timescale, even if
+%       eqTimes overrides the catalogue origin time. An event
 %       without a timescale has only a co-seismic step. Use [] to fit
 %       steps alone for all events.
 %       Default timescales: matched catalogue values.
@@ -73,10 +76,16 @@
 %   time - Actual GRACE interval midpoints. Size: (nDates, 1).
 %   steps - Co-seismic step amplitudes.
 %       Size: (nEvents, addmup(L), 4), or (addmup(L), 4, nEvents).
-%   relaxs - Post-seismic relaxation amplitudes.
+%   relaxs - Asymptotic post-seismic relaxation amplitudes.
+%       Same units, event order and layout as steps.
 %       Coefficients are zero for events with a co-seismic step alone.
 %
-% Output file content
+% Input files
+%   earthquake_catalogue.csv
+%       Matches event names, aliases and epicentres to origin dates.
+%       The optional values in relaxation_timescale_yr are in years.
+%
+% Output files
 %   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<event>[_T<years>]-R<radius>[-L<Lmax>].nc
 %       Append _NOAH21 to the GRACE product when removing GLDAS.
 %       Use the catalogue name and append yyyyMMdd for a different UTC day.
@@ -112,13 +121,13 @@
 %   is conditional on the prescribed timescales.
 %
 % See also
-%   ulmo.seismic.slept2seismic, ulmo.hydrology.gldas2plmt, ulmo.grace.grace2plmt
+%   ulmo.seismic.slept2seismic
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, eqTimes, L, options)

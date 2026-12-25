@@ -1,4 +1,4 @@
-%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres, dates and relaxation timescales.
+%% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres, origin times, and relaxation timescales.
 %
 % Syntax
 %   [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs)
@@ -11,9 +11,9 @@
 %       or a cell vector mixing names and pairs.
 %       Text matching ignores case, spaces and punctuation.
 %   EventTimes (name-value) - Origin times.
-%       A supplied time overrides the catalogue date. NaT keeps that date.
-%       Supply a time for every epicentre without a catalogue date.
-%       Default times: catalogue dates.
+%       A supplied origin overrides the catalogue origin. NaT keeps that time.
+%       Supply an origin for every epicentre without a catalogue origin.
+%       Default origin: catalogue origin.
 %   RelaxationTimescales (name-value) - Relaxation timescale shared by
 %       all earthquakes or relaxation timescales per earthquake.
 %       A missing entry keeps that earthquake's catalogue value. For multiple
@@ -35,7 +35,7 @@
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs, options)
 
@@ -82,7 +82,7 @@ userOrigins = options.EventTimes;
 if ~isempty(userOrigins)
     % Preserve the public error identifiers for invalid origin times.
     assert(numel(userOrigins) == numel(eqs), 'ULMO:grace2seismic:EventCount', ...
-        'Supply one origin time per earthquake or omit the times to use catalogue dates.');
+        'Supply one origin time per earthquake or omit the times to use catalogue origins.');
 
     supplied = ~isnat(userOrigins);
     assert(all(isfinite(userOrigins(supplied))), 'ULMO:grace2seismic:InvalidDates', ...
@@ -104,7 +104,7 @@ assert(all(ismissing(timescales) | (isfinite(timescales) & timescales > seconds(
 unresolved = find(isnat(origins), 1);
 if ~isempty(unresolved)
     error('ULMO:resolveEarthquakeSpecs:MissingOriginTime', ...
-        'Supply an origin time for earthquake %d at [%g, %g]. No catalogue date is available.', ...
+        'Supply an origin time for earthquake %d at [%g, %g]. No catalogue origin is available.', ...
         unresolved, coords(unresolved, 1), coords(unresolved, 2));
 end
 

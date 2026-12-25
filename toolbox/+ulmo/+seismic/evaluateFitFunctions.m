@@ -8,9 +8,8 @@
 %   [step, relax] = ulmo.seismic.evaluateFitFunctions(__, TimeBounds = bounds)
 %
 % Input arguments
-%   time - Observation timestamps as MATLAB serial date numbers (datenum),
-%       datetime values or durations.
-%       Size: (nTime, 1) or (1, nTime).
+%   time - Observation timestamps.
+%       Size: (nTime, 1).
 %   StepTimes (name-value) - Step onsets.
 %       Default value: [].
 %   RelaxationTimes (name-value) - Relaxation onsets.
@@ -37,7 +36,7 @@
 %   2026/12/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [step, relax] = evaluateFitFunctions(time, options)
 
@@ -88,19 +87,19 @@ growth(~small) = 1 + expm1(-x(~small)) ./ x(~small);
 growth(small) = x(small) .* polyval([1/720, -1/120, 1/24, -1/6, 1/2], x(small));
 end
 
-function [time, timeBound, stepTimes, relaxTimes, relaxTscale] = normaliseTimes(time, options)
+function [time, timeBound, stepOrigin, relaxOrigin, relaxTscale] = normaliseTimes(time, options)
 arguments (Output)
     time duration
     timeBound duration
-    stepTimes duration
-    relaxTimes duration
+    stepOrigin duration
+    relaxOrigin duration
     relaxTscale duration
 end
 
 timeBound = options.TimeBounds;
 
-stepTimes = options.StepTimes;
-relaxTimes = options.RelaxationTimes;
+stepOrigin = options.StepTimes;
+relaxOrigin = options.RelaxationTimes;
 
 if isnumeric(time)
     mustBeReal(time);
@@ -108,8 +107,8 @@ if isnumeric(time)
     if ~isempty(timeBound)
         timeBound = datetime(timeBound, "ConvertFrom", "datenum");
     end
-    stepTimes = datetime(stepTimes, "ConvertFrom", "datenum");
-    relaxTimes = datetime(relaxTimes, "ConvertFrom", "datenum");
+    stepOrigin = datetime(stepOrigin, "ConvertFrom", "datenum");
+    relaxOrigin = datetime(relaxOrigin, "ConvertFrom", "datenum");
 end
 
 % Express all times as durations relative to a common origin.
@@ -124,22 +123,22 @@ else
     origin = timeBound(1, 1);
 end
 
-if isempty(stepTimes)
-    stepTimes = reshape(time([]), 1, 0);
+if isempty(stepOrigin)
+    stepOrigin = reshape(time([]), 1, 0);
 end
 
-if isempty(relaxTimes)
-    relaxTimes = reshape(time([]), 1, 0);
+if isempty(relaxOrigin)
+    relaxOrigin = reshape(time([]), 1, 0);
 end
 
 time = time - origin;
 timeBound = timeBound - origin;
-stepTimes = stepTimes - origin;
-relaxTimes = relaxTimes - origin;
+stepOrigin = stepOrigin - origin;
+relaxOrigin = relaxOrigin - origin;
 
 % Convert numeric timescales from years to durations.
 relaxTscale = options.RelaxationTimescales;
-assert(numel(relaxTscale) == numel(relaxTimes) || (isscalar(relaxTscale) && ~isempty(relaxTimes)), ...
+assert(numel(relaxTscale) == numel(relaxOrigin) || (isscalar(relaxTscale) && ~isempty(relaxOrigin)), ...
     'ULMO:evaluateFitFunctions:InvalidTimescales', ...
     'Supply one shared timescale or one per relaxation onset.')
 
