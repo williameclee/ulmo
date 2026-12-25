@@ -3,8 +3,9 @@
     python tools/download_grace_l2.py CSR /path/to/GRACE/raw/RL06/CSR
 
 Install podaac-data-subscriber and configure Earthdata Login before running.
-Use a fresh directory for the full record. Repeat runs use the subscriber's
-saved timestamps and may skip earlier files.
+
+Created by:
+    2026/12/25, En-Chi Lee (williameclee@gmail.com)
 """
 
 import argparse
