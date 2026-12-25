@@ -4,10 +4,10 @@
 
 The public functions in ULMO are organised into several categories based on their purpose. Each function is documented with its name, a brief description, any package dependencies, and data dependencies.
 
-Shared netCDF helpers live in `ulmo.nc`. Other shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
+Shared helpers live in `aux/`. Namespace-specific helpers live in the corresponding `private/` folder.
 
 Many functions have been modified from their original versions in the dependent packages (notably [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) and [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git)).
-The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, eg circular caps.
+The ultimate goal is to drop the `_new` suffixes and replace the original functions with the modified, name-spaced ones. While these functions should be mostly backward-compatible, they are only tested for geographic domains, and may not work as expected for, eg circular caps.
 
 ## Functions by Category
 
@@ -67,6 +67,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
+| [`download_grace_l2.py`](../tools/download_grace_l2.py) | Downloads monthly GRACE RL06 and GRACE-FO RL06.3 Level-2 fields for one processing centre. | `podaac-data-subscriber` (Python) | PO.DAAC | Pass `CSR`, `GFZ` or `JPL` followed by the final directory for that centre. |
 | `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.graceepochs` | Returns GRACE and GRACE-FO epoch bounds, flags synthetic epochs and optionally reads the reference radius. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | GSM or CSR mascon GSU files | |
@@ -128,6 +129,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
+| [`download_nasa_ssh.py`](../tools/download_nasa_ssh.py) | Downloads weekly NASA-SSH grids from 1992 onwards into the directory supplied to `ulmo.ssh.importNasassh`. | `podaac-data-subscriber` (Python) | [NASA-SSH Simple Grids v1](https://doi.org/10.5067/NSREF-SG0V1) |
 | [`download_steric_cmems.py`](../tools/download_steric_cmems.py) (Python script) | Downloads global monthly 3D temperature and salinity subsets from CMEMS. | `copernicusmarine` (Python) | [CMEMS](https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/) |
 | [`ulmo.ssh.importMeasures`](../toolbox/+ulmo/+ssh/importMeasures.m) | Imports native sea level anomalies and kriging standard errors into one netCDF file. | | [JPL MEaSUREs v2205](https://doi.org/10.5067/SLREF-CDRV3) |
 | [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m) | Imports native NASA-SSH grids into one netCDF file. | | [NASA-SSH reference-mission simple grid](https://doi.org/10.5067/NSREF-SG0V1) |
