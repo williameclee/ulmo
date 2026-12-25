@@ -1,31 +1,28 @@
 %% SSH2SLEPT - Fits monthly sea surface height anomalies to regional Slepian functions.
+% Uses calendar-month means from ulmo.ssh.ssh2lonlatt for any prepared SSH
+% product.
 %
 % Syntax
-%   [sshSlep, time, fit, GVN] = ulmo.ssh.ssh2slept("NASASSH", region, Lmax)
+%   [sshSlep, time, fit, GVN] = ulmo.ssh.ssh2slept(product, region, Lmax)
 %   [__] = ulmo.ssh.ssh2slept(__, timeRange, Unit="m", Truncation=J)
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep="midmonth")
 %   [__] = ulmo.ssh.ssh2slept(__, GVN={G, V, N})
 %   [__] = ulmo.ssh.ssh2slept(__, DimensionOrder="timefirst")
 %
 % Input arguments
-%   product - Product name.
+%   product - Name of a prepared SSH product.
 %   region - Region of localisation.
 %   Lmax - Maximum spherical harmonic degree.
 %       The fit includes cells up to 90/Lmax degrees outside the target for
 %       positive Lmax. At degree zero it uses only the target.
-%   timeRange (optional) - Inclusive limits on monthly midpoints as finite datetimes or
-%       serial date numbers in chronological order. Equal bounds select one epoch.
-%       Size: two elements.
+%   timeRange (optional) - Range of the output timestamp.
+%       The fit always uses the full record.
 %       Default range: [] (full record).
 %   TimeStep (name-value) - Calendar-month means from ulmo.ssh.ssh2lonlatt.
-%       The reader includes a month if its midpoint falls within the range
-%       of native timestamps, even if coverage is incomplete.
-%       An empty value also selects calendar months.
 %       Default time step: "midmonth".
 %   Unit (name-value) - Height unit for coefficients and residual RMS, "mm" or "m".
 %       Default unit: "mm".
 %   DimensionOrder (name-value) - Position of time in the coefficient matrix.
-%       Supported values: "timelast" and "timefirst".
 %       Default order: "timelast".
 %   Truncation (name-value) - Number of leading basis functions to retain.
 %       With a full basis, [] uses round(N) bounded by 1 and the column count.
@@ -35,29 +32,31 @@
 %       A supplied basis bypasses projection cache reads and writes.
 %       Default basis: {} (compute or load the region basis).
 %   ForceNew (name-value) - Whether to refit the projection.
-%       To refresh the monthly grids, call ulmo.ssh.ssh2lonlatt separately.
+%       This does not affected the grid used for fitting. Regenerate the grid
+%       independently though ulmo.ssh.ssh2lonlatt.
 %       Default flag: false.
-%   SaveData (name-value) - Whether to save the projection and any missing
-%       monthly grids, bases and masks eligible for caching.
+%   SaveData (name-value) - Whether to save the projection result.
 %       Default flag: true.
 %
 % Output arguments
-%   sshSlep - Slepian coefficients.
+%   sshSlep - Slepian mode coefficients of the sea level field.
 %       Size: (J, nTime) for "timelast" or (nTime, J) for "timefirst".
 %       Unit: m or mm, as specified by Unit.
-%   time - timestamps.
+%   time - Calendar-month midpoints as datetime values.
 %       Size: (nTime, 1).
-%   fit - Diagnostic table with one row per returned date. nObs counts observed
-%       cells in the target and buffer. areaFraction measures observed area
-%       within the target. condNum is the fit condition number, residualRms
-%       is the weighted residual RMS in the requested unit.
+%   fit - Diagnostic table with one row per month in either dimension order.
+%       nObs counts positive-weight observations in the target and buffer.
+%       areaFraction is the observed fraction of the target area.
+%       condNum is the condition number of the weighted fit.
+%       residualRms is the weighted root mean square residual in the requested unit.
 %   GVN - Retained basis {G, V, N}, with harmonic coefficients G, concentration
 %       eigenvalues V and the full Shannon number N.
 %       Size: G is ((Lmax+1)^2, J), V is (J, 1) and N is scalar.
 %
 % Output files
 %   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-Tmidmonth-<regionId>-<Lmax>-<J>-m.nc
-%       Stores the full record before time selection.
+%       Stores the full record before time selection, unit conversion and
+%       dimension ordering.
 %   ssh - Fitted Slepian coefficients.
 %       netCDF size: (time, slep_mode).
 %       Unit: m.
@@ -76,15 +75,12 @@
 %   Global attributes record the product, observation_buffer_degrees and date_created.
 %
 % Notes
-%   The fit uses cell areas on the native grid and preserves the source
-%   reference level. SSH uncertainties do not enter the fit.
-%   Months with fewer than J positive-weight observations retain nObs and
-%   areaFraction but have NaN coefficients, condition number and residual RMS.
+%   The fit uses cell areas on the native grid without spatial interpolation.
+%   Epochs with fewer than J usable observations are not fitted.
 %   At least one month in the full record must have J or more observations.
-%   A rank-deficient fit with enough observations raises an error.
 %
 % See also
-%   ulmo.ssh.ssh2lonlatt, prepareslepianbasis, fitgriddedslepian
+%   ulmo.ssh.ssh2lonlatt, fitgriddedslepian
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
@@ -165,7 +161,6 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
     if options.DimensionOrder == "timefirst"
         sshSlep = sshSlep.';
     end
-
 end
 
 %% Subfunctions
