@@ -70,7 +70,7 @@
 %   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2slept(varargin)
     %% Initialisation
@@ -80,7 +80,7 @@ function varargout = gia2slept(varargin)
 
     %% Loading the model
     warning('off', 'SLEPIAN:gia2plmt:noBoundsToReturn');
-    [plm, plmU, plmL] = gia2plmt( ...
+    [plm, plmU, plmL] = ulmo.gia.gia2plmt( ...
         [], model, L, "Unit", unit, "BeQuiet", beQuiet, "CallChain", callChain);
 
     switch unit
@@ -89,7 +89,7 @@ function varargout = gia2slept(varargin)
 
             try
                 oceanDomain = ulmo.GeoRegion('alloceans', "Buffer", 0.5);
-                zplm = giaz2plmt(model, L, "BeQuiet", beQuiet);
+                zplm = ulmo.gia.giaz2plmt(model, L, "BeQuiet", beQuiet);
                 plmLcl = localise(plm, oceanDomain, L);
                 zplm = localise(zplm, oceanDomain, L);
                 zOffset = plmLcl(1, 3) - zplm(1, 3) / 1e3;
@@ -222,7 +222,7 @@ function varargout = parseinputs(varargin)
     omega = conddefval(ip.Results.omega, omegaD);
     unit = ip.Results.Unit;
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.gia.', mfilename]}];
 
     if isnumeric(time)
         time = datetime(time, 'ConvertFrom', 'datenum');

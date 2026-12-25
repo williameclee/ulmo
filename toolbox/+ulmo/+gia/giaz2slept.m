@@ -70,7 +70,7 @@
 %       Structure (1.0) [Dataset]. Zenodo. doi: 10.5281/zenodo.5560862.
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2slept(varargin)
     %% Initialisation
@@ -80,7 +80,7 @@ function varargout = giaz2slept(varargin)
 
     %% Loading the model
     % Get the yearly trend
-    [wPlm, wUPlm, wLPlm] = giaz2plmt(model, L);
+    [wPlm, wUPlm, wLPlm] = ulmo.gia.giaz2plmt(model, L);
     [wSlep, ~, N, ~, G] = ...
         plm2slep_new(wPlm, domain, L, "BeQuiet", beQuiet);
     wSlept = wSlep * dYear;

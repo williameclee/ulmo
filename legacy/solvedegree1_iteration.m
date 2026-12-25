@@ -124,7 +124,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
 function varargout = solvedegree1_iteration(varargin)
     %% Initialisation
@@ -356,7 +356,7 @@ function [sdPlmt, sdStdPlmt, giaPlmt, dates] = preparedata( ...
     sdStdPlmt = ensureplmdegree(sdStdPlmt, Lsle);
 
     % Remove GIA signal for l >= 2, l <= 1 is not used anyway
-    giaPlmt = gia2plmt(dates, giaMdl, "L", Lsle, ...
+    giaPlmt = ulmo.gia.gia2plmt(dates, giaMdl, "L", Lsle, ...
         "OutputFormat", 'timefirst', "BeQuiet", beQuiet);
     sdPlmt(:, 4:end, 3:4) = sdPlmt(:, 4:end, 3:4) - giaPlmt(:, 4:end, 3:4);
     % Ignore STD of GIA for now

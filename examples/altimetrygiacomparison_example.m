@@ -170,7 +170,7 @@ function GiaCorrAltimetry = getdisplacementdata(domainList, modelList, L)
 
         for iDomain = 1:nDomains
             domain = ulmo.GeoRegion(domainList{iDomain}, "Buffer", 1, "DefaultParams", true); %#ok<PFBNS>
-            [~, trend] = giaz2slept(modelList{iModel}, L, domain);
+            [~, trend] = ulmo.gia.giaz2slept(modelList{iModel}, L, domain);
             trend = trend / domain.Area * 1e3;
             GiaCorrAltimetry{iModel, iDomain} = trend;
         end
@@ -250,7 +250,7 @@ function [Grace, GiaCorrMass] = getgracedata(domainList, modelList, L, timeRange
                 model = 'mascon';
             end
 
-            [~, ~, ~, ~, total] = gia2slept(model, region, L, "BeQuiet", true);
+            [~, ~, ~, ~, total] = ulmo.gia.gia2slept(model, region, L, "BeQuiet", true);
             % calSlept = slept - giaSlept;
             GiaCorrMass{iModel, iDomain} = mass2weq(total, region, 'seawater', 'mm');
         end

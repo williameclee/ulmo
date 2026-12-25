@@ -26,7 +26,7 @@ function [trend, giaTrend] = giacomparison_example
 
             parfor iModel = 1:nModels
                 model = modelList{iModel};
-                [~, giaSlept] = gia2slept(date, model, region, L, "BeQuiet", true);
+                [~, giaSlept] = ulmo.gia.gia2slept(date, model, region, L, "BeQuiet", true);
                 calSlept = slept - giaSlept;
                 [~, ~, ~, ~, ~, ~, totalparams, ~, ~] = ...
                     slept2resid_new(calSlept, date, [3, 365.0, 181.0], ...

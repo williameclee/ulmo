@@ -97,7 +97,7 @@
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2plmt(varargin)
     %% Initialisation
@@ -176,7 +176,7 @@ function varargout = gia2plmt(varargin)
 
         try
             Linput = max(data.lmcosiM(:, 1));
-            vlmLmcosi = giaz2plmt(model, Linput);
+            vlmLmcosi = ulmo.gia.giaz2plmt(model, Linput);
             vlmLmcosi(:, 3:4) = vlmLmcosi(:, 3:4) * 1e-3; % mm/yr -> m/yr
             rslLmcosi = data.lmcosiM;
             rslLmcosi(:, 3:4) = data.lmcosiM(:, 3:4) - vlmLmcosi(1:size(data.lmcosiM, 1), 3:4);
@@ -353,7 +353,7 @@ function varargout = parseinputs(varargin)
     beQuiet = ip.Results.BeQuiet;
     unit = ip.Results.Unit;
     outputFmt = ip.Results.OutputFormat;
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.gia.', mfilename]}];
 
     if isdatetime(time)
         time = datenum(time); %#ok<DATNM>

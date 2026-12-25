@@ -61,7 +61,7 @@
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
 %
 % Last modified
-%   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2plmt(varargin)
     %% Initialisation
@@ -80,7 +80,7 @@ function varargout = giaz2plmt(varargin)
         wUPlmt = [];
         wLPlmt = [];
     elseif strcmpi(model, 'lm17.3')
-        wPlmt = lm17_vup;
+        wPlmt = ulmo.gia.preprocess.lm17_vup;
         wPlmt = wPlmt(wPlmt(:, 1) <= L, :);
         wUPlmt = [];
         wLPlmt = [];

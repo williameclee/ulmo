@@ -91,7 +91,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -162,7 +162,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
     sdStdPlmt = ensureplmdegree(sdStdPlmt, Ldata);
 
     % Load GIA model
-    giaPlmt = gia2plmt(dates, giaMdl, "L", Ldata, ...
+    giaPlmt = ulmo.gia.gia2plmt(dates, giaMdl, "L", Ldata, ...
         "OutputFormat", 'timefirst', "BeQuiet", beQuiet);
     % GSM degree-1 fields should be GIA-free (see Sun et al., 2016)
     sdPlmt(:, 4:end, 3:4) = sdPlmt(:, 4:end, 3:4) - giaPlmt(:, 4:end, 3:4);
