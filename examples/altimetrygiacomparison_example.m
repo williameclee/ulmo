@@ -1,3 +1,14 @@
+%% ALTIMETRYGIACOMPARISON_EXAMPLE - Compares GIA corrections to altimetry and GRACE trends by basin.
+%
+% See also
+%   ulmo.gia.giaz2slept, ulmo.gia.gia2slept
+%
+% Created by
+%   2024/10/03, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+
 %% Getting GIA displacement trends
 L = 60;
 timeRange = datetime([2003, 2022], [1, 12], [1, 31]);

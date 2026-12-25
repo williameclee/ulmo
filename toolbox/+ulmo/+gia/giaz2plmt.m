@@ -4,50 +4,47 @@
 %   plm = ulmo.gia.giaz2plmt(model, L)
 %   plm = ulmo.gia.giaz2plmt(years, model, L)
 %   plmt = ulmo.gia.giaz2plmt(time, model, L)
-%   plmt = ulmo.gia.giaz2plmt(__, 'Name', Value)
+%   [plmt, plmtU, plmtL] = ulmo.gia.giaz2plmt(__, 'Name', Value)
 %
 % Omit time to obtain the vertical displacement in mm over one year.
 %
 % Input arguments
-%   model - Name of the GIA model
-%         - Name of a model computed by H. Steffen. It can be specified as,
-%           e.g. 'Steffen_ice6g_vm5a' or {'Steffen', 'ice6g', 'vm5a'}.
-%         - LM17.3 is also supported.
-%       Other models are specified in the same way.
-%         - The input can also be the path to the model file.
-%		The default model is 'Steffen_ice6g_vm5a'.
-%       Format: string or 1 x 3 cell array.
-%   years - Number of years to calculate the GIA change for
-%		Format: numeric scalar.
-%   time - Vector of dates to calculate the GIA change for
-%		Format: numeric (datenum), datetime, or duration.
-%   L - Maximum degree of the soherical harmonic expansion
-%		The default option is 18.
-%       Format: numeric scalar.
-%   BeQuiet - Whether to surpress output messages
-%		The default option is true.
-%       Format: logical scalar.
-%   MakePlot - Whether to plot the GIA change
-%		The default option is true if no output is requested.
-%       Format: logical scalar.
+%   model - GIA model identifier, such as 'ICE6GD', 'Purcell2016',
+%       'Caron18', 'Caron19' or 'LM17.3'. For a Steffen model, use its
+%       name, a three-element cell array such as {'Steffen','ice6g','vm5a'},
+%       or the path to the Steffen file.
+%       Default value: 'Steffen_ice6g_vm5a'.
+%   years - Elapsed time in years for a single change.
+%   time - Datetime values or serial date numbers relative to the first
+%       date, or durations measured from the reference epoch.
+%   L (optional) - Requested maximum spherical harmonic degree.
+%       Default value: 18.
+%   BeQuiet (name-value) - Whether to suppress output messages.
+%       Default value: true.
+%   MakePlot (name-value) - Whether to plot displacement when the caller
+%       requests no outputs.
+%       Default value: true.
 %
 % Output arguments
 %   plm - GIA change in the given duration in spherical harmonic format
-%       Format: addmup(L) x 4 double array.
+%       Size: (nModes, 4).
+%       Unit: mm.
 %   plmt - GIA change at the given dates in spherical harmonic format
-%       Format: addmup(L) x 4 x ndates double array.
-%
-% See also
-%   ulmo.gia.gia2plmt, ulmo.gia.giaz2slept, ulmo.gia.preprocess.lm17_vup
+%       Size: (nModes, 4, nDates).
+%       Unit: mm.
+%   plmtU, plmtL - Upper and lower bounds, or [] if unavailable.
 %
 % Notes
 %   ICE6GD (Peltier et al., 2018) and Purcell2016 (ICE6G_ANU) use
 %   $GIA/<model>/<model>_VLM.mat, containing lmcosiM in mm/year.
 %   ICE-6G_D and case variants resolve to ICE6GD. Files are always loaded
 %   from the canonical model directory to keep the model identity explicit.
-%   Requests above the stored maximum degree are zero-padded.
+%   The reader zero-pads coefficients above the stored degree. For most
+%   models nModes is addmup(L). Steffen files retain all stored degrees
+%   when L is smaller. If the file contains only the grid z, the reader
+%   computes coefficients to degree 96 and appends plm to that file.
 %
-% Data source
+% Data sources
 %   Steffen, H. (2021). Surface Deformations from Glacial Isostatic
 %       Adjustment Models with Laterally Homogeneous, Compressible Earth
 %       Structure (1.0) [Dataset]. Zenodo. doi: 10.5281/zenodo.5560862.
@@ -55,6 +52,12 @@
 %       Tarasov, L., Whitehouse, P. L. (2021). LM17.3 - a global vertical
 %       land motion model of glacial isostatic adjustment [dataset].
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
+%
+% See also
+%   ulmo.gia.gia2plmt, ulmo.gia.giaz2slept, ulmo.gia.preprocess.lm17_vup
+%
+% Created by
+%   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)

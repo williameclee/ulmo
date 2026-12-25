@@ -36,42 +36,37 @@
 %       - 'Caron18' and 'Caron19'
 %       The input can also be the path to the model file.
 %       Default model: 'Caron18'.
-%   r - The angular extent of the spherical cap radius in degrees
-%   domain - The domain of interest
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A string of the domain of interest. It must be a function that
-%           returns the coordinates of the domain.
-%       - A cell array of the domain of interest (string) and the buffer
-%           value (scalar): {domain, buf}.
-%       - An N-by-2 matrix of the domain of interest in [lon, lat] format.
-%       - A ulmo.GeoRegion object.
-%   L - The bandwith of the spherical harmonic coefficients
-%       - A scalar L, denoting the maximum degree of the SH coefficients.
-%       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
-%           degree of the SH coefficients.
-%   time - Vector of dates to calculate the GIA change for
-%		The input can be in DATENUM or DATETIME format.
-%   L - Maximum degree of the GIA model
-%		If empty, the model is not truncated.
-%   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
-%       rotation of the centre of the tapers in degrees
-%       The default values are 0.
-%   BeQuiet - Whether to surpress output messages
-%		The default option is false.
+%   time - Vector of datetime values or serial date numbers.
+%       Changes are relative to the first date.
+%   domain - Region specified by a ulmo.GeoRegion object, a region name,
+%       a name and buffer in a cell array, or longitude and latitude pairs.
+%       Default value: {'greenland', 0.5}.
+%   r - Angular radius of a spherical cap in degrees.
+%   L (optional) - Maximum spherical harmonic degree.
+%       Default value: [] (native degree).
+%   phi, theta, omega - Longitude, colatitude and anticlockwise rotation
+%       of the cap in degrees. Each defaults to zero.
+%   Unit (name-value) - 'SD' for surface load or 'POT' for geoid height.
+%       Default value: 'SD'.
+%   BeQuiet (name-value) - Controls progress messages.
+%       Default value: 0.5.
 %
 % Output arguments
-%   time - Time vector
-%   slept - GIA correction time series projected onto the Slepian basis
-%   sleptU, sleptL - Upper and lower bounds of the GIA correction time
-%       series, if available
-%   total - Total GIA correction
+%   time - Dates returned only for a time series.
+%   slept - Slepian coefficients with one row per epoch.
+%       Unit: kg/m^2 for surface load or m for geoid height.
+%   sleptU, sleptL - Upper and lower bounds, or NaN if unavailable.
+%   total - Integrated regional mass or mean regional geoid height change.
+%       Unit: Gt for surface load or mm for geoid height.
 %
 % Notes
-%   By default, if the output unit is geoid (POT), it is shifted vertically to represent the sea surface height change to conserve the ocean mass. To remove such effect, simply set the degree-0 coefficient to zero.
+%   For 'POT', the reader adjusts degree zero to conserve ocean mass.
 %
 % See also
 %   ulmo.gia.gia2plmt, ulmo.gia.giaz2slept
+%
+% Created by
+%   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)

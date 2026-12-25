@@ -159,7 +159,7 @@
 %       doi: 10.1002/2016JB013073.
 %
 % See also
-%   ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE, PREPARESLEKERNELS, PREPARELOWDEGREEMAP
+%   ulmo.gia.gia2plmt, ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE, PREPARESLEKERNELS, PREPARELOWDEGREEMAP
 %
 % Created by
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)

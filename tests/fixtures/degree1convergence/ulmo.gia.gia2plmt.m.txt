@@ -1,3 +1,8 @@
+%% GIA2PLMT - Returns zero GIA coefficients for three synthetic epochs.
+%
+% Created by
+%   2026/10/25, En-Chi Lee (williameclee@gmail.com)
+
 function p=gia2plmt(varargin)
     p=zeros(3,6,4);
 end

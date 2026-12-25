@@ -36,29 +36,40 @@
 %           Suitable only for Antarctica.
 %       The input can also be the path to the model file.
 %       Default model: 'Caron18'.
-%   days - Number of days to calculate the GIA change for
-%   time - Vector of dates to calculate the GIA change for
-%		The input can be in DATENUM or DATETIME format.
-%   L - Maximum degree of the GIA model
-%		If empty, the model is not truncated.
-%   Unit (name-value) - Output quantity.
-%       'SD' or 'massdensity' for surface load, 'POT' or 'geoid' for geoid height.
+%   days - Elapsed time in days for a single change.
+%   time - Dates as a datetime or serial date number vector. Changes
+%       are relative to the first date.
+%   L (optional) - Maximum spherical harmonic degree. The reader truncates
+%       or zero-pads the coefficients and bounds to this degree.
+%       Default value: [] (native degree).
+%   Unit (name-value) - Output quantity. Use 'SD' or 'massdensity' for
+%       surface load and 'POT' or 'geoid' for geoid height.
 %       Default value: 'SD'.
-%   OutputFormat - Format of the output
-%       - 'timefirst': The first dimension is time
-%       - 'traditional': The first dimension is degree
-%		The default format is 'timefirst'.
-%   BeQuiet - Whether to surpress output messages
-%		The default option is false.
+%   OutputFormat (name-value) - Position of the time dimension.
+%       Default value: 'timefirst'.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default value: false.
 %
 % Output arguments
-%   plmt - GIA change in spherical harmonic format
-%   plmtU, plmtL - Upper and lower bounds of the GIA change, if available
+%   plmt - Degree, order, cosine and sine coefficients. For a time
+%       series, nModes is the number of degree and order pairs.
+%       Size: (nModes, 4) for a single change in 'timefirst' format.
+%       Size: (4, 1, nModes) for a single change in 'traditional' format.
+%       Size: (nDates, nModes, 4) for 'timefirst' time series.
+%       Size: (nModes, 4, nDates) for 'traditional' time series.
+%       Unit: kg/m^2 for surface load or m for geoid height.
+%   plmtU, plmtL - Upper and lower bounds in the same layout, or []
+%       when the model provides no bounds.
 %
-% See also
-%   ulmo.gia.gia2slept, ulmo.gia.giaz2plmt
+% Input files
+%   Model MAT files contain lmcosiM and optional lmcosiU and lmcosiL.
+%   The reader searches $GIA or, if unset, $IFILES/GIA.
 %
-% Data source
+% Output files
+%   If only the other quantity is available, the reader saves the
+%   converted coefficients and available bounds at the requested path.
+%
+% Data sources
 %   Paulson, A., S. Zhong, and J. Wahr. (2007). Inference of mantle
 %       viscosity from GRACE and relative sea level data, Geophys. J. Int.
 %       171, 497–508. doi: 10.1111/j.1365-246X.2007.03556.x
@@ -90,6 +101,12 @@
 %       Tarasov, L., Whitehouse, P. L. (2021). LM17.3 - a global vertical
 %       land motion model of glacial isostatic adjustment [dataset].
 %       PANGAEA, doi: 10.1594/PANGAEA.932462
+%
+% See also
+%   ulmo.gia.gia2slept, ulmo.gia.giaz2plmt
+%
+% Created by
+%   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)

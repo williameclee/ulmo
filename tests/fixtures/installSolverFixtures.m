@@ -1,5 +1,25 @@
 %% INSTALLSOLVERFIXTURES - Installs temporary solver substitutes in the requested order.
-% A later fixture set can replace a reader from an earlier set.
+%
+% Syntax
+%   installSolverFixtures(testCase, folder, sets)
+%   installSolverFixtures(testCase, folder, sets, names)
+%
+% Input arguments
+%   testCase - Test case that restores the MATLAB path at teardown.
+%   folder - Root of the temporary MATLAB path.
+%   sets - Fixture folders in installation order. Later sets take precedence.
+%   names (optional) - Fixture names without the .m.txt suffix.
+%
+% Notes
+%   Each qualified name determines its package folders. The installer
+%   checks that MATLAB resolves each qualified reader to its substitute.
+%
+% Created by
+%   2026/12/21, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+
 function installSolverFixtures(testCase, folder, sets, names)
     root = fileparts(mfilename('fullpath'));
     readers = configureDictionary("string", "string");

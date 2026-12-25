@@ -85,13 +85,13 @@
 %   represented in the cache filename. GIA uncertainty is not propagated.
 %
 % See also
-%   SOLVEDEGREE1, ulmo.grace.grace2plmt, SOLVESLE, KERNELCP_NEW
+%   ulmo.gia.gia2plmt, SOLVEDEGREE1, ulmo.grace.grace2plmt, SOLVESLE, KERNELCP_NEW
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs

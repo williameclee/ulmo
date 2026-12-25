@@ -1,5 +1,5 @@
 %% GIA2PLMTDEGREETEST - Verifies degree selection for native GIA model files.
-% Uses temporary surface-density models with and without uncertainty bounds.
+% Uses temporary surface load models with and without uncertainty bounds.
 %
 % Created by
 %   2026/11/09, En-Chi Lee (williameclee@gmail.com)

@@ -4,11 +4,31 @@
 %   lmcosiM = ulmo.gia.preprocess.lm17_vup()
 %   lmcosiM = ulmo.gia.preprocess.lm17_vup(inputFolder, outputPath)
 %
+% Input arguments
+%   inputFolder (optional) - Folder containing the LM17.3 grid.
+%       Default value: $IFILES/GIA/LM17.3.
+%   outputPath (optional) - Path to the coefficient file.
+%       Default value: LM17.3_vup.mat in inputFolder.
+%
+% Output arguments
+%   lmcosiM - Degree-180 vertical displacement coefficients.
+%       Unit: mm/year.
+%
+% Input files
+%   LM17.3_0.5x0.5_uplift_globe.txt - Global uplift grid.
+%
+% Output files
+%   LM17.3_vup.mat - Degree-180 coefficients stored as lmcosiM.
+%
+% Notes
+%   If outputPath already contains lmcosiM, the function returns it
+%   without reading the grid or writing a new file.
+%
 % See also
 %   ulmo.gia.giaz2plmt
 %
-% Last modified by
-%   2024/10/03, williameclee@arizona.edu (@williameclee)
+% Created by
+%   2024/10/03, En-Chi Lee (williameclee@gmail.com)
 
 function lmcosiM = lm17_vup(varargin)
     %% Initialisation

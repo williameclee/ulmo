@@ -3,11 +3,24 @@
 % Syntax
 %   ulmo.gia.preprocess.caron18
 %
-% This script uses the caller's workspace. It overwrites Caron18_SD.mat
-% and Caron18_VLM.mat in $IFILES/GIA/Caron18 and redraws figures 1 and 2.
+% Input files
+%   $IFILES/GIA/Caron18/GIA_maps_Caron_et_al_2018.txt - Model grid and uncertainties.
+%
+% Output files
+%   Caron18_SD.mat - Apparent surface load coefficients.
+%   Caron18_VLM.mat - Vertical displacement coefficients.
+%   Both files contain degree-60 coefficients (lmcosiM) and their upper
+%   and lower bounds (lmcosiU and lmcosiL).
+%
+% Notes
+%   This script uses the caller's workspace. It overwrites both MAT files
+%   in the input folder and redraws figures 1 and 2.
 %
 % See also
 %   ulmo.gia.gia2plmt, ulmo.gia.giaz2plmt
+%
+% Created by
+%   2024/10/29, En-Chi Lee (williameclee@gmail.com)
 
 dataFolder = fullfile(getenv('IFILES'), 'GIA', 'Caron18');
 inputFile = 'GIA_maps_Caron_et_al_2018.txt';

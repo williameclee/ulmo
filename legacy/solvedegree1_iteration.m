@@ -118,13 +118,13 @@
 %       doi: 10.1002/2016JB013073.
 %
 % See also
-%   ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE
+%   ulmo.gia.gia2plmt, ulmo.grace.grace2plmt, GRACE2FINGERPRINT, SOLVESLE
 %
 % Created by
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solvedegree1_iteration(varargin)
     %% Initialisation

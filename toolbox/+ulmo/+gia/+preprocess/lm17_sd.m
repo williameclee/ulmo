@@ -4,11 +4,26 @@
 %   ulmo.gia.preprocess.lm17_sd()
 %   ulmo.gia.preprocess.lm17_sd(inputFolder, outputPath)
 %
+% Input arguments
+%   inputFolder (optional) - Folder containing the LM17.3 grid.
+%       Default value: $IFILES/GIA/LM17.3.
+%   outputPath (optional) - Path to the coefficient file.
+%       Default value: LM17.3_SD.mat in inputFolder.
+%
+% Input files
+%   LM17.3_0.5x0.5_geoid_globe.txt - Global geoid grid.
+%
+% Output files
+%   LM17.3_SD.mat - Degree-180 coefficients stored as lmcosiM.
+%
 % See also
 %   ulmo.gia.gia2plmt
 %
-% Last modified by
-%   2024/10/03, williameclee@arizona.edu (@williameclee)
+% Created by
+%   2024/10/03, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2024/10/29, En-Chi Lee (williameclee@gmail.com)
 
 function lm17_sd(varargin)
     %% Initialisation
