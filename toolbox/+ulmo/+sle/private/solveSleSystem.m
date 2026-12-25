@@ -4,8 +4,8 @@
 % geocentre and other low-degree calculations. Both use GMRES.
 %
 % Syntax
-%   [rslLoads, rltvResids, iterCnts] = solveslesystem(ocnKer, earthRespKer, forcIndLoads)
-%   adjointResp = solveslesystem(ocnKer, earthRespKer, unknOcnKer.', Transpose=true)
+%   [rslLoads, rltvResids, iterCnts] = solveSleSystem(ocnKer, earthRespKer, forcIndLoads)
+%   adjointResp = solveSleSystem(ocnKer, earthRespKer, unknOcnKer.', Transpose=true)
 %
 % Input arguments
 %   ocnKer - Ocean localisation matrix in kernel order.
@@ -59,19 +59,21 @@
 %       H * A = EU^T * O,
 %       A^T * H^T = O^T * EU.
 %   The second form lets GMRES solve for each column of H^T. Afterwards
-%   (see PREPARELOWDEGREEMAP),
+%   (see prepareLowDegreeMap),
 %       D = H * KF * (I - O).
 %
-%   Using GMRES gives the adventage that neither A = (I - KS) nor its 
-%   inverse is constructed.
+%   GMRES avoids constructing A = (I - KS) or its inverse.
 %
 % See also
-%   PREPARESLEKERNELS, SOLVESLE, PREPARELOWDEGREEMAP
+%   prepareSleKernels, ulmo.sle.solveSle, prepareLowDegreeMap
 %
 % Created by
 %   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
-function [rslLoads, rltvResids, iterCnts] = solveslesystem( ...
+function [rslLoads, rltvResids, iterCnts] = solveSleSystem( ...
         ocnKer, earthRespKer, forcIndLoads, options)
 
     arguments (Input)

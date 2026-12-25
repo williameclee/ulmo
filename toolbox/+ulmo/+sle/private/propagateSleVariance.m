@@ -1,16 +1,16 @@
-%% SLEVARIANCE - Propagates independent forcing errors through the complete SLE.
+%% PROPAGATESLEVARIANCE - Propagates independent forcing errors through the complete SLE.
 %
 % Syntax
-%   var = slevariance(ocnKer, earthRespKer, forcKer, forcVar)
+%   var = propagateSleVariance(ocnKer, earthRespKer, forcKer, forcVar)
 %
 % Input arguments
-%   ocnKer - Ocean localization matrix in kernel order.
+%   ocnKer - Ocean localisation matrix in kernel order.
 %       Size: (M, M), M = (L + 1)^2.
 %       Unit: dimensionless.
-%   earthRespKer - G+R matrix from PREPARESLEKERNELS.
+%   earthRespKer - G+R matrix from prepareSleKernels.
 %       Size: same as ocnKer.
 %       Unit: dimensionless.
-%   forcKer - Mass-constrained forcing matrix from PREPARESLEKERNELS.
+%   forcKer - Mass-constrained forcing matrix from prepareSleKernels.
 %       Size: same as ocnKer.
 %       Unit: dimensionless.
 %   forcVar - Independent input variances, with epochs in columns.
@@ -41,7 +41,7 @@
 %   where:
 %     - O: Ocean localisation kernel (ocnKer)
 %     - G+R: Earth's response kernel to load (earthRespKer)
-%     - KS: RSL load's response kernel to itself, applied by SOLVESLESYSTEM
+%     - KS: RSL load's response kernel to itself, applied by solveSleSystem
 %     - KF: RSL load's response kernel to forcing (forcKer)
 %     - deltaF, deltaS: Perturbations in the forcing and RSL load coefficients
 %     - T: Full response from forcing to RSL load; not constructed in full
@@ -67,15 +67,15 @@
 %   Correlations induced by the SLE and mass constraint are retained.
 %
 % See also
-%   SOLVESLE, SOLVESLESYSTEM, PREPARESLEKERNELS
+%   ulmo.sle.solveSle, solveSleSystem, prepareSleKernels
 %
 % Created by
 %   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
-function var = slevariance(ocnKer, earthRespKer, forcKer, forcVar, options)
+function var = propagateSleVariance(ocnKer, earthRespKer, forcKer, forcVar, options)
 
     arguments (Input)
         ocnKer (:, :) double {mustBeReal}
@@ -109,7 +109,7 @@ function var = slevariance(ocnKer, earthRespKer, forcKer, forcVar, options)
     for first = 1:options.BlockSize:numel(actv)
         ids = actv(first:min(first + options.BlockSize - 1, numel(actv)));
         % Solve A * T(:,J) = KF(:,J) for the current input block.
-        forcResp = solveslesystem(ocnKer, earthRespKer, forcKer(:, ids), ...
+        forcResp = solveSleSystem(ocnKer, earthRespKer, forcKer(:, ids), ...
             RelativeTolerance = options.RelativeTolerance, MaxIter = options.MaxIter);
         % Add this block's contribution to V[S] at every epoch.
         var = var + (forcResp .^ 2) * forcVar(ids, :);

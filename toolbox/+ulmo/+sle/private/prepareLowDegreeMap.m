@@ -1,11 +1,11 @@
 %% PREPARELOWDEGREEMAP - Builds the linear map from known to unknown loads.
 %
 % Syntax
-%   [known2unknownMap, knownIds] = preparelowdegreemap(ocnKer, earthRespKer, forcKer, unknownIds)
+%   [known2unknownMap, knownIds] = prepareLowDegreeMap(ocnKer, earthRespKer, forcKer, unknownIds)
 %   [known2unknownMap, knownIds, ocnRespMap, unknownConstraint, ...
 %       knownConstraint, reciprocalCondition, relativeResiduals, iterCnts] = ...
-%       preparelowdegreemap(ocnKer, earthRespKer, forcKer, unknownIds)
-%   known2unknownMap = preparelowdegreemap(ocnKer, [], [], unknownIds, Method="uniform")
+%       prepareLowDegreeMap(ocnKer, earthRespKer, forcKer, unknownIds)
+%   known2unknownMap = prepareLowDegreeMap(ocnKer, [], [], unknownIds, Method="uniform")
 %
 % Input arguments
 %   ocnKer - Ocean localisation matrix in kernel order.
@@ -15,7 +15,7 @@
 %       extended RSL load.
 %       Size: Same as ocnKer.
 %       Unit: dimensionless.
-%   forcKer - Mass-constrained forcing matrix from PREPARESLEKERNELS.
+%   forcKer - Mass-constrained forcing matrix from prepareSleKernels.
 %       For Method="uniform", pass [] for earthRespKer and forcKer;
 %       only ocnKer is used, with no Earth response or SLE solve.
 %       Size: same as ocnKer.
@@ -67,7 +67,7 @@
 %   where:
 %     - O: Ocean localisation kernel (ocnKer)
 %     - G+R: Earth's response kernel to load (earthRespKer)
-%     - KS: RSL load's response kernel to itself, applied by SOLVESLESYSTEM
+%     - KS: RSL load's response kernel to itself, applied by solveSleSystem
 %     - KF: RSL load's response kernel to forcing (forcKer)
 %     - EU: Unit vectors selecting the unknown coefficients (unknownIds)
 %     - EU^T * O: Selected rows of the ocean kernel (selectedOcnKer)
@@ -107,16 +107,16 @@
 %   Finite-bandwidth O is not assumed idempotent.
 %
 % See also
-%   PREPARESLEKERNELS, SOLVESLESYSTEM, SOLVEDEGREE1
+%   prepareSleKernels, solveSleSystem, ulmo.sle.solveDegree1
 %
 % Created by
 %   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/28, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
 function [known2unknownMap, knownIds, ocnRespMap, unknownConstraint, knownConstraint, reciprocalCondition, relativeResiduals, iterCnts] = ...
-        preparelowdegreemap(ocnKer, earthRespKer, forcKer, unknownIds, options)
+        prepareLowDegreeMap(ocnKer, earthRespKer, forcKer, unknownIds, options)
 
     arguments (Input)
         ocnKer (:, :) double {mustBeReal}
@@ -162,7 +162,7 @@ function [known2unknownMap, knownIds, ocnRespMap, unknownConstraint, knownConstr
 
         % Solve A^T * H^T = O^T * EU for the selected output directions.
         [adjointResp, relativeResiduals, iterCnts] = ...
-            solveslesystem(ocnKer, earthRespKer, selectedOcnKer.', Transpose = true, ...
+            solveSleSystem(ocnKer, earthRespKer, selectedOcnKer.', Transpose = true, ...
             RelativeTolerance = options.RelativeTolerance, MaxIter = options.MaxIter);
         % D = H * KF * (I - O).
         forcResp = adjointResp.' * forcKer;

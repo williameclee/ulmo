@@ -23,18 +23,18 @@
 %   RotationFeedback (name-value) - Include rotation feedback.
 %       Default option: true.
 %   RecomputeDegree1 (name-value) - Whether to re-estimate degree 1 with
-%       SOLVEDEGREE1.
+%       ulmo.sle.solveDegree1.
 %       Default option: false.
 %   RecomputeC21S21 (name-value) - Whether to jointly re-estimate degree 1,
 %       C21 and S21.
-%       Enables RecomputeDegree1 and passes IncludeC21S21 to SOLVEDEGREE1.
+%       Enables RecomputeDegree1 and passes IncludeC21S21 to ulmo.sle.solveDegree1.
 %       Default option: false.
 %   LandDomain (name-value) - Domain used to localise the forcing.
 %       NaN selects the complement of oceanDomain.
 %       Default domain: NaN.
 %   Frame (name-value) - Reference-frame label used in the cache filename.
-%       Options: 'CF' or 'CM'. This option is not forwarded to SOLVESLE;
-%       that call currently uses its default CF frame.
+%       Options: 'CF' or 'CM'. The call to ulmo.sle.solveSle uses its
+%       default CF frame regardless of this label.
 %       Default frame: 'CF'.
 %   Truncation (name-value) - Output bandwidth, no greater than L.
 %       An empty value uses L.
@@ -85,13 +85,13 @@
 %   represented in the cache filename. GIA uncertainty is not propagated.
 %
 % See also
-%   SOLVEDEGREE1, ulmo.grace.grace2plmt, SOLVESLE, KERNELCP_NEW
+%   ulmo.sle.solveDegree1, ulmo.grace.grace2plmt, ulmo.sle.solveSle, KERNELCP_NEW
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/08, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/25, En-Chi Lee (williameclee@arizona.edu)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -193,7 +193,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
     forcStdPlmt = ensureplmdegree(forcStdPlmt, Lsle, 'traditional');
 
     [rslSdPlmt, rslSdStdPlmt] = ...
-        solvesle(forcPlmt, forcStdPlmt, Lsle, ocnDom, ...
+        ulmo.sle.solveSle(forcPlmt, forcStdPlmt, Lsle, ocnDom, ...
         "RotationFeedback", doRot, "OceanKernel", ocnKernel);
     rslSdPlmt = rslSdPlmt(:, 3:4, :);
     rslSdStdPlmt = rslSdStdPlmt(:, 3:4, :);
