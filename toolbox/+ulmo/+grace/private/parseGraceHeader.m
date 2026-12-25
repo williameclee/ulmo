@@ -13,7 +13,7 @@
 %       Unit: m^3/s^2 for the gravitational parameter or m for the radius.
 %
 % See also
-%   readGraceStokes
+%   readGraceStokes, readGraceEpochs
 %
 % Created by
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)

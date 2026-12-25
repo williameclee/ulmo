@@ -69,7 +69,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | :--- | :--- | :--- | :--- | :--- |
 | `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
-| `ulmo.grace.graceepochs` | Returns GRACE and GRACE-FO epoch bounds, flags synthetic epochs and optionally reads the reference radius. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | GSM or CSR mascon GSU files | |
+| `ulmo.grace.graceepochs` | Returns GRACE and GRACE-FO epoch bounds, flags synthetic epochs and optionally reads the reference radius. | none | GSM or CSR mascon GSU files | |
 | `ulmo.grace.grace2plmt` | Reads and corrects GRACE spherical harmonic time series and their standard deviations. | Slepian packages | GSM or CSR mascon GSU files, optional Technical Notes | |
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
 | `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
@@ -109,18 +109,18 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
+| `ulmo.hydrology.gldas2lonlatt` | Reads GLDAS surface load on a longitude-latitude grid. | none | Monthly Noah 2.1 files and, for the GRACE schedule, CSR RL06 degree-60 solutions. |
 | `ulmo.hydrology.gldas2plmt` | Computes spherical harmonic coefficients from native GLDAS grids. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), Signal Processing Toolbox (`sinc`), [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git) for Wahr Love numbers | Same data as the grid reader. Conversions also require `Earth.mat` and loading Love numbers. |
 
 ### Altimetric/Steric Data Processing
 
 | Function name | Description | Package dependencies | Data dependencies |
 | :--- | :--- | :--- | :--- |
-| [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) | Reads netCDF SSH grids and averages samples over target epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Native SSH grid, such as `NASASSH.nc` from [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m). For GRACE epochs, CSR RL06 degree-60 solutions. |
+| [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) | Reads netCDF SSH grids and averages samples over target epochs. | none | Native SSH grid, such as `NASASSH.nc` from [`ulmo.ssh.importNasassh`](../toolbox/+ulmo/+ssh/importNasassh.m). For GRACE epochs, CSR RL06 degree-60 solutions. |
 | [`ulmo.ssh.ssh2slept`](../toolbox/+ulmo/+ssh/ssh2slept.m) | Fits monthly NASA-SSH anomalies to a regional Slepian basis. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Monthly means from [`ulmo.ssh.ssh2lonlatt`](../toolbox/+ulmo/+ssh/ssh2lonlatt.m) |
 | [`ulmo.steric.buildFilePath`](../toolbox/+ulmo/+steric/buildFilePath.m) | Returns the path to a native or derived steric MAT file without creating files or folders. | | |
 | [`ulmo.steric.inspectProduct`](../toolbox/+ulmo/+steric/inspectProduct.m) | Reports the native depth range, available fields and depth splits without loading the grids. | | Prepared native steric MAT file |
-| [`ulmo.steric.steric2lonlatt`](../toolbox/+ulmo/+steric/steric2lonlatt.m) | Loads and resamples gridded steric sea level. The sixth output gives the global mean halosteric sea level. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | Prepared steric MAT file. For GRACE epochs, CSR RL06 degree-60 solutions. |
+| [`ulmo.steric.steric2lonlatt`](../toolbox/+ulmo/+steric/steric2lonlatt.m) | Loads and resamples gridded steric sea level. The sixth output gives the global mean halosteric sea level. | none | Prepared steric MAT file. For GRACE epochs, CSR RL06 degree-60 solutions. |
 | [`ulmo.steric.steric2gmsl`](../toolbox/+ulmo/+steric/steric2gmsl.m) | Returns global mean steric sea level at native timestamps, with one column per component and depth pair. | | Prepared native steric MAT file |
 | [`ulmo.steric.steric2slept`](../toolbox/+ulmo/+steric/steric2slept.m) | Fits steric sea level to regional Slepian functions and returns uncorrected coefficients. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | Grid reader inputs and boundary data for named regions. |
 
@@ -169,7 +169,7 @@ The ultimate goal is to drop the `_new` suffixes and replace the original functi
 | :--- | :--- | :--- | :--- | :--- |
 | `ulmo.time.averageTemporal` | Averages gridded samples with equal weights or epoch means by overlap duration. | none | none | |
 | `ulmo.time.averageTemporalToFile` | Writes a mean or root mean square to an existing netCDF variable one target epoch at a time. | none | none | |
-| `ulmo.time.buildEpochBounds` | Builds the time bounds of epochs. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for GRACE epochs | CSR RL06 degree-60 solutions for GRACE epochs | Selects monthly and GRACE epochs by midpoint and fixed-step epochs by start time. |
+| `ulmo.time.buildEpochBounds` | Builds the time bounds of epochs. | none | CSR RL06 degree-60 solutions for GRACE epochs | Selects monthly and GRACE epochs by midpoint and fixed-step epochs by start time. |
 | `ulmo.time.mustBeTimeBounds` | Checks epoch bounds and optionally matches their time type and row count to the observations. | none | none | |
 | `ulmo.time.selectTimeRange` | Selects timestamps or epochs that intersect inclusive time limits and returns their original indices. | none | none | |
 | `fittimeseries` | Fits polynomial, periodic, step and relaxation terms to time series sharing a time axis. | | | |
