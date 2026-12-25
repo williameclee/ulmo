@@ -3,7 +3,7 @@
 %
 % Syntax
 %   [seis, seisStd, time, steps, relaxs] = ...
-%       ulmo.seismic.grace2seismic(product, eqs, radius, eqTimes, L)
+%       ulmo.seismic.grace2seismic(product, eqs, radius, origins, L)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius)
 %   [__] = ulmo.seismic.grace2seismic(product, eqs, radius, NaT(0, 1), L)
 %   [__] = ulmo.seismic.grace2seismic(__, RelaxationTimescales = years(2))
@@ -18,7 +18,7 @@
 %       Unit: degrees for coordinates.
 %   radius - Cap radius for the fit.
 %       Unit: degree
-%   eqTimes (optional) - Earthquake origin time.
+%   origins (optional) - Earthquake origin time.
 %       Use NaT or NaT(0, 1) to use individual or all catalogue origins.
 %       Supply a origin for each epicentre that has no catalogue match.
 %       Supplied origins are authoritative even for named events.
@@ -28,7 +28,7 @@
 %   RelaxationTimescales (name-value) - Relaxation timescale shared by
 %       all events or one per event.
 %       A missing entry keeps that event's catalogue timescale, even if
-%       eqTimes overrides the catalogue origin time. An event
+%       origins overrides the catalogue origin time. An event
 %       without a timescale has only a co-seismic step.
 %       Default timescales: matched catalogue values.
 %   Quantity (name-value) - Output quantity: SD, POT or GRAV.
@@ -124,13 +124,13 @@
 %   2026/12/25, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
-    product, eqs, radius, eqTimes, L, options)
+    product, eqs, radius, origins, L, options)
 
 arguments (Input)
     product {mustBeGraceSHProduct}
     eqs
     radius double {mustBeReal, mustBeFinite, mustBePositive, mustBeLessThanOrEqual(radius, 180)}
-    eqTimes datetime = NaT(0, 1);
+    origins datetime = NaT(0, 1);
     L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product{3}
     options.RelaxationTimescales
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["SD", "POT", "GRAV"])} = "SD"
@@ -156,11 +156,11 @@ corrs = gracecorrections(product{2}, options);
 dfltCorrs = gracecorrections(product{2}, struct());
 
 % Resolve seismic correction fit parameters
-eventArgs = {'EventTimes', eqTimes};
+eventArgs = {'EventTimes', origins};
 if isfield(options, 'RelaxationTimescales')
     eventArgs = [eventArgs, {'RelaxationTimescales', options.RelaxationTimescales}];
 end
-[eqCoords, eqIds, eqTimes, timescales] = resolveEarthquakeSpecs(eqs, eventArgs{:});
+[eqCoords, eqIds, origins, timescales] = resolveEarthquakeSpecs(eqs, eventArgs{:});
 hasRelax = ~ismissing(timescales);
 nEvents = size(eqCoords, 1);
 
@@ -198,10 +198,10 @@ end
 
 nModes = (L + 1) ^ 2;
 steps = zeros(nModes, nEvents);
-eventStdShmode = zeros(nModes, nEvents);
+stepStds = zeros(nModes, nEvents);
 relaxs = zeros(nModes, nEvents);
-relaxStdShmode = zeros(nModes, nEvents);
-stepRelaxCovShmode = zeros(nModes, nEvents);
+relaxStds = zeros(nModes, nEvents);
+cov = zeros(nModes, nEvents);
 stepVars = ["seismic_step_stokes", "seismic_step_stokes_std"];
 jointVars = [stepVars, "seismic_relaxation_stokes", "seismic_relaxation_stokes_std", ...
     "seismic_step_relaxation_covariance", "relaxation_timescale"];
@@ -223,8 +223,8 @@ for iEvent = 1:nEvents
         reqVars = jointVars;
     end
     if ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars)
-        [steps(:, iEvent), eventStdShmode(:, iEvent), relaxs(:, iEvent), ...
-            relaxStdShmode(:, iEvent), stepRelaxCovShmode(:, iEvent)] = loadCache(outPath, hasRelax(iEvent));
+        [steps(:, iEvent), stepStds(:, iEvent), relaxs(:, iEvent), ...
+            relaxStds(:, iEvent), cov(:, iEvent)] = loadCache(outPath, hasRelax(iEvent));
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqId)));
@@ -238,14 +238,14 @@ for iEvent = 1:nEvents
     end
     GVN = seismiccapbasis(eqCoords(iEvent, :), radius(iEvent), L, basisArgs{:});
 
-    [steps(:, iEvent), eventStdShmode(:, iEvent), relaxs(:, iEvent), ...
-        relaxStdShmode(:, iEvent), stepRelaxCovShmode(:, iEvent)] = fitOneEarthquake( ...
-        gsm, GVN{1}, time, eqTimes(iEvent), timescales(iEvent), fitArgs);
+    [steps(:, iEvent), stepStds(:, iEvent), relaxs(:, iEvent), ...
+        relaxStds(:, iEvent), cov(:, iEvent)] = fitOneEarthquake( ...
+        gsm, GVN{1}, time, origins(iEvent), timescales(iEvent), fitArgs);
 
     if options.SaveData
-        saveCache(outPath, steps(:, iEvent), eventStdShmode(:, iEvent), ...
-            relaxs(:, iEvent), relaxStdShmode(:, iEvent), stepRelaxCovShmode(:, iEvent), ...
-            eqTimes(iEvent), timescales(iEvent), eqCoords(iEvent, :), radius(iEvent), ...
+        saveCache(outPath, steps(:, iEvent), stepStds(:, iEvent), ...
+            relaxs(:, iEvent), relaxStds(:, iEvent), cov(:, iEvent), ...
+            origins(iEvent), timescales(iEvent), eqCoords(iEvent, :), radius(iEvent), ...
             L, size(GVN{1}, 2), GVN{3}, time, options);
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
@@ -254,8 +254,8 @@ for iEvent = 1:nEvents
     end
 end
 
-[stepFun, relaxFun] = ulmo.seismic.evaluateFitFunctions(time, StepTimes = eqTimes, ...
-    RelaxationTimes = eqTimes(hasRelax), RelaxationTimescales = timescales(hasRelax), ...
+[stepFun, relaxFun] = ulmo.seismic.evaluateFitFunctions(time, StepTimes = origins, ...
+    RelaxationTimes = origins(hasRelax), RelaxationTimescales = timescales(hasRelax), ...
     TimeBounds = timeBound);
 keep = true(numel(time), 1);
 
@@ -267,11 +267,11 @@ end
 stepFun = stepFun(keep, :).';
 relaxFun = relaxFun(keep, :).';
 seis = steps * stepFun;
-seisVar = (eventStdShmode .^ 2) * (stepFun .^ 2);
+seisVar = (stepStds .^ 2) * (stepFun .^ 2);
 if any(hasRelax)
     seis = seis + relaxs(:, hasRelax) * relaxFun;
-    seisVar = seisVar + (relaxStdShmode(:, hasRelax) .^ 2) * (relaxFun .^ 2);
-    crossTerm = 2 * stepRelaxCovShmode(:, hasRelax) * (stepFun(hasRelax, :) .* relaxFun);
+    seisVar = seisVar + (relaxStds(:, hasRelax) .^ 2) * (relaxFun .^ 2);
+    crossTerm = 2 * cov(:, hasRelax) * (stepFun(hasRelax, :) .* relaxFun);
     % Cancellation between the variance and covariance terms can leave a
     % small negative residual for nearly perfectly anticorrelated amplitudes
     seisVar = max(0, seisVar + crossTerm);
