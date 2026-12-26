@@ -190,7 +190,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             [c, time, supplied] = ulmo.ssh.ssh2slept('NASASSH', t.Polygon, 1, sampling{:}, ...
                 GVN = basis, Unit = "m", SaveData = false);
             t.verifyEqual(time, dates);
-            t.verifyEqual(c, expected.ssh.', AbsTol = 1e-10);
+            t.verifyEqual(c, expected.ssh, AbsTol = 1e-10);
             t.verifyEqual(supplied, basis);
             t.verifyEqual({dir(fullfile(t.Folder, '*.nc')).name}, {'NASASSH.nc'});
             t.verifyFalse(isfolder(fullfile(t.Folder, 'SlepianExpansions')));

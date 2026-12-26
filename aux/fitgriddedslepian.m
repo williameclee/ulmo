@@ -28,7 +28,7 @@
 %
 % Output arguments
 %   coeffs - Structure of coefficient matrices with the same field names as the input.
-%       Size of each matrix: (nTime, J), where J is the number of columns of G.
+%       Size of each matrix: (J, nTime), where J is the number of columns of G.
 %       Unit: same as the corresponding input field.
 %   fits - Structure of diagnostic tables with one row per epoch.
 %       - nObs counts positive-weight observations in the target and buffer.
@@ -52,7 +52,7 @@
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
         fields, dates, lon, lat, region, L, GVN, options)
@@ -161,14 +161,13 @@ function [coeffs, fits, buf, wghtMthd] = fitgriddedslepian( ...
             throwAsCaller(addCause(MException('ULMO:fitgriddedslepian:FitFailed', '%s: %s', ctx, cause.message), cause));
         end
 
-        fieldCoeff = nan(nTime, J);
+        fieldCoeff = nan(J, nTime);
         condNum = nan(nTime, 1);
         residualRms = nan(nTime, 1);
-        fieldCoeff(epochs, :) = c.';
+        fieldCoeff(:, epochs) = c;
         condNum(epochs) = stats.condNum;
         residualRms(epochs) = stats.residualRms;
         coeffs.(name) = fieldCoeff;
         fits.(name) = table(nObs, areaFraction, condNum, residualRms);
     end
-
 end

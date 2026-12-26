@@ -233,7 +233,7 @@ function [sshSlep, time, fit, basis, obsBuf, timeInfo] = fitRecord(...
         throwAsCaller(addCause(MException(errId, '%s', cause.message), cause));
     end
 
-    sshSlep = coeffs.ssh.';
+    sshSlep = coeffs.ssh;
     fit = fits.ssh;
 end
 

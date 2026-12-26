@@ -8,6 +8,9 @@
 %
 % Created by
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
 
@@ -182,8 +185,7 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             dates = datetime(2020, 1, (1:3).');
             [c, fits, buffer] = fitgriddedslepian(struct('height', values), dates, ...
                 lon, lat, t.Polygon, 0, {1, 1, 1}, SaveData = false);
-            t.verifyEqual(c.height([1 3]), [expected; expected + 3], AbsTol = 2e-12);
-            t.verifyTrue(isnan(c.height(2)));
+            t.verifyEqual(c.height, [expected, NaN, expected + 3], AbsTol = 2e-12);
             t.verifyEqual(fits.height.nObs, [nnz(selected); 0; nnz(selected)]);
             t.verifyEqual(fits.height.areaFraction, [expectedArea; 0; expectedArea], AbsTol = 1e-14);
             t.verifyTrue(isnan(fits.height.condNum(2)));
@@ -202,6 +204,7 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
                 dates, lon, lat, t.Polygon, 1, basis, SaveData = false);
             [alone, aloneFits] = fitgriddedslepian(struct('b', second), ...
                 dates, lon, lat, t.Polygon, 1, basis, SaveData = false);
+            t.verifySize(combined.b, [4, 1]);
             t.verifyEqual(combined.b, alone.b, AbsTol = 1e-12);
             t.verifyEqual(fits.b.nObs, aloneFits.b.nObs);
             t.verifyEqual(fits.b{:, 2:4}, aloneFits.b{:, 2:4}, AbsTol = 1e-14);

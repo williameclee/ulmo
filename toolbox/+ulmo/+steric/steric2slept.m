@@ -248,7 +248,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
     end
 
     [dates, rows] = ulmo.time.selectTimeRange(dates, timeRange);
-    stericSlept = coeffs.(field)(rows, :).';
+    stericSlept = coeffs.(field)(:, rows);
     haloGmsl = zeros(1, 0);
 
     if needHaloGmsl
@@ -383,7 +383,7 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
 
     % Save the coefficients and their diagnostics
     for name = names.'
-        ulmo.nc.writeVariable(tmpPath, name, coeffs.(name).', ...
+        ulmo.nc.writeVariable(tmpPath, name, coeffs.(name), ...
             Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
 
         for diagnostic = string(fits.(name).Properties.VariableNames)
