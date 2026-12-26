@@ -325,7 +325,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function projectionCacheMetadata(t)
             % Three modes and four months distinguish the two axes on disk.
             [c, time, fit, basis] = ulmo.ssh.ssh2slept("NASASSH", t.Polygon, 1, ...
-                Truncation = 3, Unit = "m");
+                TimeStep = "midmonth", Truncation = 3, Unit = "m");
             file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
             t.assertNumElements(file, 1);
             path = fullfile(file.folder, file.name);
@@ -366,6 +366,31 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
                 t.verifyEqual(ncread(path, name), fit{:, iVar});
                 t.verifyEqual(ncreadatt(path, name, 'units'), units{iVar});
             end
+        end
+
+        function projectionReadsOnlyTimestamps(t)
+            % Projection outputs require only timestamps, even for a cached mean.
+            t.verifyEqual(nargout(@ulmo.ssh.ssh2slept), 4);
+            args = {"NASASSH", t.Polygon, 1, 'TimeStep', 'midmonth'};
+            [c, time, fit, basis] = ulmo.ssh.ssh2slept(args{:});
+            file = dir(fullfile(t.Folder, 'SlepianExpansions', '*.nc'));
+            t.assertNumElements(file, 1);
+            path = fullfile(file.folder, file.name);
+            delete(fullfile(t.Folder, 'NASASSH*.nc'));
+
+            reads = recordNcReads(t);
+            [cached, dates, diagnostics, cachedBasis] = ulmo.ssh.ssh2slept(args{:});
+            t.verifyFalse(any(reads.names() == "time_bounds"));
+            t.verifyEqual(cached, c);
+            t.verifyEqual(dates, time);
+            t.verifyEqual(diagnostics, fit);
+            t.verifyEqual(cachedBasis, basis);
+
+            ncid = netcdf.open(path, 'WRITE');
+            closeFile = onCleanup(@() netcdf.close(ncid));
+            netcdf.renameVar(ncid, netcdf.inqVarID(ncid, 'time_bounds'), 'hidden');
+            clear closeFile
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}), c);
         end
 
         function mixedObservationCounts(t)

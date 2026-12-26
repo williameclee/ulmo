@@ -1,11 +1,11 @@
-%% SSH2SLEPT - Fits monthly sea surface height anomalies to regional Slepian functions.
-% Uses calendar-month means from ulmo.ssh.ssh2lonlatt for any prepared SSH
-% product.
+%% SSH2SLEPT - Fits sea surface height anomalies to regional Slepian functions.
+% Uses native or temporally resampled grids from ulmo.ssh.ssh2lonlatt.
 %
 % Syntax
 %   [sshSlep, time, fit, GVN] = ulmo.ssh.ssh2slept(product, region, Lmax)
 %   [__] = ulmo.ssh.ssh2slept(__, timeRange, Unit="m", Truncation=J)
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep="midmonth")
+%   [__] = ulmo.ssh.ssh2slept(__, TimeStep=days(14), Interpolation="mean")
 %   [__] = ulmo.ssh.ssh2slept(__, GVN={G, V, N})
 %   [__] = ulmo.ssh.ssh2slept(__, DimensionOrder="timefirst")
 %
@@ -15,11 +15,16 @@
 %   Lmax - Maximum spherical harmonic degree.
 %       The fit includes cells up to 90/Lmax degrees outside the target for
 %       positive Lmax. At degree zero it uses only the target.
-%   timeRange (optional) - Range of the output timestamps.
-%       The fit always uses the full record.
+%   timeRange (optional) - Inclusive limits on output timestamps or epoch midpoints.
+%       Infinite limits are allowed. The fit always uses the full record.
+%       An empty selection raises an error.
 %       Default range: [] (full record).
-%   TimeStep (name-value) - Calendar-month means from ulmo.ssh.ssh2lonlatt.
-%       Default time step: "midmonth".
+%   TimeStep (name-value) - A positive number of days, duration, "midmonth" or "GRACE".
+%       "midmonth" averages calendar months. "GRACE" averages over solution epochs.
+%       Default interval: [] (native timestamps, also selected by "").
+%   Interpolation (name-value) - Fixed-step temporal interpolation method.
+%       "mean" averages grids over consecutive fixed-step windows before fitting.
+%       Default method: "linear".
 %   Unit (name-value) - Height unit for coefficients and residual RMS, "mm" or "m".
 %       Default unit: "mm".
 %   DimensionOrder (name-value) - Position of time in the coefficient matrix.
@@ -42,9 +47,9 @@
 %   sshSlep - Slepian mode coefficients of the sea level field.
 %       Size: (J, nTime) for "timelast" or (nTime, J) for "timefirst".
 %       Unit: m or mm, as specified by Unit.
-%   time - Calendar-month midpoints as datetime values.
+%   time - Sample times or epoch midpoints as datetime values.
 %       Size: (nTime, 1).
-%   fit - Diagnostic table with one row per month in either dimension order.
+%   fit - Diagnostic table with one row per epoch in either dimension order.
 %       nObs counts positive-weight observations in the target and buffer.
 %       areaFraction is the observed fraction of the target area.
 %       condNum is the condition number of the weighted fit.
@@ -54,7 +59,7 @@
 %       Size: G is ((Lmax+1)^2, J), V is (J, 1) and N is scalar.
 %
 % Output files
-%   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-Tmidmonth-<regionId>-<Lmax>-<J>-m.nc
+%   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-<timeConfig>-<regionId>-<Lmax>-<J>-m.nc
 %       Stores the full record before time selection, unit conversion and
 %       dimension ordering.
 %   ssh - Fitted Slepian coefficients.
@@ -62,7 +67,7 @@
 %       Unit: m.
 %   slep_mode - One-based indices of the retained modes.
 %       netCDF size: (slep_mode).
-%   time, time_bounds - Monthly midpoints and calendar-month bounds.
+%   time, time_bounds - Output timestamps and optional epoch bounds.
 %       netCDF sizes: (time) and (time, bnds).
 %       Unit: seconds since 2000-01-01 00:00:00.
 %   max_sh_degree, max_slep_mode, shannon_number - Maximum degree, retained
@@ -77,7 +82,7 @@
 % Notes
 %   The fit uses cell areas on the native grid without spatial interpolation.
 %   Epochs with fewer than J usable observations are not fitted.
-%   At least one month in the full record must have J or more observations.
+%   At least one epoch in the full record must have J or more observations.
 %
 % See also
 %   ulmo.ssh.ssh2lonlatt, fitgriddedslepian
@@ -86,7 +91,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange, options)
 
@@ -95,7 +100,8 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
         region
         Lmax (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         timeRange {mustBeTimeRange} = []
-        options.TimeStep {mustBeTimeStep} = "midmonth"
+        options.TimeStep {mustBeTimeStep} = []
+        options.Interpolation (1, 1) string = "linear"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "mm"
         options.DimensionOrder (1, 1) string ...
             {mustBeMember(options.DimensionOrder, ["timelast", "timefirst"])} = "timelast"
@@ -106,14 +112,7 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
         options.SaveData (1, 1) logical = true
     end
 
-    if isempty(options.TimeStep) || isequal(options.TimeStep, "")
-        options.TimeStep = "midmonth";
-    end
-    assert(strcmpi(options.TimeStep, 'midmonth'), 'ULMO:ssh2slept:TimeStep', ...
-        'SSH projections support only calendar-month means.');
-
-    assert(isempty(timeRange) || all(isfinite(timeRange(:))), 'ULMO:notValidTimeRange', ...
-        'Projection time limits must be finite.');
+    [~, ~, ~, timeConfig] = normalisetimeconfig(options.TimeStep, options.Interpolation);
 
     if iscell(region)
         region = ulmo.GeoRegion(region{:});
@@ -129,7 +128,7 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
     standardBasis = isempty(options.GVN);
     path = "";
     if standardBasis && ~options.ForceNew
-        path = locateProjectionFile(product, region, Lmax, options.Truncation);
+        path = locateProjectionFile(product, timeConfig, region, Lmax, options.Truncation);
     end
 
     if path ~= "" && isCompleteProjection(path)
@@ -138,13 +137,14 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
             GVN = prepareslepianbasis(region, Lmax, size(sshSlep, 1), {}, SaveData = options.SaveData);
         end
     else
-        [sshSlep, time, fit, GVN, obsBuf] = fitRecord(product, region, Lmax, options);
-        if standardBasis && options.SaveData
-            path = locateProjectionFile(product, region, Lmax, size(sshSlep, 1));
-            writeCache(path, product, Lmax, GVN{3}, obsBuf, sshSlep, time, fit);
+        saveProjection = standardBasis && options.SaveData;
+        [sshSlep, time, fit, GVN, obsBuf, timeInfo] = fitRecord(product, region, Lmax, options, saveProjection);
+        if saveProjection
+            path = locateProjectionFile(product, timeConfig, region, Lmax, size(sshSlep, 1));
+            writeCache(path, product, Lmax, GVN{3}, obsBuf, sshSlep, time, fit, timeInfo);
         end
 
-        [time, rows] = ulmo.time.selectTimeRange(time, timeRange);
+        [time, rows] = ulmo.time.selectTimeRange(time, timeRange, AllowEmpty = false);
         sshSlep = sshSlep(:, rows);
         fit = fit(rows, :);
     end
@@ -164,7 +164,7 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
 end
 
 %% Subfunctions
-function path = locateProjectionFile(product, region, Lmax, truncation)
+function path = locateProjectionFile(product, timeConfig, region, Lmax, truncation)
     folder = fullfile(getenv('IFILES'), 'SSH', 'SlepianExpansions');
     if isa(region, 'ulmo.region.GeoRegion')
         regionId = region.Id;
@@ -176,7 +176,7 @@ function path = locateProjectionFile(product, region, Lmax, truncation)
         regionId = hash(region, 'sha1');
     end
 
-    stem = sprintf("ssh2slept-%s-Tmidmonth-%s-%d", char(product), regionId, Lmax);
+    stem = sprintf("ssh2slept-%s-%s-%s-%d", char(product), timeConfig, regionId, Lmax);
     if isempty(truncation)
         % Any complete projection for this basis supplies the full Shannon number.
         files = dir(fullfile(folder, stem + "-*-m.nc"));
@@ -200,20 +200,28 @@ function path = locateProjectionFile(product, region, Lmax, truncation)
 end
 
 function complete = isCompleteProjection(path)
-    complete = ulmo.nc.hasVariables(path, ["ssh", "time", "time_bounds", "slep_mode", ...
-        "max_sh_degree", "max_slep_mode", "shannon_number", "fit_observation_count", ...
-        "observed_target_area_fraction", "fit_condition_number", "residual_rms"]);
+    reqVars = ["ssh", "time", "slep_mode", "max_sh_degree", "max_slep_mode", ...
+        "shannon_number", "fit_observation_count", "observed_target_area_fraction", ...
+        "fit_condition_number", "residual_rms"];
+    complete = ulmo.nc.hasVariables(path, reqVars);
 end
 
-function [sshSlep, time, fit, basis, obsBuf] = fitRecord(product, region, Lmax, options)
-    [sshLonlat, ~, time, lon, lat] = ulmo.ssh.ssh2lonlatt(product, TimeStep = options.TimeStep, ...
-        OutputFormat = 'ndgrid', Unit = 'm', BeQuiet = true, SaveData = options.SaveData);
+function [sshSlep, time, fit, basis, obsBuf, timeInfo] = fitRecord(...
+        product, region, Lmax, options, saveProjection)
+    gridArgs = {product, 'TimeStep', options.TimeStep, 'Interpolation', options.Interpolation, ...
+        'OutputFormat', 'ndgrid', 'Unit', 'm', 'BeQuiet', true, 'SaveData', options.SaveData};
+    if saveProjection
+        [sshLonlat, ~, time, lon, lat, timeInfo] = ulmo.ssh.ssh2lonlatt(gridArgs{:});
+    else
+        [sshLonlat, ~, time, lon, lat] = ulmo.ssh.ssh2lonlatt(gridArgs{:});
+        timeInfo = [];
+    end
     lon = lon(:);
     lat = lat(:);
     nTime = numel(time);
     assert(isdatetime(time) && ~isempty(time) && all(isfinite(time)) && ...
         issorted(time, 'strictascend'), ...
-        'ULMO:ssh2slept:SourceDates', 'Invalid monthly dates.');
+        'ULMO:ssh2slept:SourceDates', 'Invalid SSH timestamps.');
     assert(isequal(size(sshLonlat, 1:3), [numel(lon), numel(lat), nTime]), ...
         'ULMO:ssh2slept:SourceGrid', 'Expected a longitude-by-latitude-by-time source grid.');
 
@@ -222,7 +230,7 @@ function [sshSlep, time, fit, basis, obsBuf] = fitRecord(product, region, Lmax, 
             SaveData = options.SaveData);
         [coeffs, fits, obsBuf] = fitgriddedslepian(struct('ssh', sshLonlat), time, lon, lat, ...
             region, Lmax, basis, SkipUnderdeterminedEpochs = true, ...
-            SaveData = options.SaveData && isempty(options.GVN));
+            SaveData = saveProjection);
     catch cause
         errId = 'ULMO:ssh2slept:FitFailed';
 
@@ -240,7 +248,7 @@ function [sshSlep, time, fit, basis, obsBuf] = fitRecord(product, region, Lmax, 
     fit = fits.ssh;
 end
 
-function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit)
+function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit, timeInfo)
     folder = fileparts(path);
     if ~isfolder(folder)
         mkdir(folder);
@@ -248,8 +256,7 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit)
     tmp = string(tempname(folder)) + ".nc";
     cleanup = onCleanup(@() deletefileifpresent(tmp));
 
-    monthStart = dateshift(time, 'start', 'month');
-    ulmo.nc.writeTimeCoordinate(tmp, time, [monthStart, monthStart + calmonths(1)]);
+    ulmo.nc.writeTimeCoordinate(tmp, time, timeInfo.timeBound);
     truncation = size(sshSlep, 1);
     ulmo.nc.writeCoordinate(tmp, 'slep_mode', int32((1:truncation).'), 'real Slepian basis mode index');
     ulmo.nc.writeVariable(tmp, 'max_sh_degree', int32(Lmax), ...
@@ -258,9 +265,11 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit)
         Attributes = {'long_name', 'maximum retained Slepian mode index'});
     ulmo.nc.writeVariable(tmp, 'shannon_number', double(shannonNum), ...
         Attributes = {'long_name', 'Shannon number'});
-    ulmo.nc.writeVariable(tmp, 'ssh', sshSlep, Dimensions = {'slep_mode', 'time'}, ...
-        Attributes = {'long_name', 'geocentric sea level above mean sea level', ...
-        'units', 'm', 'cell_methods', 'time: mean'});
+    attrs = {'long_name', 'geocentric sea level above mean sea level', 'units', 'm'};
+    if timeInfo.isTimeMean
+        attrs = [attrs, {'cell_methods', 'time: mean'}];
+    end
+    ulmo.nc.writeVariable(tmp, 'ssh', sshSlep, Dimensions = {'slep_mode', 'time'}, Attributes = attrs);
 
     ulmo.nc.writeVariable(tmp, 'fit_observation_count', fit.nObs, Dimensions = {'time'}, ...
         Attributes = {'long_name', 'number of observations in the target and buffer', 'units', '1'});
@@ -278,24 +287,18 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit)
 end
 
 function [sshSlep, time, fit] = readCache(path, timeRange, outputCount)
-    [time, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange);
+    [time, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange, AllowEmpty = false);
     truncation = double(ncread(path, 'max_slep_mode'));
     nTime = numel(rows);
-    if nTime == 0
-        sshSlep = zeros(truncation, 0);
-    else
-        sshSlep = ncread(path, 'ssh', [1, rows(1)], [truncation, nTime]);
-    end
+    sshSlep = ncread(path, 'ssh', [1, rows(1)], [truncation, nTime]);
 
     fit = table();
     if outputCount >= 3
         names = ["fit_observation_count", "observed_target_area_fraction", ...
             "fit_condition_number", "residual_rms"];
         values = zeros(nTime, numel(names));
-        if nTime > 0
-            for iVar = 1:numel(names)
-                values(:, iVar) = ncread(path, names(iVar), rows(1), nTime);
-            end
+        for iVar = 1:numel(names)
+            values(:, iVar) = ncread(path, names(iVar), rows(1), nTime);
         end
         fit = array2table(values, VariableNames = ["nObs", "areaFraction", "condNum", "residualRms"]);
     end

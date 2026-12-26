@@ -58,9 +58,10 @@ classdef importDt2024Test < matlab.unittest.TestCase
             clear closeFile
 
             % Decode both native fields in metres before casting to the declared precision.
-            [ssh, sshStd, actual, lon, lat, timeBound] = ulmo.ssh.ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
+            [ssh, sshStd, actual, lon, lat, timeInfo] = ulmo.ssh.ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
             testCase.verifyEqual(actual, time(2:4));
-            testCase.verifyEqual(timeBound, NaT(0, 2));
+            testCase.verifyEqual(timeInfo.timeBound, NaT(0, 2));
+            testCase.verifyFalse(timeInfo.isTimeMean);
             testCase.verifyEqual(lon, single([-0.0625 0.0625 0.1875]));
             testCase.verifyEqual(lat, single([-0.0625; 0.0625]));
             expected = permute(double(sla), [2 1 3]);

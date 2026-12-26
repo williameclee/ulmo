@@ -101,10 +101,11 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyFalse(any(reads.names() == "time_bounds"));
 
             % Requesting bounds should read only the same pair of epochs.
-            [~, ~, ~, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt( ...
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt( ...
                 "MEaSUREs", dates([2 3]), TimeStep = SSHTimeStep, BeQuiet = true);
             reads.verifySlab('time_bounds', [1 2], [2 2]);
-            testCase.verifyEqual(timeBound, [time - days(5), time + days(5)]);
+            testCase.verifyEqual(timeInfo.timeBound, [time - days(5), time + days(5)]);
+            testCase.verifyEqual(timeInfo.isTimeMean, ~isempty(SSHTimeStep));
         end
 
         function resamplesSquareSSHGridInBothFormats(testCase)
@@ -195,13 +196,18 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             source = fullfile(folder, 'NASASSH.nc');
             ncwriteatt(source, 'ssh', 'cell_methods', 'time: mean');
             [~, expected] = ulmo.nc.readTimeCoordinate(source);
-            [~, ~, ~, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, BeQuiet = true);
-            testCase.verifyEqual(timeBound, expected);
+            [~, ~, ~, ~, ~, native] = ulmo.ssh.ssh2lonlatt("NASASSH", BeQuiet = true);
+            testCase.verifyEqual(native, struct('timeBound', expected, 'isTimeMean', true));
+            [~, ~, ~, ~, ~, unsaved] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, ...
+                SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(unsaved, native);
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, BeQuiet = true);
+            testCase.verifyEqual(timeInfo, native);
             cached = fullfile(folder, 'NASASSH-H45O180_linear.nc');
             testCase.verifyEqual(ncreadatt(cached, 'ssh', 'cell_methods'), 'time: mean');
             delete(source);
-            [~, ~, ~, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, BeQuiet = true);
-            testCase.verifyEqual(timeBound, expected);
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, BeQuiet = true);
+            testCase.verifyEqual(timeInfo, native);
         end
 
         function rebuildsMissingBoundsOnlyWhenRequested(testCase, SSHTimeStep)
@@ -221,13 +227,13 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(ulmo.ssh.ssh2lonlatt(args{:}), grid);
             testCase.verifyFalse(ulmo.nc.hasVariables(cached, "time_bounds"));
-            [~, ~, ~, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt(args{:}, SaveData = false);
-            testCase.verifyEqual(timeBound, expected);
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(timeInfo, expected);
             testCase.verifyFalse(ulmo.nc.hasVariables(cached, "time_bounds"));
-            [~, ~, ~, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt(args{:});
-            testCase.verifyEqual(timeBound, expected);
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt(args{:});
+            testCase.verifyEqual(timeInfo, expected);
             [~, saved] = ulmo.nc.readTimeCoordinate(cached);
-            testCase.verifyEqual(saved, expected);
+            testCase.verifyEqual(saved, expected.timeBound);
         end
 
         function keepsPrecisionWhenSSHCoordinatesMatch(testCase)

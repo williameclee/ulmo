@@ -37,19 +37,20 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             lon = [0; 120; 240];
             lat = [-60; 60];
             save(fullfile(t.Folder, 'NASASSH-linear.mat'), 'sshs', 'dates', 'lon', 'lat');
-            [grid, sigma, time, x, y, timeBound] = ulmo.ssh.ssh2lonlatt( ...
+            [grid, sigma, time, x, y, timeInfo] = ulmo.ssh.ssh2lonlatt( ...
                 ulmo.ssh.SSHProduct.NASASSH, t.Time([2 4]), BeQuiet = true);
             t.verifyEqual(grid, t.Values(:, :, 2:4));
             t.verifyEqual(time, t.Time(2:4));
-            t.verifyEqual(timeBound, [time - days(5), time + days(5)]);
+            t.verifyEqual(timeInfo.timeBound, [time - days(5), time + days(5)]);
+            t.verifyFalse(timeInfo.isTimeMean);
             t.verifyEmpty(sigma);
             t.verifyEqual(x, single(lon.'));
             t.verifyEqual(y, single(lat));
-            [grid, ~, time, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", t.Time([6 6]), ...
+            [grid, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", t.Time([6 6]), ...
                 OutputFormat = "ndgrid", TimeFormat = "datenum", Unit = "mm", ForceNew = true, BeQuiet = true);
             t.verifyEqual(grid, t.Values(:, :, 6).' * 1000);
             t.verifyEqual(time, datenum(t.Time(6))); %#ok<DATNM>
-            t.verifyEqual(timeBound, t.Time(6) + days([-5 5]));
+            t.verifyEqual(timeInfo.timeBound, t.Time(6) + days([-5 5]));
             t.verifyEqual({dir(fullfile(t.Folder, '*.nc')).name}, {'NASASSH.nc'});
             t.verifyEqual(ncread(t.Source, 'ssh'), t.Values);
         end
@@ -89,11 +90,12 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             midpoints = mean(bounds, 2);
             limits = midpoints([1 1]);
             args = {'TimeStep', 'midmonth', 'BeQuiet', true};
-            [grid, ~, time, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", limits, args{:});
+            [grid, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", limits, args{:});
             january = mean(t.Values(:, :, 2:5), 3, 'omitmissing');
             t.verifyEqual(grid, january);
             t.verifyEqual(time, midpoints(1));
-            t.verifyEqual(timeBound, bounds(1, :));
+            t.verifyEqual(timeInfo.timeBound, bounds(1, :));
+            t.verifyTrue(timeInfo.isTimeMean);
             cache = fullfile(t.Folder, 'NASASSH-Tmidmonth.nc');
             [savedTime, savedBounds] = ulmo.nc.readTimeCoordinate(cache);
             t.verifyEqual(savedTime, midpoints);
@@ -110,9 +112,10 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
             t.verifyClass(x, 'single');
             t.verifyClass(y, 'single');
             limits = [datenum(midpoints(3)), Inf]; %#ok<DATNM>
-            [march, ~, time, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", limits, args{:});
+            [march, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", limits, args{:});
             t.verifyEqual(time, midpoints(3));
-            t.verifyEqual(timeBound, bounds(3, :));
+            t.verifyEqual(timeInfo.timeBound, bounds(3, :));
+            t.verifyTrue(timeInfo.isTimeMean);
             t.verifyTrue(all(isnan(march), 'all'));
             t.verifyError(@() ulmo.ssh.ssh2lonlatt("NASASSH", datetime(2021, 1, [1 2]), args{:}), ...
                 'ULMO:selectTimeRange:EmptyTimeSelection');
@@ -121,23 +124,25 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
         function distinguishesFixedStepMeansAndInterpolation(t)
             % A two-week mean and a two-week interpolant use different epochs and caches.
             args = {'NASASSH', 'TimeStep', days(14), 'BeQuiet', true};
-            [samples, ~, sampleTime, ~, ~, sampleBound] = ulmo.ssh.ssh2lonlatt(args{:});
-            [means, ~, meanTime, ~, ~, meanBound] = ulmo.ssh.ssh2lonlatt(args{:}, Interpolation = "mean");
+            [samples, ~, sampleTime, ~, ~, sampleInfo] = ulmo.ssh.ssh2lonlatt(args{:});
+            [means, ~, meanTime, ~, ~, meanInfo] = ulmo.ssh.ssh2lonlatt(args{:}, Interpolation = "mean");
             t.verifyEqual(sampleTime(1), t.Time(1));
-            t.verifyEqual(sampleBound, NaT(0, 2));
+            t.verifyEqual(sampleInfo.timeBound, NaT(0, 2));
+            t.verifyFalse(sampleInfo.isTimeMean);
             t.verifyEqual(samples(:, :, 1), t.Values(:, :, 1));
             t.verifyEqual(meanTime(1), t.Time(1) + days(7));
-            t.verifyEqual(meanBound, [sampleTime, sampleTime + days(14)]);
+            t.verifyEqual(meanInfo.timeBound, [sampleTime, sampleTime + days(14)]);
+            t.verifyTrue(meanInfo.isTimeMean);
             t.verifyEqual(means(:, :, 1), mean(t.Values(:, :, 1:2), 3, 'omitmissing'));
             delete(t.Source);
             % Numeric days and the equivalent duration share each cache.
-            [cached, ~, ~, ~, ~, cachedBound] = ulmo.ssh.ssh2lonlatt("NASASSH", TimeStep = 14, BeQuiet = true);
+            [cached, ~, ~, ~, ~, cachedInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", TimeStep = 14, BeQuiet = true);
             t.verifyEqual(cached, samples);
-            t.verifyEqual(cachedBound, sampleBound);
-            [cached, ~, ~, ~, ~, cachedBound] = ulmo.ssh.ssh2lonlatt("NASASSH", ...
+            t.verifyEqual(cachedInfo, sampleInfo);
+            [cached, ~, ~, ~, ~, cachedInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", ...
                 TimeStep = 14, Interpolation = "mean", BeQuiet = true);
             t.verifyEqual(cached, means);
-            t.verifyEqual(cachedBound, meanBound);
+            t.verifyEqual(cachedInfo, meanInfo);
         end
 
         function selectsWholeMonthsByMidpoint(t)
@@ -163,9 +168,10 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
 
             % A final window starts on the last sample and ends beyond the native span.
             last = t.Time(end) + days(7);
-            [grid, ~, time, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", [last last], args{:});
+            [grid, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", [last last], args{:});
             t.verifyEqual(time, last);
-            t.verifyEqual(timeBound, [t.Time(end), t.Time(end) + days(14)]);
+            t.verifyEqual(timeInfo.timeBound, [t.Time(end), t.Time(end) + days(14)]);
+            t.verifyTrue(timeInfo.isTimeMean);
             t.verifyEqual(grid, t.Values(:, :, end));
         end
 
@@ -185,13 +191,15 @@ classdef ssh2lonlattNasasshTest < matlab.unittest.TestCase
                 datetime(2020, 2, 24), datetime(2020, 4, 4)];
             midpoints = mean(bounds, 2);
             args = {'TimeStep', 'GRACE', 'SaveData', false, 'BeQuiet', true};
-            [grid, ~, time, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", midpoints([1 3]), args{:});
+            [grid, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", midpoints([1 3]), args{:});
             t.verifyEqual(time, midpoints);
-            t.verifyEqual(timeBound, bounds);
+            t.verifyEqual(timeInfo.timeBound, bounds);
+            t.verifyTrue(timeInfo.isTimeMean);
             t.verifyEqual(grid, ulmo.time.averageTemporal(t.Time, t.Values, bounds));
-            [grid, ~, time, ~, ~, timeBound] = ulmo.ssh.ssh2lonlatt("NASASSH", midpoints([3 3]), args{:});
+            [grid, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", midpoints([3 3]), args{:});
             t.verifyEqual(time, midpoints(3));
-            t.verifyEqual(timeBound, bounds(3, :));
+            t.verifyEqual(timeInfo.timeBound, bounds(3, :));
+            t.verifyTrue(timeInfo.isTimeMean);
             t.verifyTrue(all(isnan(grid), 'all'));
         end
 

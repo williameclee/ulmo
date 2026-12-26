@@ -1,7 +1,7 @@
 %% SSH2LONLATT - Reads and resamples sea surface height anomalies from netCDF grids.
 %
 % Syntax
-%   [ssh, sshStd, time, lon, lat, timeBound] = ulmo.ssh.ssh2lonlatt()
+%   [ssh, sshStd, time, lon, lat, timeInfo] = ulmo.ssh.ssh2lonlatt()
 %   [ssh, ~, time] = ulmo.ssh.ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
 %
 % Input arguments
@@ -24,7 +24,7 @@
 %   OutputFormat (name-value) - Grid order, "meshgrid" or "ndgrid".
 %       Default format: "meshgrid".
 %   TimeFormat (name-value) - Representation of time, "datetime" or "datenum".
-%       timeBound always contains datetimes.
+%       timeInfo.timeBound always contains datetimes.
 %       Default format: "datetime".
 %   Unit (name-value) - SSH unit, "m" or "mm". Default unit: "m".
 %   ForceNew (name-value) - Whether to rebuild a derived grid from the native file.
@@ -44,9 +44,12 @@
 %       Size: (nTime, 1).
 %   lon, lat - Longitude and latitude in degrees. For "meshgrid", lon is a row
 %       and lat a column. For "ndgrid", lon is a column and lat a row.
-%   timeBound - Native coverage bounds or averaging intervals.
+%   timeInfo - Structure with temporal metadata for the projection cache.
+%   timeInfo.timeBound - Native coverage bounds or averaging intervals.
 %       Each row contains the start and exclusive end for one selected timestamp.
 %       Size: (nTime, 2), or NaT(0, 2) for temporal interpolation or missing bounds.
+%   timeInfo.isTimeMean - Whether the grids represent temporal means.
+%       True for computed means and for native grids that declare a time mean.
 %
 % Input files
 %   IFILES/SSH/<product>.nc
@@ -84,7 +87,7 @@
 % Last modified
 %   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
-function [ssh, sshStd, time, lon, lat, timeBound] = ssh2lonlatt(product, timelim, options)
+function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim, options)
     arguments (Input)
         product (1, 1) ulmo.ssh.SSHProduct = "NASASSH"
         timelim {mustBeTimeRange} = []
@@ -107,7 +110,7 @@ function [ssh, sshStd, time, lon, lat, timeBound] = ssh2lonlatt(product, timelim
         time (:, 1)
         lon (:, :) {mustBeReal, mustBeVector}
         lat (:, :) {mustBeReal, mustBeVector}
-        timeBound (:, 2) datetime
+        timeInfo (1, 1) struct
     end
 
     options.CallChain = [options.CallChain, {['ulmo.ssh.', mfilename]}];
@@ -119,43 +122,60 @@ function [ssh, sshStd, time, lon, lat, timeBound] = ssh2lonlatt(product, timelim
     elseif ~isempty(gridSize) && isempty(lonOrigin)
         lonOrigin = 180;
     end
+    isNativeSpace = isempty(gridSize);
 
     % Resolve temporal interpolation configurations
-    [stepSize, method, useMean, timeConfig] = normalisetimeconfig(options.TimeStep, options.Interpolation);
+    [stepSize, method, useMean, timeConfig] = normalisetimeconfig(...
+        options.TimeStep, options.Interpolation);
     spatialMethod = method;
     if method == "mean"
         spatialMethod = "linear";
     end
+    isNativeTime = isempty(stepSize);
 
     [inPath, outPath] = locateCachePaths(product, timeConfig, gridSize, lonOrigin, spatialMethod);
 
+    isNative = isNativeTime && isNativeSpace;
+
     reqVars = ["ssh", "time", "lon", "lat"];
-    isNative = isempty(stepSize) && isempty(gridSize);
-    readBounds = nargout >= 6 && (isempty(stepSize) || useMean);
-    cacheHit = ~isNative && ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars);
-    if cacheHit && readBounds && ~ulmo.nc.hasVariables(outPath, "time_bounds")
-        % Means always have bounds. Spatial-only grids inherit them when available.
-        cacheHit = ~useMean && ~ulmo.nc.hasVariables(inPath, "time_bounds");
+    readBounds = nargout >= 6 && (isNativeTime || useMean);
+
+    outCacheHit = ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars) && ...
+        ~isNative;
+
+    if outCacheHit && readBounds && ~ulmo.nc.hasVariables(outPath, "time_bounds")
+        % Computed means always have bounds
+        % Spatial-only grids inherit native bounds when available.
+        outCacheHit = ~useMean && ~ulmo.nc.hasVariables(inPath, "time_bounds");
     end
-    if ~cacheHit
+
+    if ~outCacheHit
         assert(isfile(inPath), 'ULMO:InputDataNotFound', 'Input data not found at %s.', inPath);
         assert(ulmo.nc.hasVariables(inPath, reqVars), 'ULMO:InputDataIncomplete', ...
             'Input data at %s must contain %s.', inPath, strjoin(reqVars, ', '));
     end
 
-    if isNative || cacheHit
+    % A spatial-only cache retains the cell method of its native grid
+    isTimeMean = useMean;
+    if isNative || outCacheHit
         [ssh, sshStd, time, lon, lat, timeBound] = readGrid(...
             outPath, timelim, readBounds, options.BeQuiet, options.CallChain);
+        if nargout >= 6 && isNativeTime
+            isTimeMean = usesTimeMean(outPath);
+        end
     else
         [ssh, sshStd, time, lon, lat, timeBound] = processGridTime(...
             inPath, stepSize, method, useMean);
-        if ~isempty(gridSize)
+        if ~isNativeSpace
             [ssh, sshStd, lon, lat] = interpolateGrid(...
                 ssh, sshStd, lon, lat, gridSize, lonOrigin, spatialMethod);
         end
 
+        if isNativeTime && (options.SaveData || nargout >= 6)
+            isTimeMean = usesTimeMean(inPath);
+        end
+
         if options.SaveData
-            isTimeMean = useMean || (isempty(stepSize) && hasTimeMean(inPath));
             saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat, isTimeMean);
             if options.BeQuiet <= 0.5
                 fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -173,6 +193,10 @@ function [ssh, sshStd, time, lon, lat, timeBound] = ssh2lonlatt(product, timelim
                 sshStd = sshStd(:, :, idxs);
             end
         end
+    end
+
+    if nargout >= 6
+        timeInfo = struct('timeBound', timeBound, 'isTimeMean', isTimeMean);
     end
 
     if options.OutputFormat == MeshFormat.ndgrid
@@ -196,7 +220,8 @@ function [ssh, sshStd, time, lon, lat, timeBound] = ssh2lonlatt(product, timelim
 end
 
 %% Subfunctions
-function [inPath, outPath] = locateCachePaths(product, timeConfig, spacing, centre, method)
+function [inPath, outPath] = locateCachePaths(...
+    product, timeConfig, gridSize, lonOrigin, method)
 dataFolder = fullfile(getenv("IFILES"), "SSH");
 inPath = fullfile(dataFolder, sprintf('%s.nc', char(product)));
 
@@ -204,8 +229,9 @@ stem = char(product);
 if ~strcmp(timeConfig, 'Tnative')
     stem = [stem, '-', timeConfig];
 end
-if ~isempty(spacing)
-    stem = sprintf('%s-H%sO%s_%s', stem, num2filename(spacing), num2filename(centre), method);
+if ~isempty(gridSize)
+    stem = sprintf('%s-H%sO%s_%s', stem, ...
+        num2filename(gridSize), num2filename(lonOrigin), method);
 end
 
 outPath = fullfile(dataFolder, sprintf('%s.nc', stem));
@@ -304,14 +330,16 @@ end
 lat = lat(:);
 end
 
-function isMean = hasTimeMean(path)
-% Native coverage windows alone do not imply temporal averaging.
-attrs = ncinfo(path, 'ssh').Attributes;
+function isMean = usesTimeMean(path)
 isMean = false;
-if ~isempty(attrs)
-    method = attrs(strcmp({attrs.Name}, 'cell_methods'));
-    isMean = ~isempty(method) && ~isempty(regexp(method.Value, '(^|\s)time:\s*mean(\s|$)', 'once'));
+
+attrs = ncinfo(path, 'ssh').Attributes;
+if isempty(attrs)
+    return
 end
+
+method = attrs(strcmp({attrs.Name}, 'cell_methods'));
+isMean = ~isempty(method) && ~isempty(regexp(method.Value, '(^|\s)time:\s*mean(\s|$)', 'once'));
 end
 
 function saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat, isTimeMean)
