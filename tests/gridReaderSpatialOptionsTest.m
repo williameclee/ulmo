@@ -4,7 +4,7 @@
 %   2026/12/18, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
 
@@ -98,6 +98,14 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             testCase.verifyEqual(sigma, 2 * ssh);
             reads.verifySlab('ssh', [1 1 2], [3 4 2]);
             reads.verifySlab('ssh_std', [1 1 2], [3 4 2]);
+            testCase.verifyFalse(any(reads.names() == "time_bounds"));
+
+            % Requesting bounds should read only the same pair of epochs.
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt( ...
+                "MEaSUREs", dates([2 3]), TimeStep = SSHTimeStep, BeQuiet = true);
+            reads.verifySlab('time_bounds', [1 2], [2 2]);
+            testCase.verifyEqual(timeInfo.timeBound, [time - days(5), time + days(5)]);
+            testCase.verifyEqual(timeInfo.isTimeMean, ~isempty(SSHTimeStep));
         end
 
         function resamplesSquareSSHGridInBothFormats(testCase)
@@ -160,14 +168,16 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             lon = (0:90:270).';
             lat = [-90; 0; 90];
             values = reshape(1:24, 4, 3, 2);
-            writeSSHGridFixture(fullfile(folder, 'MEaSUREs.nc'), datetime(2020, 1, [1; 2]), ...
-                lon, lat, values, values + 10);
+            time = datetime(2020, 1, [1; 2]);
+            writeSSHGridFixture(fullfile(folder, 'MEaSUREs.nc'), time, lon, lat, values, values + 10);
             [ssh, sigma] = ulmo.ssh.ssh2lonlatt('MEaSUREs', MeshSize = 45, BeQuiet = true);
             files = dir(fullfile(folder, 'MEaSUREs-*.nc'));
             testCase.assertNumElements(files, 1);
             cached = fullfile(folder, files.name);
             % Native coverage windows do not turn spatial interpolation into an average.
-            testCase.verifyFalse(ulmo.nc.hasVariables(cached, "time_bounds"));
+            [~, timeBound] = ulmo.nc.readTimeCoordinate(cached);
+            testCase.verifyEqual(timeBound, [time - days(5), time + days(5)]);
+            testCase.verifyFalse(ismember('cell_methods', {ncinfo(cached, 'ssh').Attributes.Name}));
             for name = ["ssh", "ssh_std"]
                 info = ncinfo(cached, name);
                 testCase.verifyEqual(info.ChunkSize, [5, 9, 1]);
@@ -178,6 +188,52 @@ classdef gridReaderSpatialOptionsTest < matlab.unittest.TestCase
             end
             testCase.verifyEqual(ncread(cached, 'ssh'), ssh);
             testCase.verifyEqual(ncread(cached, 'ssh_std'), sigma);
+        end
+
+        function preservesDeclaredTimeMeanOnSpatialGrid(testCase)
+            % Spatial resampling retains an explicit time mean and its original bounds.
+            folder = fullfile(getenv('IFILES'), 'SSH');
+            source = fullfile(folder, 'NASASSH.nc');
+            ncwriteatt(source, 'ssh', 'cell_methods', 'time: mean');
+            [~, expected] = ulmo.nc.readTimeCoordinate(source);
+            [~, ~, ~, ~, ~, native] = ulmo.ssh.ssh2lonlatt("NASASSH", BeQuiet = true);
+            testCase.verifyEqual(native, struct('timeBound', expected, 'isTimeMean', true));
+            [~, ~, ~, ~, ~, unsaved] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, ...
+                SaveData = false, BeQuiet = true);
+            testCase.verifyEqual(unsaved, native);
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, BeQuiet = true);
+            testCase.verifyEqual(timeInfo, native);
+            cached = fullfile(folder, 'NASASSH-H45O180_linear.nc');
+            testCase.verifyEqual(ncreadatt(cached, 'ssh', 'cell_methods'), 'time: mean');
+            delete(source);
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt("NASASSH", MeshSize = 45, BeQuiet = true);
+            testCase.verifyEqual(timeInfo, native);
+        end
+
+        function rebuildsMissingBoundsOnlyWhenRequested(testCase, SSHTimeStep)
+            % A spatial or monthly cache can supply the field before its bounds are needed.
+            folder = fullfile(getenv('IFILES'), 'SSH');
+            time = datetime(2020, 1, [1; 31]);
+            writeSSHGridFixture(fullfile(folder, 'MEaSUREs.nc'), time, (0:90:270).', ...
+                [-90; 0; 90], ones(4, 3, 2));
+            args = {'MEaSUREs', 'MeshSize', 45, 'TimeStep', SSHTimeStep, 'BeQuiet', true};
+            [grid, ~, ~, ~, ~, expected] = ulmo.ssh.ssh2lonlatt(args{:});
+            file = dir(fullfile(folder, 'MEaSUREs-*.nc'));
+            cached = fullfile(folder, file.name);
+            ncid = netcdf.open(cached, 'WRITE');
+            closeFile = onCleanup(@() netcdf.close(ncid));
+            netcdf.renameVar(ncid, netcdf.inqVarID(ncid, 'time_bounds'), 'hidden');
+            clear closeFile
+
+            testCase.verifyEqual(ulmo.ssh.ssh2lonlatt(args{:}), grid);
+            testCase.verifyFalse(ulmo.nc.hasVariables(cached, "time_bounds"));
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt(args{:}, SaveData = false);
+            testCase.verifyEqual(timeInfo, expected);
+            testCase.verifyFalse(ulmo.nc.hasVariables(cached, "time_bounds"));
+            [~, ~, ~, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt(args{:});
+            testCase.verifyEqual(timeInfo, expected);
+            [~, saved] = ulmo.nc.readTimeCoordinate(cached);
+            testCase.verifyEqual(saved, expected.timeBound);
         end
 
         function keepsPrecisionWhenSSHCoordinatesMatch(testCase)
