@@ -1,10 +1,10 @@
 %% SSH2SLEPT - Fits sea surface height anomalies to regional Slepian functions.
-% Uses native or temporally resampled grids from ulmo.ssh.ssh2lonlatt.
 %
 % Syntax
 %   [sshSlep, time, fit, GVN] = ulmo.ssh.ssh2slept(product, region, Lmax)
 %   [__] = ulmo.ssh.ssh2slept(__, timeRange, Unit="m", Truncation=J)
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep="midmonth")
+%   [__] = ulmo.ssh.ssh2slept(__, TimeStep="GRACE")
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep=days(14), Interpolation="mean")
 %   [__] = ulmo.ssh.ssh2slept(__, GVN={G, V, N})
 %   [__] = ulmo.ssh.ssh2slept(__, DimensionOrder="timefirst")
@@ -19,8 +19,9 @@
 %       Infinite limits are allowed. The fit always uses the full record.
 %       An empty selection raises an error.
 %       Default range: [] (full record).
-%   TimeStep (name-value) - A positive number of days, duration, "midmonth" or "GRACE".
-%       "midmonth" averages calendar months. "GRACE" averages over solution epochs.
+%   TimeStep (name-value) - Time step, "midmonth" or "GRACE".
+%       "midmonth" averages calendar months. "GRACE" averages over the
+%       CSR RL06.3 degree-60 reference epochs.
 %       Default interval: [] (native timestamps, also selected by "").
 %   Interpolation (name-value) - Fixed-step temporal interpolation method.
 %       "mean" averages grids over consecutive fixed-step windows before fitting.
@@ -62,12 +63,18 @@
 %   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-<timeConfig>-<regionId>-<Lmax>-<J>-m.nc
 %       Stores the full record before time selection, unit conversion and
 %       dimension ordering.
+%       timeConfig is Tnative, Tmidmonth, Tgrace or T<seconds>s_<method>.
+%       Equivalent numeric and duration steps share a cache.
 %   ssh - Fitted Slepian coefficients.
+%       The cell_methods attribute records "time: mean" for computed means
+%       and for native grids that declare a time mean.
 %       netCDF size: (time, slep_mode).
 %       Unit: m.
 %   slep_mode - One-based indices of the retained modes.
 %       netCDF size: (slep_mode).
 %   time, time_bounds - Output timestamps and optional epoch bounds.
+%       Bounds preserve native coverage or the full averaging intervals.
+%       Interpolated samples have no bounds.
 %       netCDF sizes: (time) and (time, bnds).
 %       Unit: seconds since 2000-01-01 00:00:00.
 %   max_sh_degree, max_slep_mode, shannon_number - Maximum degree, retained
@@ -80,6 +87,7 @@
 %   Global attributes record the product, observation_buffer_degrees and date_created.
 %
 % Notes
+%   Observation coverage can change between epochs.
 %   The fit uses cell areas on the native grid without spatial interpolation.
 %   Epochs with fewer than J usable observations are not fitted.
 %   At least one epoch in the full record must have J or more observations.

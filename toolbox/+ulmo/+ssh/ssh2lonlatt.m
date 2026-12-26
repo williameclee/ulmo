@@ -1,18 +1,19 @@
-%% SSH2LONLATT - Reads and resamples sea surface height anomalies from netCDF grids.
+%% SSH2LONLATT - Reads and resamples SSH from netCDF grids.
 %
 % Syntax
 %   [ssh, sshStd, time, lon, lat, timeInfo] = ulmo.ssh.ssh2lonlatt()
 %   [ssh, ~, time] = ulmo.ssh.ssh2lonlatt("NASASSH", timelim, TimeStep="midmonth")
+%   [ssh, ~, time, ~, ~, timeInfo] = ulmo.ssh.ssh2lonlatt(product, timelim, TimeStep="GRACE")
 %
 % Input arguments
 %   product (optional) - SSH product name.
 %       Default product: "NASASSH".
-%   timelim (optional) - Range of the output timestamps.
+%   timelim (optional) - Inclusive limits on output timestamps or epoch midpoints.
 %       Default range: [] (full record).
-%   TimeStep (name-value) - A number of days, duration, "midmonth" or "GRACE".
+%   TimeStep (name-value) - A positive number of days, duration, "midmonth" or "GRACE".
 %       "midmonth" averages calendar months. "GRACE" averages over solution
-%       epochs and requires the CSR RL06 degree-60 solution files.
-%       Default interval: [] (native timestamps).
+%       epochs using the CSR RL06.3 degree-60 reference files.
+%       Default interval: [] (native timestamps, also selected by "").
 %   MeshSize (name-value) - Grid size or [size, longitudeCentre].
 %       Unit: degrees.
 %       Default size: [] (native grid, or 1/6 degree when only LonOrigin is set).
@@ -44,12 +45,14 @@
 %       Size: (nTime, 1).
 %   lon, lat - Longitude and latitude in degrees. For "meshgrid", lon is a row
 %       and lat a column. For "ndgrid", lon is a column and lat a row.
-%   timeInfo - Structure with temporal metadata for the projection cache.
+%   timeInfo - Scalar structure describing the selected grids.
 %   timeInfo.timeBound - Native coverage bounds or averaging intervals.
 %       Each row contains the start and exclusive end for one selected timestamp.
 %       Size: (nTime, 2), or NaT(0, 2) for temporal interpolation or missing bounds.
 %   timeInfo.isTimeMean - Whether the grids represent temporal means.
-%       True for computed means and for native grids that declare a time mean.
+%       True for computed means and false for temporal interpolation.
+%       At native timestamps, the source ssh variable must declare "time: mean"
+%       in cell_methods for this flag to be true.
 %
 % Input files
 %   IFILES/SSH/<product>.nc
