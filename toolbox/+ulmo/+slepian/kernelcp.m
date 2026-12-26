@@ -1,67 +1,98 @@
 %% KERNELCP - Computes the localisation kernel for a concentration region.
-% Not for polar patches! And not good for near-polar patches! (See
-% GRUNBAUM)
-% NOT WITHOUT MODIFICATIONS FOR REGIONS CONTAINING THE NORTH POLE OR THE
-% SOUTH POLE! (For that, see ulmo.slepian.glmalpha). Unit normalisation as in YLM.
-% This is the parallel version of KERNELC.
 %
 % Syntax
-%   ulmo.slepian.kernelcp(demoId)
-%       Runs a demonstration of the KERNELCP function.
+%   [Kernel, XY] = ulmo.slepian.kernelcp(Lmax, region)
 %   [Kernel, XY, K1, K] = ulmo.slepian.kernelcp(Lmax, region, pars, ngl, rotb)
-%       Calculates the localisation kernel for a given region.
+%   Kernel = ulmo.slepian.kernelcp(__, Name=value)
+%   ulmo.slepian.kernelcp(demoId)
 %
 % Input arguments
-%   Lmax - Maximum angular degree (bandwidth)
-%   region - Concentration region. Use a boundary-function name, {name, buffer},
-%       constructor cell, ulmo.GeoRegion object, or N-by-2 [longitude, latitude]
-%       outline in degrees. Use 'patch' or 'sqpatch' for a parameterised patch.
+%   Lmax (optional) - Maximum spherical harmonic degree.
+%       Default degree: 12.
+%   region (optional) - Concentration region.
+%       Supply a boundary-function name, {name, buffer}, a constructor
+%       cell, a ulmo.GeoRegion object or a boundary outline.
+%       Use 'patch' or 'sqpatch' for a parameterised patch.
+%       Outline size: (nVertices, 2) for [longitude, latitude].
+%       Coordinate unit: degrees.
 %       Default region: 'greenland'.
-%   pars - Boundary upscaling for a name or constructor cell, or a cache
-%       identifier for an outline. Patch parameters are in radians.
-%       'patch': [centre colatitude, centre longitude, angular radius].
-%       'sqpatch': [north colatitude, south colatitude, west longitude, east longitude].
-%   ngl - The degree of the Gauss-Legendre integration, or 'alternative'
-%           for an alternative calculation method (not parallel)
-%       The default value is 200.
-%   rotb - Whether to rotate the kernel back to its original
-%       orientation
-%       - 0: No rotation
-%       - 1: For, e.g. 'antarctica', 'contshelves', if you rotated
-%           coordinates to make the integration procedure work, this option
-%           makes sure that the kernel matrix reflects this. If not, you
-%           have to apply counterrotation after diagonalizing in
-%           LOCALIZATION.
-%       The default value is 0.
-%   SaveData (name-value) - Whether to save kernel and quadrature cache files.
+%   pars (optional) - Region parameters.
+%       For a name or constructor cell, specify the boundary upscaling.
+%       For an outline, supply a text identifier for the kernel cache.
+%       For 'patch', supply [centre colatitude, centre longitude, radius].
+%       For 'sqpatch', supply [north colatitude, south colatitude,
+%       west longitude, east longitude].
+%       Unit: radians for patch angles.
+%       Default upscaling: set by the region constructor.
+%       Default outline identifier: hash of the vertices.
+%       Default 'patch' angles: deg2rad([90, 75, 30]).
+%       Default 'sqpatch' angles: deg2rad([30, 90, 10, 90]).
+%   ngl (optional) - Gauss-Legendre quadrature degree.
+%       The calculation uses at least 2*Lmax.
+%       Use 'alternative' for the serial grid method, which bypasses
+%       the kernel cache.
+%       Default degree: 200.
+%   rotb (optional) - Whether to restore the original kernel orientation.
+%       Applies to 'antarctica' and 'contshelves'.
+%       Default flag: false.
+%   ForceNew (name-value) - Whether to bypass the kernel cache.
+%       Default flag: false.
+%   SaveData (name-value) - Whether to save kernel and quadrature files.
+%       Setting SaveData=false still permits cache reads.
 %       Default flag: true.
+%   BeQuiet (name-value) - Whether to suppress progress and cache messages.
+%       Use 0.5 to report cache reads and writes only.
+%       Default message level: 0.5.
+%   demoId - Demonstration to run.
+%       Options: 'demo1' through 'demo5'.
 %
 % Output arguments
-%   Kernel - The localization kernel whose eigenfunctions we want,
-%       indexed as: degree  [0  1  1  1  2  2  2  2  2]
-%                   order   [0  0 -1  1  0 -1  1 -2  2]
-%       The function LOCALIZATION later reindexes this in LMCOSI fashion.
-%       Note: you can use ADDMOUT and ADDMON to modify, and see, e.g.
-%       PLOTSLEP and KLMLMP2ROT for some implementations
-%   XY - The outlines of the region into which you are localising
-%   K1 - An intermediate result useful when rotb = 1, see KLMLMP2ROT
-%   K - An verification result useful when rotb=1, see KLMLMP2ROT
+%   Kernel - Localisation kernel.
+%       Each degree l starts with order 0, followed by pairs (-m, m)
+%       for m = 1 to l.
+%       The first diagonal entry is the fractional area of the region.
+%       Size: ((Lmax+1)^2, (Lmax+1)^2).
+%   XY - Boundary vertices.
+%       Columns give longitude and latitude, respectively.
+%       Size: (nVertices, 2).
+%       Unit: degrees.
+%   K1 - Intermediate kernel after the first rotation.
+%       Size: same as Kernel when rotated.
+%   K - Kernel for checking the rotation.
+%       Request four outputs when computing the rotated kernel.
+%       Size: same as Kernel when computed.
 %
-% Output file content
-%   KERNELC kernel MAT files store the concentration region in region,
-%   the kernel in Klmlmp, and the boundary coordinates in XY.
+% Input files
+%   The Gauss-Legendre method reads the following MAT files under IFILES.
+%   KERNELC/WREG-<region>-<Lmax>[-1].mat
+%       <region> is the region identifier or outline label.
+%       The suffix -1 indicates a rotated kernel.
+%   KERNELC/<hash>-<Lmax>.mat
+%       Unlabelled outline.
+%   KERNELC/patch-<Lmax>-<colatitude>-<longitude>-<radius>.mat
+%   KERNELC/sqpatch-<Lmax>-<north>-<south>-<west>-<east>.mat
+%       Patch angles in filenames are rounded to whole degrees.
+%   Klmlmp - Localisation kernel returned as Kernel.
+%   XY, K1, K - Boundary and rotation outputs as described above.
+%
+% Output files
+%   With SaveData=true, the Gauss-Legendre method writes the kernel
+%   file listed under Input files with the following additional variables.
+%   region - Concentration region.
+%   Lmax - Maximum spherical harmonic degree.
+%   ngl - Requested quadrature degree.
+%   lonc, latc - Rotation angles.
+%       Unit: degrees.
+%   gausslegendrecof.mat
+%   w - Quadrature weights.
+%   x - Quadrature nodes.
+%   N - Number of nodes.
 %
 % Examples
-%   >>  L = 19;
-%   >>  [Kernel, XY] = ulmo.slepian.kernelcp(L, 'australia');
-%   >> Kernel2 = ulmo.slepian.kernelcp(L, 'australia', [], 'alternative');
-%   and then DIFER, EIG, PLOTSLEP, etc, to evaluate the difference
-%   >>  ulmo.slepian.kernelcp('demo1') % For an illustration of the Antarctica matrix
-%   >>  ulmo.slepian.kernelcp('demo2') % For an illustration of the Antarctica functions
-%   >>  ulmo.slepian.kernelcp('demo3') % For a show of Australia
-%   >>  ulmo.slepian.kernelcp('demo4') % For a demonstration of the rotation of the
-%       kernel
-%   >>  ulmo.slepian.kernelcp('demo5') % For a demonstration of kernelcp
+%   [Kernel, XY] = ulmo.slepian.kernelcp(8, 'greenland', SaveData=false);
+%   angles = deg2rad([30, 90, 10, 90]);
+%   K = ulmo.slepian.kernelcp(4, 'sqpatch', angles, SaveData=false);
+%   ulmo.slepian.kernelcp('demo5')
 %
 % See also
 %   ulmo.slepian.glmalpha

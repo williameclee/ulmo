@@ -1,110 +1,109 @@
-%% GLMALPHA - Returns the spherical harmonic coefficients of Slepian functions of a polar cap or geographical region.
-% Only in the geographical case are the eigenvalues automatically sorted;
-% if not, the column dimension is always block-ordered by virtue of the
-% construction. The matrix G is orthogonal, G'*G is the identity. In column
-% truncated form, G(:,1:J)*G(:,1:J)' is not the identity also, but rather
-% a projection with eigenvalues 0 and 1.
+%% GLMALPHA - Computes Slepian basis for a polar cap or geographical region.
 %
 % Syntax
-%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(r, L)
 %   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L)
-%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, upscale)
-%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, 'Name', value)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L, sord)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L, J=numberOfModes)
 %   [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
-%       ulmo.slepian.glmalpha(r, L, numpoles, blox, upco, rescale, truncation, anti)
+%       ulmo.slepian.glmalpha(radius, L, sord, blox, upco, resc)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, Name=value)
 %   ulmo.slepian.glmalpha(demoId)
 %
 % Input arguments
-%   r - The angular extent of the spherical cap radius in degrees
-%   region - Concentration region. Use a scalar cap radius in degrees,
-%       a boundary-function name, {name, buffer}, a constructor cell,
-%       a ulmo.GeoRegion object, or an N-by-2 [longitude, latitude] outline
-%       in degrees.
-%   L - The bandwidth of the spherical harmonic coefficients
-%       - A scalar L, denoting the maximum degree of the SH coefficients.
-%       - A 1-by-2 vector [Lmin, Lmax], denoting the minimum and maximum
-%           degree of the SH coefficients.
-%   sord - The type of the region
-%       It takes on different values depending on the type of the region.
-%       - For the polar cap (i.e. the region is a scalar), it takes on the
-%           following values:
-%           1: Single polar cap of radius TH.
-%           2: Double polar cap, each of radius TH.
-%           The default value is 1.
-%       - For a geographical region, it denotes the amount of upscaling
-%           applied to the vertices of the region.
-%           The region constructor supplies the default upscaling.
-%   The following options are only for axisymmetric polar caps:
-%   blox - The ordering of the spherical harmonic coefficients
-%       - 0: Standard (lm) row ordering, l = 0:L, m = -l:l as ADDMOUT.
-%       - 1: Block-diagonal row ordering, m = [0 -1 1 -2 2 ... -L L],
-%           l = abs(m):L.
-%       The default value is 0.
-%   upco - The fraction of unit radius for continuation
-%       - +ve fraction of unit radius for upward continuation.
-%       - -ve fraction of unit radius for downward continuation.
-%       The default value is 0.
-%   rescale - Whether to rescale the eigenfunctions
-%       - 0: Not rescaled.
-%       - 1: Rescaled to have a unit integral over the unit sphere (only
-%           relevant for the down/upward continued functions).
-%       The default value is 0.
-%   There are three more options that hold only for the geographic
-%   cases
-%   truncation - The number of eigenfunctions saved and returned
-%   anti - Whether to compute the region or its complement.
-%       - 0: Get exactly the region that you specify.
-%       - 1: Get the opposite of the region you specify.
-%       The default value is 0.
-%   rotateBack - Whether to rotate the eigenfunctions back to the pole
-%   Method (name-value) - Which computation method to use.
-%       - "Simons": As implemented in the slepian_alpha package.
-%       - "efficient": As described in Bates, Alice P et al. (2017).
-%   ForceNew (name-value) - Force the function to recomputed the data
-%   SaveData (name-value) - Save the data to a file
-%   BeQuiet (name-value) - Suppress the output messages
+%   region (optional) - Concentration region.
+%       Supply a boundary-function name, {name, buffer}, a constructor
+%       cell, a ulmo.GeoRegion object, an outline or a polar-cap radius.
+%       Unit: degrees for coordinates and radii.
+%       Default radius: 30 degrees.
+%   L (optional) - Spherical harmonic degree limit.
+%       Supply the maximum degree or the range [Lmin, Lmax].
+%       Size: scalar or (1, 2).
+%       Default maximum degree: 18.
+%   sord (optional) - Boundary upscaling or number of polar caps.
+%       For caps, use 1 for a single cap or 2 for two polar caps.
+%       Double caps require a scalar L.
+%       Default upscaling: set by the region constructor.
+%       Default number of caps: 1.
+%   blox (optional) - Row ordering for polar caps.
+%       Use 0 for increasing degree and order.
+%       Use 1 for blocks of signed order 0, -1, 1, -2, 2, ...
+%       Default ordering: 0.
+%   upco (optional) - Continuation distance for a low-pass cap.
+%       Positive values continue upwards and negative values downwards.
+%       Unit: fraction of the sphere radius.
+%       Default distance: 0.
+%   resc (optional) - Whether to rescale continued cap modes to unit energy.
+%       Default flag: false.
+%   J (optional) - Number of leading geographical modes to retain.
+%       Default count: all modes in the degree range.
+%   anti (optional) - Whether to concentrate in the complementary region.
+%       Default flag: false.
+%   RotateBack (optional) - Whether to restore the original orientation.
+%       Named regions can specify their own rotation.
+%       Default flag: true.
+%   Method (name-value) - Method for computing the Slepian basis.
+%       "Simons" uses the ULMO geographical or polar-cap calculation.
+%       "efficient" uses the EfficientSlepian package.
+%       The efficient method requires a scalar L and anti=false.
+%       Default method: "Simons".
+%   ForceNew (name-value) - Whether to bypass the basis and kernel caches.
+%       Default flag: false.
+%   SaveData (name-value) - Whether to save computed results.
+%       Default flag: true.
+%   BeQuiet (name-value) - Whether to suppress progress messages.
+%       Default flag: false.
+%   demoId - Demonstration to run.
+%       Options: 'demo1', 'demo2' or 'demo3'.
 %
 % Output arguments
-%   G - The unitary matrix of localisation coefficients
-%       Each column is the SH expansion of the corresponding eigenfunction
-%   V - The eigenvalues of the Slepian functions
-%       If the region is geographic, V and G are sorted in descending order
-%   EL - The vector with spherical harmonic degrees as first index of G
-%   EM - The vector with spherical harmonic orders as first index of G
-%   N - The Shannon number
-%   GM2AL - The sum over all orders of the squared coefficients
-%       The TOTAL power, NOT the power spectral density.
-%   MTAP - The order of the eigentapers, if the region is axisymmetric
-%   IMTAP - The rank within that particular order of the eigentapers
+%   G - Spherical harmonic coefficients of the Slepian modes.
+%       Each column represents one mode. Rows below degree Lmin are zero.
+%       Size: ((Lmax+1)^2, nModes), where nModes is the number returned.
+%   V - Concentration eigenvalues.
+%       The entries follow the column order of G.
+%       Size: (nModes, 1) for geographical regions with the Simons method.
+%       Size: (1, nModes) for polar caps or EfficientSlepian.
+%   EL - Spherical harmonic degree of each row of G.
+%       Size: (Lmax+1)^2 elements.
+%   EM - Signed spherical harmonic order of each row of G.
+%       Size: (Lmax+1)^2 elements.
+%   N - Shannon number.
+%       The sum includes all modes in the degree range before truncation.
+%       Size: scalar.
+%   GM2AL - Power of each cap mode at each degree.
+%       Each entry sums the squared coefficients over all orders.
+%       Size: (nModes, Lmax+1) for a newly computed cap basis.
+%   MTAP - Signed order of each cap mode.
+%       Size: (1, nModes) for polar caps.
+%   IMTAP - Rank of each cap mode within its order.
+%       Size: (1, nModes) for polar caps.
 %
-% Examples
-%   >>  ulmo.slepian.glmalpha('demo1') % Illustrates the block sorting and checks
-%       unitarity
-%   >>  ulmo.slepian.glmalpha('demo2') % Makes a coupling kernel a la BCOUPLING
-%   >>  ulmo.slepian.glmalpha('demo3') % Calculates something and uses PLOTSLEP to plot
-%   These calls use the same concentration region:
-%   >> region = ulmo.GeoRegion('greenland', 'Upscale', 10, 'Buffer', 1);
-%   >>  G = ulmo.slepian.glmalpha(region, 20);
-%   >>  region = {'greenland', 1};
-%   >>  G = ulmo.slepian.glmalpha(region, 20, 10);
+% Output files
+%   The Simons method reads or writes the following MAT files under IFILES.
+%   GLMALPHA/glmalpha-<region>-<L>-<J>[-anti].mat
+%   GLMALPHA/glmalphabl-<region>-<Lmin>-<Lmax>-<J>[-anti].mat
+%       <region> is the region identifier or the hash of an outline.
+%   GLMALPHA/glmalpha-<radius>-<L>-<sord>-<blox>.mat
+%   GLMALPHA/glmalphabl-<radius>-<Lmin>-<Lmax>-<sord>-<blox>.mat
+%   GLMALPHAPTO/<hash>.mat
+%       Continued or rescaled polar-cap basis.
+%   G, V, EL, EM, N - Basis outputs as described above.
+%
+% Notes
+%   For geographical regions the Simons method uses ulmo.slepian.kernelcp
+%   on the client and with a parallel pool.
+%   Outputs 6 to 8 are empty for geographical regions. To obtain them for
+%   a polar cap, use ForceNew=true. A cap cache hit returns an empty GM2AL
+%   and zero-filled MTAP and IMTAP.
+%   Geographical modes are sorted by decreasing concentration. Polar-cap modes
+%   are grouped by signed order and sorted within each group.
 %
 % See also
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
-% Notes
-%   Region functions such as ANTARCTICA have a default behavior to indicate
-%   if their eigenfunctions should be rotated (e.g. back to a pole). If you
-%   want eigenfunctions for the region at the equator then rotate them back
-%   after the fact using ulmo.slepian.rotateGp.
-%   Should be able to update this to retain the rank order per m as well as
-%   the global ordering. Does this work for the whole-sphere? In that case,
-%   should really want G to be the identity - all though of course,
-%   anything works, too. You don't get necessarily the spherical harmonics
-%   back...
-%
 % Last modified
 %   2026/12/26, En-Chi Lee (williameclee@gmail.com)
-%   2017/12/01, F J Simons (fjsimons@alum.mit.edu)
+%   2017/12/01, FJ Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
 

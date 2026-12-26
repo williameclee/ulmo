@@ -1,8 +1,7 @@
-%% KERNELORDER
-%  Returns the index of lmcosi corresponding to the kernel of order L.
+%% KERNELORDER - Returns indices for reordering harmonic coefficients into kernel order.
 %
 % See also
-%   KERNELCP_NEW
+%   ulmo.slepian.kernelcp
 %
 % Authored by
 %   2024/11/20, williameclee@arizona.edu (@williameclee)

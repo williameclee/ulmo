@@ -18,7 +18,7 @@ The two columns hold cosine and sine coefficients.
 ```matlab
 L = 60;
 ocean = ulmo.GeoRegion('alloceans', Buffer=0.5);
-oceanKernel = kernelcp_new(L, ocean, BeQuiet=true);
+oceanKernel = ulmo.slepian.kernelcp(L, ocean, BeQuiet=true);
 forcing = zeros((L+1)*(L+2)/2, 2);
 forcing(4, 1) = 1;
 forcingStd = 0.1 * forcing;

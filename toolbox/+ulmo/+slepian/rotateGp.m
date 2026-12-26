@@ -5,19 +5,24 @@
 %   Grot = ulmo.slepian.rotateGp(__, SaveData=false)
 %
 % Input arguments
-%   G - Full or truncated Slepian basis with one mode per column.
-%   angles - Euler angles [alpha, beta, gamma] for active rotations about
-%       the fixed z, y and z axes, in that order.
+%   G - Slepian basis to rotate.
+%       Each column represents one mode of a full or truncated basis.
+%       Size: ((L+1)^2, nModes).
+%   angles - Euler angles for the rotation.
+%       Supply [alpha, beta, gamma] for active rotations about the fixed
+%       z, y and z axes, in that order.
 %       The signs follow PLM2ROT.
+%       Size: (1, 3).
 %       Unit: degrees.
 %   SaveData (name-value) - Whether to save missing Wigner rotation matrices.
 %       Default option: true.
 %
 % Output arguments
-%   Grot - Rotated Slepian basis matrix.
+%   Grot - Rotated Slepian basis.
+%       Size: same as G.
 %
 % See also
-%   GLMALPHA_NEW
+%   ulmo.slepian.glmalpha
 %
 % Last modified
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)
