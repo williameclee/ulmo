@@ -1,10 +1,4 @@
 %% KERNELCP_DEMO1
-% This is demo 1 from ulmo.slepian.kernelcp.
-%
-% See also
-%   ulmo.slepian.kernelcp, KERNELCP_DEMO2, KERNELCP_DEMO3, KERNELCP_DEMO4, KERNELCP_DEMO5
-% Authored by
-% 	En-Chi Lee <williameclee@arizona.edu>, 2024-07-12
 %
 % Last modified
 %   2026/12/26, En-Chi Lee (williameclee@gmail.com)
