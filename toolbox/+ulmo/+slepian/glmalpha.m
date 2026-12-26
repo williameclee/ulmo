@@ -1,4 +1,4 @@
-%% GLMALPHA_NEW - Returns the spherical harmonic coefficients of Slepian functions of a polar cap or geographical region.
+%% GLMALPHA - Returns the spherical harmonic coefficients of Slepian functions of a polar cap or geographical region.
 % Only in the geographical case are the eigenvalues automatically sorted;
 % if not, the column dimension is always block-ordered by virtue of the
 % construction. The matrix G is orthogonal, G'*G is the identity. In column
@@ -6,13 +6,13 @@
 % a projection with eigenvalues 0 and 1.
 %
 % Syntax
-%   [G, V, EL, EM, N] = glmalpha_new(r, L)
-%   [G, V, EL, EM, N] = glmalpha_new(region, L)
-%   [G, V, EL, EM, N] = glmalpha_new(__, upscale)
-%   [G, V, EL, EM, N] = glmalpha_new(__, 'Name', value)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(r, L)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, upscale)
+%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, 'Name', value)
 %   [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
-%       glmalpha_new(r, L, numpoles, blox, upco, rescale, truncation, anti)
-%   glmalpha_new(demoId)
+%       ulmo.slepian.glmalpha(r, L, numpoles, blox, upco, rescale, truncation, anti)
+%   ulmo.slepian.glmalpha(demoId)
 %
 % Input arguments
 %   r - The angular extent of the spherical cap radius in degrees
@@ -78,20 +78,18 @@
 %   IMTAP - The rank within that particular order of the eigentapers
 %
 % Examples
-%   The following examples illustrate the use of glmalpha:
-%   >>  glmalpha_new('demo1') % Illustrates the block sorting and checks
+%   >>  ulmo.slepian.glmalpha('demo1') % Illustrates the block sorting and checks
 %       unitarity
-%   >>  glmalpha_new('demo2') % Makes a coupling kernel a la BCOUPLING
-%   >>  glmalpha_new('demo3') % Calculates something and uses PLOTSLEP to plot
+%   >>  ulmo.slepian.glmalpha('demo2') % Makes a coupling kernel a la BCOUPLING
+%   >>  ulmo.slepian.glmalpha('demo3') % Calculates something and uses PLOTSLEP to plot
 %   These calls use the same concentration region:
 %   >> region = ulmo.GeoRegion('greenland', 'Upscale', 10, 'Buffer', 1);
-%   >>  G = glmalpha_new(region, 20);
+%   >>  G = ulmo.slepian.glmalpha(region, 20);
 %   >>  region = {'greenland', 1};
-%   >>  G = glmalpha_new(region, 20, 10);
+%   >>  G = ulmo.slepian.glmalpha(region, 20, 10);
 %
 % See also
-%   GLMALPHAPTO, ADDMOUT, ADDMON, KERNELC, GALPHA, DLMLMP, GLM2LMCOSI,
-%   LOCALIZATION
+%   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Notes
 %   Region functions such as ANTARCTICA have a default behavior to indicate
@@ -105,12 +103,12 @@
 %   back...
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, F J Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
 
-function varargout = glmalpha_new(varargin)
+function varargout = glmalpha(varargin)
     %% Initialisation & demos
     % demos
     if nargin && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
@@ -215,7 +213,7 @@ function varargout = glmalpha_new(varargin)
     % For geographical or lonlat regions
     if ~isCap
         upscale = sord;
-        [G, V, N] = glmalpha_geographic( ...
+        [G, V, N] = computeGeographicBasis( ...
             L, region, upscale, anti, rotb, ldim, bp, EL, EM, xver, ...
             forceNew, saveData, beQuiet, mesg, callChain);
 
@@ -236,7 +234,7 @@ function varargout = glmalpha_new(varargin)
 
     else
         % For AXISYMMETRIC REGIONS
-        [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = glmalpha_axisymmetric( ...
+        [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = computeAxisymmetricBasis( ...
             region, sord, L, lp, bp, EM, EL, blkm, blox, upco, xver, resc);
 
         if ~strcmp(dataPath, 'neveravailable') && saveData
@@ -319,7 +317,7 @@ function varargout = parseinputs(Inputs)
     forceNew = ip.Results.ForceNew;
     saveData = ip.Results.SaveData;
     beQuiet = ip.Results.BeQuiet;
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.slepian.', mfilename]}];
 
     ulmo.region.mustBeRegionSpec(region, AcceptCapRadius=true, AcceptLonLat=true, AcceptConstructorCell=true);
     region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=sord);

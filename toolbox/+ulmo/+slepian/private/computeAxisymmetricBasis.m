@@ -1,16 +1,14 @@
-%% GLMALPHA_AXISYMMETRIC
-% Is an auxiliary function separated from GLMALPHA.
-% It finds G, V, and N for the given axisymmetric region.
+%% COMPUTEAXISYMMETRICBASIS - Computes the Slepian basis for an axisymmetric region.
 % Uses fixed-order polar-cap routines and direct bandpass quadrature.
 %
 % Created by
 % 	2024/07/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
-        glmalpha_axisymmetric(TH, sord, L, lp, bp, EM, EL, blkm, ...
+        computeAxisymmetricBasis(TH, sord, L, lp, bp, EM, EL, blkm, ...
         blox, upco, xver, resc)
 
     maxL = max(L);

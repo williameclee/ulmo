@@ -1,14 +1,14 @@
-%% KERNELCP_NEW - Computes the localisation kernel for a concentration region.
+%% KERNELCP - Computes the localisation kernel for a concentration region.
 % Not for polar patches! And not good for near-polar patches! (See
 % GRUNBAUM)
 % NOT WITHOUT MODIFICATIONS FOR REGIONS CONTAINING THE NORTH POLE OR THE
-% SOUTH POLE! (For that, see GLMALPHA). Unit normalisation as in YLM.
+% SOUTH POLE! (For that, see ulmo.slepian.glmalpha). Unit normalisation as in YLM.
 % This is the parallel version of KERNELC.
 %
 % Syntax
-%   kernelcp_new(demoId)
+%   ulmo.slepian.kernelcp(demoId)
 %       Runs a demonstration of the KERNELCP function.
-%   [Kernel, XY, K1, K] = kernelcp_new(Lmax, region, pars, ngl, rotb)
+%   [Kernel, XY, K1, K] = ulmo.slepian.kernelcp(Lmax, region, pars, ngl, rotb)
 %       Calculates the localisation kernel for a given region.
 %
 % Input arguments
@@ -53,27 +53,26 @@
 %
 % Examples
 %   >>  L = 19;
-%   >>  [Kernel, XY] = kernelcp_new(L, 'australia');
-%   >> Kernel2 = kernelcp_new(L, 'australia', [], 'alternative');
+%   >>  [Kernel, XY] = ulmo.slepian.kernelcp(L, 'australia');
+%   >> Kernel2 = ulmo.slepian.kernelcp(L, 'australia', [], 'alternative');
 %   and then DIFER, EIG, PLOTSLEP, etc, to evaluate the difference
-%   >>  kernelcp_new('demo1') % For an illustration of the Antarctica matrix
-%   >>  kernelcp_new('demo2') % For an illustration of the Antarctica functions
-%   >>  kernelcp_new('demo3') % For a show of Australia
-%   >>  kernelcp_new('demo4') % For a demonstration of the rotation of the
+%   >>  ulmo.slepian.kernelcp('demo1') % For an illustration of the Antarctica matrix
+%   >>  ulmo.slepian.kernelcp('demo2') % For an illustration of the Antarctica functions
+%   >>  ulmo.slepian.kernelcp('demo3') % For a show of Australia
+%   >>  ulmo.slepian.kernelcp('demo4') % For a demonstration of the rotation of the
 %       kernel
-%   >>  kernelcp_new('demo5') % For a demonstration of kernelcp
+%   >>  ulmo.slepian.kernelcp('demo5') % For a demonstration of kernelcp
 %
 % See also
-%   LOCALIZATION, SDWREGIONS, GLMALPHA, DLMLMP, KERNELC2D,
-%   PLOTSLEP, PLM2AVG, KERNELC, LEGENDREPRODINT, DLMLMP
+%   ulmo.slepian.glmalpha
 %
 % Last modified by
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, fjsimons@alum.mit.edu (@fjsimons)
 %   2017/05/26, plattner@alumni.ethz.ch (@AlainPlattner)
 %   2016/09/23, charig@princeton.edu (@harig00)
 
-function varargout = kernelcp_new(varargin)
+function varargout = kernelcp(varargin)
     % Demos
     if nargin && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
             startsWith(varargin{1}, 'demo')
@@ -90,7 +89,7 @@ function varargout = kernelcp_new(varargin)
             case 'demo5'
                 kernelcp_demo5
             otherwise
-                error('ULMO:kernelcp_new:UnknownDemo', 'Unknown demo %s.', varargin{1})
+                error('ULMO:kernelcp:UnknownDemo', 'Unknown demo %s.', varargin{1})
         end
 
         return
@@ -434,7 +433,7 @@ function varargout = kernelcp_new(varargin)
         elseif isa(region, 'ulmo.region.GeoRegion')
             [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name), "Upscale", region.Upscale, "Buffer", region.Buffer);
         else
-            error('ULMO:kernelcp_new:CannotRotate', ...
+            error('ULMO:kernelcp:CannotRotate', ...
                 'Region type %s not recognised for rotation', upper(class(region)))
         end
 
@@ -513,7 +512,7 @@ function varargout = parseinputs(Inputs)
     forceNew = logical(ip.Results.ForceNew);
     saveData = logical(ip.Results.SaveData);
     beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {mfilename}];
+    callChain = [ip.Results.CallChain, {['ulmo.slepian.', mfilename]}];
 
     if (ischar(region) || isStringScalar(region)) && strcmp(region, 'patch')
         pars = conddefval(pars, deg2rad([90, 75, 30]));

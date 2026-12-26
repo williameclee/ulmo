@@ -1,6 +1,4 @@
-%% GLMALPHA_GEOGRAPHIC
-% Finds G, V, and N for the given concentration region.
-% This is an auxiliary function separated from GLMALPHA.
+%% COMPUTEGEOGRAPHICBASIS - Computes the Slepian basis for a geographical region.
 %
 % Input arguments
 %   L - Maximum spherical harmonic degree or degree range [Lmin, Lmax].
@@ -8,7 +6,7 @@
 %       - A ulmo.GeoRegion object.
 %       - A lonlat matrix.
 %   upscale - How many times to upscale the data
-%       This corresponds to the argument SORD in GLMALPHA.
+%       This corresponds to the argument sord in ulmo.slepian.glmalpha.
 %   isComplement - Whether to concentrate in the complement of the region
 %   rotb - Whether to rotate back the region
 %       This is only available for an ulmo.GeoRegion object, where the region
@@ -19,12 +17,12 @@
 %       Default flag: true.
 %
 % See also
-%   GLMALPHA, KERNELC, KERNELCP, LOCALIZATION
+%   ulmo.slepian.glmalpha, ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/16, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
-function [G, V, N] = glmalpha_geographic( ...
+function [G, V, N] = computeGeographicBasis( ...
         L, region, upscale, isComplement, rotateBack, ldim, isBp, ...
         EL, EM, xver, forceNew, saveData, beQuiet, mesg, callChain)
 
@@ -37,7 +35,7 @@ function [G, V, N] = glmalpha_geographic( ...
         ~verLessThan('matlab', '8.2'));
     % Actually computing the kernel
     if canRunParallel || ~saveData
-        Kernel = kernelcp_new(maxL, region, upscale, ...
+        Kernel = ulmo.slepian.kernelcp(maxL, region, upscale, ...
             "ForceNew", forceNew, "SaveData", saveData, "BeQuiet", beQuiet, "CallChain", callChain);
     else
         Kernel = kernelc(maxL, region, upscale);
