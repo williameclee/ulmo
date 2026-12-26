@@ -44,8 +44,6 @@
 %       Default method: linear.
 %   OutputFormat (name-value) - meshgrid or ndgrid spatial ordering.
 %       Default format: meshgrid.
-%   TimeFormat (name-value) - datetime or datenum output dates.
-%       Default format: datetime.
 %   Unit (name-value) - m or mm output sea level units.
 %       Default unit: m.
 %   Depth (name-value) - native, full-depth, shallow, or deep.
@@ -90,9 +88,8 @@
 %   stericSigma - Zero placeholder for product uncertainty.
 %       Size: same as steric.
 %       Unit: Unit.
-%   dates - Returned timestamps in TimeFormat.
-%       Size: (N, 1).
-%       Unit: days for datenum output.
+%   dates - Returned timestamps as datetime values.
+%       Size: (1, N).
 %   lon - Returned longitudes.
 %       Size: (1, nLon) for meshgrid; (nLon, 1) for ndgrid.
 %       Unit: degrees east.
@@ -102,7 +99,7 @@
 %
 %   halostericGmsl - Native global halosteric mean for the requested depth,
 %       independently resampled to the returned dates.
-%       Size: (N, 1).
+%       Size: (1, N).
 %       Unit: Unit.
 %
 % Output file content
@@ -150,7 +147,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -162,7 +159,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         options.MeshSize = []
         options.LonOrigin {mustBeFinite, mustBeReal} = []
         options.Interpolation (1, 1) string = "linear"
-        options.TimeFormat (1, 1) DateFormat = "datetime"
         options.OutputFormat (1, 1) MeshFormat = "meshgrid"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["mm", "m"])} = "m"
         options.Component (1, 1) string {mustBeStericComponent} = "total"
@@ -176,10 +172,10 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     arguments (Output)
         steric (:, :, :) {mustBeReal}
         stericSigma (:, :, :) {mustBeReal}
-        dates (:, 1) {mustBeVector}
+        dates (1, :) datetime
         lon (:, :)
         lat (:, :)
-        halostericGmsl (:, 1) double
+        halostericGmsl (1, :) double
     end
 
     timestep = options.TimeStep;
@@ -195,7 +191,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     end
 
     intpMthd = lower(options.Interpolation);
-    timeFmt = lower(options.TimeFormat);
     outFmt = lower(options.OutputFormat);
     unit = options.Unit;
     options.BeQuiet = uint8(double(options.BeQuiet) * 2);
@@ -233,7 +228,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     regrid = ~isempty(gridSize) || ~isempty(lonOrigin);
     coordVars = {'lon', 'lat', 'dates'};
     needMeans = nargout >= 6 || options.ForceNew;
-    halostericGmsl = zeros(0, 1);
+    halostericGmsl = zeros(1, 0);
 
     if isfile(nativePath)
         schema = nativefields(whos('-file', nativePath), nativeDepth);
@@ -431,22 +426,19 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
 
     % Select the grid and the halosteric mean on the same processed time axis.
     [dates, idxs] = ulmo.time.selectTimeRange(coord.dates, timelim);
+    dates = dates.';
     if ~isempty(timelim)
         steric = steric(:, :, idxs);
     end
     if nargout >= 6
-        halostericGmsl = means.(meanNames(3, iDepth))(idxs);
+        halostericGmsl = reshape(means.(meanNames(3, iDepth))(idxs), 1, []);
         if unit == "mm"
             halostericGmsl = 1e3 * halostericGmsl;
         end
     end
 
-    if nargout == 0
-        timeFmt = 'datetime';
-    end
-
-    [steric, stericSigma, dates, lon, lat] = formatoutput( ...
-        steric, dates, coord.lon, coord.lat, timeFmt, outFmt, unit);
+    [steric, stericSigma, lon, lat] = formatoutput( ...
+        steric, coord.lon, coord.lat, outFmt, unit);
 
     if nargout > 0
         return
@@ -609,12 +601,7 @@ function [meshIntp, lonIntp, latIntp] = interpStericGrid( ...
 end
 
 % Format output
-function [steric, stericSigma, dates, lon, lat] = formatoutput( ...
-        steric, dates, lon, lat, timeFmt, outFmt, unit)
-
-    if strcmpi(timeFmt, 'datenum')
-        dates = datenum(dates); %#ok<DATNM>
-    end
+function [steric, stericSigma, lon, lat] = formatoutput(steric, lon, lat, outFmt, unit)
 
     switch outFmt
         case 'meshgrid'

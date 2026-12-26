@@ -41,8 +41,6 @@
 %       Default format: timefirst.
 %   Unit (name-value) - Output heights in m or mm.
 %       Default unit: m.
-%   TimeFormat (name-value) - datetime or datenum output dates.
-%       Default format: datetime.
 %   truncation (name-value) - Retained mode count, as in XYZS2SLEP.
 %       Default count: [] (bounded round of the Shannon number).
 %   GVN (name-value) - Optional orthonormal basis {G,V,N} with (L+1)^2
@@ -83,9 +81,8 @@
 %   stericSlept - Raw selected component/depth coefficients.
 %       Size: (nTime, J) for timefirst; (J, nTime) for traditional.
 %       Unit: Unit.
-%   dates - Returned timestamps in TimeFormat.
-%       Size: (nTime, 1).
-%       Unit: days for datenum output.
+%   dates - Returned timestamps as datetime values.
+%       Size: (1, nTime).
 %   GVN - Cell array {G, V, N}: retained harmonic basis, concentration
 %       eigenvalues and full Shannon number. G uses the real 4*pi-normalised
 %       harmonic convention.
@@ -131,7 +128,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -147,7 +144,6 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         options.Interpolation (1, 1) string = "linear"
         options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "m"
-        options.TimeFormat DateFormat = "datetime"
         options.truncation double {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
         options.GVN cell = {}
         options.ForceNew (1, 1) logical = false
@@ -200,7 +196,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
             end
 
             [stericSlept, haloGmsl, dates] = formatoutput( ...
-                stericSlept, haloGmsl, dates, options.Unit, options.OutputFormat, options.TimeFormat);
+                stericSlept, haloGmsl, dates, options.Unit, options.OutputFormat);
             return
         end
 
@@ -209,12 +205,11 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
         product, domain, L, timestep, timelim, options, schema, field, haloName, nargout >= 4);
     [stericSlept, haloGmsl, dates] = formatoutput( ...
-        stericSlept, haloGmsl, dates, options.Unit, options.OutputFormat, options.TimeFormat);
+        stericSlept, haloGmsl, dates, options.Unit, options.OutputFormat);
 end
 
 %% STERIC2SLEPT_CORE - Computes and optionally caches all supported steric projections.
 % Returns the requested coefficients and GMSL in metres, with time first.
-% Output dates remain datetime values until the public function formats them.
 % needHaloGmsl records whether the caller requested the halosteric output.
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
         product, domain, L, timestep, timeRange, options, schema, field, haloName, needHaloGmsl)
@@ -271,7 +266,7 @@ function [fields, means, dates, lon, lat] = loadFields( ...
         product, timestep, options, schema, needMeans)
     fields = struct();
     means = struct();
-    dates = NaT(0, 1);
+    dates = NaT(1, 0);
     lon = [];
     lat = [];
     isFirstField = true;
@@ -325,7 +320,7 @@ function [fields, means, dates, lon, lat] = loadFields( ...
             fields.(fieldName) = permute(grid, [2, 1, 3]);
 
             if readMean
-                means.(meanName) = msl;
+                means.(meanName) = msl(:);
             end
 
             % The first saved refresh rebuilds the shared cache for every field.
@@ -374,7 +369,7 @@ end
 
 %% FORMATOUTPUT - Formats output to the requested formats
 function [stericSlept, haloGmsl, dates] = formatoutput( ...
-        stericSlept, haloGmsl, dates, unit, outFmt, timeFmt)
+        stericSlept, haloGmsl, dates, unit, outFmt)
 
     if unit == "mm"
         stericSlept = 1000 * stericSlept;
@@ -386,9 +381,7 @@ function [stericSlept, haloGmsl, dates] = formatoutput( ...
         haloGmsl = haloGmsl.';
     end
 
-    if timeFmt == "datenum"
-        dates = datenum(dates); %#ok<DATNM>
-    end
+    dates = dates.';
 
 end
 
@@ -405,7 +398,7 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
     % Save the time and Slepian mode coordinates
-    ulmo.nc.writeTimeCoordinate(tmpPath, dates);
+    ulmo.nc.writeTimeCoordinate(tmpPath, dates(:));
     ulmo.nc.writeCoordinate(tmpPath, 'mode', (1:numel(const)).');
 
     names = string(fieldnames(coeffs));

@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -28,7 +28,6 @@ classdef steric2sleptTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function prepare(t)
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             t.Folder = tmp.Folder;
@@ -67,11 +66,9 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             mkdir(fileparts(t.NativePath));
             t.writeNative;
         end
-
     end
 
     methods (Test)
-
         function decimalDomainCacheReadsWithoutNativeInput(t)
             % Decimal IDs must remain intact during automatic cache discovery.
             domain = ulmo.GeoRegion('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);
@@ -85,7 +82,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(explicit, expected);
             [actual, dates] = ulmo.steric.steric2slept('EN4c14', domain, 0, SaveData = false, BeQuiet = 1);
             t.verifyEqual(actual, expected);
-            t.verifyEqual(dates, t.Data.dates);
+            t.verifyEqual(dates, t.Data.dates.');
             t.verifyEqual(readbinary(path), original);
             t.verifyNumElements(dir(fullfile(fileparts(path), '*.nc')), 1);
         end
@@ -117,12 +114,11 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 [expected, expectedFit] = t.fitReference(grid, lon, lat, basis);
                 t.verifyEqual(c, expected, AbsTol = 2e-10);
                 t.verifyEqual(dates, expectedDates);
-                t.verifyEqual(h, expectedH, AbsTol = 1e-12);
+                t.verifyEqual(h, expectedH.', AbsTol = 1e-12);
                 t.verifyEqual(fit.nObs, expectedFit.nObs(:));
                 t.verifyEqual(fit.residualRms, expectedFit.residualRms(:), AbsTol = 2e-10);
                 t.verifyEqual(constant, basis{1}(1, :).');
             end
-
         end
 
         function projectsFromProcessedGridCacheWithoutNativeFile(t)
@@ -137,7 +133,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 GVN = basis, SaveData = false, BeQuiet = 1);
             t.verifyEqual(coefficients, t.fitReference(grid, lon, lat, basis), AbsTol = 2e-10);
             t.verifyEqual(actualDates, dates);
-            t.verifyEqual(actualHalo, halo);
+            t.verifyEqual(actualHalo, halo.');
         end
 
         function completeCacheAndFormats(t, refresh, ordering)
@@ -163,7 +159,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             if ~refresh, delete(t.NativePath); end
             [c, dates, basis, h, constant] = ulmo.steric.steric2slept(args{:}, ...
                 t.Data.dates([5 15]), truncation = 4, ForceNew = refresh, ...
-                Unit = 'mm', TimeFormat = 'datenum', OutputFormat = ordering, BeQuiet = 1);
+                Unit = 'mm', OutputFormat = ordering, BeQuiet = 1);
             expectedH = 1000 * ncread(path, 'halostericGmsl', 5, 11);
             expected = 1000 * first(5:15, :);
 
@@ -177,13 +173,14 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifySize(corrected, size(c));
             t.verifyEqual(c, expected, AbsTol = 1e-9);
             t.verifyEqual(h, expectedH, AbsTol = 1e-10);
-            t.verifyEqual(dates, datenum(t.Data.dates(5:15))); %#ok<DATNM>
+            t.verifyEqual(dates, t.Data.dates(5:15).');
             t.verifyLessThan(max(ncread(path, 'stericSlept_residualRms', 5, 11)), 1e-11);
             t.verifyEqual(constant, basis{1}(1, :).');
             % Empty and singleton time dimensions must survive formatting.
             for limits = {datetime(2010, [1 2], 1), t.Data.dates(5) + seconds([-1 1])}
                 [c, dates, ~, h] = ulmo.steric.steric2slept(args{:}, limits{1}, ...
                     truncation = 4, OutputFormat = ordering, BeQuiet = 1);
+                t.verifySize(dates, [1, numel(dates)]);
 
                 if strcmp(ordering, 'traditional')
                     t.verifySize(c, [4, numel(dates)]); t.verifySize(h, [1, numel(dates)]);
@@ -452,15 +449,15 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             args = {'EN4c14', t.Polygon, 0, 'TimeStep', days(7)};
             [c, dates, ~, h] = ulmo.steric.steric2slept(args{:}, Component = 'halosteric', ...
                 Depth = 'shallow', Interpolation = 'LiNeAr', OutputFormat = 'traditional', ...
-                Unit = 'mm', TimeFormat = 'datenum', BeQuiet = true);
+                Unit = 'mm', BeQuiet = true);
             [actual, actualDates, ~, actualH] = ulmo.steric.steric2slept(args{:}, Component = "halosteric", ...
                 Depth = "shallow", Interpolation = "linear", OutputFormat = "traditional", ...
-                Unit = "mm", TimeFormat = "datenum", BeQuiet = 1, SaveData = 0);
+                Unit = "mm", BeQuiet = 1, SaveData = 0);
             t.verifyEqual(actual, c);
             t.verifyEqual(actualDates, dates);
             t.verifyEqual(actualH, h);
             t.verifySize(h, [1, numel(dates)]);
-            t.verifyClass(dates, 'double');
+            t.verifyClass(dates, 'datetime');
         end
 
         function interpolationValidationBelongsToInterpolator(t)
@@ -495,7 +492,6 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 t.verifyError(@() ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, limits{1}), ...
                 'ULMO:notValidTimeRange');
             end
-
         end
 
         function rangeSelectsCompleteMonthlyMeans(t)
@@ -529,7 +525,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
 
             t.writeNative;
             [~, dates] = ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, BeQuiet = 1);
-            t.verifyEqual(dates, t.Data.dates);
+            t.verifyEqual(dates, t.Data.dates.');
             ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90), BeQuiet = 1);
             ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, TimeStep = 90.25, BeQuiet = 1);
             files = dir(fullfile(fileparts(t.NativePath), 'SlepianExpansions', '*.nc'));
@@ -550,11 +546,9 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             ulmo.steric.steric2slept('EN4c14', t.Polygon, 0, TimeStep = days(90.25), BeQuiet = 1);
             t.verifyNumElements(dir(fullfile(files(1).folder, '*.nc')), 3);
         end
-
     end
 
     methods
-
         function writeNative(t)
             data = t.Data;
             save(t.NativePath, '-struct', 'data', '-v7.3');
@@ -574,9 +568,7 @@ classdef steric2sleptTest < matlab.unittest.TestCase
                 GVN = basis, truncation = size(basis{1}, 2), weight = cosd(y(mask)), missingPolicy = 'omit');
             c = c.';
         end
-
     end
-
 end
 
 function bytes = readbinary(path)
@@ -594,7 +586,6 @@ function files = snapshot(folder)
         files{iFile, 1} = erase(path, folder);
         files{iFile, 2} = readbinary(path);
     end
-
 end
 
 function requestHalo(product, domain)
@@ -613,5 +604,4 @@ function fit = readCachedFit(path, field)
     for name = ["nObs", "areaFraction", "condNum", "residualRms"]
         fit.(name) = ncread(path, field + "_" + name);
     end
-
 end

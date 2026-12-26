@@ -5,7 +5,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericRawFieldsTest < matlab.unittest.TestCase
 
@@ -15,7 +15,6 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function prepare(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
@@ -40,41 +39,45 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             testCase.fixtureData = data;
             testCase.writeNative;
         end
-
     end
 
     methods (Test)
+        function emptyTimeRangeReturnsRows(testCase)
+            % The selected grid, timestamps and mean must share the empty time axis.
+            limits = datetime(2010, 1, [1, 2]);
+            [grid, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt("EN4c14", limits, ...
+                SaveData = false, BeQuiet = true);
+            testCase.verifySize(grid, [4, 3, 0]);
+            testCase.verifyEqual(dates, NaT(1, 0));
+            testCase.verifySize(halo, [1, 0]);
+        end
 
         function rawDefaultAndFormats(testCase)
             [raw, sigma, dates, lon, lat, halo] = ulmo.steric.steric2lonlatt('EN4c14', ...
-                Unit = 'mm', TimeFormat = 'datenum', OutputFormat = 'ndgrid', BeQuiet = true);
+                Unit = 'mm', OutputFormat = 'ndgrid', BeQuiet = true);
             testCase.verifyEqual(raw, 1000 * permute(testCase.fixtureData.stericSl, [2, 1, 3]));
             testCase.verifyEqual(sigma, zeros(size(raw)));
-            testCase.verifyEqual(dates, datenum(testCase.fixtureData.dates)); %#ok<DATNM>
+            testCase.verifyEqual(dates, testCase.fixtureData.dates.');
             testCase.verifyEqual(lon, testCase.fixtureData.lon');
             testCase.verifyEqual(lat, testCase.fixtureData.lat');
-            testCase.verifyEqual(halo, 1000 * (9.75 + (0:59)' / 40), AbsTol = 1e-11);
+            testCase.verifyEqual(halo, 1000 * (9.75 + (0:59) / 40), AbsTol = 1e-11);
             testCase.verifyEqual(ulmo.steric.steric2lonlatt('EN4c14', Component = 'total', ...
                 Depth = 'full-depth', BeQuiet = true), testCase.fixtureData.stericSl);
         end
 
         function removedComponents(testCase)
-
             for component = ["default", "full", "full-depth", "no halosteric drift"]
                 testCase.verifyError(@() ulmo.steric.steric2lonlatt('EN4c14', Component = component), 'MATLAB:validators:mustBeMember');
             end
-
         end
 
         function componentLabelsAreNotDepthLabels(testCase)
-
             for depth = ["full", "total"]
                 testCase.verifyError(@() ulmo.steric.steric2lonlatt('EN4c14', Depth = depth), ...
                 'MATLAB:validators:mustBeMember');
                 testCase.verifyError(@() ulmo.steric.steric2gmsl('EN4c14', 'total', depth), ...
                 'MATLAB:validators:mustBeMember');
             end
-
         end
 
         function upperOceanProductsRejectFullDepthDespiteCachedFields(testCase)
@@ -114,15 +117,13 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
                 shallow = ulmo.steric.steric2gmsl(product, 'halosteric', 'shallow', BeQuiet = true);
                 testCase.verifyEqual(shallow, 9.75 + (0:59)' / 40, AbsTol = 1e-12);
                 testCase.verifyEqual(ulmo.steric.steric2gmsl(product, 'halosteric', BeQuiet = true), shallow);
-                testCase.verifyEqual(sixth(product), shallow);
+                testCase.verifyEqual(sixth(product), shallow.');
                 testCase.verifyEqual(sixth(product, 'Depth', 'shallow'), ...
-                    shallow, AbsTol = 1e-12);
+                    shallow.', AbsTol = 1e-12);
             end
-
         end
 
         function preparedFullDepthProductsAcceptExplicitDepth(testCase)
-
             for product = ["EN4c14", "CMEMS", "ORAS5", "IAPv4"]
                 data = testCase.fixtureData;
                 path = ulmo.steric.buildFilePath(product);
@@ -137,7 +138,6 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
                 actual = ulmo.steric.steric2gmsl(product, 'halosteric', "full-depth", SaveData = false, BeQuiet = true);
                 testCase.verifyEqual(actual, 9.75 + (0:59)' / 40, AbsTol = 1e-12);
             end
-
         end
 
         function nativeAndShallowShareEpochCache(testCase)
@@ -150,7 +150,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             cache = ulmo.steric.buildFilePath('SIO', 'midmonth', [], [], 'linear');
             stored = load(cache);
             testCase.verifyEqual(raw, stored.shallowStericSl);
-            testCase.verifyEqual(nativeHalo, stored.shallowHalostericGmsl);
+            testCase.verifyEqual(nativeHalo, stored.shallowHalostericGmsl.');
             testCase.verifyFalse(isfield(stored, 'halostericGmsl'));
             shallowStericSl = raw + 123;
             save(cache, 'shallowStericSl', '-append');
@@ -178,7 +178,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             testCase.writeNative;
             [raw, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'midmonth', BeQuiet = true);
             nativeHalo = ulmo.steric.steric2gmsl('EN4c14', 'halosteric', BeQuiet = true);
-            testCase.verifyEqual(dates, datetime(2020, [1; 2], [16; 15], 12, 0, 0));
+            testCase.verifyEqual(dates, datetime(2020, [1, 2], [16, 15], 12, 0, 0));
             testCase.verifyEqual(raw(:, :, 1), mean(testCase.fixtureData.stericSl(:, :, 1:31), 3, 'omitmissing'));
             testCase.verifyEqual(halo(1), mean(nativeHalo(1:31)), AbsTol = 1e-12);
             before = mean(testCase.fixtureData.stericSl(1, 1, 1:31) - reshape(nativeHalo(1:31), 1, 1, []), 3, 'omitmissing');
@@ -223,9 +223,8 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
                     expected = cat(3, mean(grids{iComponent}(:, :, 1:31), 3), ...
                         mean(grids{iComponent}(:, :, 32:60), 3));
                     testCase.verifyEqual(actual, expected, AbsTol = 1e-12);
-                    testCase.verifyEqual(returnedDates, stored.dates);
+                    testCase.verifyEqual(returnedDates, stored.dates.');
                 end
-
             end
 
             testCase.verifyEqual(bytes(path), before);
@@ -233,7 +232,6 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
         end
 
         function differenceUsesProcessedEpochMeans(testCase)
-
             for field = ["halostericSl", "shallowHalostericSl", "deepHalostericSl"]
                 testCase.fixtureData.(field)(1, 1, 1:10) = NaN;
             end
@@ -329,7 +327,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             testCase.verifyEqual(fullDepth, shallow + deep);
             expected = interp1(dates, [1; 4; 2; 8; 3], dates(1):days(5):dates(end), 'pchip') + ...
                 interp1(dates, [5; 2; 7; 1; 9], dates(1):days(5):dates(end), 'pchip');
-            testCase.verifyEqual(fullDepth, expected(:), AbsTol = 1e-12);
+            testCase.verifyEqual(fullDepth, expected, AbsTol = 1e-12);
         end
 
         function spatialGridDoesNotChangeMean(testCase)
@@ -343,17 +341,17 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             limits = convertTo(datetime(2020, 1, [15, 29]), 'datenum');
             [grid, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', limits, TimeStep = days(7), ...
                 Unit = 'mm', BeQuiet = true);
-            testCase.verifyEqual(dates, datetime(2020, 1, [15; 22; 29]));
+            testCase.verifyEqual(dates, datetime(2020, 1, [15, 22, 29]));
             testCase.verifyEqual(grid, 1000 * testCase.fixtureData.stericSl(:, :, [15, 22, 29]), AbsTol = 1e-10);
-            testCase.verifyEqual(halo, 1000 * (9.75 + [14; 21; 28] / 40), AbsTol = 1e-11);
+            testCase.verifyEqual(halo, 1000 * (9.75 + [14, 21, 28] / 40), AbsTol = 1e-11);
 
             % Earlier grids and means must still be available from the cache.
             delete(testCase.nativePath);
             [grid, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', [-Inf, limits(1)], ...
                 TimeStep = days(7), BeQuiet = true);
-            testCase.verifyEqual(dates, datetime(2020, 1, [1; 8; 15]));
+            testCase.verifyEqual(dates, datetime(2020, 1, [1, 8, 15]));
             testCase.verifyEqual(grid, testCase.fixtureData.stericSl(:, :, [1, 8, 15]), AbsTol = 1e-12);
-            testCase.verifyEqual(halo, 9.75 + [0; 7; 14] / 40, AbsTol = 1e-12);
+            testCase.verifyEqual(halo, 9.75 + [0, 7, 14] / 40, AbsTol = 1e-12);
         end
 
         function augmentRawCacheWithoutGridRebuild(testCase)
@@ -365,7 +363,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             save(path, 'stericSl', '-append');
             [raw, ~, ~, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = days(10), BeQuiet = true);
             testCase.verifyEqual(raw, stericSl);
-            testCase.verifyEqual(halo, 9.75 + (0:10:59)' / 40, AbsTol = 1e-12);
+            testCase.verifyEqual(halo, 9.75 + (0:10:59) / 40, AbsTol = 1e-12);
             stored = load(path);
             testCase.verifyEqual(stored.stericSl, stericSl);
             testCase.verifyEqual(nnz(endsWith(fieldnames(stored), 'Gmsl')), 9);
@@ -401,7 +399,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             cache = ulmo.steric.buildFilePath('EN4c14', 'midmonth', [], [], 'linear');
             beforeNative = bytes(testCase.nativePath); beforeCache = bytes(cache);
             actual = sixth('EN4c14', TimeStep = 'midmonth', ForceNew = true, SaveData = false);
-            expected = 2 * [mean(9.75 + (0:30) / 40); mean(9.75 + (31:59) / 40)];
+            expected = 2 * [mean(9.75 + (0:30) / 40), mean(9.75 + (31:59) / 40)];
             testCase.verifyEqual(actual, expected, AbsTol = 1e-12);
             testCase.verifyEqual(bytes(testCase.nativePath), beforeNative);
             testCase.verifyEqual(bytes(cache), beforeCache);
@@ -429,9 +427,8 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
                 [raw, ~, ~, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', ...
                     Component = components(iComponent), Depth = 'deep', BeQuiet = true);
                 testCase.verifyEqual(raw, expected{iComponent});
-                testCase.verifyEqual(halo, 3.25 + (0:59)' / 120, AbsTol = 1e-12);
+                testCase.verifyEqual(halo, 3.25 + (0:59) / 120, AbsTol = 1e-12);
             end
-
         end
 
         function nativeAndDerivedMeansAreReused(testCase)
@@ -449,7 +446,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             actual = sixth('EN4c14', TimeStep = days(10));
             testCase.verifyEqual(actual, expected);
             native = sixth('EN4c14');
-            testCase.verifyEqual(native, 9.75 + (0:59)' / 40, AbsTol = 1e-12);
+            testCase.verifyEqual(native, 9.75 + (0:59) / 40, AbsTol = 1e-12);
         end
 
         function forceWithoutHaloRebuildsAvailableMeans(testCase)
@@ -471,15 +468,15 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
                         "GRCOF2 0 0 1 0 0 0 20200101.0000 20200201.0000 0"], ...
                 fullfile(reference, 'GSM-2_test_BA01_0600'));
             [~, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = 'GRACE', BeQuiet = true);
-            testCase.verifyEqual(dates, datetime(2020, [1; 2], [16; 15], 12, 0, 0));
-            testCase.verifyEqual(halo, [mean(9.75 + (0:30) / 40); mean(9.75 + (31:59) / 40)], AbsTol = 1e-12);
+            testCase.verifyEqual(dates, datetime(2020, [1, 2], [16, 15], 12, 0, 0));
+            testCase.verifyEqual(halo, [mean(9.75 + (0:30) / 40), mean(9.75 + (31:59) / 40)], AbsTol = 1e-12);
             [~, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', TimeStep = days(10), ...
                 Interpolation = 'mean', BeQuiet = true);
             epochs = ulmo.time.buildEpochBounds(testCase.fixtureData.dates, days(10), []);
             reference = ulmo.time.averageTemporal(testCase.fixtureData.dates, ...
                 reshape(9.75 + (0:59) / 40, 1, 1, []), epochs);
-            testCase.verifyEqual(dates, testCase.fixtureData.dates(6:10:end));
-            testCase.verifyEqual(halo, reference(:), AbsTol = 1e-12);
+            testCase.verifyEqual(dates, testCase.fixtureData.dates(6:10:end).');
+            testCase.verifyEqual(halo, reference(:).', AbsTol = 1e-12);
         end
 
         function incompleteDerivedMeansRebuiltTogether(testCase)
@@ -489,7 +486,7 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             data = rmfield(data, 'deepHalostericGmsl');
             save(path, '-struct', 'data', '-v7.3');
             actual = sixth('EN4c14', TimeStep = days(10));
-            testCase.verifyEqual(actual, 9.75 + (0:10:59)' / 40, AbsTol = 1e-12);
+            testCase.verifyEqual(actual, 9.75 + (0:10:59) / 40, AbsTol = 1e-12);
             testCase.verifyTrue(ismember('deepHalostericGmsl', who('-file', path)));
         end
 
@@ -504,21 +501,17 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             mkdir(fileparts(path));
             save(path, '-struct', 'data', '-v7.3');
             testCase.verifyEqual(ulmo.steric.steric2lonlatt('SIO', Depth = 'shallow', BeQuiet = true), data.stericSl);
-            testCase.verifyEqual(sixth('SIO'), 9.75 + (0:59)' / 40, AbsTol = 1e-12);
+            testCase.verifyEqual(sixth('SIO'), 9.75 + (0:59) / 40, AbsTol = 1e-12);
             testCase.verifyError(@() ulmo.steric.steric2lonlatt('SIO', Depth = 'full-depth'), 'ULMO:steric2lonlatt:UnsupportedField');
         end
-
     end
 
     methods
-
         function writeNative(testCase)
             data = testCase.fixtureData;
             save(testCase.nativePath, '-struct', 'data', '-v7.3');
         end
-
     end
-
 end
 
 function halo = sixth(varargin)

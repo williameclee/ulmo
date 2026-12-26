@@ -24,9 +24,6 @@
 %       Default method: "linear".
 %   OutputFormat (name-value) - Grid order, "meshgrid" or "ndgrid".
 %       Default format: "meshgrid".
-%   TimeFormat (name-value) - Representation of time, "datetime" or "datenum".
-%       timeInfo.timeBound always contains datetimes.
-%       Default format: "datetime".
 %   Unit (name-value) - SSH unit, "m" or "mm". Default unit: "m".
 %   ForceNew (name-value) - Whether to rebuild a derived grid from the native file.
 %       Default value: false.
@@ -41,14 +38,14 @@
 %       Size: (nLat, nLon, nTime) for "meshgrid", (nLon, nLat, nTime) for "ndgrid".
 %   sshStd - Uncertainties.
 %       Temporal means use the root mean square of the contributing uncertainties.
-%   time - Output timestamps.
-%       Size: (nTime, 1).
+%   time - Output timestamps as datetime values.
+%       Size: (1, nTime).
 %   lon, lat - Longitude and latitude in degrees. For "meshgrid", lon is a row
 %       and lat a column. For "ndgrid", lon is a column and lat a row.
 %   timeInfo - Scalar structure describing the selected grids.
 %   timeInfo.timeBound - Native coverage bounds or averaging intervals.
-%       Each row contains the start and exclusive end for one selected timestamp.
-%       Size: (nTime, 2), or NaT(0, 2) for temporal interpolation or missing bounds.
+%       Each column contains the start and exclusive end as datetime values.
+%       Size: (2, nTime), or NaT(2, 0) for temporal interpolation or missing bounds.
 %   timeInfo.isTimeMean - Whether the grids represent temporal means.
 %       True for computed means and false for temporal interpolation.
 %       At native timestamps, the source ssh variable must declare "time: mean"
@@ -98,7 +95,6 @@ function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim,
         options.MeshSize = []
         options.LonOrigin {mustBeFinite, mustBeReal} = []
         options.Interpolation (1, 1) string = "linear"
-        options.TimeFormat (1, :) DateFormat = "datetime"
         options.OutputFormat (1, :) MeshFormat = "meshgrid"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["mm", "m"])} = "m"
         options.ForceNew (1, 1) logical = false
@@ -110,7 +106,7 @@ function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim,
     arguments (Output)
         ssh (:, :, :) {mustBeReal}
         sshStd (:, :, :) {mustBeReal}
-        time (:, 1)
+        time (1, :) datetime
         lon (:, :) {mustBeReal, mustBeVector}
         lat (:, :) {mustBeReal, mustBeVector}
         timeInfo (1, 1) struct
@@ -198,8 +194,9 @@ function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim,
         end
     end
 
+    time = time.';
     if nargout >= 6
-        timeInfo = struct('timeBound', timeBound, 'isTimeMean', isTimeMean);
+        timeInfo = struct('timeBound', timeBound.', 'isTimeMean', isTimeMean);
     end
 
     if options.OutputFormat == MeshFormat.ndgrid
@@ -217,8 +214,6 @@ function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim,
 
     if nargout == 0
         plotsealeveltseries(time, ssh, lon, lat, product, char(options.Unit), 'Global mean sea surface height');
-    elseif options.TimeFormat == DateFormat.datenum
-        time = datenum(time); %#ok<DATNM>
     end
 end
 

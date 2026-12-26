@@ -49,7 +49,7 @@
 %       Size: (J, nTime) for "timelast" or (nTime, J) for "timefirst".
 %       Unit: m or mm, as specified by Unit.
 %   time - Sample times or epoch midpoints as datetime values.
-%       Size: (nTime, 1).
+%       Size: (1, nTime).
 %   fit - Diagnostic table with one row per epoch in either dimension order.
 %       nObs counts positive-weight observations in the target and buffer.
 %       areaFraction is the observed fraction of the target area.
@@ -166,6 +166,7 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
 
     end
 
+    time = time.';
     if options.DimensionOrder == "timefirst"
         sshSlep = sshSlep.';
     end
@@ -264,7 +265,8 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit,
     tmp = string(tempname(folder)) + ".nc";
     cleanup = onCleanup(@() deletefileifpresent(tmp));
 
-    ulmo.nc.writeTimeCoordinate(tmp, time, timeInfo.timeBound);
+    % The shared netCDF writer expects one epoch per row.
+    ulmo.nc.writeTimeCoordinate(tmp, time(:), timeInfo.timeBound.');
     truncation = size(sshSlep, 1);
     ulmo.nc.writeCoordinate(tmp, 'slep_mode', int32((1:truncation).'), 'real Slepian basis mode index');
     ulmo.nc.writeVariable(tmp, 'max_sh_degree', int32(Lmax), ...

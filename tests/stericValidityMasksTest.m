@@ -6,7 +6,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericValidityMasksTest < matlab.unittest.TestCase
 
@@ -17,7 +17,6 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function prepare(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', folder.Folder));
@@ -41,11 +40,9 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.data = data;
             testCase.writeNative();
         end
-
     end
 
     methods (Test)
-
         function interpolatesBothSpatialOrdersAcrossRepeatedLongitude(testCase)
             lon = -180:90:180;
             lat = (-90:90:90).';
@@ -57,7 +54,7 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
                     LonOrigin = 0, SaveData = false, BeQuiet = true);
                 testCase.verifyEqual(x, -180:45:180);
                 testCase.verifyEqual(y, (-90:45:90).');
-                testCase.verifyEqual(times, dates);
+                testCase.verifyEqual(times, dates.');
                 testCase.verifyEqual(grid, abs(x) + 2 * y + reshape(1:numel(dates), 1, 1, []));
                 stericSl = permute(stericSl, [2, 1, 3]);
             end
@@ -116,7 +113,6 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
                 name = original{iField};
                 testCase.verifyEqual(stored.(name), testCase.data.(name));
             end
-
         end
 
         function fillingPrecedesEpochAveraging(testCase)
@@ -224,16 +220,12 @@ classdef stericValidityMasksTest < matlab.unittest.TestCase
             testCase.verifyTrue(cache.deepOceanMask(1, 1));
             testCase.verifyTrue(all(isnan(cache.deepHalostericSl(1, 1, :)), 'all'));
         end
-
     end
 
     methods (Access = private)
-
         function writeNative(testCase)
             data = testCase.data;
             save(testCase.nativePath, '-struct', 'data', '-v7.3');
         end
-
     end
-
 end
