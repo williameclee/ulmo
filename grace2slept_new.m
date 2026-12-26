@@ -76,9 +76,9 @@
 %   ulmo.grace.grace2plmt, PLM2SLEP
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
-%   2012/06/26, F J Simons (fjsimons@alum.mit.edu)
+%   2012/06/26, FJ Simons (fjsimons@alum.mit.edu)
 
 function varargout = grace2slept_new(product, region, L, phi, theta, omega, options)
     arguments (Input)
@@ -288,7 +288,7 @@ function [G, CC, V, N, ronmW] = ...
     [~, ~, ~, lmcosiW, ~, ~, ~, ~, ~, ronmW] = addmon(maxL);
 
     if phi == 0 && theta == 0 && omega == 0
-        [G, V, ~, ~, N] = glmalpha_new( ...
+        [G, V, ~, ~, N] = ulmo.slepian.glmalpha( ...
             region, L, "J", truncation, "BeQuiet", beQuiet);
     else
         [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);

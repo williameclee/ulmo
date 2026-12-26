@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef regionFuncNameTest < matlab.unittest.TestCase
 
@@ -150,7 +153,7 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
 
             region = ulmo.GeoRegion("xyzs2slepregionfixture");
             t.verifyEqual(region.Lonlat, xyzs2slepregionfixture());
-            [~, eigenvalues, ~, ~, shannonNumber] = glmalpha_new(region, 2, ...
+            [~, eigenvalues, ~, ~, shannonNumber] = ulmo.slepian.glmalpha(region, 2, ...
                 ForceNew = true, SaveData = false, BeQuiet = true);
             t.verifyEqual(eigenvalues, reference.V, 'AbsTol', 1e-12);
             t.verifyEqual(shannonNumber, reference.N, 'AbsTol', 1e-12);

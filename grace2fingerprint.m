@@ -15,7 +15,7 @@
 %       Default product: {'CSR', 'RL06', 60}.
 %   L (optional) - SLE bandwidth.
 %       Default bandwidth: 96.
-%   oceanDomain (optional) - Ocean domain accepted by KERNELCP_NEW.
+%   oceanDomain (optional) - Ocean domain accepted by ulmo.slepian.kernelcp.
 %       Default domain: ulmo.GeoRegion('alloceans', "Buffer", 0.5).
 %   GIA (name-value) - GIA model name as a character vector.
 %       GIA correction is required; logical flags are not accepted.
@@ -85,13 +85,13 @@
 %   represented in the cache filename. GIA uncertainty is not propagated.
 %
 % See also
-%   ulmo.gia.gia2plmt, ulmo.sle.solveDegree1, ulmo.grace.grace2plmt, ulmo.sle.solveSle, KERNELCP_NEW
+%   ulmo.gia.gia2plmt, ulmo.sle.solveDegree1, ulmo.grace.grace2plmt, ulmo.sle.solveSle, ulmo.slepian.kernelcp
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -172,7 +172,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
 
     %% Data preprocessing
     if isempty(ocnKernel)
-        ocnKernel = kernelcp_new(Lsle, ocnDom, ...
+        ocnKernel = ulmo.slepian.kernelcp(Lsle, ocnDom, ...
             "BeQuiet", beQuiet);
     end
 
@@ -183,7 +183,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
         forcStdPlmt = localise(sdStdPlmt, "L", Lsle, "K", ocnKernel, ...
             "Inverse", true, "IsError", true);
     else
-        lndKernel = kernelcp_new(Ldata, lndDom, ...
+        lndKernel = ulmo.slepian.kernelcp(Ldata, lndDom, ...
             "rotb", true, "BeQuiet", beQuiet);
         forcPlmt = localise(sdPlmt, "L", Ldata, "K", lndKernel);
         forcStdPlmt = localise(sdStdPlmt, "L", Ldata, "K", lndKernel, "IsError", true);

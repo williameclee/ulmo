@@ -121,13 +121,13 @@
 %   rescaled by residual variance.
 %
 % See also
-%   GLMALPHA_NEW
+%   ulmo.slepian.glmalpha
 %
 % Created by
 %   2026/10/06, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, options)
 
@@ -520,7 +520,7 @@ function GVN = prepareGVN(region, L, options)
         elseif (isa(region, 'ulmo.region.GeoRegion') && isscalar(region)) || ischar(region) || ...
                 (isstring(region) && isscalar(region)) || iscell(region) || ...
                 (isnumeric(region) && ismatrix(region) && size(region, 2) == 2)
-            [G, V, ~, ~, N] = glmalpha_new(region, L, 'BeQuiet', true);
+            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, 'BeQuiet', true);
         else
             error('ULMO:xyzs2slep:InvalidRegion', 'Supply a region, polygon or cap radius.');
         end

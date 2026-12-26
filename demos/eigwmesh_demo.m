@@ -2,14 +2,14 @@
 % This is a demo for EIGWMESH.
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function eigwmesh_demo(varargin)
     %% Generating data
     domain = ulmo.GeoRegion('oceans');
     L = 30;
 
-    [G, V] = glmalpha_new(domain, L, "BeQuiet", true);
+    [G, V] = ulmo.slepian.glmalpha(domain, L, "BeQuiet", true);
     [mesh, lon, lat] = eigwmesh(G, V);
     mesh = mesh / max(mesh(:));
 
@@ -34,6 +34,6 @@ function eigwmesh_demo(varargin)
 
     hold on
     contourf(lon, lat, mesh, cLevels, 'LineStyle', 'none')
-    ulmo.plot.plotqdm(domain.Lonlat('LonOrigin', 180), 'k')
+    ulmo.plot.plotqdm(domain.Lonlat(180), 'k')
     hold off
 end

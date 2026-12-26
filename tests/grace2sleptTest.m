@@ -46,7 +46,7 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             [values, sigma, midpoints, ~, G, ~, V, N] = grace2slept_new(args{:});
             t.assertSize(G, [25, 1]);
 
-            K = kernelcp_new(4, outline, SaveData=false, BeQuiet=true);
+            K = ulmo.slepian.kernelcp(4, outline, SaveData=false, BeQuiet=true);
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis, ronm] = addmon(4);
             K = K(toBasis, toBasis);
             bandK = K(2:end, 2:end);

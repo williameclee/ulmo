@@ -1,4 +1,8 @@
 %% XYZS2SLEPTEST - Verifies harmonic conventions, masked fits, design reuse and propagated errors.
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+
 classdef xyzs2slepTest < matlab.unittest.TestCase
 
     properties
@@ -11,7 +15,6 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-
         function setup(testCase)
             fixtures = fullfile(fileparts(mfilename('fullpath')), 'fixtures');
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixtures));
@@ -40,13 +43,11 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.Lon = mod(round(k * 137.507764), 360);
             testCase.Lat = round(asind(-0.95 + 1.9 * (k - 0.5) / 80));
             [testCase.Basis, testCase.Eigenvalues, ~, ~, testCase.ShannonNumber] = ...
-                glmalpha_new(testCase.Polygon, 3, 'BeQuiet', true);
+                ulmo.slepian.glmalpha(testCase.Polygon, 3, 'BeQuiet', true);
         end
-
     end
 
     methods (Test)
-
         function synthesisRecovery(testCase)
             J = 6;
             c = (1:J)' / 7;
@@ -220,7 +221,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             region = ulmo.GeoRegion('xyzs2slepregionfixture');
             xy = region.Lonlat;
             testCase.verifyEqual(sum(isnan(xy(:, 1))), 2);
-            [G, ~] = glmalpha_new(region, 3, 'BeQuiet', true);
+            [G, ~] = ulmo.slepian.glmalpha(region, 3, 'BeQuiet', true);
             c = (1:5)' / 3;
             data = testCase.synthesize(G(:, 1:5) * c);
             actual = xyzs2slep(data, testCase.Lon, testCase.Lat, region, 3, truncation = 5);
@@ -231,10 +232,10 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyEqual(byCell, actual, 'AbsTol', 2e-11);
             % Verify that the actual kernel excludes the island and includes
             % the disconnected component, rather than only a bounding box.
-            [~, ~, ~, ~, actualN] = glmalpha_new(region, 3, 'BeQuiet', true);
-            [~, ~, ~, ~, outerN] = glmalpha_new(xy(1:5, :), 3, 'BeQuiet', true);
-            [~, ~, ~, ~, holeN] = glmalpha_new(xy(7:11, :), 3, 'BeQuiet', true);
-            [~, ~, ~, ~, islandN] = glmalpha_new(xy(13:17, :), 3, 'BeQuiet', true);
+            [~, ~, ~, ~, actualN] = ulmo.slepian.glmalpha(region, 3, 'BeQuiet', true);
+            [~, ~, ~, ~, outerN] = ulmo.slepian.glmalpha(xy(1:5, :), 3, 'BeQuiet', true);
+            [~, ~, ~, ~, holeN] = ulmo.slepian.glmalpha(xy(7:11, :), 3, 'BeQuiet', true);
+            [~, ~, ~, ~, islandN] = ulmo.slepian.glmalpha(xy(13:17, :), 3, 'BeQuiet', true);
             testCase.verifyEqual(actualN, outerN - holeN + islandN, 'AbsTol', 2e-3);
         end
 
@@ -492,7 +493,6 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
                     weight = 10 * wghts, missingPolicy = "omit");
                 testCase.verifyEqual(singleFit, expected, 'AbsTol', 2e-11);
             end
-
         end
 
         function geometricWeights(testCase)
@@ -513,7 +513,6 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
                 testCase.verifyError(@() xyzs2slep(data, design = design, weight = bad{1}), ...
                 'ULMO:xyzs2slep:InvalidWeight');
             end
-
         end
 
         function inadequateEpochCoverage(testCase)
@@ -595,7 +594,6 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
                 testCase.verifyEmpty(stdOnly.coeffCov);
                 testCase.verifyEqual(stdOnly.coeffStds, fit.coeffStds);
             end
-
         end
 
         function capAndDegreeZero(testCase)
@@ -618,18 +616,15 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyEqual(abs(cg), 3, 'AbsTol', 1e-14);
             testCase.verifySize(cg, [1 1]);
         end
-
     end
 
     methods (Access = private)
-
         function A = designMatrix(testCase, J)
             A = zeros(numel(testCase.Lon), J);
 
             for j = 1:J
                 A(:, j) = testCase.synthesize(testCase.Basis(:, j));
             end
-
         end
 
         function [c, cov, se, source, fitted, residual] = fitUncertainty(testCase, data, J, varargin)
@@ -654,7 +649,5 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             [~, ~, ~, lmcosi, ~, ~, ~, ~, ~, indices] = addmon(3);
             lmcosi(2 * size(lmcosi, 1) + indices(1:16)) = coefficients;
         end
-
     end
-
 end

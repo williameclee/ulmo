@@ -20,7 +20,7 @@
 %   "Inverse" - Invert the kernel
 %       The default value is false.
 %   "K" - Kernel matrix
-%       The default value is computed using KERNELCP_NEW.
+%       The default value is computed using ulmo.slepian.kernelcp.
 %       For large L, loading the kernel matrix can be time-consuming.
 %   IsError (name-value) - Whether to propagate input standard deviations.
 %       Uses squared kernel entries and assumes uncorrelated input errors.
@@ -31,13 +31,13 @@
 %   K - Kernel matrix
 %
 % See also
-%   KERNELCP_NEW
+%   ulmo.slepian.kernelcp
 %
 % Authored by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [plm, K] = localise(plm, varargin)
     ip = inputParser;
@@ -116,7 +116,7 @@ function [plm, K] = localise(plm, varargin)
     end
 
     if isempty(K)
-        K = kernelcp_new(L, domain, "BeQuiet", beQuiet);
+        K = ulmo.slepian.kernelcp(L, domain, "BeQuiet", beQuiet);
     end
 
     if isInverted

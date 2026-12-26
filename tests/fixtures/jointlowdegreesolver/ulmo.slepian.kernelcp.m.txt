@@ -1,11 +1,14 @@
-%% KERNELCP_NEW - Supplies a configurable degree-3 kernel for synthetic inversions.
+%% KERNELCP - Supplies a configurable degree-3 kernel for synthetic inversions.
 % Uses the shared fixture's kernel when supplied; otherwise retains the
 % original sparse coupling used by the joint-coefficient integration tests.
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
-function K = kernelcp_new(varargin)
+function K = kernelcp(varargin)
     global JOINT_LOW_DEGREE_FIXTURE
 
     if isfield(JOINT_LOW_DEGREE_FIXTURE, 'kernel')

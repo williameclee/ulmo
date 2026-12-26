@@ -6,7 +6,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianCacheWritesTest < matlab.unittest.TestCase
 
@@ -20,7 +20,6 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function prepare(t)
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             t.Folder = tmp.Folder;
@@ -33,11 +32,9 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             Earth.Radius = 6371000;
             save(fullfile(t.Folder, 'EARTHMODELS', 'CONSTANTS', 'Earth.mat'), 'Earth');
         end
-
     end
 
     methods (Test)
-
         function freshCalculationDoesNotWrite(t, target)
             before = snapshot(t.Folder);
             unsaved = t.calculate(target, SaveData = false);
@@ -58,13 +55,13 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
         end
 
         function labelledOutlineUsesSameFileForReadAndWrite(t)
-            kernelcp_new(1, t.Polygon, "test-outline", BeQuiet=true);
+            ulmo.slepian.kernelcp(1, t.Polygon, "test-outline", BeQuiet=true);
             file = fullfile(t.Folder, 'KERNELC', 'WREG-test-outline-1.mat');
             cache = load(file, 'region');
             t.verifyEqual(cache.region, t.Polygon);
             Klmlmp = 42;
             save(file, 'Klmlmp', '-append');
-            cached = kernelcp_new(1, t.Polygon, "test-outline", SaveData=false, BeQuiet=true);
+            cached = ulmo.slepian.kernelcp(1, t.Polygon, "test-outline", SaveData=false, BeQuiet=true);
             t.verifyEqual(cached, Klmlmp);
         end
 
@@ -95,24 +92,18 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyEqual(rebuilt, saved, AbsTol = 1e-12);
             t.verifyEqual(snapshot(t.Folder), before);
         end
-
     end
 
     methods (Access = private)
-
         function result = calculate(t, target, varargin)
-
             if strcmp(target, 'basis')
-                [g, v] = glmalpha_new(t.Polygon, 1, 'BeQuiet', 2, varargin{:});
+                [g, v] = ulmo.slepian.glmalpha(t.Polygon, 1, 'BeQuiet', 2, varargin{:});
                 result = [g; v(:).'];
             else
-                result = kernelcp_new(1, t.Polygon, 10, "BeQuiet", 2, varargin{:});
+                result = ulmo.slepian.kernelcp(1, t.Polygon, 10, "BeQuiet", 2, varargin{:});
             end
-
         end
-
     end
-
 end
 
 function files = snapshot(folder)
@@ -125,7 +116,6 @@ function files = snapshot(folder)
         files{iFile, 1} = erase(path, folder);
         files{iFile, 2} = readbinary(path);
     end
-
 end
 
 function bytes = readbinary(path)

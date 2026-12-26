@@ -13,7 +13,7 @@ for iDom = 1:length(domainNames)
             buf = bufs(iBuf);
             domain = ulmo.GeoRegion(domainName, "Buffer", buf, "Inclination", inc);
 
-            [G, V] = glmalpha_new(domain, L);
+            [G, V] = ulmo.slepian.glmalpha(domain, L);
 
             I0 = integratebasis(G, domain.Lonlat);
             I = integratebasis_new(G, domain, "ForceNew", true);
