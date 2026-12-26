@@ -1,6 +1,6 @@
 %% NCWRITERSTEST - Checks the shared netCDF variable and coordinate writers.
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef ncWritersTest < matlab.unittest.TestCase
     properties
@@ -320,6 +320,84 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
             info = ncinfo(path, 'sh_order');
             testCase.verifyEqual({info.Dimensions.Name}, {'sh_mode'});
+        end
+
+        function preservesBlockSortedHarmonicModes(testCase)
+            % A block-sorted polar cap groups modes by signed order, then by degree.
+            path = testCase.File;
+            shDegree = [0; 1; 2; 1; 2; 1; 2; 2; 2];
+            shOrder = [0; 0; 0; -1; -1; 1; 1; -2; 2];
+            ulmo.nc.writeShCoordinate(path, shDegree, shOrder);
+
+            testCase.verifyEqual(ncread(path, 'sh_mode'), int32((1:9).'));
+            testCase.verifyEqual(ncread(path, 'sh_degree'), int32(shDegree));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32(shOrder));
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
+        end
+
+        function writesExplicitDegreeZeroAsOneMode(testCase)
+            path = testCase.File;
+            ulmo.nc.writeShCoordinate(path, 0, 0);
+            for name = ["sh_mode", "sh_degree", "sh_order"]
+                testCase.verifyEqual({ncinfo(path, name).Dimensions.Name}, {'sh_mode'});
+            end
+            testCase.verifyEqual(ncread(path, 'sh_mode'), int32(1));
+            testCase.verifyEqual(ncread(path, 'sh_degree'), int32(0));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32(0));
+            testCase.verifyEmpty(ncinfo(path, 'max_sh_degree').Dimensions);
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(0));
+        end
+
+        function sharesMaximumDegreeAcrossKernelAxes(testCase)
+            % Write the columns first to check that either alias can define the scalar.
+            path = testCase.File;
+            shDegree = [0, 1, 1, 1, 2, 2, 2, 2, 2];
+            shOrder = [0, 0, -1, 1, 0, -1, 1, -2, 2];
+            ulmo.nc.writeShCoordinate(path, shDegree, shOrder, Alias = 2);
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
+            testCase.verifyEqual(ncread(path, 'sh_order_2'), int32(shOrder.'));
+            ulmo.nc.writeShCoordinate(path, shDegree, shOrder, Alias = 1);
+
+            info = ncinfo(path);
+            testCase.verifyNumElements(info.Variables, 7);
+            testCase.verifyEmpty(ncinfo(path, 'max_sh_degree').Dimensions);
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(2));
+            for suffix = ["_1", "_2"]
+                modeName = "sh_mode" + suffix;
+                for name = ["sh_mode", "sh_degree", "sh_order"] + suffix
+                    testCase.verifyEqual({ncinfo(path, name).Dimensions.Name}, {char(modeName)});
+                end
+                testCase.verifyEqual(ncread(path, modeName), int32((1:9).'));
+                testCase.verifyEqual(ncread(path, "sh_degree" + suffix), int32(shDegree.'));
+                testCase.verifyEqual(ncread(path, "sh_order" + suffix), int32(shOrder.'));
+            end
+        end
+
+        function rejectsInvalidHarmonicCoordinatesBeforeWriting(testCase)
+            path = testCase.File;
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, [0, 1]), ...
+                'ULMO:writeShCoordinate:MissingOrder');
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, [0, 1], 0), ...
+                'ULMO:writeShCoordinate:InvalidOrder');
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, [1, 2], [-2, 0]), ...
+                'ULMO:writeShCoordinate:InvalidOrder');
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, -1, 0), ...
+                'MATLAB:validators:mustBeNonnegative');
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, 1, 0.5), ...
+                'MATLAB:validators:mustBeInteger');
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, 0, 0, Alias = 3), ...
+                'MATLAB:validators:mustBeMember');
+            testCase.verifyFalse(isfile(path));
+        end
+
+        function rejectsInconsistentMaximumDegreeBeforeWriting(testCase)
+            path = testCase.File;
+            ulmo.nc.writeShCoordinate(path, [0, 1, 1, 1], [0, 0, -1, 1], Alias = 1);
+            info = ncinfo(path);
+            testCase.verifyError(@() ulmo.nc.writeShCoordinate(path, 0, 0, Alias = 2), ...
+                'ULMO:writeShCoordinate:InconsistentMaxDegree');
+            testCase.verifyEqual(ncinfo(path), info);
+            testCase.verifyEqual(ncread(path, 'max_sh_degree'), int32(1));
         end
 
         function createsFileWithOnlyCreationMetadata(testCase)
