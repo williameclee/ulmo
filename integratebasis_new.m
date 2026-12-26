@@ -5,33 +5,56 @@
 %   eigfunINT = integratebasis_new(eigfun, radius, J, phi, theta)
 %
 % Input arguments
-%   eigfun - Slepian modes as columns of G from glmalpha_new or a cell
-%       array of spherical harmonic coefficient matrices from localization.
-%   region - Integration region. It can differ from the concentration region.
-%       Use a name, {name, buffer}, constructor cell, ulmo.GeoRegion object,
-%       or N-by-2 [longitude, latitude] outline in degrees. Close each
-%       boundary ring by repeating its first vertex as its last vertex.
-%       For a cap, pass its radius or [radius, longitude, colatitude] in degrees.
-%   J (optional) - Number of modes to integrate. Defaults to all modes.
-%   phi, theta (optional) - Longitude and colatitude of the cap centre in
-%       degrees. Both default to zero.
-%   MoreRegionSpecs (optional) - Cell array of additional region constructor
-%       arguments. Omit this argument or pass [] to use the region as supplied.
+%   eigfun - Slepian modes to integrate.
+%       Supply G from ulmo.slepian.glmalpha or a cell array of spherical
+%       harmonic coefficient matrices from localisation.
+%       Size: ((L+1)^2, nModes) for G or (1, nModes) for a cell array.
+%   region (optional) - Integration region.
+%       The integration and concentration regions can differ.
+%       Supply a name, {name, buffer}, a constructor cell, a ulmo.GeoRegion
+%       object or a closed outline. Repeat the first vertex of each ring
+%       at the end of that ring.
+%       For a cap, supply its radius or [radius, longitude, colatitude].
+%       Unit: degrees for coordinates and radii.
+%       Default region: 'africa'.
+%   J (optional) - Number of modes to integrate.
+%       Default count: all supplied modes.
+%   phi (optional) - Longitude of the cap centre.
+%       Unit: degrees.
+%       Default longitude: 0.
+%   theta (optional) - Colatitude of the cap centre.
+%       Unit: degrees.
+%       Default colatitude: 0.
+%   MoreRegionSpecs (optional) - Additional region constructor arguments.
+%       Supply a cell array or pass [] to use the region as supplied.
+%       Default arguments: {}.
 %   ForceNew (name-value) - Whether to recompute cached integrals.
+%       Default flag: false.
 %   SaveData (name-value) - Whether to save integrals for a named region.
+%       Default flag: true.
 %
 % Output arguments
-%   eigfunINT - Mode integrals in fractional sphere area. Multiply by
-%       4*pi*R^2 for area integrals on a sphere of radius R.
+%   eigfunINT - Integral of each retained mode over the integration region.
+%       Multiply by 4*pi*R^2 for area integrals on a sphere of radius R.
+%       Size: (1, J).
+%       Unit: fraction of the sphere.
+%
+% Input files
+%   EIGFUNINT/EIGFUNINT-<region>-<L>.mat
+%   eigfunINT - Cached mode integrals for the named integration region.
+%
+% Output files
+%   EIGFUNINT/EIGFUNINT-<region>-<L>.mat
+%   eigfunINT - Mode integrals saved for the named integration region.
 %
 % Examples
 %   % The cache identifies the integration region and degree. Bypass it
 %   % when integrating a different basis with the same region and degree.
-%   G = glmalpha_new("greenland", 8);
+%   G = ulmo.slepian.glmalpha("greenland", 8);
 %   I = integratebasis_new(G, "gulf", 3, ForceNew=true, SaveData=false);
 %
 % See also
-%   PLM2AVG, PLM2AVGP
+%   ulmo.slepian.glmalpha, PLM2AVG, PLM2AVGP
 %
 % Last modified
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
@@ -48,7 +71,7 @@ function varargout = integratebasis_new(varargin)
         eval(eigfun);
     end
     if isnumeric(eigfun)
-        % We must have a G matrix from glmalpha (already sorted)
+        % The columns of G give the modes in the supplied order
         % Reorder them into a cell array
         [n, m] = size(eigfun);
         J = conddefval(J, m);

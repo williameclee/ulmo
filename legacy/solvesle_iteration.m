@@ -106,14 +106,14 @@
 %       doi: 10.5194/essd-11-629-2019.
 %
 % See also
-%   GRACE2FINGERPRINT, solvedegree1_iteration, KERNELCP_NEW, KERNELORDER, LOVENUMBER,
+%   GRACE2FINGERPRINT, solvedegree1_iteration, ulmo.slepian.kernelcp, KERNELORDER, LOVENUMBER,
 %   PREPAREOCEANVARIANCEKERNEL
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/10/27, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solvesle_iteration(varargin)
     %% Initialisation
@@ -139,7 +139,7 @@ function varargout = solvesle_iteration(varargin)
             waitbar(0, wbar, 'Computing ocean kernel');
         end
 
-        ocnKernel = kernelcp_new(L, ocean, "BeQuiet", true);
+        ocnKernel = ulmo.slepian.kernelcp(L, ocean, "BeQuiet", true);
     end
 
     % Multiplying a constant field by the ocean mask gives this column.

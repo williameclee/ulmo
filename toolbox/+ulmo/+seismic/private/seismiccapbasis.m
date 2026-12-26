@@ -18,10 +18,13 @@
 %       Only retained columns are rotated; their order and signs are kept.
 %
 % See also
-%   prepareslepianbasis, glmalpha_new, ulmo.slepian.rotateGp
+%   prepareslepianbasis, ulmo.slepian.glmalpha, ulmo.slepian.rotateGp
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function GVN = seismiccapbasis(epicentre, radius, L, options)
 
@@ -33,7 +36,8 @@ function GVN = seismiccapbasis(epicentre, radius, L, options)
         options.SaveData (1, 1) logical = true
     end
 
-    [G, V, ~, ~, N] = glmalpha_new(radius, [2, L], SaveData = options.SaveData, BeQuiet = true);
+    [G, V, ~, ~, N] = ulmo.slepian.glmalpha(...
+        radius, [2, L], SaveData = options.SaveData, BeQuiet = true);
     [V, order] = sort(V(:), 'descend');
 
     if ~isfield(options, 'Truncation')

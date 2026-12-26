@@ -8,79 +8,89 @@
 %   [__] = xyzs2slep(__, "Name", Value)
 %
 % Input arguments
-%   vals - Observations to fit, with one field per column.
+%   vals - Observations to fit.
+%       Each column contains one field.
 %       Size: (nPts, nField), or a vector of length nPts for one field.
 %       Unit: field units.
-%   lon (optional) - Paired longitudes, wrapped to [0, 360).
+%   lon (optional) - Observation longitudes.
+%       Longitudes are wrapped to [0, 360).
 %       Supply lon, lat, region, and L together to build a design.
 %       Size: (nPts, 1) or (1, nPts).
 %       Unit: degrees east.
-%   lat (optional) - Paired latitudes in [-90, 90].
+%   lat (optional) - Observation latitudes.
+%       Range: [-90, 90].
 %       Required with lon; omit when supplying design.
 %       Size: (nPts, 1) or (1, nPts).
 %       Unit: degrees north.
-%   region (optional) - Concentration region used to construct the Slepian basis.
-%       Accepts a scalar ulmo.GeoRegion, region name/cell, closed [lon, lat]
-%       polygon, or scalar north-polar cap radius in (0, 180]. Required
-%       with lon; omit when supplying design.
+%   region (optional) - Concentration region for the Slepian basis.
+%       Supply a ulmo.GeoRegion object, a name, a constructor cell,
+%       a closed polygon or a north-polar cap radius.
+%       Required with lon. Omit when supplying design.
+%       Cap radii use glmalpha from slepian_alpha.
+%       Geographical regions use ulmo.slepian.glmalpha.
+%       Radius range: (0, 180].
 %       Unit: degrees for polygon coordinates and cap radius.
-%   L (optional) - Nonnegative integer maximum harmonic degree.
-%       Required with lon; omit when supplying design.
+%   L (optional) - Maximum spherical harmonic degree.
+%       Required with lon. Omit when supplying design.
+%       Supply a nonnegative integer.
 %   design (name-value) - Unweighted sampled basis for reuse on the same ordered grid.
 %       Pass design = d to reuse its coordinates and retained basis. Omit
 %       positional geometry, GVN, and truncation. Supply weights or errors
 %       for the current observations. See the output fields below.
 %       Size: scalar structure.
 %       Default design: omitted (evaluated from lon, lat, region, and L).
-%   GVN (name-value) - Supplied {G, V, N} for the requested region and L.
+%   GVN (name-value) - Supplied basis for the requested region and L.
+%       Supply {G, V, N}.
 %       G contains real harmonic coefficients in ADDMOUT order. V contains
 %       their concentration eigenvalues; N is the full Shannon number.
 %       Supplied columns retain their order and signs.
-%       Size: three-element cell; G is ((L+1)^2, nBasis), V has nBasis
-%       elements, and N is scalar.
+%       Type: cell array with three elements.
+%       Size of G: ((L+1)^2, nBasis).
+%       Size of V: nBasis elements.
+%       Size of N: scalar.
 %       Unit: dimensionless.
 %       Default basis: {}, computed from region and L.
-%   truncation (name-value) - Positive integer number J of leading modes.
-%       Size: scalar or empty.
+%   truncation (name-value) - Number J of leading modes to retain.
+%       Supply a positive integer or [].
 %       Default count: [], using min(nBasis, max(1, round(N))) for a full
 %       basis with (L+1)^2 columns, or all columns of a supplied subset.
 %   missingPolicy (name-value) - Treatment of NaN observations/coordinates.
 %       "error" rejects NaNs at points with nonzero weight. "omit" removes
 %       NaN observations per field and NaN coordinates across all fields.
 %       Infinite observations or coordinates are always invalid.
-%       Size: text scalar.
 %       Default policy: "error".
-%   weight (name-value) - Finite nonnegative weights shared across fields.
+%   weight (name-value) - Observation weights shared across fields.
+%       Weights must be finite and nonnegative.
 %       Minimises sum(weight .* residual.^2); zero excludes a point.
 %       Uniform centred latitude-longitude grids can use cosd(lat) for
 %       approximate area weighting. Cannot be combined with an error model.
-%       Size: (nPts, 1), (1, nPts), or empty.
+%       Size: (nPts, 1).
 %       Unit: relative weights; a common positive scale does not affect C.
 %       Default weights: [], equal weighting.
 %   dataStd (name-value) - Absolute observation standard deviations.
 %       Must be finite and positive on the full grid, including omitted
 %       points. Shared across fields; assumes uncorrelated point errors.
-%       Size: (nPts, 1), (1, nPts), or empty.
+%       Size: (nPts, 1).
 %       Unit: field units.
-%       Default value: [], no supplied standard deviations.
+%       Default standard deviations: [].
 %   dataCovariance (name-value) - Absolute observation error covariance.
 %       Must be finite, symmetric, and positive definite on the full grid.
 %       Shared across fields; rows and columns follow the coordinate order.
 %       Size: (nPts, nPts) or empty.
 %       Unit: squared field units.
-%       Default value: [], no supplied covariance.
+%       Default covariance: [].
 %   estimateNoiseVariance (name-value) - Whether to estimate residual variance.
 %       Assumes independent, identically distributed errors within each
 %       field. Uses sum(residual.^2)/(nObs-J) separately for each field;
 %       each field must have more usable observations than coefficients.
-%       Size: logical scalar.
-%       Default value: false.
+%       Default flag: false.
 %   uncertaintyOutput (name-value) - Coefficient uncertainty to return in fit.
 %       "none" returns neither array; "std" returns standard deviations;
 %       "covariance" returns both standard deviations and covariance.
 %       Requires an error model and the fourth output to produce arrays.
 %       Default output: "none".
-%   rankTolerance (name-value) - Relative singular-value cutoff in [0, 1).
+%   rankTolerance (name-value) - Relative singular-value cutoff.
+%       Range: [0, 1).
 %       Singular values must exceed this fraction of the largest value.
 %       Applied after weighting or whitening; rank deficiency is an error.
 %       Default tolerance: [], using max(nObs, J)*eps for each usable mask.
@@ -121,13 +131,13 @@
 %   rescaled by residual variance.
 %
 % See also
-%   GLMALPHA_NEW
+%   ulmo.slepian.glmalpha
 %
 % Created by
 %   2026/10/06, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, options)
 
@@ -520,7 +530,7 @@ function GVN = prepareGVN(region, L, options)
         elseif (isa(region, 'ulmo.region.GeoRegion') && isscalar(region)) || ischar(region) || ...
                 (isstring(region) && isscalar(region)) || iscell(region) || ...
                 (isnumeric(region) && ismatrix(region) && size(region, 2) == 2)
-            [G, V, ~, ~, N] = glmalpha_new(region, L, 'BeQuiet', true);
+            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, 'BeQuiet', true);
         else
             error('ULMO:xyzs2slep:InvalidRegion', 'Supply a region, polygon or cap radius.');
         end

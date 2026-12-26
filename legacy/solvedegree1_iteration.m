@@ -124,7 +124,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solvedegree1_iteration(varargin)
     %% Initialisation
@@ -319,7 +319,7 @@ end
 %   lnd2ocnKer - Projects a constant field to ocean domain with full SH
 function [ocnKer, coeffKer, coeffLndKer, ocnLeakKer, lnd2ocnKer, lndC00Ker, lndVarDiag] = preparekernels( ...
         Lsle, ocnDom, coeffIds, mthd, beQuiet)
-    ocnKer = kernelcp_new(Lsle, ocnDom, "BeQuiet", beQuiet);
+    ocnKer = ulmo.slepian.kernelcp(Lsle, ocnDom, "BeQuiet", beQuiet);
     ocnLeakKer = ocnKer(coeffIds, :);
     coeffKer = ocnKer(coeffIds, coeffIds);
     lnd2ocnKer = [];

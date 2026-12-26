@@ -18,7 +18,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
 
@@ -403,7 +403,9 @@ function [coeffs, stds] = fullFieldReference(p, s, gia, locs, ids, mthd, tol, li
         s(locs(k, 1), 2 + locs(k, 2), :) = 0;
     end
 
-    K = kernelcp_new(L); land = eye((L + 1) ^ 2) - K; block = K(ids, ids);
+    K = ulmo.slepian.kernelcp(L);
+    land = eye((L + 1) ^ 2) - K;
+    block = K(ids, ids);
     known = select(localise(p, 'L', L, 'K', K), locs);
     knownStd = select(localise(s, 'L', L, 'K', K, 'IsError', true), locs);
     coeffs = zeros(size(known)); stds = coeffs;

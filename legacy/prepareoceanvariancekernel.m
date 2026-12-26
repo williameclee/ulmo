@@ -6,16 +6,19 @@
 %   Q = prepareoceanvariancekernel(K)
 %
 % Input arguments
-%   K - Real double ocean-localisation kernel in kernel order.
+%   K - Ocean localisation kernel.
+%       Supply coefficients in kernel order.
+%       Type: real double.
 %       Size: (n, n), where n = (L+1)^2.
 %
 % Output arguments
-%   Q - Elementwise square of K - K(:,1)/K(1,1)*K(1,:), with Q(:,1)=0.
-%       Applies diagonal variance propagation after the mass constraint.
+%   Q - Kernel for diagonal variance propagation after the mass constraint.
+%       Q is the elementwise square of K - K(:,1)/K(1,1)*K(1,:).
+%       Its first column is zero.
 %       Size: (n, n).
 %
 % See also
-%   SOLVESLE_ITERATION, SOLVEDEGREE1_ITERATION, KERNELCP_NEW
+%   SOLVESLE_ITERATION, SOLVEDEGREE1_ITERATION, ulmo.slepian.kernelcp
 %
 % Created by
 %   2026/10/27, En-Chi Lee (williameclee@gmail.com)

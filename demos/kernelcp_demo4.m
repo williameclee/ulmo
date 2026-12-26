@@ -1,15 +1,11 @@
 %% KERNELCP_DEMO4
-% This is demo 4 from KERNELCP.
-%
-% See also
-%   KERNELCP, KERNELCP_DEMO1, KERNELCP_DEMO2, KERNELCP_DEMO3, KERNELCP_DEMO5
 %
 % Last modified by
-%   2024/07/12, williameclee@arizona.edu (@williameclee)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function kernelcp_demo4
     L = 18;
-    [Klmlmp, ~, ~, ~] = kernelc(L, 'antarctica', [], [], 1);
+    [Klmlmp, ~, ~, ~] = ulmo.slepian.kernelcp(L, 'antarctica', 10, [], 1);
     % Diagonalize
     [C, ~] = eig(Klmlmp);
     % What's up with the eigenvalues? They have small imaginary parts when
@@ -25,7 +21,7 @@ function kernelcp_demo4
     J = size(C, 2);
     CC = cellnan(J, length(dels), 2);
     % See in LOCALIZATION and GLMALPHA
-    for index = 1:size(C)
+    for index = 1:J
         % Note that you can undo this using the rinm variable in ADDMON
         CC{index} = reshape(insert(C(:, index), 0, mzin), 2, length(dems))';
         plotplm([dels, dems, CC{index}], [], [], 2, 0.5, "BeQuiet", true);

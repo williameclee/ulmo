@@ -43,7 +43,7 @@
 %   OceanKernel (name-value) - Precomputed ocean-localisation matrix.
 %       Must match OceanDomain and Lsle, in kernelorder(Lsle) order.
 %       Size: ((Lsle+1)^2, (Lsle+1)^2). Unit: dimensionless.
-%       When omitted, KERNELCP_NEW computes or loads the kernel.
+%       When omitted, ulmo.slepian.kernelcp computes or loads the kernel.
 %   EarthResponseKernel (name-value) - Precomputed elastic Earth response.
 %       Supply together with ForcingKernel. Both matrices must use the
 %       same ocean geometry, Lsle, kernelorder(Lsle) and RotationFeedback
@@ -167,7 +167,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveDegree1(product, Lused, options)
     arguments (Input)
@@ -277,7 +277,7 @@ function [coeffs, coeffStds, dates] = solveDegree1Core( ...
     if isfield(options, 'OceanKernel')
         ocnKer = options.OceanKernel;
     else
-        ocnKer = kernelcp_new(options.Lsle, options.OceanDomain, "BeQuiet", beQuiet);
+        ocnKer = ulmo.slepian.kernelcp(options.Lsle, options.OceanDomain, "BeQuiet", beQuiet);
     end
 
     if options.Method == "fingerprint"

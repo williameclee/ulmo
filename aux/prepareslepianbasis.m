@@ -5,7 +5,7 @@
 %   GVN = PREPARESLEPIANBASIS(region, L, J, GVN, SaveData=false)
 %
 % Input arguments
-%   region - Concentration region accepted by GLMALPHA_NEW.
+%   region - Concentration region accepted by ulmo.slepian.glmalpha.
 %   L - Maximum harmonic degree.
 %   J (optional) - Number of leading functions to retain.
 %       With [], a full basis uses round(N) bounded by 1 and its column
@@ -28,13 +28,13 @@
 %       Size: G is ((L+1)^2, J), V is (J, 1), and N is scalar.
 %
 % See also
-%   glmalpha_new, mustBeGVN, xyzs2slep, fitgriddedslepian
+%   ulmo.slepian.glmalpha, mustBeGVN, xyzs2slep, fitgriddedslepian
 %
 % Created by
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function GVN = prepareslepianbasis(region, L, J, GVN, options)
 
@@ -48,7 +48,7 @@ function GVN = prepareslepianbasis(region, L, J, GVN, options)
     end
 
     if isempty(GVN)
-        [G, V, ~, ~, N] = glmalpha_new(region, L, SaveData = options.SaveData, BeQuiet = true);
+        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, SaveData = options.SaveData, BeQuiet = true);
         [V, order] = sort(V(:), 'descend');
         G = G(:, order);
     else

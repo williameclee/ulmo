@@ -114,13 +114,13 @@
 %       doi: 10.5194/essd-11-629-2019.
 %
 % See also
-%   GRACE2FINGERPRINT, ulmo.sle.solveDegree1, KERNELCP_NEW, KERNELORDER, LOVENUMBER
+%   GRACE2FINGERPRINT, ulmo.sle.solveDegree1, ulmo.slepian.kernelcp, KERNELORDER, LOVENUMBER
 %
 % Created by
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveSle(varargin)
     %% Initialisation
@@ -146,7 +146,7 @@ function varargout = solveSle(varargin)
             waitbar(0, wbar, 'Computing ocean kernel');
         end
 
-        ocnKer = kernelcp_new(L, ocean, "BeQuiet", true);
+        ocnKer = ulmo.slepian.kernelcp(L, ocean, "BeQuiet", true);
     end
 
     % Multiplying a constant field by the ocean mask gives this column.

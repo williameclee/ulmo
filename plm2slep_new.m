@@ -55,13 +55,12 @@
 %   >>  c = plm2slep_new(plm, region="gulf", L=1);
 %
 % See also
-%   GLMALPHA_NEW, SLEP2PLM_NEW
+%   ulmo.slepian.glmalpha, SLEP2PLM_NEW
 %
 % Last modified by
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
-%   2023/09/26, fjsimons@alum.mit.edu (@fjsimons)
-%   2013/04/24, charig@princeton.edu (@harig00)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2023/09/26, FJ Simons (fjsimons@alum.mit.edu)
+%   2013/04/24, Chris Harig (charig@princeton.edu)
 
 function varargout = plm2slep_new(varargin)
     %% Initialisation
@@ -108,9 +107,8 @@ function varargout = plm2slep_new(varargin)
         % Get the Slepian basis; definitely not block-sorted as for the rotated
         % versions this will make no sense at all anymore
         % Glmalpha can handle a string, cell, or coordinates as TH, so this is ok
-        [G, V, ~, ~, N, ~, MTAP, ~] = ...
-            glmalpha_new(region, L, "J", J, "BeQuiet", beQuiet, "CallChain", callChain);
-
+        [G, V, ~, ~, N, ~, MTAP, ~] = ulmo.slepian.glmalpha(...
+            region, L, "J", J, "BeQuiet", beQuiet, "CallChain", callChain);
     else
         % Need to get a complete GLMALPHA but for the rotated basis
         % Definitely, "single-order" has lost its meaning here, but the MTAP

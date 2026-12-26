@@ -1,9 +1,9 @@
 %% GLMALPHA_DEMO3
-% This is demo 3 from GLMALPHA.
+% This is demo 3 from ulmo.slepian.glmalpha.
 %
 % Last modified by
-%   2024/07/12, williameclee@arizona.edu (@williameclee)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function glmalpha_demo3
-    plotslep(glmalpha, randi(18));
+    plotslep(ulmo.slepian.glmalpha(), randi(18));
 end

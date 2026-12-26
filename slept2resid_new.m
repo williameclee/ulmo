@@ -98,8 +98,8 @@
 %       integrals.
 %
 % Last modified by
-%   2026/12/11, williameclee@arizona.edu (@williameclee)
-%   2012/06/26, charig@princeton.edu (@harig00)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2012/06/26, Chris Harig (charig@princeton.edu)
 
 function varargout = slept2resid_new(varargin)
     %% Initialisation
@@ -295,7 +295,7 @@ function varargout = slept2resid_new(varargin)
     % first (and once for each function), then multiply by slepcoffs to
     % get the monthly values.  This is much faster.
 
-    G = glmalpha_new(region, L, "BeQuiet", beQuiet, "CallChain", callChain);
+    G = ulmo.slepian.glmalpha(region, L, "BeQuiet", beQuiet, "CallChain", callChain);
     eigfunINT = integratebasis_new(G, region, truncation, ...
         "BeQuiet", beQuiet, "CallChain", callChain);
 

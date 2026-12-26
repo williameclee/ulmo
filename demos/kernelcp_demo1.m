@@ -1,28 +1,25 @@
 %% KERNELCP_DEMO1
-% This is demo 1 from KERNELCP.
 %
-% See also
-%   KERNELCP, KERNELCP_DEMO2, KERNELCP_DEMO3, KERNELCP_DEMO4, KERNELCP_DEMO5
-% Authored by
-% 	En-Chi Lee <williameclee@arizona.edu>, 2024-07-12
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function kernelcp_demo1
     L = 12;
     % Construct the kernel for Antarctica rotated to the equator and not
     % rotated back
-    K0 = kernelc(L, 'antarctica', [], [], 0);
+    K0 = ulmo.slepian.kernelcp(L, 'antarctica', 10, [], 0);
     % Excessive verification
     xver = 0;
     % Construct the kernel for Antarctica in physical space which means
     % the kernel has been rotated back
     if xver == 1
         % With extra steps
-        [K2, ~, K1, K] = kernelc(L, 'antarctica', [], [], 1);
+        [K2, ~, K1, K] = ulmo.slepian.kernelcp(L, 'antarctica', 10, [], 1);
         % This intermediate result better be very nearly the same:
         difer(K - K0)
     else
         % Without the extra steps
-        [K2, ~, K1] = kernelc(L, 'antarctica', [], [], 1);
+        [K2, ~, K1] = ulmo.slepian.kernelcp(L, 'antarctica', 10, [], 1);
     end
 
     % Compare the kernels visually

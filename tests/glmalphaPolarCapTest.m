@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/11/22, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef glmalphaPolarCapTest < matlab.unittest.TestCase
 
@@ -24,7 +27,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
     methods (Test)
 
         function lowpassDispatchUsesScalarRadius(testCase)
-            [G, V, ~, ~, N] = glmalpha_new(60, 4, SaveData = false, BeQuiet = true);
+            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
             testCase.verifySize(G, [25, 25]);
             testCase.verifyEqual(G.' * G, eye(25), AbsTol = 1e-12);
             testCase.verifyNumElements(V, 25);
@@ -33,17 +36,17 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
         end
 
         function continuationUsesItsOwnCache(testCase)
-            baseline = glmalpha_new(60, 4, SaveData = false, BeQuiet = true);
-            continued = glmalpha_new(60, 4, 1, 0, 0.01, BeQuiet = true);
-            cached = glmalpha_new(60, 4, 1, 0, 0.01, SaveData = false, BeQuiet = true);
+            baseline = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
+            continued = ulmo.slepian.glmalpha(60, 4, 1, 0, 0.01, BeQuiet = true);
+            cached = ulmo.slepian.glmalpha(60, 4, 1, 0, 0.01, SaveData = false, BeQuiet = true);
             testCase.verifyNotEqual(continued, baseline);
             testCase.verifyEqual(cached, continued);
             testCase.verifyNumElements(dir(fullfile(testCase.Folder, 'GLMALPHAPTO', '*.mat')), 1);
         end
 
         function fractionalRadiiHaveDistinctCaches(testCase)
-            [~, ~, ~, ~, first] = glmalpha_new(20.1, 4, BeQuiet = true);
-            [~, ~, ~, ~, second] = glmalpha_new(20.2, 4, BeQuiet = true);
+            [~, ~, ~, ~, first] = ulmo.slepian.glmalpha(20.1, 4, BeQuiet = true);
+            [~, ~, ~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, BeQuiet = true);
             testCase.verifyNotEqual(first, second);
             folder = fullfile(testCase.Folder, 'GLMALPHA');
             testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p1-4-1-0.mat')));
@@ -58,7 +61,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             [EM, EL] = addmout(4);
             N = 0;
             save(fullfile(folder, 'glmalpha-20-4-1-0.mat'), 'G', 'V', 'EL', 'EM', 'N');
-            [cachedG, cachedV] = glmalpha_new(20, 4, SaveData = false, BeQuiet = true);
+            [cachedG, cachedV] = ulmo.slepian.glmalpha(20, 4, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(cachedG, G);
             testCase.verifyEqual(cachedV, V);
         end
@@ -80,8 +83,8 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
         end
 
         function bandpassWithZeroMinimumMatchesLowpass(testCase)
-            [G, V, ~, ~, N] = glmalpha_new(60, [0, 4], SaveData = false, BeQuiet = true);
-            [lowpass, lowpassV, ~, ~, lowpassN] = glmalpha_new(60, 4, SaveData = false, BeQuiet = true);
+            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(60, [0, 4], SaveData = false, BeQuiet = true);
+            [lowpass, lowpassV, ~, ~, lowpassN] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(G.' * G, eye(25), AbsTol = 1e-12);
             testCase.verifyEqual(sort(V), sort(lowpassV), AbsTol = 1e-12);
             testCase.verifyEqual(N, lowpassN, AbsTol = 1e-12);
@@ -94,7 +97,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             minDegree = 2;
             maxDegree = 4;
             radius = 60;
-            [G, V, ~, ~, N] = glmalpha_new(radius, [minDegree, maxDegree], BeQuiet = true);
+            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(radius, [minDegree, maxDegree], BeQuiet = true);
             firstRetainedRow = minDegree ^ 2 + 1;
             nModes = (maxDegree + 1) ^ 2 - minDegree ^ 2;
             testCase.verifySize(G, [25, nModes]);
@@ -115,7 +118,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             retained = G(firstRetainedRow:end, :);
             testCase.verifyEqual(kernel * retained, retained .* V, AbsTol = 1e-11);
 
-            [cachedG, cachedV] = glmalpha_new(radius, [minDegree, maxDegree], SaveData = false, BeQuiet = true);
+            [cachedG, cachedV] = ulmo.slepian.glmalpha(radius, [minDegree, maxDegree], SaveData = false, BeQuiet = true);
             testCase.verifyEqual(cachedG, G);
             testCase.verifyEqual(cachedV, V);
             testCase.verifyNumElements(dir(fullfile(testCase.Folder, '**', '*.mat')), 1);

@@ -30,7 +30,7 @@
 %       The default values are 0.
 %   truncation - The number of Slepian functions to use in the expansion
 %       The default value is the Shannon number N.
-%   BeQuiet (name-value) - Whether to suppress basis computation messages from GLMALPHA_NEW.
+%   BeQuiet (name-value) - Whether to suppress basis computation messages from ulmo.slepian.glmalpha.
 %       Default flag: true.
 %
 % Output arguments
@@ -46,12 +46,11 @@
 %   >>  slep2plm_new('demo')
 %
 % See also
-%   GLMALPHA_NEW, PLM2SLEP_NEW, SLEP2XYZ
+%   ulmo.slepian.glmalpha, PLM2SLEP_NEW, SLEP2XYZ
 %
 % Last modified by
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
-%   2023/10/21, fjsimons@alum.mit.edu (@fjsimons)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2023/10/21, FJ Simons (fjsimons@alum.mit.edu)
 
 function varargout = slep2plm_new(varargin)
     %% Initialisation
@@ -78,7 +77,7 @@ function varargout = slep2plm_new(varargin)
     % Find the projection of the Slepian basis onto the spherical harmonics
     if phi == 0 && theta == 0 && omega == 0
         % North-polar cap or geographical concentration region
-        [G, V, ~, ~, N, ~, MTAP] = glmalpha_new(region, L, "BeQuiet", beQuiet);
+        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, "BeQuiet", beQuiet);
     else
         % A polar cap
         % Need to get a complete GLMALPHA but for the rotated basis
