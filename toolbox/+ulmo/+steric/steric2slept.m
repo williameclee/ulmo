@@ -5,7 +5,7 @@
 % Syntax
 %   [c, dates, GVN, h, constSlept] = ulmo.steric.steric2slept(product, domain, L)
 %   [__] = ulmo.steric.steric2slept(product, domain, L, timelim, TimeStep="midmonth")
-%   [__] = ulmo.steric.steric2slept(__, OutputFormat="traditional", SaveData=false)
+%   [__] = ulmo.steric.steric2slept(__, SaveData=false)
 %
 % Input arguments
 %   product - Prepared StericProduct identifier.
@@ -36,13 +36,8 @@
 %       'mean' averages fixed-step windows; midmonth and GRACE always average.
 %       Interpolation methods are validated by INTERPTEMPORAL when used.
 %       Default method: linear.
-%   OutputFormat (name-value) - timefirst or traditional coefficient ordering.
-%       GMSL uses the same time dimension as the coefficients.
-%       Default format: timefirst.
 %   Unit (name-value) - Output heights in m or mm.
 %       Default unit: m.
-%   TimeFormat (name-value) - datetime or datenum output dates.
-%       Default format: datetime.
 %   truncation (name-value) - Retained mode count, as in XYZS2SLEP.
 %       Default count: [] (bounded round of the Shannon number).
 %   GVN (name-value) - Optional orthonormal basis {G,V,N} with (L+1)^2
@@ -81,11 +76,10 @@
 %
 % Output arguments
 %   stericSlept - Raw selected component/depth coefficients.
-%       Size: (nTime, J) for timefirst; (J, nTime) for traditional.
+%       Size: (J, nTime).
 %       Unit: Unit.
-%   dates - Returned timestamps in TimeFormat.
-%       Size: (nTime, 1).
-%       Unit: days for datenum output.
+%   dates - Returned timestamps as datetime values.
+%       Size: (1, nTime).
 %   GVN - Cell array {G, V, N}: retained harmonic basis, concentration
 %       eigenvalues and full Shannon number. G uses the real 4*pi-normalised
 %       harmonic convention.
@@ -94,10 +88,10 @@
 %       Independent of Component. For split products, the full-depth mean is
 %       the sum of the processed upper-ocean and deep-ocean means.
 %       If the mean is unavailable, requesting this output raises an error.
-%       Size: (nTime, 1) for timefirst; (1, nTime) for traditional.
+%       Size: (1, nTime).
 %       Unit: Unit.
 %   constSlept - Harmonic projection of unit C00: GVN{1}(1,:).'.
-%       Independent of data masks and output units/order; dimensionless.
+%       Dimensionless and independent of data masks and output units.
 %       Size: (J, 1).
 %
 % Output file content
@@ -115,8 +109,7 @@
 %   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Notes
-%   To remove the halosteric mean, use c - h * constSlept.' for timefirst
-%   or c - constSlept * h for traditional.
+%   To remove the halosteric mean, use c - constSlept * h.
 %   On the native grid, absent deep-ocean contributions are filled before
 %   temporal processing by ulmo.steric.steric2lonlatt.
 %   A missing observation in a cell with deep-ocean coverage remains missing
@@ -131,7 +124,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -145,9 +138,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         options.Depth (1, 1) string {mustBeStericDepth} = "native"
         options.TimeStep {mustBeTimeStep} = []
         options.Interpolation (1, 1) string = "linear"
-        options.OutputFormat (1, 1) string {mustBeMember(options.OutputFormat, ["timefirst", "traditional"])} = "timefirst"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "m"
-        options.TimeFormat DateFormat = "datetime"
         options.truncation double {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
         options.GVN cell = {}
         options.ForceNew (1, 1) logical = false
@@ -182,39 +173,39 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     haloName = schema.meanNames(3, iDepth);
     isCustomGVN = ~isempty(options.GVN);
 
+    dataPath = '';
     if ~options.ForceNew && ~isCustomGVN
         dataPath = getoutputfile(product, domain, L, timestep, ...
             options.Interpolation, options.truncation);
-
-        if isfile(dataPath)
-            [stericSlept, dates, haloGmsl, constSlept] = loadCache( ...
-                dataPath, field, haloName, timelim, nargout);
-
-            if options.BeQuiet < 1
-                fprintf('[ULMO>%s] Loaded %s.\n', mfilename, dataPath);
-            end
-
-            if nargout >= 3
-                GVN = prepareslepianbasis(domain, L, size(stericSlept, 2), {}, ...
-                    RequireOrthonormal = true, SaveData = options.SaveData);
-            end
-
-            [stericSlept, haloGmsl, dates] = formatoutput( ...
-                stericSlept, haloGmsl, dates, options.Unit, options.OutputFormat, options.TimeFormat);
-            return
-        end
-
     end
 
-    [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
-        product, domain, L, timestep, timelim, options, schema, field, haloName, nargout >= 4);
-    [stericSlept, haloGmsl, dates] = formatoutput( ...
-        stericSlept, haloGmsl, dates, options.Unit, options.OutputFormat, options.TimeFormat);
+    if ~isempty(dataPath) && isfile(dataPath)
+        [stericSlept, dates, haloGmsl, constSlept] = loadCache( ...
+            dataPath, field, haloName, timelim, nargout);
+
+        if options.BeQuiet < 1
+            fprintf('[ULMO>%s] Loaded %s.\n', mfilename, dataPath);
+        end
+
+        if nargout >= 3
+            GVN = prepareslepianbasis(domain, L, size(stericSlept, 1), {}, ...
+                RequireOrthonormal = true, SaveData = options.SaveData);
+        end
+    else
+        [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
+            product, domain, L, timestep, timelim, options, schema, field, haloName, nargout >= 4);
+    end
+
+    if options.Unit == "mm"
+        stericSlept = 1000 * stericSlept;
+        haloGmsl = 1000 * haloGmsl;
+    end
+
+    dates = dates.';
 end
 
 %% STERIC2SLEPT_CORE - Computes and optionally caches all supported steric projections.
-% Returns the requested coefficients and GMSL in metres, with time first.
-% Output dates remain datetime values until the public function formats them.
+% Returns the requested coefficients and GMSL in metres, with one column per epoch.
 % needHaloGmsl records whether the caller requested the halosteric output.
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
         product, domain, L, timestep, timeRange, options, schema, field, haloName, needHaloGmsl)
@@ -256,12 +247,12 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
             product, domainId, L, defaultJ, buf, wghtMthd, config);
     end
 
-    [dates, rows] = ulmo.time.selectTimeRange(dates, timeRange);
-    stericSlept = coeffs.(field)(rows, :);
-    haloGmsl = zeros(0, 1);
+    [dates, slices] = ulmo.time.selectTimeRange(dates, timeRange);
+    stericSlept = coeffs.(field)(:, slices);
+    haloGmsl = zeros(1, 0);
 
     if needHaloGmsl
-        haloGmsl = means.(haloName)(rows);
+        haloGmsl = means.(haloName)(:, slices);
     end
 
 end
@@ -271,7 +262,7 @@ function [fields, means, dates, lon, lat] = loadFields( ...
         product, timestep, options, schema, needMeans)
     fields = struct();
     means = struct();
-    dates = NaT(0, 1);
+    dates = NaT(1, 0);
     lon = [];
     lat = [];
     isFirstField = true;
@@ -372,26 +363,6 @@ function [path, domainId, config] = getoutputfile(product, domain, L, timestep, 
     path = fullfile(folder, sprintf('%s-%d-m.nc', stem, J));
 end
 
-%% FORMATOUTPUT - Formats output to the requested formats
-function [stericSlept, haloGmsl, dates] = formatoutput( ...
-        stericSlept, haloGmsl, dates, unit, outFmt, timeFmt)
-
-    if unit == "mm"
-        stericSlept = 1000 * stericSlept;
-        haloGmsl = 1000 * haloGmsl;
-    end
-
-    if outFmt == "traditional"
-        stericSlept = stericSlept.';
-        haloGmsl = haloGmsl.';
-    end
-
-    if timeFmt == "datenum"
-        dates = datenum(dates); %#ok<DATNM>
-    end
-
-end
-
 %% SAVECACHE - Saves the computation results into the cache file.
 function saveCache(outPath, coeffs, means, dates, fits, const, ...
         product, domainId, L, defaultJ, buf, wghtMthd, config)
@@ -405,14 +376,14 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 
     % Save the time and Slepian mode coordinates
-    ulmo.nc.writeTimeCoordinate(tmpPath, dates);
+    ulmo.nc.writeTimeCoordinate(tmpPath, dates(:));
     ulmo.nc.writeCoordinate(tmpPath, 'mode', (1:numel(const)).');
 
     names = string(fieldnames(coeffs));
 
     % Save the coefficients and their diagnostics
     for name = names.'
-        ulmo.nc.writeVariable(tmpPath, name, coeffs.(name).', ...
+        ulmo.nc.writeVariable(tmpPath, name, coeffs.(name), ...
             Dimensions = {'mode', 'time'}, Attributes = {'units', 'm'});
 
         for diagnostic = string(fits.(name).Properties.VariableNames)
@@ -473,21 +444,15 @@ function [coeffs, dates, halo, const] = loadCache( ...
     [dates, dateIds] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), limits);
     J = ncreadatt(path, '/', 'truncation');
     nEpochs = numel(dateIds);
-    coeffs = zeros(nEpochs, J);
+    coeffs = zeros(J, 0);
+    halo = zeros(1, 0);
 
     if nEpochs > 0
-        coeffs = reshape(ncread(path, field, [1, dateIds(1)], [J, nEpochs]), J, nEpochs).';
-    end
+        coeffs = reshape(ncread(path, field, [1, dateIds(1)], [J, nEpochs]), J, nEpochs);
 
-    halo = zeros(0, 1);
-
-    if outCnt >= 4
-        halo = zeros(nEpochs, 1);
-
-        if nEpochs > 0
-            halo = reshape(ncread(path, haloName, dateIds(1), nEpochs), [], 1);
+        if outCnt >= 4
+            halo = reshape(ncread(path, haloName, dateIds(1), nEpochs), 1, []);
         end
-
     end
 
     const = [];

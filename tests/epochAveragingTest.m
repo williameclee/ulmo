@@ -1,12 +1,11 @@
 %% EPOCHAVERAGINGTEST - Unit tests for epoch averaging, temporal interpolation, and GRACE epoch utilities.
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef epochAveragingTest < matlab.unittest.TestCase
 
     methods (Test)
-
         function testAverageTemporalDatetime(testCase)
             % Synthetic data checks independent of external product files using datetime.
             dates = datetime(2020, 1, 1) + days(0:59)';
@@ -144,7 +143,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             delete(rawPath);
             delete(refFile);
             [ssh, sigma, labels, x, y] = ulmo.ssh.ssh2lonlatt('MEaSUREs', TimeStep = "GRACE", MeshSize = 90, BeQuiet = true);
-            testCase.verifyEqual(labels, [subsetDates; datetime(2020, 2, 15, 12, 0, 0)]);
+            testCase.verifyEqual(labels, [subsetDates, datetime(2020, 2, 15, 12, 0, 0)]);
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90)');
             testCase.verifyEqual(ssh(2, 2, 2), 90 + mean(32:60));
@@ -190,7 +189,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             delete(rawPath);
             delete(refFile);
             [steric, sigma, labels, x, y] = ulmo.steric.steric2lonlatt('EN4c14', args{:}, TimeStep = "GRACE", MeshSize = 90);
-            testCase.verifyEqual(labels, datetime(2020, [1; 2], [16; 15], 12, 0, 0));
+            testCase.verifyEqual(labels, datetime(2020, [1, 2], [16, 15], 12, 0, 0));
             testCase.verifyEqual(squeeze(steric(2, 2, :)), [142; 115]);
             testCase.verifyEqual(x, 0:90:360);
             testCase.verifyEqual(y, (-90:90:90)');
@@ -218,7 +217,7 @@ classdef epochAveragingTest < matlab.unittest.TestCase
 
             args = {'Component', 'total', 'BeQuiet', true};
             [fullGrid, ~, labels] = ulmo.steric.steric2lonlatt('EN4c14', args{:}, TimeStep = 'GRACE');
-            testCase.verifyEqual(labels, dates([1, 3]));
+            testCase.verifyEqual(labels, dates([1, 3]).');
             testCase.verifyEqual(squeeze(fullGrid(1, 1, :)), [4; 10]);
             ranges = [datetime(2022, 1, 1), datetime(2022, 3, 1); ...
                 datetime(2020, 2, 10), datetime(2020, 4, 1); ...
@@ -231,7 +230,6 @@ classdef epochAveragingTest < matlab.unittest.TestCase
                 testCase.verifyEqual(selected, labels(keep));
                 testCase.verifyEqual(grid, fullGrid(:, :, keep));
             end
-
         end
 
         function testInterpTemporal(testCase)
@@ -331,7 +329,5 @@ classdef epochAveragingTest < matlab.unittest.TestCase
             testCase.verifyError(@() mustBeTimeStep(-days(5)), 'ULMO:notValidTimeStep');
             testCase.verifyError(@() mustBeTimeStep([days(1), days(2)]), 'ULMO:notValidTimeStep');
         end
-
     end
-
 end

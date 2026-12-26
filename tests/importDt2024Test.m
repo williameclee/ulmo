@@ -1,4 +1,7 @@
 %% IMPORTDT2024TEST - Checks the daily DUACS importer with packed multi-day subsets.
+%
+% Last modified
+%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
 classdef importDt2024Test < matlab.unittest.TestCase
     methods (TestMethodSetup)
@@ -59,8 +62,8 @@ classdef importDt2024Test < matlab.unittest.TestCase
 
             % Decode both native fields in metres before casting to the declared precision.
             [ssh, sshStd, actual, lon, lat, timeInfo] = ulmo.ssh.ssh2lonlatt("DT2024", time([2 4]), BeQuiet=true);
-            testCase.verifyEqual(actual, time(2:4));
-            testCase.verifyEqual(timeInfo.timeBound, NaT(0, 2));
+            testCase.verifyEqual(actual, time(2:4).');
+            testCase.verifyEqual(timeInfo.timeBound, NaT(2, 0));
             testCase.verifyFalse(timeInfo.isTimeMean);
             testCase.verifyEqual(lon, single([-0.0625 0.0625 0.1875]));
             testCase.verifyEqual(lat, single([-0.0625; 0.0625]));
@@ -97,11 +100,11 @@ classdef importDt2024Test < matlab.unittest.TestCase
             expectedStd = sqrt(mean(sigma(:, :, 3:4).^2, 3, 'omitmissing')) * 1000;
             target = datetime(2000, 1, 4);
             args = {'DT2024', [target target], 'TimeStep', days(2), 'Interpolation', 'mean', ...
-                'OutputFormat', 'ndgrid', 'Unit', 'mm', 'TimeFormat', 'datenum', 'BeQuiet', true};
+                'OutputFormat', 'ndgrid', 'Unit', 'mm', 'BeQuiet', true};
             [ssh, sshStd, time, lon, lat] = ulmo.ssh.ssh2lonlatt(args{:});
             testCase.verifyEqual(ssh, expected);
             testCase.verifyEqual(sshStd, expectedStd);
-            testCase.verifyEqual(time, datenum(target)); %#ok<DATNM>
+            testCase.verifyEqual(time, target);
             testCase.verifyEqual(lon, single([-0.0625; 0.0625; 0.1875]));
             testCase.verifyEqual(lat, single([-0.0625 0.0625]));
 
