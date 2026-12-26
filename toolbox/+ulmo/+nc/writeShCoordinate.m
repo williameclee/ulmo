@@ -23,7 +23,7 @@
 %       netCDF size: (sh_mode).
 %   sh_degree, sh_order - Degree and signed order of each mode.
 %       netCDF size: (sh_mode).
-%   max_sh_degree - Maximum degree shared by both axes.
+%   max_sh_degree - Maximum spherical harmonic degree, shared across axes.
 %       netCDF size: scalar.
 %
 % See also
@@ -45,7 +45,7 @@ arguments (Input)
 end
 
 Lmax = double(max(shDegree));
-if nargin == 2
+if isempty(shOrder) % then shDegree is actually Lmax
     assert(isscalar(shDegree), 'ULMO:writeShCoordinate:MissingOrder', ...
         'Supply a scalar maximum degree or one signed order per degree.');
     mustBeLessThanOrEqual((Lmax + 1)^2, double(intmax('int32')));
