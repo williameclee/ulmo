@@ -17,6 +17,7 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         target = {'basis', 'kernel'}
+        saveData = {false, true}
     end
 
     methods (TestMethodSetup)
@@ -35,6 +36,62 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function namedRegionRefreshesBothCaches(t, saveData)
+            % Distinct spectra identify a basis hit, a kernel hit and a fresh calculation.
+            t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+            name = "xyzs2slepregionfixture";
+            region = ulmo.GeoRegion(name);
+            basisFile = fullfile(t.Folder, 'GLMALPHA', "glmalpha-" + region.Id + "-1-4.mat");
+            kernelFile = fullfile(t.Folder, 'KERNELC', "WREG-" + region.Id + "-1.mat");
+            XY = region.Lonlat;
+            expected = ulmo.slepian.kernelcp(1, XY, SaveData = false, BeQuiet = true);
+
+            % An incomplete basis must use the existing kernel, even without saving.
+            Klmlmp = eye(4) / 2;
+            K1 = [];
+            K = [];
+            save(kernelFile, 'Klmlmp', 'XY', 'K1', 'K');
+            G = eye(4);
+            V = ones(4, 1) / 4;
+            [EM, EL] = addmout(1);
+            save(basisFile, 'G', 'V', 'EL', 'EM');
+            before = snapshot(t.Folder);
+            [~, values] = ulmo.slepian.glmalpha(name, 1, SaveData = false, BeQuiet = true);
+            t.verifyEqual(values, diag(Klmlmp));
+            t.verifyEqual(snapshot(t.Folder), before);
+
+            % A complete basis takes precedence over the kernel.
+            N = sum(V);
+            save(basisFile, 'N', '-append');
+            before = snapshot(t.Folder);
+            [~, values] = ulmo.slepian.glmalpha(name, 1, BeQuiet = true);
+            t.verifyEqual(values, V);
+            t.verifyEqual(snapshot(t.Folder), before);
+
+            % A forced calculation bypasses both files. Mode signs are arbitrary.
+            [basis, values, degrees, orders, shannonNumber] = ulmo.slepian.glmalpha( ...
+                name, 1, ForceNew = true, SaveData = saveData, BeQuiet = true);
+            [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
+            t.verifyEqual(basis * diag(values) * basis', expected(toBasis, toBasis), AbsTol = 1e-12);
+            t.verifyEqual(degrees, EL);
+            t.verifyEqual(orders, EM);
+            t.verifyEqual(shannonNumber, trace(expected), AbsTol = 1e-12);
+
+            if saveData
+                kernel = load(kernelFile);
+                t.verifyEqual(kernel.Klmlmp, expected, AbsTol = 1e-12);
+                t.verifyEqual(kernel.region.Id, region.Id);
+                t.verifyEqual(kernel.XY, XY);
+                saved = load(basisFile);
+                t.verifyEqual(saved.G, basis);
+                t.verifyEqual(saved.V, values);
+                t.verifyEqual(saved.N, shannonNumber);
+            else
+                t.verifyEqual(snapshot(t.Folder), before);
+            end
+        end
+
         function freshCalculationDoesNotWrite(t, target)
             before = snapshot(t.Folder);
             unsaved = t.calculate(target, SaveData = false);

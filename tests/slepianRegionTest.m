@@ -32,6 +32,29 @@ classdef slepianRegionTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function resolvesPublicFunctionsOutsideCheckout(t)
+            % The package and upstream functions must coexist on the MATLAB path.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            t.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(t.Folder));
+            package = fullfile(root, 'toolbox', '+ulmo', '+slepian');
+            upstream = fileparts(which('kernelc'));
+            t.assertNotEmpty(upstream);
+
+            for name = ["glmalpha", "kernelcp"]
+                t.verifyEqual(string(which("ulmo.slepian." + name)), fullfile(package, name + ".m"));
+                t.verifyEqual(string(which(name)), fullfile(upstream, name + ".m"));
+                t.verifyEmpty(which(name + "_new"));
+            end
+
+            for name = ["computeGeographicBasis", "computeAxisymmetricBasis"]
+                t.verifyEmpty(which(name));
+                t.verifyEmpty(which("ulmo.slepian." + name));
+            end
+
+            t.verifyEmpty(which('glmalpha_geographic'));
+            t.verifyEmpty(which('glmalpha_axisymmetric'));
+        end
+
         function namedForms(t)
             % The fixture supplies identical vertices for each constructor form.
             name = "xyzs2slepregionfixture";
@@ -49,6 +72,35 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 t.verifyEqual(values, sorted(1:2), AbsTol = 1e-12);
                 t.verifyEqual(I, expectedI, AbsTol = 1e-12);
             end
+        end
+
+        function namedBandPassRoundTrip(t)
+            % A region object must reuse the basis saved under its name.
+            name = "xyzs2slepregionfixture";
+            region = ulmo.GeoRegion(name);
+            [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ulmo.slepian.glmalpha( ...
+                name, [1, 2], J = 2, BeQuiet = true);
+            t.assertSize(G, [9, 2]);
+            t.verifyEqual(G(1, :), zeros(1, 2));
+            t.verifySize(V, [2, 1]);
+            t.verifyEqual({GM2AL, MTAP, IMTAP}, {[], [], []});
+
+            % Truncation selects modes from the full band-pass eigensystem.
+            kernelFile = fullfile(t.Folder, 'KERNELC', "WREG-" + region.Id + "-2.mat");
+            basisFile = fullfile(t.Folder, 'GLMALPHA', "glmalphabl-" + region.Id + "-1-2-2.mat");
+            t.assertTrue(isfile(basisFile));
+            kernel = load(kernelFile, 'Klmlmp');
+            band = kernel.Klmlmp(2:end, 2:end);
+            values = sort(eig(band), 'descend');
+            t.verifyEqual(V, values(1:2), AbsTol = 1e-12);
+            t.verifyEqual(N, trace(band), AbsTol = 1e-12);
+
+            % A sign change preserves the mode and distinguishes a cache hit from recomputation.
+            G(:, 1) = -G(:, 1);
+            save(basisFile, 'G', '-append');
+            cached = cell(1, 8);
+            [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], J = 2, SaveData = false, BeQuiet = true);
+            t.verifyEqual(cached, {G, V, EL, EM, N, GM2AL, MTAP, IMTAP});
         end
 
         function geographicBandPass(t)
