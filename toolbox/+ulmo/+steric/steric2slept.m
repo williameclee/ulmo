@@ -247,12 +247,12 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
             product, domainId, L, defaultJ, buf, wghtMthd, config);
     end
 
-    [dates, rows] = ulmo.time.selectTimeRange(dates, timeRange);
-    stericSlept = coeffs.(field)(:, rows);
+    [dates, slices] = ulmo.time.selectTimeRange(dates, timeRange);
+    stericSlept = coeffs.(field)(:, slices);
     haloGmsl = zeros(1, 0);
 
     if needHaloGmsl
-        haloGmsl = means.(haloName)(:, rows);
+        haloGmsl = means.(haloName)(:, slices);
     end
 
 end

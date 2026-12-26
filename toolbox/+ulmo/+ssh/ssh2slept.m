@@ -143,8 +143,8 @@ function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, opti
             writeCache(path, product, Lmax, GVN{3}, obsBuf, sshSlep, time, fit, timeInfo);
         end
 
-        [time, rows] = ulmo.time.selectTimeRange(time, timeRange, AllowEmpty = false);
-        sshSlep = sshSlep(:, rows);
+        [time, slices] = ulmo.time.selectTimeRange(time, timeRange, AllowEmpty = false);
+        sshSlep = sshSlep(:, slices);
     end
 
     if options.Unit == "mm"
@@ -277,7 +277,8 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit,
 end
 
 function [sshSlep, time] = readCache(path, timeRange)
-    [time, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange, AllowEmpty = false);
+    [time, slices] = ulmo.time.selectTimeRange(...
+        ulmo.nc.readTimeCoordinate(path), timeRange, AllowEmpty = false);
     truncation = double(ncread(path, 'max_slep_mode'));
-    sshSlep = ncread(path, 'ssh', [1, rows(1)], [truncation, numel(rows)]);
+    sshSlep = ncread(path, 'ssh', [1, slices(1)], [truncation, numel(slices)]);
 end
