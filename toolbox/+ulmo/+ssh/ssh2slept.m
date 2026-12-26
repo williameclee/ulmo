@@ -1,13 +1,12 @@
 %% SSH2SLEPT - Fits sea surface height anomalies to regional Slepian functions.
 %
 % Syntax
-%   [sshSlep, time, fit, GVN] = ulmo.ssh.ssh2slept(product, region, Lmax)
+%   [sshSlep, time, GVN] = ulmo.ssh.ssh2slept(product, region, Lmax)
 %   [__] = ulmo.ssh.ssh2slept(__, timeRange, Unit="m", Truncation=J)
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep="midmonth")
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep="GRACE")
 %   [__] = ulmo.ssh.ssh2slept(__, TimeStep=days(14), Interpolation="mean")
 %   [__] = ulmo.ssh.ssh2slept(__, GVN={G, V, N})
-%   [__] = ulmo.ssh.ssh2slept(__, DimensionOrder="timefirst")
 %
 % Input arguments
 %   product - Name of a prepared SSH product.
@@ -26,10 +25,8 @@
 %   Interpolation (name-value) - Fixed-step temporal interpolation method.
 %       "mean" averages grids over consecutive fixed-step windows before fitting.
 %       Default method: "linear".
-%   Unit (name-value) - Height unit for coefficients and residual RMS, "mm" or "m".
+%   Unit (name-value) - Height unit for coefficients, "mm" or "m".
 %       Default unit: "mm".
-%   DimensionOrder (name-value) - Position of time in the coefficient matrix.
-%       Default order: "timelast".
 %   Truncation (name-value) - Number of leading basis functions to retain.
 %       With a full basis, [] uses round(N) bounded by 1 and the column count.
 %       With a truncated basis, [] retains all supplied columns.
@@ -46,23 +43,17 @@
 %
 % Output arguments
 %   sshSlep - Slepian mode coefficients of the sea level field.
-%       Size: (J, nTime) for "timelast" or (nTime, J) for "timefirst".
+%       Size: (J, nTime).
 %       Unit: m or mm, as specified by Unit.
 %   time - Sample times or epoch midpoints as datetime values.
 %       Size: (1, nTime).
-%   fit - Diagnostic table with one row per epoch in either dimension order.
-%       nObs counts positive-weight observations in the target and buffer.
-%       areaFraction is the observed fraction of the target area.
-%       condNum is the condition number of the weighted fit.
-%       residualRms is the weighted root mean square residual in the requested unit.
 %   GVN - Retained basis {G, V, N}, with harmonic coefficients G, concentration
 %       eigenvalues V and the full Shannon number N.
 %       Size: G is ((Lmax+1)^2, J), V is (J, 1) and N is scalar.
 %
 % Output files
 %   IFILES/SSH/SlepianExpansions/ssh2slept-<product>-<timeConfig>-<regionId>-<Lmax>-<J>-m.nc
-%       Stores the full record before time selection, unit conversion and
-%       dimension ordering.
+%       Stores the full record before time selection and unit conversion.
 %       timeConfig is Tnative, Tmidmonth, Tgrace or T<seconds>s_<method>.
 %       Equivalent numeric and duration steps share a cache.
 %   ssh - Fitted Slepian coefficients.
@@ -81,7 +72,9 @@
 %       mode count and full Shannon number.
 %       netCDF size: scalar.
 %   fit_observation_count, observed_target_area_fraction, fit_condition_number,
-%       residual_rms - Diagnostics corresponding to the columns of fit.
+%       residual_rms - Per-epoch diagnostics of the weighted fit.
+%       The observation count includes the target and its exterior buffer.
+%       The area fraction measures coverage of the target alone.
 %       netCDF size: (time).
 %       Unit: 1 for the count, fraction and condition number, m for the RMS.
 %   Global attributes record the product, observation_buffer_degrees and date_created.
@@ -101,7 +94,7 @@
 % Last modified
 %   2026/12/26, En-Chi Lee (williameclee@gmail.com)
 
-function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange, options)
+function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, options)
 
     arguments (Input)
         product (1, 1) ulmo.ssh.SSHProduct
@@ -111,8 +104,6 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
         options.TimeStep {mustBeTimeStep} = []
         options.Interpolation (1, 1) string = "linear"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "mm"
-        options.DimensionOrder (1, 1) string ...
-            {mustBeMember(options.DimensionOrder, ["timelast", "timefirst"])} = "timelast"
         options.Truncation double ...
             {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
         options.GVN cell = {}
@@ -140,8 +131,8 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
     end
 
     if path ~= "" && isCompleteProjection(path)
-        [sshSlep, time, fit] = readCache(path, timeRange, nargout);
-        if nargout >= 4
+        [sshSlep, time] = readCache(path, timeRange);
+        if nargout >= 3
             GVN = prepareslepianbasis(region, Lmax, size(sshSlep, 1), {}, SaveData = options.SaveData);
         end
     else
@@ -154,22 +145,13 @@ function [sshSlep, time, fit, GVN] = ssh2slept(product, region, Lmax, timeRange,
 
         [time, rows] = ulmo.time.selectTimeRange(time, timeRange, AllowEmpty = false);
         sshSlep = sshSlep(:, rows);
-        fit = fit(rows, :);
     end
 
     if options.Unit == "mm"
         sshSlep = sshSlep * 1000;
-
-        if nargout >= 3
-            fit.residualRms = fit.residualRms * 1000;
-        end
-
     end
 
     time = time.';
-    if options.DimensionOrder == "timefirst"
-        sshSlep = sshSlep.';
-    end
 end
 
 %% Subfunctions
@@ -209,9 +191,7 @@ function path = locateProjectionFile(product, timeConfig, region, Lmax, truncati
 end
 
 function complete = isCompleteProjection(path)
-    reqVars = ["ssh", "time", "slep_mode", "max_sh_degree", "max_slep_mode", ...
-        "shannon_number", "fit_observation_count", "observed_target_area_fraction", ...
-        "fit_condition_number", "residual_rms"];
+    reqVars = ["ssh", "time", "slep_mode", "max_sh_degree", "max_slep_mode", "shannon_number"];
     complete = ulmo.nc.hasVariables(path, reqVars);
 end
 
@@ -296,20 +276,8 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit,
     movefile(tmp, path, 'f');
 end
 
-function [sshSlep, time, fit] = readCache(path, timeRange, outputCount)
+function [sshSlep, time] = readCache(path, timeRange)
     [time, rows] = ulmo.time.selectTimeRange(ulmo.nc.readTimeCoordinate(path), timeRange, AllowEmpty = false);
     truncation = double(ncread(path, 'max_slep_mode'));
-    nTime = numel(rows);
-    sshSlep = ncread(path, 'ssh', [1, rows(1)], [truncation, nTime]);
-
-    fit = table();
-    if outputCount >= 3
-        names = ["fit_observation_count", "observed_target_area_fraction", ...
-            "fit_condition_number", "residual_rms"];
-        values = zeros(nTime, numel(names));
-        for iVar = 1:numel(names)
-            values(:, iVar) = ncread(path, names(iVar), rows(1), nTime);
-        end
-        fit = array2table(values, VariableNames = ["nObs", "areaFraction", "condNum", "residualRms"]);
-    end
+    sshSlep = ncread(path, 'ssh', [1, rows(1)], [truncation, numel(rows)]);
 end
