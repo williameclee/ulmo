@@ -28,18 +28,9 @@ function [G, V, N] = computeGeographicBasis( ...
 
     %% Computing the kernel
     maxL = L(end);
-    % See if we can run this calculation in parallel
-    canRunParallel = license('test', 'distrib_computing_toolbox') && ...
-        (verLessThan('matlab', '8.2') && ...
-        parpool('processes').NumWorkers > 0 || ...
-        ~verLessThan('matlab', '8.2'));
-    % Actually computing the kernel
-    if canRunParallel || ~saveData
-        Kernel = ulmo.slepian.kernelcp(maxL, region, upscale, ...
-            "ForceNew", forceNew, "SaveData", saveData, "BeQuiet", beQuiet, "CallChain", callChain);
-    else
-        Kernel = kernelc(maxL, region, upscale);
-    end
+    % Use the same region and cache handling on the client and on workers.
+    Kernel = ulmo.slepian.kernelcp(maxL, region, upscale, ...
+        ForceNew=forceNew, SaveData=saveData, BeQuiet=beQuiet, CallChain=callChain);
 
     if isComplement
         % Get the complementary region
