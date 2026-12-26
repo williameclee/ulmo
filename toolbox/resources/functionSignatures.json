@@ -199,7 +199,7 @@
       {
         "name": "blox",
         "kind": "ordered",
-        "type": [["logical", "scalar"], ["numeric", "scalar"], ["numel=0"]],
+        "type": [["numeric", "scalar"], ["numel=0"]],
         "purpose": "whether to group cap rows by signed order"
       },
       {
@@ -211,7 +211,7 @@
       {
         "name": "resc",
         "kind": "ordered",
-        "type": [["logical", "scalar"], ["numeric", "scalar"], ["numel=0"]],
+        "type": [["numeric", "scalar"], ["numel=0"]],
         "purpose": "whether to rescale continued cap modes"
       },
       {

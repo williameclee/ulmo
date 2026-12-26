@@ -198,4 +198,4 @@ Many functions have been modified from their original versions in the dependent 
 
 ---
 
-Last modified: 2026/12/25, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/26, [@williameclee](mailto:williameclee@gmail.com)
