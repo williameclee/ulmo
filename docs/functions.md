@@ -180,6 +180,13 @@ Many functions have been modified from their original versions in the dependent 
 | `ulmo.time.selectTimeRange` | Selects timestamps or epochs that intersect inclusive time limits and returns their original indices. | none | none | |
 | `fittimeseries` | Fits polynomial, periodic, step and relaxation terms to time series sharing a time axis. | | | |
 
+### Utilities
+
+| Function name | Description | Package dependencies | Data dependencies |
+| :--- | :--- | :--- | :--- |
+| [`ulmo.util.hashArray`](array-identifiers.md) | Returns a 32-character hexadecimal identifier for a real, dense numeric array. | MEX file built with `buildHashArray` | none |
+| [`buildHashArray`](../tools/buildHashArray.m) | Compiles `ulmo.util.hashArray` for the current platform. | MATLAB-supported C compiler and bundled xxHash header | none |
+
 ## Appendices
 
 ### Acronyms and Abbreviations
@@ -198,4 +205,4 @@ Many functions have been modified from their original versions in the dependent 
 
 ---
 
-Last modified: 2026/12/26, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/27, [@williameclee](mailto:williameclee@gmail.com)
