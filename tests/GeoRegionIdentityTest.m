@@ -4,7 +4,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef GeoRegionIdentityTest < matlab.unittest.TestCase
 
@@ -42,6 +42,8 @@ classdef GeoRegionIdentityTest < matlab.unittest.TestCase
                 mkdir(fullfile(root, name));
             end
 
+            t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             identifiers = {'Greenland0-2', 'Greenland0-2-nearby'};
             lon = [0 1];
             lat = [0; 1];
@@ -53,18 +55,9 @@ classdef GeoRegionIdentityTest < matlab.unittest.TestCase
                 save(fullfile(root, 'REGIONMASK', ...
                     sprintf('REGIONMASK-%s-H1-Box0_1_0_1.mat', id)), 'mask', 'lon', 'lat');
 
-                Klmlmp = iDomain / 10;
-                XY = []; K1 = []; K = [];
-                save(fullfile(root, 'KERNELC', sprintf('WREG-%s-0.mat', id)), ...
-                    'Klmlmp', 'XY', 'K1', 'K');
-
-                G = 1;
-                V = Klmlmp;
-                N = V;
-                EL = 0;
-                EM = 0;
-                save(fullfile(root, 'GLMALPHA', sprintf('glmalpha-%s-0-1.mat', id)), ...
-                    'G', 'V', 'N', 'EL', 'EM');
+                value = iDomain / 10;
+                writeKernelFixture(fullfile(root, 'KERNELC'), id, value, [0 0]);
+                writeBasisFixture(fullfile(root, 'GLMALPHA'), id, 1, value, value);
             end
 
             dom = ulmo.GeoRegion('greenland', 'Buffer', 2, 'NearBy', nearby);
