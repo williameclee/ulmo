@@ -6,7 +6,7 @@
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
     properties (Access = private)
@@ -307,8 +307,8 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             [~, ~, ~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, SaveData=true, BeQuiet=true);
             testCase.verifyNotEqual(first, second);
             folder = fullfile(getenv('IFILES'), 'GLMALPHA');
-            testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p1-4-1-0.mat')));
-            testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p2-4-1-0.mat')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap20p1-L4.nc')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap20p2-L4.nc')));
         end
 
         function bandpassWithZeroMinimumMatchesLowpass(testCase)
@@ -326,7 +326,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             first = seismiccapbasis([0, 90], 60, 4, SaveData=true);
             second = seismiccapbasis([0, 90], 60, 4, SaveData=false);
             testCase.verifyEqual(second, first);
-            testCase.verifyNumElements(dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.mat')), 1);
+            testCase.verifyNumElements(dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.nc')), 1);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'SDWCAP')));
         end
 

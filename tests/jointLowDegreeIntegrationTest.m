@@ -5,7 +5,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
@@ -428,8 +428,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             domain = ulmo.GeoRegion('alloceans');
             folder = fullfile(testCase.Folder, 'GLMALPHA');
             mkdir(folder);
-            G = eye(16); V = (16:-1:1)'; N = 16; EL = []; EM = [];
-            save(fullfile(folder, sprintf('glmalpha-%s-3-16.mat', domain.Id)), 'G', 'V', 'N', 'EL', 'EM');
+            writeBasisFixture(folder, domain.Id, eye(16), (16:-1:1)', 16);
             args = {{'CSR', 'RL06', 3}, domain, 3, 0, 0, 0, 'BeQuiet', true};
             [ordinary, sigma] = grace2slept_new(args{:});
             [otherField, otherStd] = grace2slept_new(args{:}, C2030Correction="TN11e");

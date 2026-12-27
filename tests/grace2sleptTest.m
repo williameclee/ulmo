@@ -1,4 +1,8 @@
 %% GRACE2SLEPTTEST - Checks regional projections of a selected Stokes field.
+%
+% Last modified
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+
 classdef grace2sleptTest < matlab.unittest.TestCase
 
     properties (TestParameter)
@@ -16,10 +20,13 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             G = zeros(9, 2);
             G(ronm == 4, :) = [3, 4] / 5;
             G(ronm == 5, :) = [4, -3] / 5;
-            V = [0.9; 0.8]; N = 2; EL = []; EM = [];
+            % Complete the cached basis with the other seven coordinate vectors.
+            identity = eye(9);
+            G = [G, identity(:, ronm ~= 4 & ronm ~= 5)];
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             mkdir(fullfile(folder, 'GLMALPHA'));
-            save(fullfile(folder, 'GLMALPHA', sprintf('glmalpha-%s-2-2.mat', domain.Id)), ...
-                'G', 'V', 'N', 'EL', 'EM');
+            writeBasisFixture(fullfile(folder, 'GLMALPHA'), domain.Id, G, [0.9; 0.8; 0.3; zeros(6, 1)], 2);
 
             args = {{'CSR', 'RL06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
                 'C2030Correction', 'TN11e', 'BeQuiet', true};
