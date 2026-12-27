@@ -31,4 +31,12 @@ assert(isfile(source), 'ULMO:buildHashArray:MissingSource', ...
 clear('ulmo.hashArray')
 mex('-R2018a', '-outdir', dest, source)
 rehash
+
+% MATLAB can keep resolving the help file after the first build. Refresh
+% its package folder only in that case and preserve the search order.
+if strcmp(which('ulmo.hashArray'), fullfile(dest, 'hashArray.m'))
+    originalPath = path;
+    rmpath(fileparts(dest))
+    path(originalPath)
+end
 end
