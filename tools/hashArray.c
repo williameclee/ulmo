@@ -1,4 +1,4 @@
-/* Computes a 128-bit identifier for a real, dense MATLAB numeric array.
+/* Computes a 128-bit identifier for a real, dense MATLAB array.
  * Build with buildHashArray. Call as digest = ulmo.hashArray(A).
  */
 
@@ -49,7 +49,7 @@ static const void *elementData(const mxArray *a)
     return NULL;
 }
 
-/* Use the canonical digest byte order for both stages. */
+/* Hash the data (accessed by its pointer and length) */
 static XXH128_canonical_t hashBytes(const void *data, size_t length)
 {
     XXH128_canonical_t digest;
@@ -67,15 +67,19 @@ static XXH128_canonical_t hashElements(const mxArray *a)
         mexErrMsgIdAndTxt("ULMO:hashArray:Size", "The array byte count exceeds size_t.");
     }
 
-    /* An empty array may have a null data pointer. Hash the empty byte sequence. */
+    // An empty array may have a null data pointer
+    // Hash the empty byte sequence
     return hashBytes(count ? data : "", count * width);
 }
 
-/* Hash the NUL-terminated class name, little-endian uint64 dimension count
- * and lengths, then the 16 binary bytes of the element digest.
+/* The array is hashed in two passes:
+ * 1. Inner hash: Hash the elements in the array
+ * 2. Outer (final) hash: Hash the information of the array (dimension, size, class)
+ *    plus the inner hash.
  */
 static XXH128_canonical_t hashArray(const mxArray *a)
 {
+    // Checking that the storage layout must be little-endian
     const uint16_t one = 1;
     if (*(const unsigned char *)&one != 1)
     {
@@ -84,6 +88,8 @@ static XXH128_canonical_t hashArray(const mxArray *a)
     }
 
     const XXH128_canonical_t inner = hashElements(a);
+
+    // Get the metadata of the array (and the sizes of them) that will also enter the hashing
     const char *name = mxGetClassName(a);
     const size_t nameBytes = strlen(name) + 1;
     const uint64_t rank = mxGetNumberOfDimensions(a);
@@ -94,12 +100,13 @@ static XXH128_canonical_t hashArray(const mxArray *a)
         mexErrMsgIdAndTxt("ULMO:hashArray:Size", "The array header exceeds size_t.");
     }
 
-    /* Only the shape requires variable storage. The class name can leave
-     * the following integers unaligned, so write them with memcpy. */
+    // Allocate the metadata + inner hash
     const size_t length = fixedBytes + rank * sizeof(uint64_t);
     unsigned char *message = mxMalloc(length);
+    // Fill in the metadata
     memcpy(message, name, nameBytes);
     memcpy(message + nameBytes, &rank, sizeof(rank));
+    // Fill in the metadata - the sizes along each direction
     unsigned char *next = message + nameBytes + sizeof(rank);
     for (mwSize i = 0; i < rank; ++i)
     {
@@ -107,20 +114,26 @@ static XXH128_canonical_t hashArray(const mxArray *a)
         memcpy(next, &extent, sizeof(extent));
         next += sizeof(extent);
     }
+    // Copy the inner hash
     memcpy(next, inner.digest, sizeof(inner.digest));
+
+    // Get the outer hash
     const XXH128_canonical_t outer = hashBytes(message, length);
     mxFree(message);
     return outer;
 }
 
+/* MATLAB entry point */
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs != 1 || nlhs > 1)
+    if (nrhs != 1 || nlhs > 1) // nrhs = nargin; nlhs = nargout
     {
         mexErrMsgIdAndTxt("ULMO:hashArray:Arguments", "Use digest = ulmo.hashArray(A).");
     }
 
-    const XXH128_canonical_t hash = hashArray(prhs[0]);
+    const XXH128_canonical_t hash = hashArray(prhs[0]); // prhs = varargin
+
+    // Convert to hexadecimal
     static const char digits[] = "0123456789abcdef";
     char hex[2 * sizeof(hash.digest) + 1];
     for (size_t i = 0; i < sizeof(hash.digest); ++i)
@@ -130,8 +143,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
     hex[sizeof(hex) - 1] = '\0';
 
-    /* mxCreateString returns a char row. The public result is a string scalar. */
-    mxArray *row = mxCreateString(hex);
-    mexCallMATLAB(1, plhs, 1, &row, "string");
+    // Return a string scalar
+    mxArray *row = mxCreateString(hex); // this is actually a char array
+    mexCallMATLAB(1, plhs, 1, &row, "string"); // plhs = varargout; convert to string
     mxDestroyArray(row);
 }
