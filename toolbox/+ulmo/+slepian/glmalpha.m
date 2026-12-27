@@ -80,7 +80,7 @@
 %   IMTAP - Rank of each cap mode within its order.
 %       Size: (1, nModes) for polar caps.
 %
-% Input files
+% Output files
 %   The Simons method reads netCDF-4 files under IFILES. It ignores MAT files.
 %   GLMALPHA/GLMALPHA-<regionId>-L<degrees>[-anti].nc
 %       Use the region ID or Outline followed by the hash of the vertices.
@@ -100,10 +100,6 @@
 %   max_slep_mode - Full mode count (Lmax+1)^2 - Lmin^2.
 %   shannon_number - Shannon number before truncation.
 %       netCDF size: scalar for each of the four variables.
-%
-% Output files
-%   With SaveData=true, writes the files above with global attributes
-%   region_id and date_created. A complete basis is independent of its kernel.
 %
 % Notes
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
