@@ -1,5 +1,5 @@
 /* Computes a 128-bit identifier for a real, dense MATLAB array.
- * Build with buildHashArray. Call as digest = ulmo.hashArray(A).
+ * Build with buildHashArray. Call as digest = ulmo.util.hashArray(A).
  */
 
 #include "mex.h"
@@ -10,7 +10,7 @@
 #include "xxhash.h"
 
 #if SIZE_MAX < UINT64_MAX || defined(MX_COMPAT_32)
-#error "ulmo.hashArray requires the 64-bit MATLAB array API."
+#error "ulmo.util.hashArray requires the 64-bit MATLAB array API."
 #endif
 
 /* Use typed accessors so the input retains every bit in MATLAB column order. */
@@ -84,7 +84,7 @@ static XXH128_canonical_t hashArray(const mxArray *a)
     if (*(const unsigned char *)&one != 1)
     {
         mexErrMsgIdAndTxt("ULMO:hashArray:ByteOrder",
-                          "ulmo.hashArray requires little-endian array storage.");
+                          "ulmo.util.hashArray requires little-endian array storage.");
     }
 
     const XXH128_canonical_t inner = hashElements(a);
@@ -128,7 +128,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
     if (nrhs != 1 || nlhs > 1) // nrhs = nargin; nlhs = nargout
     {
-        mexErrMsgIdAndTxt("ULMO:hashArray:Arguments", "Use digest = ulmo.hashArray(A).");
+        mexErrMsgIdAndTxt("ULMO:hashArray:Arguments", "Use digest = ulmo.util.hashArray(A).");
     }
 
     const XXH128_canonical_t hash = hashArray(prhs[0]); // prhs = varargin

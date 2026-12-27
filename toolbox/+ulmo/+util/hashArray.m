@@ -1,7 +1,7 @@
-%% HASHARRAY - Computes identifier for a real, dense array.
+%% HASHARRAY - Computes an identifier for a real, dense array.
 %
 % Syntax
-%   digest = ulmo.hashArray(A)
+%   digest = ulmo.util.hashArray(A)
 %
 % Input arguments
 %   A - In-memory array of any shape, including empty arrays.
