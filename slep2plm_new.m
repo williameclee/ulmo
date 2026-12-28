@@ -35,9 +35,9 @@
 %
 % Output arguments
 %   plm - Standard-type real spherical harmonic expansion coefficients
-%   V - Eigenvalues of the Slepian functions
-%   N - Shannon number
-%   MTAP
+%   V - All concentration eigenvalues in decreasing order.
+%   N - Shannon number of the full basis.
+%   MTAP - Original signed order of each cap mode, empty for geographical regions.
 %   truncation - The number of Slepian functions used in the expansion
 %       The default value is round(N).
 %
@@ -49,7 +49,7 @@
 %   ulmo.slepian.glmalpha, PLM2SLEP_NEW, SLEP2XYZ
 %
 % Last modified by
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 %   2023/10/21, FJ Simons (fjsimons@alum.mit.edu)
 
 function varargout = slep2plm_new(varargin)
@@ -79,26 +79,16 @@ function varargout = slep2plm_new(varargin)
         % North-polar cap or geographical concentration region
         [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, "BeQuiet", beQuiet);
     else
-        % A polar cap
-        % Need to get a complete GLMALPHA but for the rotated basis
-        % Definitely, 'single-order' has lost its meaning here, but the
-        % MTAP will still identify what the order of the unrotated original
-        % was
-        [G, V, ~, ~, N, ~, MTAP] = ...
-            glmalphapto(region, L, phi, theta, omega);
+        % The upstream rotated cap retains the original signed-order groups.
+        [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);
+        idxs = ulmo.slepian.selectSlepianModes(V, numel(V));
+        G = G(:, idxs);
+        V = V(idxs);
+        MTAP = MTAP(idxs);
     end
 
-    % Truncate the expansion
+    % Keep the full eigenvalue and order outputs even for a partial expansion.
     truncation = conddefval(truncation, round(N));
-
-    % Sort by decreasing eigenvalue, rely on the falphas to be similarly
-    % sorted
-    [V, vi] = sort(V, 'descend');
-    G = G(:, vi);
-
-    if ~isnan(MTAP)
-        MTAP = MTAP(vi);
-    end
 
     %% Expansion
     % Get the mapping from LMCOSI into not-block-sorted GLMALPHA

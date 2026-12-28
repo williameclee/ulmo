@@ -6,7 +6,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
@@ -724,14 +724,14 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function emptyRangesAndTruncationAreRejected(testCase)
-            % Only omission selects the default range or mode count.
+            % An empty array cannot select the default range or mode count.
             args = {'Sumatra', 60, testCase.Origins(1)};
             testCase.verifyError(@() testCase.call(args{:}, TimeRange = datetime.empty), ...
                 'MATLAB:validation:IncompatibleSize');
             testCase.verifyError(@() testCase.call(args{:}, FitRange = datetime.empty), ...
                 'MATLAB:validation:IncompatibleSize');
             testCase.verifyError(@() testCase.call(args{:}, Truncation = []), ...
-                'MATLAB:validation:IncompatibleSize');
+                'ULMO:resolveSlepianModeCount:InvalidTruncation');
         end
 
         function originsAndRangesRejectSerialDates(testCase)

@@ -10,10 +10,9 @@
 %   2026/11/07, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
-
     properties
         Polygon = [0 -60; 120 -60; 120 60; 0 60; 0 -60]
         Folder
@@ -25,7 +24,6 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function isolate(t)
             tmp = t.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             t.Folder = tmp.Folder;
@@ -38,11 +36,9 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             Earth.Radius = 6371000;
             save(fullfile(t.Folder, 'EARTHMODELS', 'CONSTANTS', 'Earth.mat'), 'Earth');
         end
-
     end
 
     methods (Test)
-
         function orderedCoordinatesAndAreas(t, descending, nonuniform)
             lon = (0:60:360).'; lat = [-60; -20; 20; 60];
             expected = cosd(lat);
@@ -71,7 +67,6 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             else
                 t.verifyEqual(name, 'cosine-latitude');
             end
-
         end
 
         function regionalCoverageIsExplicit(t)
@@ -83,15 +78,14 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
 
         function rejectsMalformedCoordinates(t)
             bad = { ...
-                       {[0 1 3], [-30 0 30]}, {[0 1 2], [-30 30 0]}, ...
-                       {[0 1 2], [-30 0 91]}, {[0 NaN 2], [-30 0 30]}, ...
-                       {[0 0 0], [-30 0 30]}, {[0 180 360 540], [-30 0 30]}};
+                {[0 1 3], [-30 0 30]}, {[0 1 2], [-30 30 0]}, ...
+                {[0 1 2], [-30 0 91]}, {[0 NaN 2], [-30 0 30]}, ...
+                {[0 0 0], [-30 0 30]}, {[0 180 360 540], [-30 0 30]}};
 
             for iCase = 1:numel(bad)
                 t.verifyError(@() preparegridcoordinates(bad{iCase}{:}), ...
-                'ULMO:preparegridcoordinates:InvalidGrid');
+                    'ULMO:preparegridcoordinates:InvalidGrid');
             end
-
         end
 
         function singlePrecisionFractionalGrid(t, descending)
@@ -129,7 +123,7 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             x = preparegridcoordinates(lon, [-1 1]);
             t.verifyNumElements(x, 4319);
             t.verifyError(@() preparegridcoordinates(lon, [-1 1], RequireGlobalLongitude = true), ...
-            'ULMO:preparegridcoordinates:InvalidGrid');
+                'ULMO:preparegridcoordinates:InvalidGrid');
         end
 
         function degreeZeroReturnsEveryFieldAndDiagnostic(t)
@@ -240,14 +234,14 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
         function suppliedBasisKeepsSignsOrderAndCount(t)
             G = eye(4); G = G(:, [4 1 3 2]); G(:, 1) = -G(:, 1);
             V = [0.2; 0.9; 0.3; 0.7];
-            b = prepareslepianbasis(t.Polygon, 1, [], {G, V, 2});
+            b = prepareslepianbasis(t.Polygon, 1, "Shannon", {G, V, 2});
             t.verifyEqual(b, {G(:, 1:2), V(1:2), 2});
-            b = prepareslepianbasis(t.Polygon, 1, [], {G(:, 1:3), V(1:3), 1});
+            b = prepareslepianbasis(t.Polygon, 1, "all", {G(:, 1:3), V(1:3), 1});
             t.verifyEqual(b, {G(:, 1:3), V(1:3), 1});
             b = prepareslepianbasis(t.Polygon, 1, 1, {G, V, 2});
             t.verifyEqual(b, {G(:, 1), V(1), 2});
-            t.verifyError(@() prepareslepianbasis(t.Polygon, 1, 4, {G(:, 1:3), V(1:3), 1}), ...
-            'ULMO:prepareslepianbasis:Truncation');
+            t.verifyWarning(@() prepareslepianbasis(t.Polygon, 1, 4, {G(:, 1:3), V(1:3), 1}), ...
+                'ULMO:resolveSlepianModeCount:InsufficientModes');
         end
 
         function orthonormalityIsAnExplicitCallerRequirement(t)
@@ -264,7 +258,7 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             % A tall harmonic matrix still requires unit, mutually orthogonal columns.
             L = 300;
             G = zeros((L + 1) ^ 2, 1, 'single');
-            prepare = @(columns) prepareslepianbasis(t.Polygon, L, [], ...
+            prepare = @(columns) prepareslepianbasis(t.Polygon, L, "all", ...
                 {columns, ones(size(columns, 2), 1), 1}, RequireOrthonormal = true);
             t.verifyError(@() prepare(G), 'ULMO:prepareslepianbasis:Basis');
             G(:) = single(1 / sqrt(numel(G)));
@@ -282,7 +276,7 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             catch cause
                 t.verifyEqual(cause.identifier, 'ULMO:xyzs2slep:InvalidBasis');
                 t.verifyEqual(cause.message, ...
-                'GVN must be a 3-element cell, but only received 2 elements.');
+                    'GVN must be a 3-element cell, but only received 2 elements.');
                 return
             end
 
@@ -299,7 +293,5 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             after = dir(fullfile(t.Folder, '**', '*'));
             t.verifyEqual({after(~[after.isdir]).name}, {before(~[before.isdir]).name});
         end
-
     end
-
 end

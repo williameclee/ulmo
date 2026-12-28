@@ -33,18 +33,23 @@
 %   phi, theta, omega - Longitude, colatitude, and anticlockwise azimuthal
 %       rotation of the centre of the tapers in degrees
 %       The default values are 0.
-%   NoSort - Logical flag to sort the eigenvalues and eigenfunctions
-%       - false: Will sort the output according to the global eigenvalue.
-%       - true: Will not sort thus the "block" sorting is preserved,
-%       The default value is false (i.e. sort).
-%   J - Number of largest eigenfunctions in which to expand
-%       The default value is all the (L+1)^2 eigenfunctions (no truncation).
+%   NoSort - Whether to keep computed cap modes in signed-order groups.
+%       Use true only with "all" or the full numeric count.
+%       Geographical and supplied bases keep their original order.
+%       Default flag: false.
+%   J - Number of leading modes to retain.
+%       Specify a positive integer, "all" or "Shannon". The latter rounds
+%       the full Shannon number and retains at least one mode.
+%       Default selection: "all".
+%   GVN (name-value) - Supplied basis {G, V, N}. Retain the first requested
+%       columns in their supplied order and preserve their signs. An excessive
+%       count issues a warning and retains all supplied columns.
 %
 % Output arguments
 %   falpha - Expansion coefficients of the function into the Slepian
 %       basis
 %   V - Eigenvalues of the Slepian functions in question
-%   N - Shannon number
+%   N - Shannon number of the full basis
 %   MTAP - Orders of the Slepian functions in question, if preserved
 %   G - Matrix with the spherical harmonic expansion
 %            coefficients of the Slepian functions used
@@ -58,7 +63,7 @@
 %   ulmo.slepian.glmalpha, SLEP2PLM_NEW
 %
 % Last modified by
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 %   2023/09/26, FJ Simons (fjsimons@alum.mit.edu)
 %   2013/04/24, Chris Harig (charig@princeton.edu)
 
@@ -87,52 +92,46 @@ function varargout = plm2slep_new(varargin)
         parseinputs(varargin{:});
 
     maxL = max(L);
-    % The spherical harmonic dimension
-    if isscalar(L)
-        ldim = (L + 1) ^ 2;
-    else
-        ldim = (L(2) + 1) ^ 2 - L(1) ^ 2;
-    end
 
-    J = conddefval(J, ldim);
-
-    %% Computing the projection
-    % If it is the standard North-Polar cap or a geographical region, it's easy
+    %% Select the projection basis
     if ~isempty(GVN)
-        G = GVN{1};
-        V = GVN{2};
-        N = GVN{3};
-        MTAP = nan;
-    elseif phi == 0 && theta == 0 && omega == 0
-        % Get the Slepian basis; definitely not block-sorted as for the rotated
-        % versions this will make no sense at all anymore
-        % Glmalpha can handle a string, cell, or coordinates as TH, so this is ok
-        [G, V, ~, ~, N, ~, MTAP, ~] = ulmo.slepian.glmalpha(...
-            region, L, "J", J, "BeQuiet", beQuiet, "CallChain", callChain);
-    else
-        % Need to get a complete GLMALPHA but for the rotated basis
-        % Definitely, "single-order" has lost its meaning here, but the MTAP
-        % will still identify what the order of the unrotated original was
-        [G, V, ~, ~, N, ~, MTAP, ~] = ...
-            glmalphapto(region, L, phi, theta, omega);
-    end
-
-    if ~nosort
-        % Sort by decreasing eigenvalue
-        [V, vi] = sort(V, 'descend');
-        G = G(:, vi);
-
-        if ~isnan(MTAP)
-            MTAP = MTAP(vi);
+        mustBeGVN(GVN, maxL);
+        [G, V, N] = GVN{:};
+        J = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, SuppliedBasis = true);
+        if J < size(G, 2)
+            G = G(:, 1:J);
+            V = V(1:J);
         end
-
-        % If you don't do this, the eigenfunctions are ordered in the way
-        % that they correspond to single-orders back when, unrotated, they
-        % belonged to a polar cap, and the eigenvalues are sorted within
-        % these blocks. This is useful for, e.g. SPIE2009_1 a la SDSNEEUW.
+        MTAP = NaN;
+    elseif phi == 0 && theta == 0 && omega == 0
+        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, J = J, ...
+            SortByConcentration = ~nosort, BeQuiet = beQuiet, CallChain = callChain);
+    else
+        % The rotated modes retain the signed orders of the original cap.
+        available = (maxL + 1) ^ 2;
+        if ~isscalar(L)
+            available = available - L(1) ^ 2;
+        end
+        useShannon = strcmpi(J, "Shannon");
+        if ~useShannon
+            J = ulmo.slepian.resolveSlepianModeCount(J, available);
+        end
+        assert(~nosort || (~useShannon && J == available), ...
+            'ULMO:plm2slep:UnsortedCapTruncation', ...
+            'With NoSort=true, request all %d cap modes.', available);
+        [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);
+        if useShannon
+            J = ulmo.slepian.resolveSlepianModeCount(J, available, N);
+        end
+        if ~nosort
+            idxs = ulmo.slepian.selectSlepianModes(V, J);
+            G = G(:, idxs);
+            V = V(idxs);
+            MTAP = MTAP(idxs);
+        end
     end
 
-    % Get the mapping from LMCOSI into not-block-sorted GLMALPHA
+    % Match the harmonic coefficients to the rows of G.
     [~, ~, ~, ~, ~, ~, ~, ~, ~, ronm] = addmon(maxL);
 
     % Make sure that the requested L acts as truncation on lmcosi
@@ -199,7 +198,7 @@ function varargout = parseinputs(varargin)
     dfOpt.Theta = 0;
     dfOpt.Omega = 0;
     dfOpt.NoSort = false;
-    dfOpt.Truncation = [];
+    dfOpt.J = "all";
     dfOpt.Upscale = 0;
     dfOpt.Format = 'timefirst';
     dfOpt.IsError = false;
@@ -221,8 +220,7 @@ function varargout = parseinputs(varargin)
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'NoSort', dfOpt.NoSort, ...
         @(x) isnumeric(x) || islogical(x) || isempty(x));
-    addOptional(ip, 'J', dfOpt.Truncation, ...
-        @(x) isnumeric(x) || isempty(x));
+    addOptional(ip, 'J', dfOpt.J, @ulmo.slepian.mustBeTruncation);
     addOptional(ip, 'Upscale', dfOpt.Upscale, ...
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'MoreRegionSpecs', {}, @iscell);
@@ -243,7 +241,7 @@ function varargout = parseinputs(varargin)
     theta = conddefval(ip.Results.theta, dfOpt.Theta);
     omega = conddefval(ip.Results.omega, dfOpt.Omega);
     nosort = conddefval(ip.Results.NoSort, dfOpt.NoSort);
-    J = conddefval(ip.Results.J, dfOpt.Truncation);
+    J = ip.Results.J;
     upscale = conddefval(ip.Results.Upscale, dfOpt.Upscale);
     moreRegionSpecs = ip.Results.MoreRegionSpecs;
     beQuiet = double(conddefval(ip.Results.BeQuiet, dfOpt.BeQuiet)) * 2;

@@ -7,10 +7,12 @@
 % Input arguments
 %   region - Concentration region accepted by ulmo.slepian.glmalpha.
 %   L - Maximum harmonic degree.
-%   J (optional) - Number of leading functions to retain.
-%       With [], a full basis uses round(N) bounded by 1 and its column
-%       count. An already truncated basis keeps all its columns.
-%       Default count: [].
+%   J (optional) - Number of leading modes to retain.
+%       Specify a positive integer, "all" or "Shannon". The latter uses
+%       the rounded full Shannon number, with a minimum of one mode.
+%       If the requested count exceeds a supplied subset, retain the
+%       entire subset and issue a warning.
+%       Default selection: "Shannon".
 %   GVN (optional) - Supplied basis {G, V, N}, or {} to compute the basis.
 %       G is the harmonic coefficient matrix, V contains one concentration
 %       per column, and N is the full Shannon number.
@@ -34,42 +36,35 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function GVN = prepareslepianbasis(region, L, J, GVN, options)
-
     arguments (Input)
         region
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
-        J double {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
+        J {ulmo.slepian.mustBeTruncation} = "Shannon"
         GVN cell = {}
         options.SaveData (1, 1) logical = true
         options.RequireOrthonormal (1, 1) logical = false
     end
 
     if isempty(GVN)
-        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, SaveData = options.SaveData, BeQuiet = true);
-        [V, order] = sort(V(:), 'descend');
-        G = G(:, order);
+        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, J = J, ...
+            SaveData = options.SaveData, BeQuiet = true);
     else
         mustBeGVN(GVN, L);
         [G, V, N] = GVN{:};
-    end
-
-    if isempty(J)
-        J = size(G, 2);
-
-        if J == (L + 1) ^ 2
-            J = min(J, max(1, round(N)));
+        J = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, SuppliedBasis = true);
+        if J < size(G, 2)
+            G = G(:, 1:J);
+            V = V(1:J);
         end
-
     end
 
-    assert(J <= size(G, 2), 'ULMO:prepareslepianbasis:Truncation', 'Truncation exceeds basis size.');
     precision = double(eps(class(G)));
-    G = double(G(:, 1:J));
-
+    G = double(G);
     if options.RequireOrthonormal
+        J = size(G, 2);
         % Each inner product includes input rounding and double-precision summation.
         tol = 100 * max(precision, size(G, 1) * eps('double'));
         % For an orthogonal matrix, G^T * G is the identity
@@ -77,6 +72,5 @@ function GVN = prepareslepianbasis(region, L, J, GVN, options)
             'ULMO:prepareslepianbasis:Basis', 'The retained harmonic basis must be orthonormal.');
     end
 
-    V = V(:);
-    GVN = {G, V(1:J), N};
+    GVN = {G, V(:), N};
 end

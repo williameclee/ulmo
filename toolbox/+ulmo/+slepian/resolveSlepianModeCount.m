@@ -7,6 +7,7 @@
 %
 % Input arguments
 %   request - Positive integer, "all" or "Shannon".
+%       Text is case-insensitive.
 %   available - Number of columns in the basis before selection.
 %   shannonNum (optional) - Shannon number of the full basis.
 %       Required only for "Shannon". Round to the nearest integer and
@@ -28,25 +29,20 @@
 
 function J = resolveSlepianModeCount(request, available, shannonNum, options)
 arguments (Input)
-    request
+    request {ulmo.slepian.mustBeTruncation}
     available (1, 1) double {mustBeFinite, mustBeInteger, mustBePositive}
     shannonNum {mustBeNumeric, mustBeScalarOrEmpty, mustBeReal, mustBeFinite, mustBeNonnegative} = []
     options.SuppliedBasis (1, 1) logical = false
 end
 
-isText = isStringScalar(request) || (ischar(request) && isrow(request));
-if isText && strcmpi(request, "all")
+if strcmpi(request, "all")
     J = available;
     return
-elseif isText && strcmpi(request, "Shannon")
+elseif strcmpi(request, "Shannon")
     assert(~isempty(shannonNum), 'ULMO:resolveSlepianModeCount:MissingShannonNumber', ...
         'Supply the full Shannon number for a "Shannon" request.');
     J = max(1, round(double(shannonNum)));
 else
-    assert(isnumeric(request) && isscalar(request) && isreal(request) && ...
-        isfinite(request) && request > 0 && request == fix(request), ...
-        'ULMO:resolveSlepianModeCount:InvalidTruncation', ...
-        'Specify a positive integer, "all" or "Shannon".');
     J = double(request);
     assert(options.SuppliedBasis || J <= available, ...
         'ULMO:resolveSlepianModeCount:TooManyModes', ...

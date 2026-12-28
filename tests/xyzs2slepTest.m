@@ -1,10 +1,9 @@
 %% XYZS2SLEPTEST - Verifies harmonic conventions, masked fits, design reuse and propagated errors.
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef xyzs2slepTest < matlab.unittest.TestCase
-
     properties
         Polygon = [340 -25; 380 -20; 375 30; 345 20; 340 -25]
         Lon
@@ -171,8 +170,8 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         function suppliedBasisTruncation(testCase)
             args = {testCase.Lon, testCase.Lat, testCase.Polygon, 3};
             data = cosd(testCase.Lat);
-            [V, order] = sort(testCase.Eigenvalues(:), 'descend');
-            G = testCase.Basis(:, order);
+            V = testCase.Eigenvalues;
+            G = testCase.Basis;
             fullBasis = {G, V, testCase.ShannonNumber};
             [expected, expectedV] = xyzs2slep(data, args{:});
             [actual, actualV] = xyzs2slep(data, args{:}, GVN = fullBasis);
@@ -181,11 +180,11 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             % Explicit truncation can select all modes of the full basis.
             allModes = xyzs2slep(data, args{:}, GVN = fullBasis, truncation = 16);
             testCase.verifySize(allModes, [16 1]);
-            % A subset retains its supplied order and count, even above round(N).
+            % The Shannon default applies to a subset in its supplied order.
             retained = {G(:, [3 1 2]), V([3 1 2]), testCase.ShannonNumber};
             [~, subsetV] = xyzs2slep(data, args{:}, GVN = retained);
             [~, firstV] = xyzs2slep(data, args{:}, GVN = retained, truncation = 1);
-            testCase.verifyEqual(subsetV, retained{2});
+            testCase.verifyEqual(subsetV, retained{2}(1:numel(expectedV)));
             testCase.verifyEqual(firstV, retained{2}(1));
         end
 
@@ -193,7 +192,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             data = ones(80, 1); data(3) = NaN;
             lon = testCase.Lon; lon(5) = NaN;
             testCase.verifyError(@() xyzs2slep(data, lon, testCase.Lat, testCase.Polygon, 3), ...
-            'ULMO:xyzs2slep:MissingObservation');
+                'ULMO:xyzs2slep:MissingObservation');
             [~, ~, ~, fit, design] = xyzs2slep(data, lon, testCase.Lat, testCase.Polygon, 3, missingPolicy = "omit");
             testCase.verifyEqual(fit.nObs, 78);
             testCase.verifyTrue(all(isnan(design.A(5, :))));
@@ -368,41 +367,41 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         function uncertaintyValidation(testCase)
             base = {ones(80, 1), testCase.Lon, testCase.Lat, testCase.Polygon, 3, 'truncation', 3};
             testCase.verifyError(@() xyzs2slep(base{:}, dataStd = ones(80, 1), dataCovariance = eye(80)), ...
-            'ULMO:xyzs2slep:ConflictingUncertainty');
+                'ULMO:xyzs2slep:ConflictingUncertainty');
             testCase.verifyError(@() xyzs2slep(base{:}, dataStd = ones(80, 1), estimateNoiseVariance = true), ...
-            'ULMO:xyzs2slep:ConflictingUncertainty');
+                'ULMO:xyzs2slep:ConflictingUncertainty');
             testCase.verifyError(@() xyzs2slep(base{:}, dataCovariance = eye(80), estimateNoiseVariance = true), ...
-            'ULMO:xyzs2slep:ConflictingUncertainty');
+                'ULMO:xyzs2slep:ConflictingUncertainty');
 
             for bad = {1, zeros(80, 1), -ones(80, 1), nan(80, 1), inf(80, 1), ones(8, 10)}
                 testCase.verifyError(@() xyzs2slep(base{:}, dataStd = bad{1}), ...
-                'ULMO:xyzs2slep:InvalidDataStd');
+                    'ULMO:xyzs2slep:InvalidDataStd');
             end
 
             for bad = {eye(79), nan(80), inf(80), ones(80, 80, 2)}
                 testCase.verifyError(@() xyzs2slep(base{:}, dataCovariance = bad{1}), ...
-                'ULMO:xyzs2slep:InvalidDataCovariance');
+                    'ULMO:xyzs2slep:InvalidDataCovariance');
             end
 
             for bad = {zeros(80), ones(80), -eye(80)}
                 testCase.verifyError(@() xyzs2slep(base{:}, dataCovariance = bad{1}), ...
-                'ULMO:xyzs2slep:NonPositiveCovariance');
+                    'ULMO:xyzs2slep:NonPositiveCovariance');
             end
 
             asymmetric = eye(80); asymmetric(1, 2) = 0.01;
             testCase.verifyError(@() xyzs2slep(base{:}, dataCovariance = asymmetric), ...
-            'ULMO:xyzs2slep:AsymmetricCovariance');
+                'ULMO:xyzs2slep:AsymmetricCovariance');
             % Invalid errors remain invalid even on rows omitted from data.
             base{1}(1) = NaN;
             badStd = ones(80, 1); badStd(1) = 0;
             testCase.verifyError(@() xyzs2slep(base{:}, missingPolicy = "omit", dataStd = badStd), ...
-            'ULMO:xyzs2slep:InvalidDataStd');
+                'ULMO:xyzs2slep:InvalidDataStd');
             badCov = eye(80); badCov(1, 1) = NaN;
             testCase.verifyError(@() xyzs2slep(base{:}, missingPolicy = "omit", dataCovariance = badCov), ...
-            'ULMO:xyzs2slep:InvalidDataCovariance');
+                'ULMO:xyzs2slep:InvalidDataCovariance');
             badCov(1, 1) = -1;
             testCase.verifyError(@() xyzs2slep(base{:}, missingPolicy = "omit", dataCovariance = badCov), ...
-            'ULMO:xyzs2slep:NonPositiveCovariance');
+                'ULMO:xyzs2slep:NonPositiveCovariance');
         end
 
         function exactlyDeterminedUncertainty(testCase)
@@ -418,7 +417,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyEqual(fit.coeffCov, inverseA * inverseA.', 'AbsTol', 2e-10);
             testCase.verifyEqual(fit.nObs - fit.rank, 0);
             testCase.verifyError(@() xyzs2slep(base{:}, estimateNoiseVariance = true), ...
-            'ULMO:xyzs2slep:NoiseDegreesOfFreedom');
+                'ULMO:xyzs2slep:NoiseDegreesOfFreedom');
         end
 
         function monteCarloCorrelatedPropagation(testCase)
@@ -453,7 +452,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyError(@() xyzs2slep(vals, d), 'ULMO:xyzs2slep:MissingGeometry');
             testCase.verifyError(@() xyzs2slep(vals, d.lon, d.lat, 60), 'ULMO:xyzs2slep:MissingGeometry');
             testCase.verifyError(@() xyzs2slep(vals, d.lon, d.lat, 60, 0, design = d), ...
-            'ULMO:xyzs2slep:InvalidDesign');
+                'ULMO:xyzs2slep:InvalidDesign');
             testCase.verifyError(@() xyzs2slep(vals, design = d, GVN = d.GVN), 'ULMO:xyzs2slep:InvalidDesign');
             testCase.verifyError(@() xyzs2slep(vals, design = d, truncation = 1), 'ULMO:xyzs2slep:InvalidDesign');
             testCase.verifyError(@() xyzs2slep(vals, design = rmfield(d, 'A')), 'ULMO:xyzs2slep:InvalidDesign');
@@ -470,7 +469,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             values(2, [1 3]) = NaN;
             values(5, 2) = NaN;
             [C, V, ~, fit, design] = xyzs2slep(values, testCase.Lon, testCase.Lat, ...
-                testCase.Polygon, 3, GVN = basis, weight = wghts, missingPolicy = "omit");
+                testCase.Polygon, 3, GVN = basis, truncation = "all", weight = wghts, missingPolicy = "omit");
             testCase.verifyEqual(V, basis{2});
             testCase.verifyEqual(design.GVN, basis);
             testCase.verifyEqual(fit.nObs, [78 78 78]);
@@ -506,12 +505,12 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
 
             for model = {{'dataStd', ones(4, 1)}, {'dataCovariance', eye(4)}, {'estimateNoiseVariance', true}}
                 testCase.verifyError(@() xyzs2slep(data, model{1}{:}, design = design, weight = w), ...
-                'ULMO:xyzs2slep:ConflictingUncertainty');
+                    'ULMO:xyzs2slep:ConflictingUncertainty');
             end
 
             for bad = {1, -w, [1; 2; NaN; 4], [1; 2; Inf; 4], ones(2)}
                 testCase.verifyError(@() xyzs2slep(data, design = design, weight = bad{1}), ...
-                'ULMO:xyzs2slep:InvalidWeight');
+                    'ULMO:xyzs2slep:InvalidWeight');
             end
         end
 
@@ -537,9 +536,9 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             % Record the evaluator's input coordinates, including across blocks.
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             writelines(["function Y = ylm(~, ~, theta, phi, varargin)"
-                        "writematrix(round(rad2deg(phi(:))), [mfilename('fullpath') '.txt'], 'WriteMode','append');"
-                        "Y = [ones(1,numel(theta)); zeros(3,numel(theta))];"
-                        "end"], fullfile(tmp.Folder, 'ylm.m'));
+                "writematrix(round(rad2deg(phi(:))), [mfilename('fullpath') '.txt'], 'WriteMode','append');"
+                "Y = [ones(1,numel(theta)); zeros(3,numel(theta))];"
+                "end"], fullfile(tmp.Folder, 'ylm.m'));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(tmp.Folder));
             log = fullfile(tmp.Folder, 'ylm.txt');
             lon = (1:7)';
@@ -551,7 +550,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             args = {lon, lat, 60, 1, 'weight', weights, 'missingPolicy', 'omit', 'blockSize', 2};
             % With four modes and insufficient points, no evaluator call is allowed.
             testCase.verifyError(@() xyzs2slep(data, args{:}, GVN = {eye(4), ones(4, 1), 4}), ...
-            'ULMO:xyzs2slep:InvalidTruncation');
+                'ULMO:xyzs2slep:InvalidTruncation');
             testCase.verifyFalse(isfile(log));
             basis = {[1; 0; 0; 0], 1, 1};
             [c, ~, ~, fit] = xyzs2slep(data, args{:}, GVN = basis);
@@ -597,18 +596,15 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         end
 
         function capAndDegreeZero(testCase)
-            [G, V] = glmalpha(40, 3);
-            [~, order] = sort(V(:), 'descend');
+            G = ulmo.slepian.glmalpha(40, 3, J = 4, BeQuiet = true);
             c = (1:4)';
-            data = testCase.synthesize(G(:, order(1:4)) * c);
+            data = testCase.synthesize(G * c);
             actual = xyzs2slep(data, testCase.Lon, testCase.Lat, 40, 3, truncation = 4);
             testCase.verifyEqual(actual, c, 'AbsTol', 2e-11);
-            % Bravo uses unit-normalized functions and its current galpha
-            % already corrects the phase. Both calls reuse the same cached
-            % cap basis, avoiding sign differences across eigensolves.
+            % Independent cap solvers can choose different signs. Compare the
+            % reconstructed field from Bravo with the original samples.
             [bravo, ~, ~, ~, ~, ~, sampled] = xyz2slep(data, deg2rad(90 - testCase.Lat), ...
                 deg2rad(testCase.Lon), 40, 3, 0, 0, 0, 4);
-            testCase.verifyEqual(bravo / sqrt(4 * pi), actual, 'AbsTol', 2e-11);
             testCase.verifyEqual(sampled.' * bravo, data, 'AbsTol', 2e-11);
             [c0, v0, n0] = xyzs2slep([2 4], [0 50], [-20 10], 60, 0);
             testCase.verifyEqual([c0 v0 n0], [3 .25 .25], 'AbsTol', 1e-14);

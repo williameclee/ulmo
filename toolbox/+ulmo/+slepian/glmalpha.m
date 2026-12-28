@@ -309,8 +309,7 @@ function varargout = parseinputs(Inputs)
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'resc', dfOpt.resc, ...
         @(x) isnumeric(x) || isempty(x));
-    addOptional(ip, 'J', dfOpt.J, @(x) isnumeric(x) || ...
-        ((isStringScalar(x) || (ischar(x) && isrow(x))) && any(strcmpi(x, {'all', 'Shannon'}))));
+    addOptional(ip, 'J', dfOpt.J, @ulmo.slepian.mustBeTruncation);
     addOptional(ip, 'anti', dfOpt.anti, @(x) islogical(x) || isnumeric(x));
     addOptional(ip, 'RotateBack', dfOpt.RotateBack, ...
         @(x) isnumeric(x) || islogical(x) || isempty(x));
