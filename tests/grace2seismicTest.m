@@ -6,7 +6,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
@@ -26,7 +26,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             testCase.Root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testCase.Root, IncludingSubfolders = true));
@@ -90,13 +89,10 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
                 fclose(fid);
             end
-
         end
-
     end
 
     methods (Test)
-
         function excludedDegreesCannotAffectFitOrUncertainty(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             [seis, seisStd, ~, step] = testCase.call('Sumatra', 60, testCase.Origins(1), SaveData = false);
@@ -147,6 +143,42 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 0);
             testCase.verifyNumElements(dir(fullfile(folder, '*.nc')), 1);
+        end
+
+        function fixedSourceDegreeSetsDefaultBandwidth(testCase)
+            % A request for JPL RL05 degree 60 resolves to a degree-90 source.
+            raw = fullfile(getenv('ORIGINALGRACEDATA'), 'RL05', 'JPL');
+            mkdir(raw);
+            writelines(["EARTH 3.986004415e14 6378136.3"; ...
+                "GRCOF2 0 0 0 0 0 0 20050101.0000 20050201.0000 0"], ...
+                fullfile(raw, 'GSM-2_2005001-2005031_TEST_JPLEM_0000_0005'));
+
+            % Only explicit truncation selects the cache with the -L60 suffix.
+            folder = fullfile(getenv('GRACEDATA'), 'Seismic');
+            mkdir(folder);
+            stem = "GRACE2SEISMIC-JPL0590-Sumatra-R60";
+            for degree = [90, 60]
+                suffix = "";
+                if degree == 60
+                    suffix = "-L60";
+                end
+                values = zeros((degree + 1)^2, 1);
+                values(end) = degree;
+                writeStepFixture(fullfile(folder, stem + suffix + ".nc"), ...
+                    testCase.Origins(1), degree, values, values / 100);
+            end
+
+            args = {{'jpl', 'RL05', 60}, 'Sumatra', 60};
+            opts = {'Quantity', 'GRAV', 'BeQuiet', true};
+            [full, sigma] = testCase.verifyWarning(@() ulmo.seismic.grace2seismic(args{:}, opts{:}), ...
+                'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifySize(full, [1, addmup(90), 4]);
+            testCase.verifyEqual(full(1, end, 4), 90);
+            testCase.verifyEqual(sigma(1, end, 4), 0.9, AbsTol=1e-14);
+            truncated = testCase.verifyWarning(@() ulmo.seismic.grace2seismic( ...
+                args{:}, NaT(0, 1), 60, opts{:}), 'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifySize(truncated, [1, addmup(60), 4]);
+            testCase.verifyEqual(truncated(1, end, 4), 60);
         end
 
         function uncachedFitsRemainIndependent(testCase)
@@ -831,14 +863,13 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function sharedProductValidation(testCase)
-            % Epoch discovery supports a subset of the loader's products.
+            % Reject unsupported products before epoch discovery or fitting.
             args = {'Sumatra', 60, testCase.Origins(1), testCase.Lmax};
 
             for product = {{'CSR', 'RL04', 60}, {'CSR mascon', 'RL05', 720}, {'CSR', 'RL06', 90}}
                 testCase.verifyError(@() ulmo.seismic.grace2seismic(product{1}, args{:}), ...
-                    'ULMO:Epochs:UnsupportedProduct');
+                    'ULMO:resolveGraceSHProduct:UnsupportedProduct');
             end
-
         end
 
         function degreeOneOptionValidation(testCase)
@@ -851,7 +882,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 testCase.verifyError(@() testCase.call(args{:}, RecomputeDegree1 = value{1}), ...
                     'ULMO:mustBeGraceRecomputation:InvalidInput');
             end
-
         end
 
         function correctionInputsAndProgress(testCase)
@@ -898,11 +928,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
                 'ULMO:locateGldasInputPaths:MissingData');
         end
-
     end
 
     methods
-
         function varargout = call(testCase, eqs, radius, origins, varargin)
             [varargout{1:nargout}] = ulmo.seismic.grace2seismic(testCase.Product, eqs, radius, origins, ...
                 testCase.Lmax, 'BeQuiet', true, varargin{:});
@@ -931,9 +959,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function path = cache(~, stem)
             path = fullfile(getenv('GRACEDATA'), 'Seismic', "GRACE2SEISMIC-CSR0660-" + stem + ".nc");
         end
-
     end
-
 end
 
 function clearfixture()

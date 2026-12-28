@@ -5,10 +5,9 @@
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
-
     properties
         Folder
         Repo
@@ -23,7 +22,6 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function configure(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
@@ -55,7 +53,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             mkdir(fullfile(temp.Folder, 'LOVENUMS'));
             loadinggravitationalpotential = [0; .021; - .2; - .3];
             save(fullfile(temp.Folder, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
-            'loadinggravitationalpotential');
+                'loadinggravitationalpotential');
             mkdir(fullfile(temp.Folder, 'Degree1', 'new'));
 
             global JOINT_LOW_DEGREE_FIXTURE
@@ -71,11 +69,9 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 'solverDates', datetime(2003, (1:3)', 15), ...
                 'locs', [2, 1; 3, 1; 3, 2; 4, 1; 7, 1; 5, 1; 5, 2]);
         end
-
     end
 
     methods (Test)
-
         function rejectsNoncanonicalTextOptions(testCase)
             id = 'MATLAB:validators:mustBeMember';
             testCase.verifyError(@() ulmo.grace.grace2plmt(TimeFormat="DATENUM"), id);
@@ -100,10 +96,11 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
 
         function rejectsOtherProductForms(testCase)
             % Product validation must precede reads and writes to the GRACE cache.
-            product = {'CSR', 'RL06', 3};
+            product = {'CSR', 'RL06', 60};
             domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
             badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
+            unsupported = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
             testCase.verifyError(@() ulmo.grace.grace2plmt(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() ulmo.sle.solveDegree1(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() grace2slept_new(product{:}), badProduct);
@@ -112,7 +109,10 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 {'CSR', 6, 60},       'MATLAB:validators:mustBeTextScalar'
                 {'CSR', 6.3, 60},     'MATLAB:validators:mustBeTextScalar'
                 {'CSR', 'RL06'},      badProduct
-                {'CSR', 'RL07', 60},  'MATLAB:validators:mustBeMember'
+                {'CSR', 'RL07', 60},  unsupported
+                {'CSR', 'rl06', 60},  unsupported
+                {'CSR', 'RL04', 60},  unsupported
+                {'CSR mascon', 'RL05', 720}, unsupported
                 {'CSR', 'RL06', -1},  'MATLAB:expectedPositive'
                 {'unknown','RL06',60}, 'MATLAB:unrecognizedStringChoice'};
             for iProduct = 1:size(invalidCases, 1)
@@ -124,6 +124,47 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 end
             end
             testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.mat')));
+        end
+
+        function rejectsUnsupportedDegreeBeforeCacheLookup(testCase)
+            % Seed complete caches for a degree that CSR RL06 does not supply.
+            product = {'CSR', 'RL06', 90};
+            domain = ulmo.GeoRegion('alloceans');
+            dates = datetime(2005, 1, [1; 31]);
+            gracePlmt = zeros(2, addmup(90), 4);
+            graceStdPlmt = gracePlmt;
+            gravityParam = 3.986004415e14;
+            equatorRadius = 6378136.3;
+            save(fullfile(testCase.Folder, 'CSR0690.mat'), ...
+                'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
+
+            coeffs = ones(2, 3);
+            coeffStds = coeffs / 10;
+            name = sprintf('CSR0690-ICE6GD-Ld90_Ls3-%s-uniform-SD.mat', domain.Id);
+            save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
+
+            folder = fullfile(testCase.Folder, 'SlepianExpansions');
+            mkdir(folder);
+            slept = [1; 2];
+            stdSlept = slept / 10;
+            name = sprintf('grace2slept-CSR0690-%s-3-1-GRAV.mat', domain.Id);
+            save(fullfile(folder, name), 'slept', 'stdSlept', 'dates');
+
+            folder = fullfile(testCase.Folder, 'GRACE2TREND');
+            mkdir(folder);
+            G2T = struct('Region', domain, 'L', 3, 'TimeRange', dates.', ...
+                'Product', {product}, 'Corrections', {{false, false, "none"}}, ...
+                'Date', dates.', 'Total', slept.', 'TotalError', 0, 'TotalFit', [], ...
+                'FitParams', [], 'FitParamErrors', []);
+            save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
+
+            id = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
+            opts = {'Deg1Correction', false, 'C2030Correction', "none"};
+            testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', opts{:}, ForceNew=false), id);
+            testCase.verifyError(@() ulmo.sle.solveDegree1(product, Lsle=3, OceanDomain=domain, ...
+                Method="uniform", C2030Correction="none"), id);
+            testCase.verifyError(@() grace2slept_new(product, domain, 3, opts{:}, Truncation=1, Unit="GRAV"), id);
+            testCase.verifyError(@() grace2trend(domain, 3, dates.', 1, product, opts{:}, GIACorrection=false), id);
         end
 
         function rl05ProductAcrossFunctions(testCase)
@@ -355,7 +396,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             product = {'CSR', 'RL06', 3};
             domain = ulmo.GeoRegion('alloceans');
             args = {product, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...
-                 'IncludeC2030', true, 'BeQuiet', true};
+                'IncludeC2030', true, 'BeQuiet', true};
             folder = fullfile(testCase.Folder, 'Degree1', 'new');
             suffix = "-Ld3_Ls3-" + domain.Id + "-uniform-SD.mat";
             % Old single-coefficient caches contain different columns.
@@ -380,6 +421,49 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             end
             testCase.verifyEqual(load(path, 'creationDate'), before);
             testCase.verifyNumElements(dir(fullfile(folder, '*.mat')), 3);
+        end
+
+        function masconSourceDegreeAndUncertainty(testCase)
+            % Only C30 contributes. Its formal standard deviation varies by epoch.
+            global JOINT_LOW_DEGREE_FIXTURE %#ok<GVMIS>
+            testCase.installFixtures('jointlowdegreesolver');
+            field = ensureplmdegree(JOINT_LOW_DEGREE_FIXTURE.p, 720);
+            field(:, :, 3:4) = 0;
+            JOINT_LOW_DEGREE_FIXTURE.p = field;
+            JOINT_LOW_DEGREE_FIXTURE.s = field;
+            JOINT_LOW_DEGREE_FIXTURE.p(:, 7, 3) = [2; -2; 2];
+            JOINT_LOW_DEGREE_FIXTURE.s(:, 7, 3) = [0; 0.5; 1];
+            JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
+
+            domain = ulmo.GeoRegion('alloceans');
+            opts = {'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...
+                'C2030Correction', 'none', 'BeQuiet', true};
+            requested = {'csr m', 'RL06', 60};
+            [values, sigma, dates] = testCase.verifyWarning( ...
+                @() ulmo.sle.solveDegree1(requested, opts{:}), 'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifyEqual(dates, JOINT_LOW_DEGREE_FIXTURE.dates);
+            testCase.verifyGreaterThan(abs(values(1, :)), zeros(1, 3));
+            testCase.verifyEqual(values(2, :), -values(1, :));
+            testCase.verifyEqual(sigma, [0; 0.25; 0.5] .* abs(values), RelTol=1e-13);
+
+            % Explicit degree 720 must reuse the same solution without a second read.
+            product = {'CSR mascon', 'RL06', 720};
+            [cached, cachedStd, cachedDates] = ulmo.sle.solveDegree1(product, 720, opts{:});
+            testCase.verifyEqual(cached, values);
+            testCase.verifyEqual(cachedStd, sigma);
+            testCase.verifyEqual(cachedDates, dates);
+            testCase.verifyEqual(JOINT_LOW_DEGREE_FIXTURE.readSelections, {{false, "none"}});
+            [fresh, freshStd] = ulmo.sle.solveDegree1(product, 720, opts{:}, ForceNew=true, SaveData=false);
+            testCase.verifyEqual(fresh, values);
+            testCase.verifyEqual(freshStd, sigma);
+
+            % Truncation at degree 2 removes C30 while Lsle stays at degree 3.
+            [truncated, truncatedStd] = ulmo.sle.solveDegree1(product, 2, opts{:});
+            testCase.verifyEqual(truncated, zeros(3, 3));
+            testCase.verifyEqual(truncatedStd, zeros(3, 3));
+            files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
+            names = "CSR mascon06720-ICE6GD-Ld" + [2, 720] + "_Ls3-" + domain.Id + "-uniform-SD.mat";
+            testCase.verifyEqual(sort(string({files.name})), sort(names));
         end
 
         function usesRl05SourceBandwidth(testCase)
@@ -550,11 +634,9 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(fourDates, actualDates);
             testCase.verifyEqual(fourPlmt, actualPlmt);
         end
-
     end
 
     methods (Access = private)
-
         function seedJointCache(testCase, coeffs, coeffStds, dates)
             domain = ulmo.GeoRegion('alloceans');
             filename = sprintf('CSR063-ICE6GD-WC2030C21S21-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
@@ -580,14 +662,12 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                     'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
             end
         end
-
     end
-
 end
 
 function opts = solverOptions(c2030)
     opts = {3, 'Lsle', 3, 'OceanDomain', ulmo.GeoRegion('alloceans'), 'Method', 'uniform', ...
-                'IncludeC2030', double(c2030), 'IncludeC21S21', 1, 'BeQuiet', true};
+        'IncludeC2030', double(c2030), 'IncludeC21S21', 1, 'BeQuiet', true};
 end
 
 function varargout = readJoint()
@@ -622,9 +702,7 @@ function factors = densityFactors(degrees, unit)
         if strcmp(unit, 'GRAV')
             factors = factors / 6378136.3;
         end
-
     end
-
 end
 
 function p = convertField(p, unit)

@@ -6,7 +6,7 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceepochsTest < matlab.unittest.TestCase
 
@@ -18,8 +18,10 @@ classdef graceepochsTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         product = { ...
-            {'CSR', 'RL06', 60}, {'GFZ', 'RL06', 96}, {'JPL', 'RL06', 60}, ...
             {'CSR', 'RL05', 60}, {'GFZ', 'RL05', 90}, {'JPL', 'RL05', 90}, ...
+            {'CSR', 'RL06', 60}, {'CSR', 'RL06', 96}, ...
+            {'GFZ', 'RL06', 60}, {'GFZ', 'RL06', 96}, ...
+            {'JPL', 'RL06', 60}, {'JPL', 'RL06', 96}, ...
             {'CSR mascon', 'RL06', 720}}
         invalidRecords = struct( ...
             'missing', "# No coefficient records", ...
@@ -47,6 +49,11 @@ classdef graceepochsTest < matlab.unittest.TestCase
     methods (Test)
 
         function discoversProductsAndPreservesActualWindows(testCase, product)
+            % Resolve aliases outside the checkout and retain the exact source degree.
+            testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            request = {lower(string(product{1})); string(product{2}); uint16(product{3})};
+            resolved = testCase.verifyWarningFree(@() resolveGraceSHProduct(request));
+            testCase.verifyEqual(resolved, product);
             testCase.writeFiles(product, testCase.Windows, [6378136.3; 6378136.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
             [epochs, synthetic, radius] = ulmo.grace.graceepochs(product);
@@ -124,12 +131,21 @@ classdef graceepochsTest < matlab.unittest.TestCase
         end
 
         function aliasesAndFixedProductDegreesFollowTheLoader(testCase)
+            % Epoch discovery also accepts numeric and lowercase release labels.
+            warningId = 'ULMO:grace2plmt:InvalidLdata';
             testCase.writeFiles({'CSR', 'RL05', 60}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            testCase.verifyEqual(ulmo.grace.graceepochs({'csr', 5, 96}), fillgraceepochs(testCase.Windows));
+            epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs({'csr', 5, 96}), warningId);
+            testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
             testCase.writeFiles({'CSR mascon', 'RL06', 720}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            testCase.verifyEqual(ulmo.grace.graceepochs({'csr mascon', 'rl06', 60}), fillgraceepochs(testCase.Windows));
+            epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs({'csr m', 'rl06', 60}), warningId);
+            testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+            for centre = ["GFZ", "JPL"]
+                request = {lower(extractBefore(centre, 3)), "RL05", 60};
+                resolved = testCase.verifyWarning(@() resolveGraceSHProduct(request), warningId);
+                testCase.verifyEqual(resolved, {char(centre), 'RL05', 90});
+            end
         end
 
         function rootsUseTheExistingPriority(testCase)
@@ -158,9 +174,9 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'RL06', 60}), 'ULMO:Epochs:MissingReference');
 
             for spec = {{'CSR', 'RL04', 60}, {'CSR', 'RL06', 90}, {'CSR mascon', 'RL05', 720}}
-                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), 'ULMO:Epochs:UnsupportedProduct');
+                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), ...
+                    'ULMO:resolveGraceSHProduct:UnsupportedProduct');
             end
-
         end
 
         function multipleSolutionsInOneMonthArePreserved(testCase)
@@ -171,11 +187,9 @@ classdef graceepochsTest < matlab.unittest.TestCase
             [epochs, synthetic] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs(~synthetic, :), windows);
         end
-
     end
 
     methods
-
         function writeFiles(~, spec, windows, radii, root, header)
             folder = fullfile(root, spec{2}, spec{1});
             mkdir(folder);
@@ -189,7 +203,6 @@ classdef graceepochsTest < matlab.unittest.TestCase
                     if spec{3} == 60, bandwidth = 'BA01'; else, bandwidth = 'BB01'; end
                     name = ['GSM-2_', dateTag, '_', bandwidth, '_0600'];
                 else
-
                     switch spec{1}
                         case 'CSR', suffix = 'UTCSR_0060_0005';
                         case 'GFZ', suffix = 'EIGEN_G---_005a';
@@ -206,15 +219,11 @@ classdef graceepochsTest < matlab.unittest.TestCase
                     string(windows(iDate, 1), 'yyyyMMdd.HHmm'), string(windows(iDate, 2), 'yyyyMMdd.HHmm'));
                 clear cleanup
             end
-
         end
-
     end
-
 end
 
 function radius = readreference(spec, range)
-
 arguments (Input)
     spec
     range = []

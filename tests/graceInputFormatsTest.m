@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -24,7 +24,6 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             testCase.Scratch = tempname;
             mkdir(testCase.Scratch);
@@ -48,11 +47,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             save(fullfile(testCase.Scratch, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
                 'loadinggravitationalpotential');
         end
-
     end
 
     methods (Test)
-
         function stokesReaderIsPrivate(testCase)
             % Only readers in ulmo.grace can invoke the shared parser.
             testCase.verifyEmpty(which('readGraceStokes'));
@@ -165,7 +162,6 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, retired, false), ...
                     'MATLAB:TooManyInputs');
             end
-
         end
 
         function masconReferenceAndCorrections(testCase)
@@ -196,6 +192,27 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             [values, sigma] = testCase.process('CSR', 'RL05', 60, 'GRAV');
             testCase.verifyEqual(values(1, 11, 3), 5e-10 - 7.9030373351e-7, 'AbsTol', 1e-21);
             testCase.verifyEqual(sigma(1, 11, 3), 1e-12);
+        end
+
+        function rl06DegreesUseSeparateFilesAndCaches(testCase)
+            % Keep both source degrees in one folder with distinct observation months.
+            testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
+            testCase.fixture('CSR', 'RL06', 96, 2, 'yaml', 6378136.3);
+            opts = {'Deg1Correction', false, 'C2030Correction', 'none', ...
+                'TimeFormat', 'datetime', 'BeQuiet', true};
+            degrees = [60, 96];
+            for iMonth = 1:2
+                degree = degrees(iMonth);
+                product = {'csr', 'RL06', degree};
+                [field, sigma, dates] = ulmo.grace.grace2plmt(product, 'GRAV', opts{:});
+                testCase.verifyEqual(month(dates), iMonth);
+                testCase.verifySize(field, [1, addmup(degree), 4]);
+                testCase.verifyEqual(field(1, end, 3), (degree + 1) * 1e-10, RelTol=1e-14);
+                testCase.verifyEqual(sigma(1, end, 3), 1e-12);
+                path = fullfile(testCase.Scratch, sprintf('CSR06%d.mat', degree));
+                testCase.assertTrue(isfile(path));
+                testCase.verifyEqual(load(path, 'dates'), struct('dates', dates));
+            end
         end
 
         function rl06GsmKeepsFullFieldConvention(testCase)
@@ -529,11 +546,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             saved = load(cachePath);
             testCase.verifyEqual(rmfield(saved, 'creationDate'), complete);
         end
-
     end
 
     methods
-
         function varargout = process(~, center, release, L, unit, varargin)
             [varargout{1:nargout}] = ulmo.grace.grace2plmt({center, release, L}, unit, ...
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
@@ -557,6 +572,8 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 prefix = 'GSM';
             elseif strcmp(center, 'CSR mascon')
                 prefix = 'GSU'; suffix = 'UTCSR_B---_0600.txt';
+            elseif L == 96
+                prefix = 'GSM'; suffix = 'UTCSR_BB01_0600.txt';
             else
                 prefix = 'GSM'; suffix = 'UTCSR_BA01_0600.txt';
             end
@@ -616,7 +633,5 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
             fclose(fid);
         end
-
     end
-
 end
