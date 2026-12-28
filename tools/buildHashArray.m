@@ -18,7 +18,7 @@
 %   ulmo.util.hashArray
 %
 % Created by
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function buildHashArray()
 toolFolder = fileparts(mfilename('fullpath'));
@@ -28,16 +28,28 @@ dest = fullfile(toolboxFolder, '+ulmo', '+util');
 assert(isfile(source), 'ULMO:buildHashArray:MissingSource', ...
     'Cannot find the MEX source file %s.', source);
 
-% Release the loaded binary before rebuilding it.
-clear('ulmo.util.hashArray')
+% Release the loaded binary before rebuilding it
+clear(fullfile(dest, ['hashArray.' mexext]))
 mex('-R2018a', '-outdir', dest, source)
 rehash
 
-% MATLAB can keep resolving the help file after the first build. Refresh
-% the toolbox folder only in that case and preserve the search order.
-if strcmp(which('ulmo.util.hashArray'), fullfile(dest, 'hashArray.m'))
+% MATLAB can keep resolving the help file after the first build
+% Refresh the toolbox folder only in that case and preserve the search order
+resolved = which('ulmo.util.hashArray');
+if endsWith(resolved, [filesep 'hashArray.m'], 'IgnoreCase', ispc || ismac) && ...
+        isfile(fullfile(fileparts(resolved), ['hashArray.' mexext]))
+    resolvedToolbox = fileparts(fileparts(fileparts(resolved)));
     originalPath = path;
-    rmpath(toolboxFolder)
-    path(originalPath)
+    pathEntries = strsplit(originalPath, pathsep);
+    if ispc || ismac
+        isToolboxEntry = strcmpi(pathEntries, resolvedToolbox);
+    else
+        isToolboxEntry = strcmp(pathEntries, resolvedToolbox);
+    end
+    if any(isToolboxEntry)
+        restorePath = onCleanup(@() path(originalPath));
+        rmpath(pathEntries{isToolboxEntry})
+        delete(restorePath)
+    end
 end
 end
