@@ -2,9 +2,12 @@
 %
 % Syntax
 %   complete = ulmo.nc.hasVariables(path, names)
+%   complete = ulmo.nc.hasVariables(fileId, names)
 %
 % Input arguments
 %   path - Path to a netCDF file.
+%   fileId - Identifier of an open netCDF file from netcdf.open.
+%       The caller retains responsibility for closing the file.
 %   names - Names of the required variables in the root group.
 %
 % Output arguments
@@ -12,18 +15,33 @@
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
-function complete = hasVariables(path, names)
-
+function complete = hasVariables(source, names)
 arguments (Input)
-    path (1, 1) string
+    source
     names (1, :) string {mustBeNonempty, mustBeNonmissing, mustBeNonzeroLengthText}
 end
 
-complete = isfile(path);
-if complete
-    info = ncinfo(path);
-    % A file with only global attributes has an empty numeric Variables field.
-    complete = ~isempty(info.Variables) && all(ismember(names, string({info.Variables.Name})));
+if isnumeric(source)
+    validateattributes(source, {'numeric'}, {'scalar', 'real', 'finite', 'integer'});
+    fileId = source;
+else
+    mustBeTextScalar(source);
+    if ~isfile(source)
+        complete = false; return
+    end
+
+    fileId = netcdf.open(source, 'NOWRITE');
+    closeFile = onCleanup(@() netcdf.close(fileId));
 end
+
+varIds = netcdf.inqVarIDs(fileId);
+available = strings(size(varIds));
+for iVar = 1:numel(varIds)
+    available(iVar) = netcdf.inqVar(fileId, varIds(iVar));
+end
+complete = all(ismember(names, available));
 end

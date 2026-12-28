@@ -1,6 +1,6 @@
 %% NCWRITERSTEST - Checks the shared netCDF variable and coordinate writers.
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef ncWritersTest < matlab.unittest.TestCase
     properties
@@ -437,6 +437,23 @@ classdef ncWritersTest < matlab.unittest.TestCase
             testCase.verifyFalse(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
             ulmo.nc.writeShCoordinate(path, 2);
             testCase.verifyTrue(ulmo.nc.hasVariables(path, ["time", "sh_order"]));
+        end
+
+        function checksOpenFileWithoutClosingIt(testCase)
+            % Both input forms check only the root group.
+            path = testCase.File;
+            ulmo.nc.writeShCoordinate(path, 2);
+            nccreate(path, '/nested/time');
+            fileId = netcdf.open(path, 'NOWRITE');
+            closeFile = onCleanup(@() netcdf.close(fileId));
+            for source = {string(path), fileId}
+                testCase.verifyTrue(ulmo.nc.hasVariables(source{1}, ["sh_degree", "sh_order"]));
+                testCase.verifyFalse(ulmo.nc.hasVariables(source{1}, ["sh_degree", "time"]));
+            end
+
+            % The same handle must still support reads after either result.
+            varId = netcdf.inqVarID(fileId, 'max_sh_degree');
+            testCase.verifyEqual(netcdf.getVar(fileId, varId), int32(2));
         end
 
         function writesOneColumnPerTime(testCase)
