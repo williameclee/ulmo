@@ -4,12 +4,12 @@
 % calendar month starts.
 %
 % Syntax
-%   timeBounds = ulmo.grace.graceepochs()
-%   timeBounds = ulmo.grace.graceepochs(product)
-%   timeBounds = ulmo.grace.graceepochs(product, timelim)
-%   timeBounds = ulmo.grace.graceepochs(__, FillGaps=false)
-%   [timeBounds, synthetic] = ulmo.grace.graceepochs(__)
-%   [timeBounds, synthetic, eqRad] = ulmo.grace.graceepochs(__)
+%   timeBound = ulmo.grace.graceepochs()
+%   timeBound = ulmo.grace.graceepochs(product)
+%   timeBound = ulmo.grace.graceepochs(product, timelim)
+%   timeBound = ulmo.grace.graceepochs(__, FillGaps=false)
+%   [timeBound, synthetic] = ulmo.grace.graceepochs(__)
+%   [timeBound, synthetic, eqRad] = ulmo.grace.graceepochs(__)
 %
 % Input arguments
 %   product - Product specification cell array {centre, release, degree}
@@ -29,7 +29,7 @@
 %       Default value: true.
 %
 % Output arguments
-%   timeBounds - Start and end timestamps of each solution window in midpoint order.
+%   timeBound - Start and end timestamps of each solution window in midpoint order.
 %       Data type: DATETIME
 %       Dimension: [N x 2]
 %   synthetic - Logical flag indicating synthetic (gap-filled) windows.
@@ -49,7 +49,7 @@
 % Last modified
 %   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
-function [timeBounds, synthetic, eqRad] = graceepochs(product, timelim, options)
+function [timeBound, synthetic, eqRad] = graceepochs(product, timelim, options)
 
     arguments (Input)
         product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
@@ -58,7 +58,7 @@ function [timeBounds, synthetic, eqRad] = graceepochs(product, timelim, options)
     end
 
     arguments (Output)
-        timeBounds (:, 2) datetime
+        timeBound (:, 2) datetime
         synthetic (:, 1) logical
         eqRad (1, 1) double
     end
@@ -101,26 +101,26 @@ function [timeBounds, synthetic, eqRad] = graceepochs(product, timelim, options)
     dataPaths = fullfile(folder, string({files.name}).');
 
     if nargout >= 3
-        [timeBounds, radii] = readGraceEpochs(dataPaths);
+        [timeBound, radii] = readGraceEpochs(dataPaths);
         assert(all(abs(radii - radii(1)) < 1e-6), 'ULMO:Epochs:Reference', ...
             'GRACE source files must use a common reference radius.');
         eqRad = radii(1);
     else
-        timeBounds = readGraceEpochs(dataPaths);
+        timeBound = readGraceEpochs(dataPaths);
     end
 
     if options.FillGaps
-        [timeBounds, synthetic] = fillgraceepochs(timeBounds, timelim);
+        [timeBound, synthetic] = fillgraceepochs(timeBound, timelim);
     else
-        [~, indices] = ulmo.time.selectTimeRange(mean(timeBounds, 2), timelim);
-        timeBounds = timeBounds(indices, :);
-        synthetic = false(size(timeBounds, 1), 1);
+        [~, indices] = ulmo.time.selectTimeRange(mean(timeBound, 2), timelim);
+        timeBound = timeBound(indices, :);
+        synthetic = false(size(timeBound, 1), 1);
     end
 
-    time = mean(timeBounds, 2);
+    time = mean(timeBound, 2);
     if ~issorted(time)
         [~, order] = sort(time);
-        timeBounds = timeBounds(order, :);
+        timeBound = timeBound(order, :);
         synthetic = synthetic(order);
     end
 end
