@@ -11,9 +11,6 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Use the full centre and release labels and the exact source degree
-%       from grace_sh_products.csv. Label matching is case-insensitive.
-%       Use Loutput to change the output bandwidth.
 %       Default product: {'CSR', 'RL06', 60}.
 %   Unit (optional) - Output coefficient unit.
 %       'SD': surface load in kg/m^2, equivalent to mm of fresh

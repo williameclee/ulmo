@@ -13,11 +13,7 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Use the full centre and release labels and the exact source degree
-%       from grace_sh_products.csv. Label matching is case-insensitive.
 %       Default product: {'CSR', 'RL06', 60}.
-%       Data type: CELL
-%       Dimension: [1 x 3]
 %   timelim - Inclusive limits on the epoch midpoints.
 %       The default is [] (all available epochs).
 %       Dimension: [1 x 2] | [2 x 1]

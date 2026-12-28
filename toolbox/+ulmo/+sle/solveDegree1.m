@@ -13,10 +13,7 @@
 %       EarthResponseKernel=G, ForcingKernel=F, RotationFeedback=false)
 %
 % Input arguments
-%   product (optional) - GRACE source as {centre, release, source degree}.
-%       Accepts GSM and CSR mascon (GSU) harmonics.
-%       Use the full centre and release labels and the exact source degree
-%       from grace_sh_products.csv. Label matching is case-insensitive.
+%   product (optional) - GRACE source as {centre, release, degree}.
 %       Default product: {'CSR', 'RL06', 60}.
 %   Lused (optional) - Truncation degree for the GRACE coefficients.
 %       Default truncation: the source degree.
