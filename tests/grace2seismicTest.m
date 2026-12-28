@@ -9,7 +9,6 @@
 %   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
-
     properties (TestParameter)
         quantity = {"GRAV", "POT", "SD"}
         dimOrder = {"timefirst", "timelast"}
@@ -26,7 +25,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             testCase.Root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testCase.Root, IncludingSubfolders = true));
@@ -90,13 +88,10 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
                 fclose(fid);
             end
-
         end
-
     end
 
     methods (Test)
-
         function excludedDegreesCannotAffectFitOrUncertainty(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             [seis, seisStd, ~, step] = testCase.call('Sumatra', 60, testCase.Origins(1), SaveData = false);
@@ -111,7 +106,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function maximumDegreeMustBeAtLeastTwo(testCase)
-
             for degree = [0, 1]
                 testCase.verifyError(@() ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, ...
                     testCase.Origins(1), degree), 'MATLAB:validators:mustBeGreaterThanOrEqual');
@@ -838,7 +832,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 testCase.verifyError(@() ulmo.seismic.grace2seismic(product{1}, args{:}), ...
                     'ULMO:Epochs:UnsupportedProduct');
             end
-
         end
 
         function degreeOneOptionValidation(testCase)
@@ -851,7 +844,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 testCase.verifyError(@() testCase.call(args{:}, RecomputeDegree1 = value{1}), ...
                     'ULMO:mustBeGraceRecomputation:InvalidInput');
             end
-
         end
 
         function correctionInputsAndProgress(testCase)
@@ -898,11 +890,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
                 'ULMO:locateGldasInputPaths:MissingData');
         end
-
     end
 
     methods
-
         function varargout = call(testCase, eqs, radius, origins, varargin)
             [varargout{1:nargout}] = ulmo.seismic.grace2seismic(testCase.Product, eqs, radius, origins, ...
                 testCase.Lmax, 'BeQuiet', true, varargin{:});
@@ -931,9 +921,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function path = cache(~, stem)
             path = fullfile(getenv('GRACEDATA'), 'Seismic', "GRACE2SEISMIC-CSR0660-" + stem + ".nc");
         end
-
     end
-
 end
 
 function clearfixture()

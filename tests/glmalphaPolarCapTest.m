@@ -7,7 +7,6 @@
 %   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef glmalphaPolarCapTest < matlab.unittest.TestCase
-
     properties
         Folder
     end
@@ -19,7 +18,6 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders = true));
@@ -27,11 +25,9 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             testCase.Folder = fixture.Folder;
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', testCase.Folder));
         end
-
     end
 
     methods (Test)
-
         function lowpassDispatchUsesScalarRadius(testCase)
             [G, V, ~, ~, N] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
             testCase.verifySize(G, [25, 25]);
@@ -232,7 +228,5 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(testCase.Folder, '**', '*.nc')), 1);
             testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'SDWCAP')));
         end
-
     end
-
 end

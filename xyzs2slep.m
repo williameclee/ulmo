@@ -415,11 +415,8 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, opti
                     (wantCov && any(~isfinite(fit.coeffCov(:, :, fields)), 'all'))
                 error('ULMO:xyzs2slep:CovarianceOverflow', 'Coefficient uncertainty overflowed.');
             end
-
         end
-
     end
-
 end
 
 %% SOLVEMASK - Solves all fields sharing one transformed design matrix.
@@ -439,7 +436,6 @@ end
 %       invFactor*invFactor.' is the coefficient covariance for unit
 %       transformed observation variance. Size: (J, J), or [] if unused.
 function [coeffs, rnk, cond, invFactor] = solveMask(B, rhs, field, tol, wantStd)
-
     [count, J] = size(B);
     % Solve with the SVD directly rather than forming B.'*B, which would
     % square the condition number and obscure the rank check.
@@ -470,7 +466,6 @@ function [coeffs, rnk, cond, invFactor] = solveMask(B, rhs, field, tol, wantStd)
     if wantStd
         invFactor = Q ./ s.';
     end
-
 end
 
 %% PREPARECOORDS - Validates paired coordinates and returns column vectors.
@@ -484,7 +479,6 @@ end
 %   lon, lat - Double column vectors in degrees. Size: (nPts, 1).
 %       Longitude is wrapped to [0, 360); point order is preserved.
 function [lon, lat] = preparecoords(lon, lat)
-
     arguments (Input)
         lon {mustBeNumeric, mustBeReal, mustBeVector}
         lat {mustBeNumeric, mustBeReal, mustBeVector}
@@ -523,7 +517,6 @@ end
 %   A - Dimensionless sampled basis.
 %       Size: (nPts, J).
 function A = sampleBasis(lon, lat, G, L, blockSize)
-
     A = nan(numel(lon), size(G, 2));
     pts = find(~isnan(lon) & ~isnan(lat));
     orders = addmout(L);
@@ -541,9 +534,7 @@ function A = sampleBasis(lon, lat, G, L, blockSize)
             Y = ylm([0, L], [], deg2rad(90 - lat(rows)), deg2rad(lon(rows)), [], [], 0, 1);
             A(rows, :) = (Y .* scale).' * G;
         end
-
     end
-
 end
 
 %% PREPAREUNCERTAINTY - Validates the observation error model on the full grid.
@@ -566,7 +557,6 @@ end
 %   includes points omitted from the fit; missing data do not excuse
 %   invalid uncertainties. No jitter or residual rescaling is applied.
 function [sigma, cov, fac, src] = prepareUncertainty(sigma, cov, estimate, cnt)
-
     fac = [];
     src = "none";
 
@@ -625,5 +615,4 @@ function [sigma, cov, fac, src] = prepareUncertainty(sigma, cov, estimate, cnt)
     elseif estimate
         src = "estimatedIid";
     end
-
 end
