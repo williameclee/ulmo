@@ -117,13 +117,13 @@
 %   is conditional on the prescribed timescales.
 %
 % See also
-%   ulmo.seismic.slept2seismic
+%   ulmo.grace.graceepochs, ulmo.time.matchEpochs, ulmo.seismic.slept2seismic
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, origins, L, options)
@@ -189,8 +189,7 @@ if hasTruncation
     basisArgs = [basisArgs, {'Truncation', options.Truncation}];
 end
 
-[timeBound, synthetic, earthRadius] = ulmo.grace.graceepochs(product);
-timeBound = timeBound(~synthetic, :);
+[timeBound, ~, earthRadius] = ulmo.grace.graceepochs(product, FillGaps = false);
 time = mean(timeBound, 2);
 
 fitArgs = {'PolynomialDegree', options.PolynomialDegree, 'Periods', options.Periods, ...
@@ -336,9 +335,9 @@ if gldasProduct ~= ""
         EquatorRadius = equatorRadius, LoveNumSource = "ISSM", ...
         ForceNew = options.ForceNew, SaveData = options.SaveData, ...
         BeQuiet = options.BeQuiet, CallChain = options.CallChain);
-    % Match only actual GRACE observations to the nearest CSR midpoint.
-    [offset, idx] = min(abs(time - gldasTime.'), [], 2);
-    assert(~isempty(idx) && all(diff(idx) > 0) && all(offset < diff(timeBound, 1, 2) / 2), ...
+    % Each actual GRACE epoch must use a distinct CSR midpoint in time order.
+    idx = ulmo.time.matchEpochs(timeBound, gldasTime);
+    assert(all(idx > 0) && all(diff(idx) > 0), ...
         'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
     gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
     assert(all(isfinite(gldas(shDegree >= 2, :)), 'all'), ...
