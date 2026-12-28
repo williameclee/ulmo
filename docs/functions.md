@@ -72,7 +72,7 @@ Many functions have been modified from their original versions in the dependent 
 | `ulmo.grace.graceepochs` | Returns GRACE and GRACE-FO epoch bounds, flags synthetic epochs and optionally reads the reference radius. | none | GSM or CSR mascon GSU files | |
 | `ulmo.grace.grace2plmt` | Reads and corrects GRACE spherical harmonic time series and their standard deviations. | Slepian packages | GSM or CSR mascon GSU files, optional Technical Notes | |
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
-| `grace2trend` | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Records the configured region in `G2T.Region`. Remove outdated trend files containing `G2T.Domain` before rerunning. |
+| [`grace2trend`](../legacy/grace2trend.m) | Computes a regional GRACE mass time series and its trend. | slepian_delta | GRACE, optional GIA model | Legacy function. Clear outdated trend caches with a `Domain` field or a cell array in `G2T.Product` before reuse. |
 | `ulmo.grace.aod1b2plmt` | Reads GRACE GAC or GAD spherical harmonic coefficients. | slepian_alpha, slepian_delta | GAC or GAD files | |
 | `ulmo.seismic.evaluateFitFunctions` | Evaluates unit steps and exponential relaxation at observation times or as epoch means. | none | none | |
 | `ulmo.seismic.slept2seismic` | Fits co-seismic steps and post-seismic relaxation to Slepian coefficient time series. | none | none | |

@@ -27,6 +27,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             import matlab.unittest.fixtures.TemporaryFolderFixture
             testCase.Repo = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(PathFixture(testCase.Repo));
+            testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'legacy')));
             testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'toolbox')));
             testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'tests', 'fixtures')));
             testCase.applyFixture(PathFixture(fullfile(testCase.Repo, 'aux')));
@@ -101,27 +102,20 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             product = {'CSR', 'RL06', 60};
             domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
-            badProduct = 'ULMO:mustBeGraceSHProduct:InvalidProduct';
-            unsupported = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
+            id = 'MATLAB:validation:UnableToConvert';
             testCase.verifyError(@() ulmo.grace.grace2plmt(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() ulmo.sle.solveDegree1(product{:}), 'MATLAB:TooManyInputs');
-            testCase.verifyError(@() grace2slept_new(product{:}), 'MATLAB:validation:UnableToConvert');
+            testCase.verifyError(@() grace2slept_new(product{:}), id);
             testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
-            invalidCases = {
-                {'CSR', 6, 60},       'MATLAB:validators:mustBeTextScalar'
-                {'CSR', 6.3, 60},     'MATLAB:validators:mustBeTextScalar'
-                {'CSR', 'RL06'},      badProduct
-                {'CSR', 'RL07', 60},  unsupported
-                {'CSR', 'RL04', 60},  unsupported
-                {'CSR mascon', 'RL05', 720}, unsupported
-                {'CSR', 'RL06', -1},  'MATLAB:expectedPositive'
-                {'unknown','RL06',60}, 'MATLAB:unrecognizedStringChoice'};
-            for iProduct = 1:size(invalidCases, 1)
-                invalid = invalidCases{iProduct, 1};
-                testCase.verifyError(@() ulmo.grace.grace2plmt(invalid), 'MATLAB:validation:UnableToConvert');
-                testCase.verifyError(@() ulmo.sle.solveDegree1(invalid), 'MATLAB:validation:UnableToConvert');
-                testCase.verifyError(@() grace2slept_new(invalid), 'MATLAB:validation:UnableToConvert');
-                testCase.verifyError(@() grace2trend(domain, 3, dates, 1, invalid), invalidCases{iProduct, 2});
+            invalidCases = {{'CSR', 6, 60}, {'CSR', 6.3, 60}, {'CSR', 'RL06'}, ...
+                {'CSR', 'RL07', 60}, {'CSR', 'RL04', 60}, {'CSR mascon', 'RL05', 720}, ...
+                {'CSR', 'RL06', -1}, {'unknown', 'RL06', 60}, {'csr m', 'RL06', 720}};
+            for iProduct = 1:numel(invalidCases)
+                invalid = invalidCases{iProduct};
+                testCase.verifyError(@() ulmo.grace.grace2plmt(invalid), id);
+                testCase.verifyError(@() ulmo.sle.solveDegree1(invalid), id);
+                testCase.verifyError(@() grace2slept_new(invalid), id);
+                testCase.verifyError(@() grace2trend(domain, 3, dates, 1, invalid), id);
             end
             testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.mat')));
         end
@@ -150,10 +144,12 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             name = sprintf('grace2slept-CSR0690-%s-3-1-GRAV.mat', domain.Id);
             save(fullfile(folder, name), 'slept', 'stdSlept', 'dates');
 
+            % Trend records for this region can only contain supported products.
             folder = fullfile(testCase.Folder, 'GRACE2TREND');
             mkdir(folder);
             G2T = struct('Region', domain, 'L', 3, 'TimeRange', dates.', ...
-                'Product', {product}, 'Corrections', {{false, false, "none"}}, ...
+                'Product', ulmo.grace.GRACESHProduct({'CSR', 'RL06', 60}), ...
+                'Corrections', {{false, false, "none"}}, ...
                 'Date', dates.', 'Total', slept.', 'TotalError', 0, 'TotalFit', [], ...
                 'FitParams', [], 'FitParamErrors', []);
             save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
@@ -164,20 +160,19 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.sle.solveDegree1(product, Lsle=3, OceanDomain=domain, ...
                 Method="uniform", C2030Correction="none"), id);
             testCase.verifyError(@() grace2slept_new(product, domain, 3, opts{:}, Truncation=1, Unit="GRAV"), id);
-            testCase.verifyError(@() grace2trend(domain, 3, dates.', 1, product, opts{:}, GIACorrection=false), ...
-                'ULMO:resolveGraceSHProduct:UnsupportedProduct');
+            testCase.verifyError(@() grace2trend(domain, 3, dates.', 1, product, opts{:}, GIACorrection=false), id);
         end
 
         function rl05ProductAcrossFunctions(testCase)
-            % Use text release labels, the effective source degree and release defaults on cache hits.
+            % Match case-insensitive requests to the same product and release defaults on cache hits.
             domain = ulmo.GeoRegion('alloceans');
-            requested = {"JPL", "RL05", 90};
-            product = {'JPL', 'RL05', 90};
+            requested = {"jpl", "rl05", 90};
+            product = ulmo.grace.GRACESHProduct({'JPL', 'RL05', 90});
             dates = datetime(2005, 1, [1 31]);
             folder = fullfile(testCase.Folder, 'GRACE2TREND');
             mkdir(folder);
             G2T = struct('Region', domain, 'L', 3, 'TimeRange', dates, ...
-                'Product', {product}, 'Corrections', {{false, false, "none"}}, ...
+                'Product', product, 'Corrections', {{false, false, "none"}}, ...
                 'Date', dates, 'Total', [1 2], 'TotalError', 0, 'TotalFit', [], ...
                 'FitParams', [], 'FitParamErrors', []);
             save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
@@ -213,21 +208,22 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyError(@() grace2trend(domain, 3, G2T.TimeRange, 1, product, Deg1Correction=true), id);
         end
 
-        function trendAcceptsProductCell(testCase)
-            % The cached record identifies the product passed in the fifth position.
+        function trendLooksUpRequestedProduct(testCase)
+            % Distinguish two products with the same region, dates and corrections.
             domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
-            product = {'GFZ', 'RL06', 60};
+            product = {'gfz', 'rl06', 60};
             folder = fullfile(testCase.Folder, 'GRACE2TREND');
             mkdir(folder);
             G2T = struct('Region', domain, 'L', 3, 'TimeRange', dates, ...
-                'Product', {product}, 'Corrections', {{false, true, "TN14"}}, ...
-                'Date', dates, 'Total', [1 2], 'TotalError', 0, 'TotalFit', [], ...
+                'Product', {ulmo.grace.GRACESHProduct({'CSR', 'RL06', 60}), ulmo.grace.GRACESHProduct(product)}, ...
+                'Corrections', {{false, true, "TN14"}}, ...
+                'Date', dates, 'Total', {[3 4], [1 2]}, 'TotalError', 0, 'TotalFit', [], ...
                 'FitParams', [], 'FitParamErrors', []);
             save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
             opts = {'GIACorrection', false, 'Normalisation', false, 'SaveData', false};
             [~, positional] = grace2trend(domain, 3, dates, 1, product, opts{:});
-            testCase.verifyEqual(positional, G2T.Total);
+            testCase.verifyEqual(positional, G2T(2).Total);
             testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product, opts{:}, ...
                 DataProduct=product), 'MATLAB:TooManyInputs');
         end
@@ -539,13 +535,11 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             mkdir(folder);
             domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
-            product = {'CSR', 'RL06', 60};
+            product = ulmo.grace.GRACESHProduct({'CSR', 'RL06', 60});
             selections = {{false, true, true, true}, {false, true, "TN14"}, {false, true, "TN11e"}};
-            for iRecord = 1:3
-                G2T(iRecord) = struct('Region', domain, 'L', 3, 'TimeRange', dates, ...
-                    'Product', {product}, 'Corrections', {selections{iRecord}}, 'Date', dates, ...
-                    'Total', iRecord, 'TotalError', 0, 'TotalFit', [], 'FitParams', [], 'FitParamErrors', []);
-            end
+            G2T = struct('Region', domain, 'L', 3, 'TimeRange', dates, ...
+                'Product', product, 'Corrections', selections, 'Date', dates, ...
+                'Total', {1, 2, 3}, 'TotalError', 0, 'TotalFit', [], 'FitParams', [], 'FitParamErrors', []);
             save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
             args = {domain, 3, dates, 1, product, 'GIACorrection', false, 'Normalisation', false};
             [~, defaultValue] = grace2trend(args{:});

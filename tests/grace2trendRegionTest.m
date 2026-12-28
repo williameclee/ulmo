@@ -1,7 +1,7 @@
 %% GRACE2TRENDREGIONTEST - Checks regional trend calculations and file lookup.
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2trendRegionTest < matlab.unittest.TestCase
     properties
@@ -15,7 +15,9 @@ classdef grace2trendRegionTest < matlab.unittest.TestCase
         function prepareProjections(t)
             import matlab.unittest.fixtures.*
             t.Folder = t.applyFixture(TemporaryFolderFixture).Folder;
-            t.applyFixture(PathFixture(fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+            testFolder = fileparts(mfilename('fullpath'));
+            t.applyFixture(PathFixture(fullfile(testFolder, 'fixtures')));
+            t.applyFixture(PathFixture(fullfile(fileparts(testFolder), 'legacy')));
             for name = ["IFILES", "GRACE"]
                 t.applyFixture(EnvironmentVariableFixture(name, t.Folder));
             end
@@ -64,6 +66,9 @@ classdef grace2trendRegionTest < matlab.unittest.TestCase
             stored = load(path);
             t.assertNumElements(stored.G2T, 2);
             t.verifyEqual([stored.G2T.Region], t.Regions);
+            product = ulmo.grace.GRACESHProduct({'jpl', 'rl05', 90});
+            t.verifyEqual(stored.G2T(1).Product, product);
+            t.verifyEqual(stored.G2T(2).Product, product);
             t.verifyFalse(isfield(stored.G2T, 'Domain'));
 
             % Change the projection to distinguish recomputation from a cache hit.
@@ -77,6 +82,7 @@ classdef grace2trendRegionTest < matlab.unittest.TestCase
 
             % With the projections removed, both lookups must use the trend file.
             delete(fullfile(t.Folder, 'SlepianExpansions', '*.mat'));
+            args{4} = product;
             [~, normalised] = grace2trend(t.Regions(1), args{:});
             t.verifyEqual(normalised, mass2weq(total, t.Regions(1).Area), 'RelTol', 1e-12);
             [~, buffered] = grace2trend(t.Regions(2), args{:}, Normalisation=false);
