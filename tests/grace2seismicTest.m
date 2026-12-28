@@ -13,6 +13,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
     properties (TestParameter)
         quantity = {"GRAV", "POT", "SD"}
         dimOrder = {"timefirst", "timelast"}
+        invalidCoefficient = {NaN, Inf}
     end
 
     properties
@@ -282,6 +283,29 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             lines = replace(readlines(path), "20020201.0000 20020301.0000", "20020105.0000 20020205.0000");
             writelines(lines, path);
             ULMO_SEISMIC_FIXTURE.time(2) = testCase.Time(1) + days(4);
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
+                'ULMO:grace2seismic:GldasCoverage');
+        end
+
+        function invalidGraceRejectsFitBeforeGldasRemoval(testCase, invalidCoefficient)
+            % Missing GLDAS coverage must not conceal an invalid GRACE C20.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            gldas = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(2, :, 3:4) = NaN;
+            testCase.writeGldasCache(testCase.TimeBound, gldas);
+            ULMO_SEISMIC_FIXTURE.plmt(2, 4, 3) = invalidCoefficient;
+            for removeGLDAS = [false, true]
+                testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), ...
+                    RemoveGLDAS = removeGLDAS), 'ULMO:grace2seismic:MissingCoefficients');
+            end
+        end
+
+        function invalidGldasCoefficientRejectsFit(testCase, invalidCoefficient)
+            % A single invalid C20 does not represent an unavailable epoch.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            gldas = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(2, 4, 3) = invalidCoefficient;
+            testCase.writeGldasCache(testCase.TimeBound, gldas);
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
                 'ULMO:grace2seismic:GldasCoverage');
         end
