@@ -310,13 +310,47 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 'ULMO:grace2seismic:GldasCoverage');
         end
 
-        function unavailableGldasCoefficientsRejectFit(testCase)
+        function missingGldasFieldsExcludeObservationsOnlyFromFit(testCase)
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            origin = testCase.Origins(1);
+            timescale = years(1.5);
+            keep = true(size(testCase.Time));
+            keep([60, end - 1, end]) = false;
+            gldas = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(:, :, 3:4) = 0.25 * gldas(:, :, 3:4);
+            gldas(~keep, 4:end, 3:4) = NaN;
+            gldas(end, 1:3, 3:4) = NaN;
+            testCase.writeGldasCache(testCase.TimeBound, gldas);
+            [seis, seisStd, time, steps, relaxs] = testCase.call('Sumatra', 60, origin, ...
+                RemoveGLDAS = true, RelaxationTimescales = timescale, Quantity = "GRAV", SaveData = false);
+            testCase.verifyEqual(time, testCase.Time);
+
+            % Fit only the observations with GLDAS, then reconstruct every GRACE window.
+            testCase.prepareCapReference();
+            basis = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
+            G = basis{1};
+            gsm = 0.75 * ulmo.sh.shlmcs2shmode(ULMO_SEISMIC_FIXTURE.plmt(keep, :, :));
+            [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
+                gsm.' * G, testCase.Time(keep), origin, [], TimeBounds = testCase.TimeBound(keep, :), ...
+                RelaxationTimescales = timescale);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(steps), G * step.', AbsTol = 1e-23);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(relaxs), G * relax.', AbsTol = 1e-23);
+            [stepFun, relaxFun] = ulmo.seismic.evaluateFitFunctions(testCase.Time, StepTimes = origin, ...
+                RelaxationTimes = origin, RelaxationTimescales = timescale, TimeBounds = testCase.TimeBound);
+            expected = (stepFun * step + relaxFun * relax) * G.';
+            variance = stepFun .^ 2 * stepStd .^ 2 + relaxFun .^ 2 * relaxStd .^ 2 ...
+                + 2 * (stepFun .* relaxFun) * stepRelaxCov;
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seis), expected.', AbsTol = 1e-23);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seisStd), sqrt((G .^ 2) * variance.'), AbsTol = 1e-24);
+        end
+
+        function insufficientGldasCoverageRejectsFit(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             gldas = ULMO_SEISMIC_FIXTURE.plmt;
-            gldas(2, :, 3:4) = NaN;
+            gldas(6:end, :, 3:4) = NaN;
             testCase.writeGldasCache(testCase.TimeBound, gldas);
-            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
-                'ULMO:grace2seismic:GldasCoverage');
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), ...
+                RemoveGLDAS = true, SaveData = false), 'ULMO:fittimeseries:InsufficientData');
         end
 
         function mixedEarthquakesAreIndependentAndAdditive(testCase)

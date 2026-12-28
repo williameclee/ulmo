@@ -40,7 +40,9 @@
 %       This does not affect the fit.
 %       Default range: all available GRACE observations.
 %   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
-%       before fitting.
+%       before fitting. If all GLDAS coefficients at degrees 2:L are NaN for
+%       a matched epoch, the fit skips it and the correction still covers it.
+%       Partially missing fields and unmatched epochs raise an error.
 %       Default flag: false.
 %   Truncation (name-value) - Number of Slepian modes to retain.
 %       Default count: max(1, round(N)), bounded by the cap basis size.
@@ -345,9 +347,11 @@ if gldasProduct ~= ""
     assert(all(idx > 0) && all(diff(idx) > 0), ...
         'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
     gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
-    assert(all(isfinite(gldas(fittedModes, :)), 'all'), ...
+    % Keep missing fields as NaN so fittimeseries skips them in every Slepian mode.
+    noDataMask = all(isnan(gldas(fittedModes, :)), 1).';
+    assert(all(isfinite(gldas(fittedModes, ~noDataMask)), 'all'), ...
         'ULMO:grace2seismic:GldasCoverage', ...
-        'GLDAS degrees 2:Lmax must be finite for every actual GRACE window.');
+        'GLDAS degrees 2:Lmax must be all finite or all NaN at each observation.');
     gsm = gsm - gldas;
 end
 
