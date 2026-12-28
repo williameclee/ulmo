@@ -31,7 +31,7 @@ supplied. Localise it to land first if required. The relative sea-level load
 and its standard deviation use kg/m². Barystatic sea level and its standard
 deviation use mm. Pass `[]` for `forcingStd` to skip uncertainty propagation.
 
-## Selected Low-Degree Wstimates
+## Selected Low-Degree Estimates
 
 Reuse the ocean kernel above to estimate C10, C11, S11, C21 and S21.
 The locator returns one row per output column. Each row gives the
