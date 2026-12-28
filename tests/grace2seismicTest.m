@@ -75,7 +75,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ULMO_SEISMIC_FIXTURE.sigma = ULMO_SEISMIC_FIXTURE.plmt;
             ULMO_SEISMIC_FIXTURE.sigma(:, :, 3:4) = 1e-13;
             testCase.addTeardown(@() clearfixture());
-            installSolverFixtures(testCase, fullfile(testCase.Scratch, 'loader'), "seismic");
+            installSolverFixtures(testCase, fullfile(testCase.Scratch, 'loader'), ...
+                "seismic", "ulmo.grace.grace2plmt");
 
             for iDate = 1:numel(starts)
                 path = fullfile(raw, sprintf('GSM-2_%03d_BA01_0600', iDate));
@@ -321,9 +322,11 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             gldas(~keep, 4:end, 3:4) = NaN;
             gldas(end, 1:3, 3:4) = NaN;
             testCase.writeGldasCache(testCase.TimeBound, gldas);
-            [seis, seisStd, time, steps, relaxs] = testCase.call('Sumatra', 60, origin, ...
-                RemoveGLDAS = true, RelaxationTimescales = timescale, Quantity = "GRAV", SaveData = false);
+            fit = @() testCase.call('Sumatra', 60, origin, RemoveGLDAS = true, ...
+                RelaxationTimescales = timescale, Quantity = "GRAV");
+            [seis, seisStd, time, steps, relaxs] = testCase.verifyWarning(fit, 'ULMO:grace2seismic:MissingGldas');
             testCase.verifyEqual(time, testCase.Time);
+            testCase.verifyWarningFree(fit); % Reusing cached amplitudes does not repeat the warning.
 
             % Fit only the observations with GLDAS, then reconstruct every GRACE window.
             testCase.prepareCapReference();
@@ -342,6 +345,29 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 + 2 * (stepFun .* relaxFun) * stepRelaxCov;
             testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seis), expected.', AbsTol = 1e-23);
             testCase.verifyEqual(ulmo.sh.shlmcs2shmode(seisStd), sqrt((G .^ 2) * variance.'), AbsTol = 1e-24);
+        end
+
+        function missingGldasWarningCountsOnlyEpochsInFitRange(testCase)
+            % An explicit FitRange requires ForceNew, which bypasses the GLDAS cache.
+            installSolverFixtures(testCase, fullfile(testCase.Scratch, 'hydrology'), ...
+                "seismic", "ulmo.hydrology.gldas2plmt");
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            gldas = ULMO_SEISMIC_FIXTURE.plmt;
+            gldas(:, :, 3:4) = 0;
+            gldas([1, 10, 120, end], :, 3:4) = NaN;
+            ULMO_SEISMIC_FIXTURE.gldas = gldas;
+            args = {["Sumatra", "Chile"], 60, testCase.Origins, 'RemoveGLDAS', true, ...
+                'ForceNew', true, 'SaveData', false, 'TimeRange', testCase.Time(end - 1:end).'};
+
+            % Both earthquakes share one warning. TimeRange only limits reconstruction.
+            [seis, seisStd, time] = testCase.verifyGldasWarning(4, args{:});
+            testCase.verifyEqual(time, testCase.Time(end - 1:end));
+            testCase.verifyTrue(all(isfinite(seis), 'all'));
+            testCase.verifyTrue(all(isfinite(seisStd), 'all'));
+
+            % Include both missing endpoints, then narrow the fit to complete observations.
+            testCase.verifyGldasWarning(2, args{:}, FitRange = testCase.Time([10, 120]).');
+            testCase.verifyGldasWarning(0, args{:}, FitRange = testCase.Time([11, 119]).');
         end
 
         function insufficientGldasCoverageRejectsFit(testCase)
@@ -976,6 +1002,16 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function varargout = call(testCase, eqs, radius, origins, varargin)
             [varargout{1:nargout}] = ulmo.seismic.grace2seismic(testCase.Product, eqs, radius, origins, ...
                 testCase.Lmax, 'BeQuiet', true, varargin{:});
+        end
+
+        function [seis, seisStd, time] = verifyGldasWarning(testCase, nMissing, varargin)
+            [messages, seis, seisStd, time] = evalc('testCase.call(varargin{:})');
+            if nMissing == 0
+                testCase.verifyFalse(contains(messages, 'Missing GLDAS data'));
+            else
+                testCase.verifyEqual(count(messages, 'Missing GLDAS data'), 1);
+                testCase.verifyTrue(contains(messages, sprintf('GRACE epochs in the fit by %d.', nMissing)));
+            end
         end
 
         function path = writeGldasCache(testCase, timeBound, gldas)

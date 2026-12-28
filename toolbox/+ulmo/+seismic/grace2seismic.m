@@ -42,6 +42,7 @@
 %   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
 %       before fitting. If all GLDAS coefficients at degrees 2:L are NaN for
 %       a matched epoch, the fit skips it and the correction still covers it.
+%       A single warning reports the number of skipped epochs within FitRange.
 %       Partially missing fields and unmatched epochs raise an error.
 %       Default flag: false.
 %   Truncation (name-value) - Number of Slepian modes to retain.
@@ -352,6 +353,15 @@ if gldasProduct ~= ""
     assert(all(isfinite(gldas(fittedModes, ~noDataMask)), 'all'), ...
         'ULMO:grace2seismic:GldasCoverage', ...
         'GLDAS degrees 2:Lmax must be all finite or all NaN at each observation.');
+
+    if isfield(options, 'FitRange')
+        noDataMask = noDataMask & (time >= options.FitRange(1) & time <= options.FitRange(2));
+    end
+    nMissing = nnz(noDataMask);
+    if nMissing > 0
+        warning('ULMO:grace2seismic:MissingGldas', ...
+            'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
+    end
     gsm = gsm - gldas;
 end
 
