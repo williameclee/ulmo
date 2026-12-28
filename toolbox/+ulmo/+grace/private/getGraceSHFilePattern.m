@@ -4,7 +4,7 @@
 % Input arguments
 %   centre - Canonical centre name.
 %   release - Uppercase release label.
-%   sourceDegree - Resolved source degree.
+%   degree - Resolved source degree.
 %
 % Output arguments
 %   pattern - Wildcard pattern for matching GSM or GSU filenames.

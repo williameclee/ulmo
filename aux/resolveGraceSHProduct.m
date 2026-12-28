@@ -1,13 +1,24 @@
 %% RESOLVEGRACESHPRODUCT - Returns the canonical GRACE centre, release and source degree.
-% The caller validates the product fields with mustBeGraceSHProduct.
-% A centre and release with one source degree override the requested degree.
-% Otherwise, the requested degree must match a catalogue entry.
+% Syntax
+%   product = resolveGraceSHProduct(product)
+%
+% Input arguments
+%   product - GRACE source as {centre, release, source degree}.
+%
+% Output arguments
+%   product - Canonical GRACE source as {centre, release, source degree}.
 %
 % Input files
 %   grace_sh_products.csv
 %   centre - Canonical centre name.
 %   release - Uppercase release label.
 %   source_degree - Maximum spherical harmonic degree of the product.
+%
+% Created by
+%   2026/12/08, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function product = resolveGraceSHProduct(product)
     root = fileparts(fileparts(mfilename('fullpath')));
