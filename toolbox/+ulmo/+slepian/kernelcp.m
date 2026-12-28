@@ -13,7 +13,7 @@
 %       Supply a boundary-function name, {name, buffer}, a constructor
 %       cell, a ulmo.GeoRegion object or a boundary outline.
 %       Use 'patch' or 'sqpatch' for a parameterised patch.
-%       Outline size: (nVertices, 2) for [longitude, latitude].
+%       Outline size: (nVtx, 2) for [longitude, latitude].
 %       Coordinate unit: degrees.
 %       Default region: 'greenland'.
 %   pars (optional) - Region parameters.
@@ -64,7 +64,6 @@
 %
 % Output files
 %   KERNELC/KERNELC-<regionId>-L<Lmax>-G<N>[-rotb].nc
-%       The Gauss-Legendre method reads netCDF-4 under IFILES.
 %       N is the node count. Append -rotb only for rotation back.
 %       Use the region ID or Outline followed by the hash of the vertices.
 %       Cap<radius>X<longitude>Y<latitude> uses degrees rounded to six
@@ -98,7 +97,7 @@
 % See also
 %   ulmo.slepian.glmalpha
 %
-% Last modified by
+% Last modified
 %   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, FJ Simons (fjsimons@alum.mit.edu)
 %   2017/05/26, Alain Plattner (plattner@alumni.ethz.ch)
@@ -616,7 +615,7 @@ if rotatedBack
 end
 
 ncwriteatt(tmp, '/', 'region_id', char(regionId));
-ncwriteatt(tmp, '/', 'quadrature_degree', nGL);
+ncwriteatt(tmp, '/', 'quadrature_degree', int32(nGL));
 ncwriteatt(tmp, '/', 'quadrature_node_count', int32(nNodes));
 ncwriteatt(tmp, '/', 'rotated_back', uint8(rotatedBack));
 ulmo.nc.writeCreationTime(tmp);

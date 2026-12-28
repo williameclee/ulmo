@@ -70,7 +70,7 @@
 %   EM - Signed spherical harmonic order of each row of G.
 %       Size: ((Lmax+1)^2, 1).
 %   N - Shannon number.
-%       The sum includes all modes in the degree range before truncation.
+%       The sum includes all modes in the degree range.
 %       Size: scalar.
 %   GM2AL - Power of each cap mode at each degree.
 %       Each entry sums the squared coefficients over all orders.
@@ -81,7 +81,6 @@
 %       Size: (1, nModes) for polar caps.
 %
 % Output files
-%   The Simons method reads netCDF-4 files under IFILES. It ignores MAT files.
 %   GLMALPHA/GLMALPHA-<regionId>-L<degrees>[-anti].nc
 %       Use the region ID or Outline followed by the hash of the vertices.
 %       Use Lmax or Lmin_Lmax for degrees. All J values share this file.
@@ -98,7 +97,7 @@
 %       netCDF size: (slep_mode, sh_mode).
 %   min_sh_degree, max_sh_degree - Limits of the concentration problem.
 %   max_slep_mode - Full mode count (Lmax+1)^2 - Lmin^2.
-%   shannon_number - Shannon number before truncation.
+%   shannon_number - Shannon number.
 %       netCDF size: scalar for each of the four variables.
 %
 % Notes
@@ -405,7 +404,7 @@ ulmo.nc.writeVariable(tmp, 'min_sh_degree', int32(minDegree), ...
 ulmo.nc.writeVariable(tmp, 'max_slep_mode', int32(nModes), ...
     Attributes = {'long_name', 'maximum retained Slepian mode index'});
 ulmo.nc.writeVariable(tmp, 'shannon_number', N, ...
-    Attributes = {'long_name', 'Shannon number before truncation'});
+    Attributes = {'long_name', 'Shannon number'});
 
 % Keep runs of zeros together in cap bases
 % Target 1 MiB per chunk
