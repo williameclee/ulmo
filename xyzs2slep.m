@@ -26,8 +26,7 @@
 %       Supply a ulmo.GeoRegion object, a name, a constructor cell,
 %       a closed polygon or a north-polar cap radius.
 %       Required with lon. Omit when supplying design.
-%       Cap radii use glmalpha from slepian_alpha.
-%       Geographical regions use ulmo.slepian.glmalpha.
+%       Both cap radii and geographical regions use ulmo.slepian.glmalpha.
 %       Radius range: (0, 180].
 %       Unit: degrees for polygon coordinates and cap radius.
 %   L (optional) - Maximum spherical harmonic degree.
@@ -51,9 +50,10 @@
 %       Unit: dimensionless.
 %       Default basis: {}, computed from region and L.
 %   truncation (name-value) - Number J of leading modes to retain.
-%       Supply a positive integer or [].
-%       Default count: [], using min(nBasis, max(1, round(N))) for a full
-%       basis with (L+1)^2 columns, or all columns of a supplied subset.
+%       Specify a positive integer, "all" or "Shannon". The latter uses
+%       the rounded full Shannon number even for a supplied subset.
+%       Omit this option when reusing a design.
+%       Default selection: "Shannon".
 %   missingPolicy (name-value) - Treatment of NaN observations/coordinates.
 %       "error" rejects NaNs at points with nonzero weight. "omit" removes
 %       NaN observations per field and NaN coordinates across all fields.
@@ -131,13 +131,13 @@
 %   rescaled by residual variance.
 %
 % See also
-%   ulmo.slepian.glmalpha
+%   prepareslepianbasis, ulmo.slepian.glmalpha
 %
 % Created by
 %   2026/10/06, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, options)
 
@@ -149,7 +149,7 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, opti
         L = []
         options.design (1, 1) struct
         options.GVN cell = {}
-        options.truncation double {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
+        options.truncation {ulmo.slepian.mustBeTruncation}
         options.rankTolerance double ...
             {mustBeScalarOrEmpty, mustBeFinite, mustBeNonnegative, mustBeLessThan(options.rankTolerance, 1)} = []
         options.missingPolicy (1, 1) string {mustBeMember(options.missingPolicy, ["error", "omit"])} = "error"
@@ -168,7 +168,7 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, opti
 
     if reuseDesign
 
-        if nargin ~= 1 || ~isempty(options.GVN) || ~isempty(options.truncation)
+        if nargin ~= 1 || ~isempty(options.GVN) || isfield(options, 'truncation')
             error('ULMO:xyzs2slep:InvalidDesign', ...
             'A saved design fixes the coordinates, basis, and truncation.');
         end
@@ -260,7 +260,13 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, opti
         GVN = design.GVN;
         sampled = design.A;
     else
-        GVN = prepareGVN(region, L, options);
+        if ~isfield(options, 'truncation')
+            options.truncation = "Shannon";
+        end
+        if isempty(options.GVN) && isnumeric(region) && isscalar(region)
+            validateattributes(region, {'numeric'}, {'real', 'finite', '>', 0, '<=', 180});
+        end
+        GVN = prepareslepianbasis(region, L, options.truncation, options.GVN);
     end
 
     [G, V, N] = GVN{:};
@@ -409,11 +415,8 @@ function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, opti
                     (wantCov && any(~isfinite(fit.coeffCov(:, :, fields)), 'all'))
                 error('ULMO:xyzs2slep:CovarianceOverflow', 'Coefficient uncertainty overflowed.');
             end
-
         end
-
     end
-
 end
 
 %% SOLVEMASK - Solves all fields sharing one transformed design matrix.
@@ -433,7 +436,6 @@ end
 %       invFactor*invFactor.' is the coefficient covariance for unit
 %       transformed observation variance. Size: (J, J), or [] if unused.
 function [coeffs, rnk, cond, invFactor] = solveMask(B, rhs, field, tol, wantStd)
-
     [count, J] = size(B);
     % Solve with the SVD directly rather than forming B.'*B, which would
     % square the condition number and obscure the rank check.
@@ -464,7 +466,6 @@ function [coeffs, rnk, cond, invFactor] = solveMask(B, rhs, field, tol, wantStd)
     if wantStd
         invFactor = Q ./ s.';
     end
-
 end
 
 %% PREPARECOORDS - Validates paired coordinates and returns column vectors.
@@ -478,7 +479,6 @@ end
 %   lon, lat - Double column vectors in degrees. Size: (nPts, 1).
 %       Longitude is wrapped to [0, 360); point order is preserved.
 function [lon, lat] = preparecoords(lon, lat)
-
     arguments (Input)
         lon {mustBeNumeric, mustBeReal, mustBeVector}
         lat {mustBeNumeric, mustBeReal, mustBeVector}
@@ -503,63 +503,6 @@ function [lon, lat] = preparecoords(lon, lat)
     lat = double(lat(:));
 end
 
-%% PREPAREGVN - Constructs or accepts a basis and retains its leading modes.
-%
-% Input arguments
-%   region, L - Region and maximum degree accepted by XYZS2SLEP.
-%   options - Validated options structure; uses GVN and truncation.
-%
-% Output arguments
-%   GVN - Cell {G, V, N} for J retained modes. G is ((L+1)^2, J),
-%       V is (J, 1), and N is the full scalar Shannon number.
-function GVN = prepareGVN(region, L, options)
-
-    validateattributes(L, {'numeric'}, {'real', 'scalar', 'integer', 'nonnegative', 'finite'});
-    J = options.truncation;
-
-    if ~isempty(options.GVN)
-        mustBeGVN(options.GVN, L);
-        [G, V, N] = options.GVN{:};
-        order = 1:size(G, 2);
-    else
-
-        if isnumeric(region) && isscalar(region)
-            % Use the slepian_alpha routine for polar cap
-            validateattributes(region, {'numeric'}, {'real', 'finite', '>', 0, '<=', 180});
-            [G, V, ~, ~, N] = glmalpha(region, L);
-        elseif (isa(region, 'ulmo.region.GeoRegion') && isscalar(region)) || ischar(region) || ...
-                (isstring(region) && isscalar(region)) || iscell(region) || ...
-                (isnumeric(region) && ismatrix(region) && size(region, 2) == 2)
-            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, 'BeQuiet', true);
-        else
-            error('ULMO:xyzs2slep:InvalidRegion', 'Supply a region, polygon or cap radius.');
-        end
-
-        [V, order] = sort(V(:), 'descend');
-    end
-
-    % A full basis defaults to the rounded Shannon count. A supplied subset
-    % is treated as an intentional selection and retained in full by default.
-    if isempty(J)
-        J = size(G, 2);
-
-        if J == (L + 1) ^ 2
-            J = min(J, max(1, round(N)));
-        end
-
-    end
-
-    if J > size(G, 2)
-        error('ULMO:xyzs2slep:InvalidTruncation', ...
-            'Truncation exceeds the available basis columns. The provided basis only contains %d functions, but %d are requested.', ...
-            size(G, 2), J);
-    end
-
-    G = double(G(:, order(1:J)));
-    V = V(:);
-    GVN = {G, V(1:J), N};
-end
-
 %% SAMPLEBASIS - Evaluates retained Slepian functions at paired coordinates.
 %
 % Input arguments
@@ -574,7 +517,6 @@ end
 %   A - Dimensionless sampled basis.
 %       Size: (nPts, J).
 function A = sampleBasis(lon, lat, G, L, blockSize)
-
     A = nan(numel(lon), size(G, 2));
     pts = find(~isnan(lon) & ~isnan(lat));
     orders = addmout(L);
@@ -592,9 +534,7 @@ function A = sampleBasis(lon, lat, G, L, blockSize)
             Y = ylm([0, L], [], deg2rad(90 - lat(rows)), deg2rad(lon(rows)), [], [], 0, 1);
             A(rows, :) = (Y .* scale).' * G;
         end
-
     end
-
 end
 
 %% PREPAREUNCERTAINTY - Validates the observation error model on the full grid.
@@ -617,7 +557,6 @@ end
 %   includes points omitted from the fit; missing data do not excuse
 %   invalid uncertainties. No jitter or residual rescaling is applied.
 function [sigma, cov, fac, src] = prepareUncertainty(sigma, cov, estimate, cnt)
-
     fac = [];
     src = "none";
 
@@ -676,5 +615,4 @@ function [sigma, cov, fac, src] = prepareUncertainty(sigma, cov, estimate, cnt)
     elseif estimate
         src = "estimatedIid";
     end
-
 end

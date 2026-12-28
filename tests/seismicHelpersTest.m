@@ -6,7 +6,7 @@
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
     properties (Access = private)
@@ -333,17 +333,19 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function emptyTruncationIsRejected(testCase)
             % Omit Truncation to select the default mode count.
             testCase.verifyError(@() seismiccapbasis([0, 90], 60, 4, Truncation = [], SaveData = false), ...
-                'MATLAB:validation:IncompatibleSize');
+                'ULMO:resolveSlepianModeCount:InvalidTruncation');
         end
 
         function minimumDegreeAndMaximumTruncation(testCase)
             basis = seismiccapbasis([10, -20], 60, 2, Truncation=5, SaveData=false);
+            allModes = seismiccapbasis([10, -20], 60, 2, Truncation="all", SaveData=false);
+            testCase.verifyEqual(allModes, basis);
             testCase.verifySize(basis{1}, [9, 5]);
             testCase.verifyEqual(basis{1}(1:4, :), zeros(4, 5));
             testCase.verifyEqual(basis{1}.' * basis{1}, eye(5), AbsTol=1e-12);
             testCase.verifyEqual(basis{3}, 1.25, AbsTol=1e-12);
             testCase.verifyError(@() seismiccapbasis([0, 90], 60, 2, Truncation=6, SaveData=false), ...
-                'ULMO:prepareslepianbasis:Truncation');
+                'ULMO:resolveSlepianModeCount:TooManyModes');
             for Lmax = [0, 1]
                 testCase.verifyError(@() seismiccapbasis([0, 90], 60, Lmax, SaveData=false), ...
                     'MATLAB:validators:mustBeGreaterThanOrEqual');

@@ -46,8 +46,10 @@
 %       A warning reports the number of skipped epochs within FitRange.
 %       Partially missing fields and unmatched epochs raise an error.
 %       Default flag: false.
-%   Truncation (name-value) - Number of Slepian modes to retain.
-%       Default count: max(1, round(N)), bounded by the cap basis size.
+%   Truncation (name-value) - Number of leading Slepian modes to retain.
+%       Specify a positive integer, "all" or "Shannon". The latter rounds
+%       the Shannon number for degrees 2 to L and retains at least one mode.
+%       Default selection: "Shannon".
 %   PolynomialDegree (name-value) - Polynomial degree for the background in the fit.
 %       Default degree: 2.
 %   Periods (name-value) - Harmonic periods for the background in the fit.
@@ -111,7 +113,7 @@
 %   Fitting and reconstruction use the epoch means of each co-seismic step
 %   and post-seismic relaxation. The background uses GRACE midpoints.
 %   Degrees 0 and 1 have zero coefficients and standard deviations.
-%   Specifying Truncation, FitRange or nondefault Periods requires
+%   A numeric count, "all", FitRange or nondefault Periods require
 %   ForceNew=true and SaveData=false.
 %   ISSM load Love numbers are used for both GLDAS and output conversion.
 %   GLDAS includes soil moisture, canopy water and snow water equivalent.
@@ -144,7 +146,7 @@ arguments (Input)
         {mustBeMember(options.DimensionOrder, ["timefirst", "timelast"])} = "timefirst"
     options.TimeRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.RemoveGLDAS (1, 1) logical = false
-    options.Truncation (1, 1) double {mustBeInteger, mustBePositive, mustBeFinite}
+    options.Truncation {ulmo.slepian.mustBeTruncation} = "Shannon"
     options.PolynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
     options.Periods (1, :) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
     options.FitRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
@@ -178,20 +180,18 @@ if isscalar(radius)
 end
 
 % Only cache results if the default arguments are used for simplicity
-hasTruncation = isfield(options, 'Truncation');
+nondefaultCount = ~strcmpi(options.Truncation, "Shannon");
+if nondefaultCount
+    options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (L + 1) ^ 2 - 4);
+end
 hasFitRange = isfield(options, 'FitRange');
-nondefault = hasTruncation || hasFitRange || options.PolynomialDegree ~= 2 || ...
+nondefault = nondefaultCount || hasFitRange || options.PolynomialDegree ~= 2 || ...
     ~isequal(options.Periods, years([1, 0.5])) || ...
     ~isequal(corrs, dfltCorrs) || ...
     ~isequal(options.RecomputeDegree1, false);
 assert(~nondefault || (options.ForceNew && ~options.SaveData), ...
     'ULMO:grace2seismic:NondefaultCache', ...
     'Nondefault fit, truncation or correction settings require ForceNew=true and SaveData=false.');
-
-basisArgs = {'SaveData', options.SaveData};
-if hasTruncation
-    basisArgs = [basisArgs, {'Truncation', options.Truncation}];
-end
 
 [timeBound, ~, earthRadius] = ulmo.grace.graceepochs(product, FillGaps = false);
 time = mean(timeBound, 2);
@@ -242,7 +242,8 @@ for iEq = 1:nEqs
     if isempty(gsm)
         gsm = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, L, options);
     end
-    GVN = seismiccapbasis(eqCoords(iEq, :), radius(iEq), L, basisArgs{:});
+    GVN = seismiccapbasis(eqCoords(iEq, :), radius(iEq), L, ...
+        Truncation = options.Truncation, SaveData = options.SaveData);
 
     [steps(:, iEq), stepStds(:, iEq), relaxs(:, iEq), ...
         relaxStds(:, iEq), stepRelaxCov(:, iEq)] = fitOneEarthquake( ...
