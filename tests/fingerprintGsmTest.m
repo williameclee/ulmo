@@ -5,7 +5,7 @@
 %   2026/10/25, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef fingerprintGsmTest < matlab.unittest.TestCase
 
@@ -40,8 +40,8 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             DEGREE1_CONVERGENCE_FIXTURE = struct( ...
                 'x', reshape(sin(1:27), 9, 3), 'sigma', ones(9, 3) * .1);
             % Include nonzero low-degree GIA to catch accidental correction of degree 1.
-            DEGREE1_CONVERGENCE_FIXTURE.gia = zeros(3, 6, 4);
-            DEGREE1_CONVERGENCE_FIXTURE.gia(:, :, 3:4) = reshape(1:36, 3, 6, 2) / 100;
+            DEGREE1_CONVERGENCE_FIXTURE.gia = zeros(3, addmup(60), 4);
+            DEGREE1_CONVERGENCE_FIXTURE.gia(:, 1:addmup(2), 3:4) = reshape(1:36, 3, 6, 2) / 100;
             testCase.assertEqual(which('grace2fingerprint'), fullfile(repo, 'grace2fingerprint.m'));
         end
     end
@@ -72,7 +72,9 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             for k = 1:3
                 DEGREE1_CONVERGENCE_FIXTURE.x(:) = k;
                 [expected{k}, expectedStd{k}] = runFingerprint(modes{k}{:}, 'SaveData', true);
-                testCase.verifyNumElements(dir(pattern), k);
+                files = dir(pattern);
+                testCase.verifyNumElements(files, k);
+                testCase.verifyTrue(all(startsWith(string({files.name}), "CSRRL0660-synthetic-Ls2-")));
                 args = DEGREE1_CONVERGENCE_FIXTURE.degree1Args;
                 if k == 1
                     testCase.verifyFalse(args);
@@ -107,7 +109,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             % Only degrees >= 2 are corrected; formal GRACE errors are unchanged.
             p(:, 4:end, 3:4) = p(:, 4:end, 3:4) - ...
                 DEGREE1_CONVERGENCE_FIXTURE.gia(:, 4:end, 3:4);
-            K = ulmo.slepian.kernelcp();
+            K = ulmo.slepian.kernelcp(2);
 
             if ~regional
                 K = eye(size(K)) - K;
@@ -122,7 +124,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
 end
 
 function varargout = runFingerprint(varargin)
-    [varargout{1:nargout}] = grace2fingerprint({'CSR', 'RL06', 2}, 2, ...
+    [varargout{1:nargout}] = grace2fingerprint({'CSR', 'RL06', 60}, 2, ...
         ulmo.GeoRegion('alloceans'), "GIA", 'synthetic', "RotationFeedback", false, ...
         "OutputFormat", 'traditional', "TimeFormat", 'datetime', ...
         "BeQuiet", true, varargin{:});

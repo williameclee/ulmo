@@ -1,5 +1,5 @@
 %% jointLowDegreeIntegrationTest - Checks joint coefficients across reader and solver boundaries.
-% Uses isolated caches and synthetic degree-3 fields; no production data are read.
+% Uses isolated caches and synthetic GRACE fields with signal through degree 3.
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
@@ -51,19 +51,21 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             Earth = struct('GM_EGM96', 3.986004415e14, 'a_EGM96', 6378136.3);
             save(fullfile(temp.Folder, 'EARTHMODELS', 'CONSTANTS', 'Earth.mat'), 'Earth');
             mkdir(fullfile(temp.Folder, 'LOVENUMS'));
-            loadinggravitationalpotential = [0; .021; - .2; - .3];
+            loadinggravitationalpotential = fixtureLoveNumbers();
             save(fullfile(temp.Folder, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
                 'loadinggravitationalpotential');
             mkdir(fullfile(temp.Folder, 'Degree1', 'new'));
 
             global JOINT_LOW_DEGREE_FIXTURE
+            % Only the source fields extend to degree 60. The solver uses degree 3.
             p = zeros(3, 10, 4);
             p(:, :, 1) = repmat([0, 1, 1, 2, 2, 2, 3, 3, 3, 3], 3, 1);
             p(:, :, 2) = repmat([0, 0, 1, 0, 1, 2, 0, 1, 2, 3], 3, 1);
             p(:, :, 3:4) = reshape(1:60, 3, 10, 2) / 10;
             s = p;
             s(:, :, 3:4) = reshape(1:60, 3, 10, 2) / 1000;
-            JOINT_LOW_DEGREE_FIXTURE = struct('p', p, 's', s, ...
+            JOINT_LOW_DEGREE_FIXTURE = struct('p', ensureplmdegree(p, 60), ...
+                's', ensureplmdegree(s, 60), ...
                 'dates', datetime(2003, (1:3)', 15), 'gia', zeros(size(p)), ...
                 'coeffs', reshape(1:21, 3, 7), 'coeffStds', reshape(1:21, 3, 7) / 100, ...
                 'solverDates', datetime(2003, (1:3)', 15), ...
@@ -242,9 +244,9 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             models = ["ICE6GD", "Caron"];
             for iModel = 1:2
                 coeffs = iModel * JOINT_LOW_DEGREE_FIXTURE.coeffs(:, 1:3);
-                name = sprintf('CSR063_TN14-%s-Ld3_Ls180-%s-SLFrot-SD.mat', models(iModel), domain.Id);
+                name = sprintf('CSR0660_TN14-%s-Ld60_Ls180-%s-SLFrot-SD.mat', models(iModel), domain.Id);
                 save(fullfile(testCase.Folder, 'Degree1', 'new', name), 'coeffs', 'coeffStds', 'dates');
-                field = ulmo.grace.grace2plmt({"CSR", "RL06", 3}, RecomputeDegree1=presets{iModel}, ...
+                field = ulmo.grace.grace2plmt({"CSR", "RL06", 60}, RecomputeDegree1=presets{iModel}, ...
                     ForceNew=false, SaveData=false, BeQuiet=true);
                 testCase.verifyEqual(field(:, 2, 3), coeffs(:, 1));
                 testCase.verifyEqual(field(:, 3, 3:4), reshape(coeffs(:, 2:3), [], 1, 2));
@@ -274,7 +276,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.seedJointCache(coeffs, coeffStds, dates);
             opts = solverOptions(true);
             [actual, actualStd, actualDates, field, locs] = ...
-                ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, opts{:});
+                ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, opts{:});
             testCase.verifyEqual(actual, coeffs);
             testCase.verifyEqual(actualStd, coeffStds);
             testCase.verifyEqual(actualDates, dates);
@@ -365,7 +367,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreesolver');
             opts = solverOptions(false);
-            product = {'CSR', 'RL06', 3};
+            product = {'CSR', 'RL06', 60};
             for series = ["TN14", "TN11e", "none"]
                 JOINT_LOW_DEGREE_FIXTURE.readSelections = {};
                 [value, sigma, ~, field] = ulmo.sle.solveDegree1(product, opts{:}, ...
@@ -384,16 +386,16 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             domain = ulmo.GeoRegion('alloceans');
             suffix = "-ICE6GD-WC21S21-Ld3_Ls3-" + domain.Id + "-uniform-SD.mat";
             testCase.verifyEqual(sort(string({files.name})), ...
-                sort(["CSR063_TN14", "CSR063_TN11e", "CSR063"] + suffix));
+                sort(["CSR0660_TN14", "CSR0660_TN11e", "CSR0660"] + suffix));
         end
 
         function pairedSolverReusesOneCache(testCase)
             % Supply the original GRACE field without any SLR files.
             testCase.seedGraceCache();
-            delete(fullfile(testCase.Folder, 'CSR063-TN14.mat'), ...
-                fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat'));
+            delete(fullfile(testCase.Folder, 'CSR0660-TN14.mat'), ...
+                fullfile(testCase.Folder, 'CSR0660-TN13_TN14.mat'));
             testCase.installFixtures('jointlowdegreesolver', {'ulmo.gia.gia2plmt', 'ulmo.slepian.kernelcp'});
-            product = {'CSR', 'RL06', 3};
+            product = {'CSR', 'RL06', 60};
             domain = ulmo.GeoRegion('alloceans');
             args = {product, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...
                 'IncludeC2030', true, 'BeQuiet', true};
@@ -402,7 +404,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             % Old single-coefficient caches contain different columns.
             coeffs = NaN; coeffStds = NaN; dates = NaT;
             for oldFlag = ["C20", "C30"]
-                save(fullfile(folder, "CSRRL063_ICE6GD-W" + oldFlag + suffix), ...
+                save(fullfile(folder, "CSRRL0660_ICE6GD-W" + oldFlag + suffix), ...
                     'coeffs', 'coeffStds', 'dates');
             end
 
@@ -410,7 +412,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(locations, [2 1; 3 1; 3 2; 4 1; 7 1]);
             testCase.verifyTrue(all(isfinite(values), 'all'));
             testCase.verifyTrue(all(isfinite(sigma), 'all'));
-            path = fullfile(folder, "CSR063-ICE6GD-WC2030" + suffix);
+            path = fullfile(folder, "CSR0660-ICE6GD-WC2030" + suffix);
             before = load(path, 'creationDate');
             for selection = ["TN14", "none"]
                 [cached, cachedStd, cachedDates, cachedField] = ulmo.sle.solveDegree1(args{:}, C2030Correction=selection);
@@ -484,7 +486,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             global JOINT_LOW_DEGREE_FIXTURE
             testCase.installFixtures('jointlowdegreesolver');
             opts = solverOptions(false);
-            args = [{{'CSR', 'RL06', 3}}, opts, {'ForceNew', true, 'SaveData', false}];
+            args = [{{'CSR', 'RL06', 60}}, opts, {'ForceNew', true, 'SaveData', false}];
             [value, sigma, dates, field] = ulmo.sle.solveDegree1(args{:});
             % Missing C10, C11, S11 and their uncertainties cannot affect a fresh solve.
             JOINT_LOW_DEGREE_FIXTURE.p(:, 2:3, 3) = NaN;
@@ -501,11 +503,11 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function projectionKeepsSelectionsSeparate(testCase)
             testCase.installFixtures('jointlowdegreereader');
             testCase.seedGraceCache();
-            defaultPath = fullfile(testCase.Folder, 'CSR063-TN13_TN14.mat');
+            defaultPath = fullfile(testCase.Folder, 'CSR0660-TN13_TN14.mat');
             other = load(defaultPath);
             other.gracePlmt(:, 4, 3) = 2 * other.gracePlmt(:, 4, 3);
             other.graceStdPlmt(:, 4, 3) = 3 * other.graceStdPlmt(:, 4, 3);
-            otherPath = fullfile(testCase.Folder, 'CSR063-TN13_TN11e.mat');
+            otherPath = fullfile(testCase.Folder, 'CSR0660-TN13_TN11e.mat');
             save(otherPath, '-struct', 'other');
 
             % An identity basis exposes the two fields directly in harmonic order.
@@ -513,7 +515,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             folder = fullfile(testCase.Folder, 'GLMALPHA');
             mkdir(folder);
             writeBasisFixture(folder, domain.Id, eye(16), (16:-1:1)', 16);
-            args = {{'CSR', 'RL06', 3}, domain, 3, 0, 0, 0, 'BeQuiet', true};
+            args = {{'CSR', 'RL06', 60}, domain, 3, 0, 0, 0, 'BeQuiet', true};
             [ordinary, sigma] = grace2slept_new(args{:});
             [otherField, otherStd] = grace2slept_new(args{:}, C2030Correction="TN11e");
             testCase.verifyNotEqual(otherField, ordinary);
@@ -538,7 +540,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             mkdir(folder);
             domain = ulmo.GeoRegion('alloceans');
             dates = datetime(2003, [1 2], 15);
-            product = {'CSR', 'RL06', 3};
+            product = {'CSR', 'RL06', 60};
             selections = {{false, true, true, true}, {false, true, "TN14"}, {false, true, "TN11e"}};
             for iRecord = 1:3
                 G2T(iRecord) = struct('Region', domain, 'L', 3, 'TimeRange', dates, ...
@@ -558,16 +560,17 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.assertEqual(which('ulmo.sle.solveDegree1'), ...
                 fullfile(testCase.Repo, 'toolbox', '+ulmo', '+sle', 'solveDegree1.m'));
             opts = solverOptions(includeC2030);
-            [baseline, baselineStd, dates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, ...
+            [baseline, baselineStd, dates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
-            gia = zeros(size(JOINT_LOW_DEGREE_FIXTURE.p));
+            gia = JOINT_LOW_DEGREE_FIXTURE.gia;
             gia(:, :, 3:4) = reshape(1:60, 3, 10, 2) / 20;
             JOINT_LOW_DEGREE_FIXTURE.gia = gia;
             % Keep the corrected forcing identical to baseline. Nonzero GIA at
             % degrees 0/1 must be ignored, while estimated higher degrees return.
-            JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) = ...
-                JOINT_LOW_DEGREE_FIXTURE.p(:, 4:end, 3:4) + gia(:, 4:end, 3:4);
-            [actual, actualStd, actualDates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, ...
+            rows = 4:addmup(3);
+            JOINT_LOW_DEGREE_FIXTURE.p(:, rows, 3:4) = ...
+                JOINT_LOW_DEGREE_FIXTURE.p(:, rows, 3:4) + gia(:, rows, 3:4);
+            [actual, actualStd, actualDates] = ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, ...
                 opts{:}, 'ForceNew', true, 'SaveData', false);
             locs = expectedLocations(includeC2030);
             expected = baseline;
@@ -596,9 +599,9 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
             domain = ulmo.GeoRegion('alloceans');
             if includeC2030
-                prefix = 'CSR063-ICE6GD-WC2030C21S21';
+                prefix = 'CSR0660-ICE6GD-WC2030C21S21';
             else
-                prefix = 'CSR063_TN14-ICE6GD-WC21S21';
+                prefix = 'CSR0660_TN14-ICE6GD-WC21S21';
             end
             filename = sprintf('%s-Ld3_Ls3-%s-uniform-SD.mat', prefix, domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), 'coeffs', 'coeffStds', 'dates');
@@ -611,7 +614,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             end
 
             [actual, actualStd, actualDates, actualPlmt, actualLocs] = ...
-                ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
+                ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, opts{:}, 'Unit', unit);
             factors = densityFactors(degrees, unit);
             expected = coeffs(keep, :) .* factors;
             expectedStd = coeffStds(keep, :) .* abs(factors);
@@ -628,7 +631,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(actualLocs, locs);
             testCase.verifyEqual(actualPlmt, expectedPlmt, 'RelTol', 1e-13);
             [fourC, fourS, fourDates, fourPlmt] = ...
-                ulmo.sle.solveDegree1({'CSR', 'RL06', 3}, opts{:}, 'Unit', unit);
+                ulmo.sle.solveDegree1({'CSR', 'RL06', 60}, opts{:}, 'Unit', unit);
             testCase.verifyEqual(fourC, actual);
             testCase.verifyEqual(fourS, actualStd);
             testCase.verifyEqual(fourDates, actualDates);
@@ -639,7 +642,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
     methods (Access = private)
         function seedJointCache(testCase, coeffs, coeffStds, dates)
             domain = ulmo.GeoRegion('alloceans');
-            filename = sprintf('CSR063-ICE6GD-WC2030C21S21-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
+            filename = sprintf('CSR0660-ICE6GD-WC2030C21S21-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), ...
                 'coeffs', 'coeffStds', 'dates');
         end
@@ -657,7 +660,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = JOINT_LOW_DEGREE_FIXTURE.dates;
             gravityParam = 3.986004415e14;
             equatorRadius = 6378136.3;
-            for name = ["CSR063-TN13_TN14.mat", "CSR063-TN14.mat", "CSR063.mat"]
+            for name = ["CSR0660-TN13_TN14.mat", "CSR0660-TN14.mat", "CSR0660.mat"]
                 save(fullfile(testCase.Folder, name), ...
                     'gracePlmt', 'graceStdPlmt', 'dates', 'gravityParam', 'equatorRadius');
             end
@@ -672,7 +675,7 @@ end
 
 function varargout = readJoint()
     opts = solverOptions(true);
-    [varargout{1:nargout}] = ulmo.grace.grace2plmt({'CSR', 'RL06', 3}, 'SD', ...
+    [varargout{1:nargout}] = ulmo.grace.grace2plmt({'CSR', 'RL06', 60}, 'SD', ...
         'RecomputeDegree1', opts, 'TimeFormat', 'datetime', ...
         'ForceNew', false, 'SaveData', false, 'BeQuiet', true);
 end
@@ -691,9 +694,14 @@ function [locs, degrees] = expectedLocations(c2030)
     degrees = [degrees, 2, 2];
 end
 
+function love = fixtureLoveNumbers()
+    love = zeros(61, 1);
+    love(1:4) = [0; .021; - .2; - .3];
+end
+
 function factors = densityFactors(degrees, unit)
     % Analytic SD conversion for the fixture's Love numbers and Earth constants.
-    love = [0, .021, - .2, - .3];
+    love = fixtureLoveNumbers().';
     factors = ones(size(degrees));
 
     if ~strcmp(unit, 'SD')
@@ -706,7 +714,7 @@ function factors = densityFactors(degrees, unit)
 end
 
 function p = convertField(p, unit)
-    factors = densityFactors([0, 1, 1, 2, 2, 2, 3, 3, 3, 3], unit);
+    factors = densityFactors(p(1, :, 1), unit);
     p(:, :, 3:4) = p(:, :, 3:4) .* factors;
 end
 
