@@ -141,6 +141,47 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             end
         end
 
+        function selectsBeforeLowPassRotation(t)
+            % Compare both transforms with upstream modes, including their signs.
+            args = {60, 3, -72.5, 136, -31};
+            [G, V, ~, ~, N, ~, orders] = glmalphapto(args{:});
+            [V, idxs] = sort(V, 'descend');
+            G = G(:, idxs);
+            orders = orders(idxs);
+            x = (1:16).' / 16;
+            plm = t.toPlm(x);
+            polar = ulmo.slepian.glmalpha(60, 3, BeQuiet = true, J = 1);
+            t.assertSize(polar, [16 1]);
+            reads = recordNcReads(t, "netcdf.getVar");
+            [c, v, n, m, g] = plm2slep_new(plm, args{:}, J = 2, BeQuiet = true);
+            t.verifyEqual({v, n, m, g}, {V(1:2), N, orders(1:2), G(:, 1:2)});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            expected = t.toPlm(g * c);
+            t.verifyEqual(slep2plm_new(c, args{:}, Truncation = 2), expected, AbsTol = 1e-13);
+            % Each transform reads just the two selected columns.
+            slabs = reads.slabs("slep_basis");
+            t.verifyEqual(slabs, repmat({{[1 1], [16 1]}, {[1 5], [16 1]}}, 1, 2));
+
+            J = round(N);
+            c = G(:, 1:J).' * x;
+            [field, v, n, m, count] = slep2plm_new(c, args{:});
+            t.verifyEqual({v, n, m, count}, {V, N, orders, J});
+            t.verifyEqual(field, t.toPlm(G(:, 1:J) * c), AbsTol = 1e-13);
+            t.verifyEqual(slep2plm_new(c, args{:}), field);
+        end
+
+        function preservesRotatedBandPassModes(t)
+            % SDWCAP and direct quadrature can give different signs and ranks.
+            args = {60, [2 3], 84, 73, 12};
+            [G, V, ~, ~, N, ~, orders] = glmalphapto(args{:});
+            [V, idxs] = sort(V, 'descend');
+            ids = idxs(1:round(N));
+            x = (1:16).' / 16;
+            [c, v, n, m, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon", BeQuiet = true);
+            t.verifyEqual({v, n, m, g}, {V(1:numel(ids)), N, orders(ids), G(:, ids)});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+        end
+
         function cachedBandPassCapProjection(t)
             % Compute fields and propagated uncertainties from the full native basis.
             args = {60, [2 3], 'BeQuiet', true};

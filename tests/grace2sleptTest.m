@@ -1,7 +1,7 @@
 %% GRACE2SLEPTTEST - Checks regional projections of a selected Stokes field.
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2sleptTest < matlab.unittest.TestCase
 
@@ -71,6 +71,30 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             [cached, cachedSigma] = grace2slept_new(args{:});
             t.verifyEqual(cached, values);
             t.verifyEqual(cachedSigma, sigma);
+        end
+
+        function projectsRotatedLowPassCap(t)
+            % The GRACE area rule retains ceil(9/4) modes for this cap.
+            [folder, source] = prepareStokesField(t);
+            mkdir(folder, 'GLMALPHAPTO');
+            mkdir(folder, 'DLMB');
+            cap = {60, 2, 84, 73, 12};
+            [basis, values, ~, ~, shannon] = glmalphapto(cap{:});
+            [values, idxs] = sort(values, 'descend');
+            expected = basis(:, idxs(1:3));
+            args = [{{'CSR', 'RL06', 60}}, cap, {'Unit', 'GRAV', ...
+                'C2030Correction', 'TN11e', 'Truncation', 'N', 'BeQuiet', true}];
+            [c, sigma, ~, ~, G, CC, V, N] = grace2slept_new(args{:});
+            t.verifyEqual({G, V, N}, {expected, values(1:3), shannon});
+            [~, ~, ~, ~, ~, ~, ~, ~, ~, ronm] = addmon(2);
+            weights = [expected(ronm == 4, :); expected(ronm == 5, :)];
+            t.verifyEqual(c, [1 2; 3 4] * weights, AbsTol = 1e-14);
+            t.verifyEqual(sigma, sqrt([2 1; 4 3].^2 * weights.^2), AbsTol = 1e-14);
+            t.verifyTrue(isfile(fullfile(folder, 'GLMALPHA', 'GLMALPHA-Cap60-L2.nc')));
+
+            delete(source);
+            [cached, cachedSigma, ~, ~, g, cc, v, n] = grace2slept_new(args{:});
+            t.verifyEqual({cached, cachedSigma, g, cc, v, n}, {c, sigma, G, CC, V, N});
         end
 
         function truncatesPolarCapAtShannonNumber(testCase)
