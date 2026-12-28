@@ -445,7 +445,7 @@ function outPath = getoutputfile(prod, Lused, giaMdl, options)
             mthdFlag = '-uniform';
     end
 
-    prodFlag = sprintf('%s%s%d', prod{1}, prod{2}(3:end), prod{3});
+    prodFlag = (sprintf('%s%s%d', erase(prod{1}, " "), prod{2}(3:end), prod{3}));
     if options.C2030Correction ~= "none"
         prodFlag = sprintf('%s_%s', prodFlag, options.C2030Correction);
     end
