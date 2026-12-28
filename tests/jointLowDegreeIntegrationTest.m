@@ -112,15 +112,15 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 {'CSR', 6.3, 60},     'MATLAB:validators:mustBeTextScalar'
                 {'CSR', 'RL06'},      badProduct
                 {'CSR', 'RL07', 60},  unsupported
-                {'CSR', 'rl06', 60},  unsupported
                 {'CSR', 'RL04', 60},  unsupported
                 {'CSR mascon', 'RL05', 720}, unsupported
                 {'CSR', 'RL06', -1},  'MATLAB:expectedPositive'
                 {'unknown','RL06',60}, 'MATLAB:unrecognizedStringChoice'};
             for iProduct = 1:size(invalidCases, 1)
                 invalid = invalidCases{iProduct, 1};
-                calls = {@() ulmo.grace.grace2plmt(invalid), @() ulmo.sle.solveDegree1(invalid), ...
-                    @() grace2slept_new(invalid), @() grace2trend(domain, 3, dates, 1, invalid)};
+                testCase.verifyError(@() ulmo.grace.grace2plmt(invalid), 'MATLAB:validation:UnableToConvert');
+                testCase.verifyError(@() ulmo.sle.solveDegree1(invalid), 'MATLAB:validation:UnableToConvert');
+                calls = {@() grace2slept_new(invalid), @() grace2trend(domain, 3, dates, 1, invalid)};
                 for iCall = 1:numel(calls)
                     testCase.verifyError(calls{iCall}, invalidCases{iProduct, 2});
                 end
@@ -160,11 +160,12 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 'FitParams', [], 'FitParamErrors', []);
             save(fullfile(folder, 'grace2trend-alloceans.mat'), 'G2T');
 
-            id = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
+            id = 'MATLAB:validation:UnableToConvert';
             opts = {'Deg1Correction', false, 'C2030Correction', "none"};
             testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', opts{:}, ForceNew=false), id);
             testCase.verifyError(@() ulmo.sle.solveDegree1(product, Lsle=3, OceanDomain=domain, ...
                 Method="uniform", C2030Correction="none"), id);
+            id = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
             testCase.verifyError(@() grace2slept_new(product, domain, 3, opts{:}, Truncation=1, Unit="GRAV"), id);
             testCase.verifyError(@() grace2trend(domain, 3, dates.', 1, product, opts{:}, GIACorrection=false), id);
         end
@@ -172,7 +173,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
         function rl05ProductAcrossFunctions(testCase)
             % Use text release labels, the effective source degree and release defaults on cache hits.
             domain = ulmo.GeoRegion('alloceans');
-            requested = {"JPL", "RL05", 60};
+            requested = {"JPL", "RL05", 90};
             product = {'JPL', 'RL05', 90};
             dates = datetime(2005, 1, [1 31]);
             folder = fullfile(testCase.Folder, 'GRACE2TREND');
@@ -440,16 +441,16 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             domain = ulmo.GeoRegion('alloceans');
             opts = {'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', ...
                 'C2030Correction', 'none', 'BeQuiet', true};
-            requested = {'csr m', 'RL06', 60};
-            [values, sigma, dates] = testCase.verifyWarning( ...
-                @() ulmo.sle.solveDegree1(requested, opts{:}), 'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifyError(@() ulmo.sle.solveDegree1({'CSR mascon', 'RL06', 60}, opts{:}), ...
+                'MATLAB:validation:UnableToConvert');
+            [values, sigma, dates] = ulmo.sle.solveDegree1({'csr mascon', 'rl06', 720}, opts{:});
             testCase.verifyEqual(dates, JOINT_LOW_DEGREE_FIXTURE.dates);
             testCase.verifyGreaterThan(abs(values(1, :)), zeros(1, 3));
             testCase.verifyEqual(values(2, :), -values(1, :));
             testCase.verifyEqual(sigma, [0; 0.25; 0.5] .* abs(values), RelTol=1e-13);
 
             % Explicit degree 720 must reuse the same solution without a second read.
-            product = {'CSR mascon', 'RL06', 720};
+            product = ulmo.grace.GRACESHProduct({'CSR mascon', 'RL06', 720});
             [cached, cachedStd, cachedDates] = ulmo.sle.solveDegree1(product, 720, opts{:});
             testCase.verifyEqual(cached, values);
             testCase.verifyEqual(cachedStd, sigma);
@@ -464,7 +465,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyEqual(truncated, zeros(3, 3));
             testCase.verifyEqual(truncatedStd, zeros(3, 3));
             files = dir(fullfile(testCase.Folder, 'Degree1', 'new', '*.mat'));
-            names = "CSR mascon06720-ICE6GD-Ld" + [2, 720] + "_Ls3-" + domain.Id + "-uniform-SD.mat";
+            names = "CSRmascon06720-ICE6GD-Ld" + [2, 720] + "_Ls3-" + domain.Id + "-uniform-SD.mat";
             testCase.verifyEqual(sort(string({files.name})), sort(names));
         end
 
@@ -476,7 +477,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             dates = datetime(2005, 1, 15);
             filename = sprintf('JPL0590-ICE6GD-Ld3_Ls3-%s-uniform-SD.mat', domain.Id);
             save(fullfile(testCase.Folder, 'Degree1', 'new', filename), 'coeffs', 'coeffStds', 'dates');
-            args = {{'JPL', 'RL05', 60}, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', 'BeQuiet', true};
+            args = {{'JPL', 'RL05', 90}, 3, 'Lsle', 3, 'OceanDomain', domain, 'Method', 'uniform', 'BeQuiet', true};
             [actual, sigma] = ulmo.sle.solveDegree1(args{:});
             testCase.verifyEqual(actual, coeffs);
             testCase.verifyEqual(sigma, coeffStds);

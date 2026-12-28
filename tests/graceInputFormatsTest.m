@@ -126,11 +126,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
         end
 
         function csrBandwidthAndOutputPadding(testCase)
-            % Verify bandwidth limits and output zero/NaN padding for CSR RL05, checking that exceeding
-            % input data degree issues a warning and specifying Loutput pads higher degrees appropriately.
+            % CSR RL05 requires source degree 60 but permits padding the output to degree 96.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
-            testCase.verifyWarning(@() testCase.process('CSR', 'RL05', 96, 'SD'), ...
-                'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifyError(@() testCase.process('CSR', 'RL05', 96, 'SD'), ...
+                'MATLAB:validation:UnableToConvert');
             [p, s] = testCase.process('CSR', 'RL05', 60, 'SD', 'Loutput', 96);
             testCase.verifySize(p, [1, 4753, 4]);
             testCase.verifySize(s, size(p));
@@ -176,7 +175,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             expected(1, 3) = 0;
             testCase.verifyEqual(squeeze(p), expected);
             testCase.corrections();
-            [p, correctedStd] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV');
+            product = ulmo.grace.GRACESHProduct({'csr MASCON', 'rl06', 720});
+            [p, correctedStd] = ulmo.grace.grace2plmt(product, 'GRAV', BeQuiet=true);
+            testCase.verifyTrue(isfile(fullfile(testCase.Scratch, 'CSRmascon06720-TN13_TN14.mat')));
             testCase.verifyEqual(p(1, 4, 3), 2e-10, 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 7, 3), 3e-10, 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 11, 3), expected(11, 3));
@@ -203,7 +204,7 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             degrees = [60, 96];
             for iMonth = 1:2
                 degree = degrees(iMonth);
-                product = {'csr', 'RL06', degree};
+                product = {'csr', 'rl06', degree};
                 [field, sigma, dates] = ulmo.grace.grace2plmt(product, 'GRAV', opts{:});
                 testCase.verifyEqual(month(dates), iMonth);
                 testCase.verifySize(field, [1, addmup(degree), 4]);

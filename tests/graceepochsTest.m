@@ -46,14 +46,12 @@ classdef graceepochsTest < matlab.unittest.TestCase
 
     methods (Test)
         function discoversProductsAndPreservesActualWindows(testCase, product)
-            % Resolve aliases outside the checkout and retain the exact source degree.
+            % Find each catalogue product from a lower-case column triple outside the checkout.
             testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
-            request = {lower(string(product{1})); string(product{2}); uint16(product{3})};
-            resolved = testCase.verifyWarningFree(@() resolveGraceSHProduct(request));
-            testCase.verifyEqual(resolved, product);
+            request = {lower(string(product{1})); lower(string(product{2})); uint16(product{3})};
             testCase.writeFiles(product, testCase.Windows, [6378136.3; 6378136.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            [epochs, synthetic, radius] = ulmo.grace.graceepochs(product);
+            [epochs, synthetic, radius] = ulmo.grace.graceepochs(request);
             [expected, expectedSynthetic] = fillgraceepochs(testCase.Windows);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyEqual(synthetic, expectedSynthetic);
@@ -147,30 +145,16 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyEqual(radius, 6378136.3);
         end
 
-        function aliasesAndFixedProductDegreesFollowTheLoader(testCase)
-            % Centre aliases and fixed source degrees follow the shared resolver.
-            warningId = 'ULMO:grace2plmt:InvalidLdata';
-            testCase.writeFiles({'CSR', 'RL05', 60}, testCase.Windows, [1; 1], ...
-                getenv('ORIGINALGRACEDATA'), true);
-            testCase.writeFiles({'CSR mascon', 'RL06', 720}, testCase.Windows, [1; 1], ...
-                getenv('ORIGINALGRACEDATA'), true);
-            for spec = {{'csr', 'RL05', 96}, {'csr mascon', 'RL06', 60}, {'csr m', 'RL06', 60}}
-                epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs(spec{1}), warningId);
-                testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+        function rejectsInvalidRequestsBeforeDiscovery(testCase)
+            % Existing mascon files cannot make a partial centre or wrong source degree valid.
+            mascon = {'CSR mascon', 'RL06', 720};
+            testCase.writeFiles(mascon, testCase.Windows, [1; 1], getenv('ORIGINALGRACEDATA'), true);
+            epochs = ulmo.grace.graceepochs(ulmo.grace.GRACESHProduct(mascon));
+            testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+            for spec = {{'csr m', 'RL06', 720}, {'CSR mascon', 'RL06', 60}, {'CSR', 5, 60}}
+                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), ...
+                    'MATLAB:validation:UnableToConvert');
             end
-            for centre = ["GFZ", "JPL"]
-                request = {lower(extractBefore(centre, 3)), "RL05", 60};
-                resolved = testCase.verifyWarning(@() resolveGraceSHProduct(request), warningId);
-                testCase.verifyEqual(resolved, {char(centre), 'RL05', 90});
-            end
-        end
-
-        function rejectsNoncanonicalReleases(testCase)
-            % Apply the same release validation as grace2plmt.
-            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 5, 60}), ...
-                'MATLAB:validators:mustBeTextScalar');
-            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'rl06', 60}), ...
-                'ULMO:resolveGraceSHProduct:UnsupportedProduct');
         end
 
         function rootsUseTheExistingPriority(testCase)
@@ -200,7 +184,7 @@ classdef graceepochsTest < matlab.unittest.TestCase
 
             for spec = {{'CSR', 'RL04', 60}, {'CSR', 'RL06', 90}, {'CSR mascon', 'RL05', 720}}
                 testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), ...
-                    'ULMO:resolveGraceSHProduct:UnsupportedProduct');
+                    'MATLAB:validation:UnableToConvert');
             end
         end
 

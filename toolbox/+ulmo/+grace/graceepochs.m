@@ -13,9 +13,8 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       See grace_sh_products.csv for supported centres, releases and source degrees.
-%       Use uppercase release labels. A fixed source degree overrides the
-%       requested degree with a warning.
+%       Use the full centre and release labels and the exact source degree
+%       from grace_sh_products.csv. Label matching is case-insensitive.
 %       Default product: {'CSR', 'RL06', 60}.
 %       Data type: CELL
 %       Dimension: [1 x 3]
@@ -49,7 +48,7 @@
 function [timeBound, synthetic, eqRad] = graceepochs(product, timelim, options)
 
     arguments (Input)
-        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
+        product (1, 1) ulmo.grace.GRACESHProduct = {'CSR', 'RL06', 60}
         timelim {mustBeTimeRange} = []
         options.FillGaps (1, 1) logical = true
     end
@@ -60,12 +59,8 @@ function [timeBound, synthetic, eqRad] = graceepochs(product, timelim, options)
         eqRad (1, 1) double
     end
 
-    product = resolveGraceSHProduct(product);
-    [centre, release, degree] = product{:};
-    pattern = getGraceSHFilePattern(centre, release, degree);
-
-    folder = fullfile(getGraceFolderPath("raw"), release, centre);
-    files = dir(fullfile(folder, pattern));
+    folder = product.locateSourceFolder();
+    files = dir(fullfile(folder, product.FilePattern));
 
     if isempty(files)
         error('ULMO:Epochs:MissingReference', 'No reference GRACE files found in %s.', folder);

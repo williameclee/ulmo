@@ -15,10 +15,11 @@
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
 %       Accepts GSM and CSR mascon (GSU) harmonics.
-%       See grace_sh_products.csv for supported centres, releases and source degrees.
+%       Use the full centre and release labels and the exact source degree
+%       from grace_sh_products.csv. Label matching is case-insensitive.
 %       Default product: {'CSR', 'RL06', 60}.
 %   Lused (optional) - Truncation degree for the GRACE coefficients.
-%       Default truncation: the resolved source degree.
+%       Default truncation: the source degree.
 %   Lsle (name-value) - SLE bandwidth.
 %       Default bandwidth: 96.
 %   GiaModel (name-value) - GIA model name.
@@ -174,8 +175,8 @@
 
 function varargout = solveDegree1(product, Lused, options)
     arguments (Input)
-        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
-        Lused (1,1) double {mustBePositive} = product{3}
+        product (1, 1) ulmo.grace.GRACESHProduct = {'CSR', 'RL06', 60}
+        Lused (1, 1) double {mustBePositive} = product.Degree
         options.Lsle (1,1) double {mustBePositive} = 96
         options.GiaModel (1,1) string = "ice6gd"
         options.OceanDomain (1,1) ulmo.GeoRegion = ulmo.GeoRegion('alloceans', 'Buffer', 0.5)
@@ -198,12 +199,6 @@ function varargout = solveDegree1(product, Lused, options)
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceSHProduct(product);
-    % A fixed source degree can differ from the requested degree in the arguments block
-    if nargin < 2
-        Lused = product{3};
-    end
-
     giaMdl = options.GiaModel;
     timelim = graceTimeRange(options);
     beQuiet = options.BeQuiet * 2;
@@ -212,7 +207,7 @@ function varargout = solveDegree1(product, Lused, options)
         callChain = [options.CallChain, callChain];
     end
 
-    options.C2030Correction = gracecorrections(product{2}, options).C2030Correction;
+    options.C2030Correction = gracecorrections(product.Release, options).C2030Correction;
     if options.IncludeC2030
         if options.Lsle < 3
             error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
@@ -445,9 +440,9 @@ function outPath = getoutputfile(prod, Lused, giaMdl, options)
             mthdFlag = '-uniform';
     end
 
-    prodFlag = (sprintf('%s%s%d', erase(prod{1}, " "), prod{2}(3:end), prod{3}));
+    prodFlag = prod.Id;
     if options.C2030Correction ~= "none"
-        prodFlag = sprintf('%s_%s', prodFlag, options.C2030Correction);
+        prodFlag = prodFlag + "_" + options.C2030Correction;
     end
     deg1Flag = sprintf('%s%s-Ld%d_Ls%d-%s%s', ...
         giaMdl, moreCoeffFlag, ...

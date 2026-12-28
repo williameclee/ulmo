@@ -11,9 +11,9 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       See grace_sh_products.csv for supported centres, releases and source degrees.
-%       A fixed source degree overrides the requested degree with a warning.
-%       Otherwise the requested degree must match a catalogue entry.
+%       Use the full centre and release labels and the exact source degree
+%       from grace_sh_products.csv. Label matching is case-insensitive.
+%       Use Loutput to change the output bandwidth.
 %       Default product: {'CSR', 'RL06', 60}.
 %   Unit (optional) - Output coefficient unit.
 %       'SD': surface load in kg/m^2, equivalent to mm of fresh
@@ -97,7 +97,7 @@
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)
-        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
+        product (1, 1) ulmo.grace.GRACESHProduct = {'CSR', 'RL06', 60}
         unit (1,1) string {mustBeMember(unit, ["GRAV", "POT", "SD"])} = "SD"
         options.TimeRange {mustBeNonempty, mustBeTimeRange}
         options.Deg1Correction (1,1) logical
@@ -113,9 +113,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceSHProduct(product);
-    [Pcenter, Rlevel, Ldata] = product{:};
-    corrections = gracecorrections(Rlevel, options);
+    corrections = gracecorrections(product.Release, options);
     timelim = graceTimeRange(options);
     redoDeg1 = options.RecomputeDegree1;
     Loutput = [];
@@ -137,9 +135,8 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
         redoDeg1 = {'Lsle', 180, 'GiaModel', giaModel};
     end
 
-    % Find the coefficient files
-    [inputFolder, outputPath, logPath] = getIOpaths( ...
-        Pcenter, Rlevel, Ldata, corrections);
+    inputFolder = product.locateSourceFolder();
+    [outputPath, logPath] = locateOutputFiles(product, corrections);
 
     % If this file already exists, load it.  Otherwise, or if we force it, make
     % a new one (e.g. you added extra months to the database).
@@ -158,8 +155,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     else
         % Read and correct the full dimensionless field.
         [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
-            grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
-            corrections, options.SaveData, beQuiet, logPath);
+            grace2plmtCore(product, inputFolder, corrections, options.SaveData, beQuiet, logPath);
         if options.SaveData
             creationDate = datetime('now', 'TimeZone', 'UTC');
             tmp = [tempname(fileparts(outputPath)), '.mat'];
@@ -213,25 +209,21 @@ end
 %% Subfunctions
 % Read and correct the full time series in dimensionless Stokes units.
 function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
-        grace2plmtCore(Pcenter, Rlevel, Ldata, inputFolder, ...
-        corrections, saveData, beQuiet, logPath)
+        grace2plmtCore(product, inputFolder, corrections, saveData, beQuiet, logPath)
     %% Computing the coefficients
     logFid = fopen(logPath, 'w');
     logCleanup = onCleanup(@() fclose(logFid));
     fprintf(logFid, '%s - Local time %s\n', ...
         upper(mfilename), datetime('now', 'Format', 'yyyy/MM/dd HH:mm:ss'));
     fprintf(logFid, 'Data centre: %s, release level: %s\n', ...
-        upper(Pcenter), Rlevel);
+        product.Centre, product.Release);
 
     % Find original data files if processed ones are not available
-    pattern = getGraceSHFilePattern(Pcenter, Rlevel, Ldata);
-    files = dir(fullfile(inputFolder, pattern));
+    files = dir(fullfile(inputFolder, product.FilePattern));
     assert(~isempty(files), 'ULMO:grace2plmt:LoadData:NoRawGRACEDataFound', ...
         'No data files found in %s', inputFolder);
     inputFiles = {files.name};
     fprintf(logFid, '%d files to process\n', length(inputFiles));
-
-    isMascon = strcmp(Pcenter, 'CSR mascon');
 
     % C20 and C30 correction setup
     if corrections.C2030Correction ~= "none"
@@ -239,7 +231,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
             ulmo.grace.gracedeg2(corrections.C2030Correction, "SaveData", saveData, ...
             "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
 
-        if isMascon
+        if product.FieldType == "GSU"
             % GSU is relative to GGM05C, whereas SLR supplies full-field
             % coefficients. Subtract the zero-tide GGM05C C20/C30 values
             % (also listed as the means in TN-14); sigmas are unchanged.
@@ -250,23 +242,16 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     end
 
     % Degree 1 correction setup
-    % Special handling for CSR mascon
-    if isMascon
-        deg1Pcenter = 'CSR';
-    else
-        deg1Pcenter = Pcenter;
-    end
-
     if corrections.Deg1Correction
         [tnDeg1, tnDeg1Std, tnDeg1dates] = ...
-            ulmo.grace.gracedeg1(deg1Pcenter, Rlevel, "SaveData", saveData, ...
+            ulmo.grace.gracedeg1(product.TN13Centre, product.Release, "SaveData", saveData, ...
             "BeQuiet", (uint8(beQuiet == 1) + beQuiet));
     end
 
     % Preallocation
     nDates = length(inputFiles);
     dates = NaT([nDates, 1]);
-    gracePlmt = emptyplmt(nDates, Ldata);
+    gracePlmt = emptyplmt(nDates, product.Degree);
     graceStdPlmt = gracePlmt;
     deg1corrFailedDates = [];
     c20corrFailedDates = [];
@@ -336,10 +321,8 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
         end
 
-        if size(gracePlm, 1) > addmup(Ldata)
-            error('ULMO:grace2plmt:UnexpectedDegree', ...
-                'Input %s exceeds the expected degree %d', inputPath, Ldata);
-        end
+        assert(size(gracePlm, 1) <= addmup(product.Degree), 'ULMO:grace2plmt:UnexpectedDegree', ...
+            'Input %s exceeds the expected degree %d', inputPath, product.Degree);
 
         % Keep missing higher-degree coefficients/sigmas as NaN, but retain
         % valid degree/order labels for conversion and downstream indexing.
@@ -372,7 +355,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
     % GSU already describes updates to GGM05C. Apply the WGS84 offsets to GSM.
     % For now just hardcode the even zonal coefficients (J), later use
     % Frederik's GRS.m program, don't bother with the higher degrees
-    if ~isMascon
+    if product.FieldType == "GSM"
         wgs84C20 = 0.108262982131e-2 * -1 / sqrt(5); % will be row 4
         wgs84C40 = -0.237091120053e-5 * -1 / 3; % sqrt(2*l + 1) = 3 at degree 4
         gracePlmt(:, 4, 3) = gracePlmt(:, 4, 3) - wgs84C20;
@@ -429,11 +412,8 @@ function plmt = emptyplmt(nDates, L)
     plmt(:, :, 2) = repmat(order(:)', nDates, 1);
 end
 
-% Get the input folder and output file names
-function [inputFolder, outputPath, logPath] = ...
-        getIOpaths(Pcenter, Rlevel, Ldata, corrections)
-
-    inputFolder = fullfile(getGraceFolderPath("raw"), Rlevel, Pcenter);
+% Locate the coefficient cache and processing log.
+function [outputPath, logPath] = locateOutputFiles(product, corrections)
 
     % Where you would like to save the new .mat file
     if ~isempty(getenv('GRACEDATA'))
@@ -442,14 +422,10 @@ function [inputFolder, outputPath, logPath] = ...
         outputFolder = fullfile(getenv('IFILES'), 'GRACE');
     end
 
-    outputFile = sprintf('%s%s%d%s.mat', erase(Pcenter, " "), Rlevel(3:end), Ldata, corrections.Suffix);
+    outputFile = sprintf('%s%s.mat', product.Id, corrections.Suffix);
 
     outputPath = fullfile(outputFolder, outputFile);
     logPath = fullfile(outputFolder, sprintf('%s_log.txt', upper(mfilename)));
-
-    if ~isfile(outputPath) == 2 && ~exist(inputFolder, 'dir') == 2
-        error('The data you asked for are not currently stored\nPlease check the input folder %s', inputFolder)
-    end
 
 end
 
