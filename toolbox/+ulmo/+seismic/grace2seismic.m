@@ -40,7 +40,11 @@
 %       This does not affect the fit.
 %       Default range: all available GRACE observations.
 %   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
-%       before fitting.
+%       before fitting. 
+%       If all GLDAS coefficients at degrees 2:L are NaN for
+%       a matched epoch, the fit skips it and the correction still covers it.
+%       A warning reports the number of skipped epochs within FitRange.
+%       Partially missing fields and unmatched epochs raise an error.
 %       Default flag: false.
 %   Truncation (name-value) - Number of Slepian modes to retain.
 %       Default count: max(1, round(N)), bounded by the cap basis size.
@@ -329,6 +333,11 @@ assert(size(gsmShlmcs, 2) >= nRows, ...
 gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :), DimensionOrder = "timefirst");
 
 [~, shDegree] = addmout(Lmax);
+fittedModes = shDegree >= 2;
+assert(all(isfinite(gsm(fittedModes, :)), 'all'), ...
+    'ULMO:grace2seismic:MissingCoefficients', ...
+    'GRACE degrees 2:Lmax must be finite at every observation.');
+
 if gldasProduct ~= ""
     [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt(gldasProduct, Lmax, ...
         TimeStep = "GRACE", Component = "total", Quantity = "GRAV", ...
@@ -340,16 +349,24 @@ if gldasProduct ~= ""
     assert(all(idx > 0) && all(diff(idx) > 0), ...
         'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
     gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
-    assert(all(isfinite(gldas(shDegree >= 2, :)), 'all'), ...
+    % Keep missing fields as NaN so fittimeseries skips them in every Slepian mode.
+    noDataMask = all(isnan(gldas(fittedModes, :)), 1).';
+    assert(all(isfinite(gldas(fittedModes, ~noDataMask)), 'all'), ...
         'ULMO:grace2seismic:GldasCoverage', ...
-        'GLDAS degrees 2:Lmax must be finite for every actual GRACE window.');
+        'GLDAS degrees 2:Lmax must be all finite or all NaN at each observation.');
+
+    if isfield(options, 'FitRange')
+        noDataMask = noDataMask & (time >= options.FitRange(1) & time <= options.FitRange(2));
+    end
+    nMissing = nnz(noDataMask);
+    if nMissing > 0
+        warning('ULMO:grace2seismic:MissingGldas', ...
+            'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
+    end
     gsm = gsm - gldas;
 end
 
-gsm(shDegree < 2, :) = 0;
-assert(all(isfinite(gsm), 'all'), ...
-    'ULMO:grace2seismic:MissingCoefficients', ...
-    'GRACE degrees 2:Lmax must be finite at every observation.');
+gsm(~fittedModes, :) = 0;
 end
 
 %% Subfunctions
