@@ -40,9 +40,10 @@
 %       This does not affect the fit.
 %       Default range: all available GRACE observations.
 %   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
-%       before fitting. If all GLDAS coefficients at degrees 2:L are NaN for
+%       before fitting. 
+%       If all GLDAS coefficients at degrees 2:L are NaN for
 %       a matched epoch, the fit skips it and the correction still covers it.
-%       A single warning reports the number of skipped epochs within FitRange.
+%       A warning reports the number of skipped epochs within FitRange.
 %       Partially missing fields and unmatched epochs raise an error.
 %       Default flag: false.
 %   Truncation (name-value) - Number of Slepian modes to retain.
