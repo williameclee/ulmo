@@ -21,6 +21,7 @@ See [ESAESM2 fields and monthly means](docs/earth-system-model-data.md) for inst
 1. Download or clone this repository to your local machine.
 2. From the repository root, run `addpath(genpath(pwd))` to include `toolbox/` and the existing source folders.
 3. Install the dependencies listed below and ensure their paths are configured properly, and the search order is set correctly (ULMO should be at the top of the order in `pathdef.m`).
+4. To use [`ulmo.util.hashArray`](docs/array-identifiers.md) or run the full test suite, run `buildHashArray` in MATLAB. This step requires a supported C compiler. ULMO includes xxHash.
 
 ## Tests
 
@@ -38,4 +39,4 @@ Functions in this repository may call or overwrite functions from the following 
 
 ---
 
-Last modified: 2026/12/21, [En-Chi Lee (@williameclee)](mailto:williameclee@arizona.edu)
+Last modified: 2026/12/27, [En-Chi Lee (@williameclee)](mailto:williameclee@gmail.com)

@@ -1,6 +1,7 @@
 # MATLAB testing and auxiliary files
 *_test*.m
 *.asv
+/toolbox/+ulmo/+util/*.mex*
 
 # Python auxiliary files
 *.pyc
