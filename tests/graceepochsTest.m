@@ -6,7 +6,7 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceepochsTest < matlab.unittest.TestCase
 
@@ -29,7 +29,6 @@ classdef graceepochsTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders = true));
@@ -41,11 +40,9 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
                 'ORIGINALGRACEDATA', fullfile(testCase.Folder, 'source')));
         end
-
     end
 
     methods (Test)
-
         function discoversProductsAndPreservesActualWindows(testCase, product)
             testCase.writeFiles(product, testCase.Windows, [6378136.3; 6378136.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
@@ -56,6 +53,26 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyEqual(epochs(~synthetic, :), testCase.Windows);
             testCase.verifyEqual(sum(synthetic), 1);
             testCase.verifyEqual(radius, 6378136.3);
+        end
+
+        function observedEpochsMatchFilteredSchedule(testCase)
+            % File order differs from midpoint order. Include exact midpoint limits.
+            spec = {'CSR', 'RL06', 60};
+            testCase.writeFiles(spec, flipud(testCase.Windows), [6378136.3; 6378136.3], ...
+                getenv('ORIGINALGRACEDATA'), true);
+            midpoints = mean(testCase.Windows, 2);
+            gap = [datetime(2003, 2, 1), datetime(2003, 2, 28)];
+            last = [gap(1); midpoints(2)];
+            ranges = {[], [midpoints(1), gap(2)], last, datenum(last), gap, datenum(gap)}; %#ok<DATNM>
+            for iRange = 1:numel(ranges)
+                range = ranges{iRange};
+                [filled, flags] = ulmo.grace.graceepochs(spec, range);
+                expected = filled(~flags, :);
+                [epochs, synthetic, radius] = ulmo.grace.graceepochs(spec, range, FillGaps=false);
+                testCase.verifyEqual(epochs, expected);
+                testCase.verifyEqual(synthetic, false(size(expected, 1), 1));
+                testCase.verifyEqual(radius, 6378136.3);
+            end
         end
 
         function rejectsMissingOrIncompleteFirstRecord(testCase, invalidRecords)
@@ -124,12 +141,24 @@ classdef graceepochsTest < matlab.unittest.TestCase
         end
 
         function aliasesAndFixedProductDegreesFollowTheLoader(testCase)
+            % Centre aliases and fixed source degrees follow the shared resolver.
             testCase.writeFiles({'CSR', 'RL05', 60}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            testCase.verifyEqual(ulmo.grace.graceepochs({'csr', 5, 96}), fillgraceepochs(testCase.Windows));
             testCase.writeFiles({'CSR mascon', 'RL06', 720}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            testCase.verifyEqual(ulmo.grace.graceepochs({'csr mascon', 'rl06', 60}), fillgraceepochs(testCase.Windows));
+            for spec = {{'csr', 'RL05', 96}, {'csr mascon', 'RL06', 60}}
+                epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs(spec{1}), ...
+                    'ULMO:grace2plmt:InvalidLdata');
+                testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+            end
+        end
+
+        function rejectsNoncanonicalReleases(testCase)
+            % Apply the same release validation as grace2plmt.
+            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 5, 60}), ...
+                'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'rl06', 60}), ...
+                'MATLAB:validators:mustBeMember');
         end
 
         function rootsUseTheExistingPriority(testCase)
@@ -160,7 +189,6 @@ classdef graceepochsTest < matlab.unittest.TestCase
             for spec = {{'CSR', 'RL04', 60}, {'CSR', 'RL06', 90}, {'CSR mascon', 'RL05', 720}}
                 testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), 'ULMO:Epochs:UnsupportedProduct');
             end
-
         end
 
         function multipleSolutionsInOneMonthArePreserved(testCase)
@@ -171,11 +199,9 @@ classdef graceepochsTest < matlab.unittest.TestCase
             [epochs, synthetic] = ulmo.grace.graceepochs(spec);
             testCase.verifyEqual(epochs(~synthetic, :), windows);
         end
-
     end
 
     methods
-
         function writeFiles(~, spec, windows, radii, root, header)
             folder = fullfile(root, spec{2}, spec{1});
             mkdir(folder);
@@ -206,11 +232,8 @@ classdef graceepochsTest < matlab.unittest.TestCase
                     string(windows(iDate, 1), 'yyyyMMdd.HHmm'), string(windows(iDate, 2), 'yyyyMMdd.HHmm'));
                 clear cleanup
             end
-
         end
-
     end
-
 end
 
 function radius = readreference(spec, range)

@@ -6,7 +6,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
@@ -272,6 +272,18 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 'ULMO:grace2seismic:GldasCoverage');
             testCase.verifyFalse(isfile(fullfile(getenv('GRACEDATA'), 'Seismic', ...
                 'GRACE2SEISMIC-CSR0660_NOAH21-Sumatra-R60-L4.nc')));
+        end
+
+        function repeatedGldasMidpointRejectsFit(testCase)
+            % Two overlapping GRACE windows both contain the January CSR midpoint.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.writeGldasCache(testCase.TimeBound, ULMO_SEISMIC_FIXTURE.plmt);
+            path = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR', 'GSM-2_002_BA01_0600');
+            lines = replace(readlines(path), "20020201.0000 20020301.0000", "20020105.0000 20020205.0000");
+            writelines(lines, path);
+            ULMO_SEISMIC_FIXTURE.time(2) = testCase.Time(1) + days(4);
+            testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
+                'ULMO:grace2seismic:GldasCoverage');
         end
 
         function unavailableGldasCoefficientsRejectFit(testCase)
