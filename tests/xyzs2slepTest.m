@@ -41,8 +41,10 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             k = (1:80)';
             testCase.Lon = mod(round(k * 137.507764), 360);
             testCase.Lat = round(asind(-0.95 + 1.9 * (k - 0.5) / 80));
-            [testCase.Basis, testCase.Eigenvalues, ~, ~, testCase.ShannonNumber] = ...
+            [testCase.Basis, V, ~, ~, testCase.ShannonNumber] = ...
                 ulmo.slepian.glmalpha(testCase.Polygon, 3, 'BeQuiet', true);
+            % The gridded fit returns one eigenvalue per row of coefficients.
+            testCase.Eigenvalues = V.';
         end
     end
 

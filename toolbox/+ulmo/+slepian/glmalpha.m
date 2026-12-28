@@ -71,8 +71,7 @@
 %       Size: ((Lmax+1)^2, nModes), where nModes is the number returned.
 %   V - Concentration eigenvalues.
 %       The entries follow the column order of G.
-%       Size: (nModes, 1) for geographical regions with the Simons method.
-%       Size: (1, nModes) for polar caps or EfficientSlepian.
+%       Size: (1, nModes).
 %   EL - Spherical harmonic degree of each row of G.
 %       Size: ((Lmax+1)^2, 1).
 %   EM - Signed spherical harmonic order of each row of G.
@@ -235,10 +234,7 @@ function varargout = glmalpha(varargin)
         J = ulmo.slepian.resolveSlepianModeCount(request, ldim, N);
     end
     idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && sortByConcentration);
-    V = V(idxs);
-    if isCap
-        V = V(:).';
-    end
+    V = reshape(V(idxs), 1, []);
 
     if cacheHit
         G = readBasisColumns(fileId, idxs, (maxL + 1) ^ 2, ldim);

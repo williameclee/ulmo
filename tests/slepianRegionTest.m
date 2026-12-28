@@ -69,7 +69,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 I = integratebasis_new(basis, spec{1}, SaveData = false);
                 t.verifyEqual(K, expectedK, AbsTol = 1e-12);
                 sorted = sort(eig(expectedK), 'descend');
-                t.verifyEqual(values, sorted(1:2), AbsTol = 1e-12);
+                t.verifyEqual(values, sorted(1:2).', AbsTol = 1e-12);
                 t.verifyEqual(I, expectedI, AbsTol = 1e-12);
             end
         end
@@ -82,7 +82,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 name, [1, 2], J = 2, BeQuiet = true);
             t.assertSize(G, [9, 2]);
             t.verifyEqual(G(1, :), zeros(1, 2));
-            t.verifySize(V, [2, 1]);
+            t.verifySize(V, [1, 2]);
             t.verifyEqual({GM2AL, MTAP, IMTAP}, {[], [], []});
 
             % Truncation selects modes from the full band-pass eigensystem.
@@ -92,7 +92,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual(ncread(basisFile, 'max_slep_mode'), int32(8));
             t.verifyEqual(ncread(basisFile, 'slep_mode'), int32((1:8)'));
             fullG = ncread(basisFile, 'slep_basis');
-            fullV = ncread(basisFile, 'slep_eigval');
+            fullV = ncread(basisFile, 'slep_eigval').';
             t.verifySize(fullG, [9 8]);
             t.verifyEqual(G, fullG(:, 1:2));
             t.verifyEqual(V, fullV(1:2));
@@ -100,7 +100,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             kernel = ncread(kernelFile, 'localisation_kernel');
             band = kernel(2:end, 2:end);
             values = sort(eig(band), 'descend');
-            t.verifyEqual(V, values(1:2), AbsTol = 1e-12);
+            t.verifyEqual(V, values(1:2).', AbsTol = 1e-12);
             t.verifyEqual(N, trace(band), AbsTol = 1e-12);
 
             % A sign change preserves the mode and distinguishes a cache hit from recomputation.
@@ -135,8 +135,8 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 t.assertSize(G, [25, 24]);
                 t.verifyEqual(G(~inBand, :), zeros(1, 24));
                 t.verifyEqual(G' * G, eye(24), AbsTol = 1e-12);
-                t.verifyEqual(V, sort(eig(bandK), 'descend'), AbsTol = 1e-12);
-                t.verifyEqual(bandK * G(inBand, :), G(inBand, :) * diag(V), AbsTol = 1e-12);
+                t.verifyEqual(V, sort(eig(bandK), 'descend').', AbsTol = 1e-12);
+                t.verifyEqual(bandK * G(inBand, :), G(inBand, :) .* V, AbsTol = 1e-12);
                 t.verifyEqual(N, trace(bandK), AbsTol = 1e-12);
 
                 [~, lowPass] = ulmo.slepian.glmalpha(region{1}, 4, SaveData = false, BeQuiet = true);
