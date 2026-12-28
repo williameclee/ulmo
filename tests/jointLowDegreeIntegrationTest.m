@@ -105,7 +105,7 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             unsupported = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
             testCase.verifyError(@() ulmo.grace.grace2plmt(product{:}), 'MATLAB:TooManyInputs');
             testCase.verifyError(@() ulmo.sle.solveDegree1(product{:}), 'MATLAB:TooManyInputs');
-            testCase.verifyError(@() grace2slept_new(product{:}), badProduct);
+            testCase.verifyError(@() grace2slept_new(product{:}), 'MATLAB:validation:UnableToConvert');
             testCase.verifyError(@() grace2trend(domain, 3, dates, 1, product{:}), 'MATLAB:TooManyInputs');
             invalidCases = {
                 {'CSR', 6, 60},       'MATLAB:validators:mustBeTextScalar'
@@ -120,10 +120,8 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
                 invalid = invalidCases{iProduct, 1};
                 testCase.verifyError(@() ulmo.grace.grace2plmt(invalid), 'MATLAB:validation:UnableToConvert');
                 testCase.verifyError(@() ulmo.sle.solveDegree1(invalid), 'MATLAB:validation:UnableToConvert');
-                calls = {@() grace2slept_new(invalid), @() grace2trend(domain, 3, dates, 1, invalid)};
-                for iCall = 1:numel(calls)
-                    testCase.verifyError(calls{iCall}, invalidCases{iProduct, 2});
-                end
+                testCase.verifyError(@() grace2slept_new(invalid), 'MATLAB:validation:UnableToConvert');
+                testCase.verifyError(@() grace2trend(domain, 3, dates, 1, invalid), invalidCases{iProduct, 2});
             end
             testCase.verifyEmpty(dir(fullfile(testCase.Folder, '*.mat')));
         end
@@ -165,9 +163,9 @@ classdef jointLowDegreeIntegrationTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.grace.grace2plmt(product, 'GRAV', opts{:}, ForceNew=false), id);
             testCase.verifyError(@() ulmo.sle.solveDegree1(product, Lsle=3, OceanDomain=domain, ...
                 Method="uniform", C2030Correction="none"), id);
-            id = 'ULMO:resolveGraceSHProduct:UnsupportedProduct';
             testCase.verifyError(@() grace2slept_new(product, domain, 3, opts{:}, Truncation=1, Unit="GRAV"), id);
-            testCase.verifyError(@() grace2trend(domain, 3, dates.', 1, product, opts{:}, GIACorrection=false), id);
+            testCase.verifyError(@() grace2trend(domain, 3, dates.', 1, product, opts{:}, GIACorrection=false), ...
+                'ULMO:resolveGraceSHProduct:UnsupportedProduct');
         end
 
         function rl05ProductAcrossFunctions(testCase)

@@ -146,8 +146,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(folder, '*.nc')), 1);
         end
 
-        function fixedSourceDegreeSetsDefaultBandwidth(testCase)
-            % A request for JPL RL05 degree 60 resolves to a degree-90 source.
+        function sourceDegreeSetsDefaultBandwidth(testCase)
+            % JPL RL05 requires source degree 90 even for an analysis at degree 60.
             raw = fullfile(getenv('ORIGINALGRACEDATA'), 'RL05', 'JPL');
             mkdir(raw);
             writelines(["EARTH 3.986004415e14 6378136.3"; ...
@@ -169,15 +169,16 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                     testCase.Origins(1), degree, values, values / 100);
             end
 
-            args = {{'jpl', 'RL05', 60}, 'Sumatra', 60};
             opts = {'Quantity', 'GRAV', 'BeQuiet', true};
-            [full, sigma] = testCase.verifyWarning(@() ulmo.seismic.grace2seismic(args{:}, opts{:}), ...
-                'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifyError(@() ulmo.seismic.grace2seismic({'JPL', 'RL05', 60}, ...
+                'Sumatra', 60, opts{:}), 'MATLAB:validation:UnableToConvert');
+            source = {'jpl', 'rl05', 90};
+            [full, sigma] = ulmo.seismic.grace2seismic(source, 'Sumatra', 60, opts{:});
             testCase.verifySize(full, [1, addmup(90), 4]);
             testCase.verifyEqual(full(1, end, 4), 90);
             testCase.verifyEqual(sigma(1, end, 4), 0.9, AbsTol=1e-14);
-            truncated = testCase.verifyWarning(@() ulmo.seismic.grace2seismic( ...
-                args{:}, NaT(0, 1), 60, opts{:}), 'ULMO:grace2plmt:InvalidLdata');
+            truncated = ulmo.seismic.grace2seismic(ulmo.grace.GRACESHProduct(source), ...
+                'Sumatra', 60, NaT(0, 1), 60, opts{:});
             testCase.verifySize(truncated, [1, addmup(60), 4]);
             testCase.verifyEqual(truncated(1, end, 4), 60);
         end
@@ -961,9 +962,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             % Reject unsupported products before epoch discovery or fitting.
             args = {'Sumatra', 60, testCase.Origins(1), testCase.Lmax};
 
-            for product = {{'CSR', 'RL04', 60}, {'CSR mascon', 'RL05', 720}, {'CSR', 'RL06', 90}}
-                testCase.verifyError(@() ulmo.seismic.grace2seismic(product{1}, args{:}), ...
-                    'ULMO:resolveGraceSHProduct:UnsupportedProduct');
+            for spec = {{'CSR', 'RL04', 60}, {'CSR mascon', 'RL05', 720}, {'CSR', 'RL06', 90}, {'gf', 'RL06', 60}}
+                testCase.verifyError(@() ulmo.seismic.grace2seismic(spec{1}, args{:}), ...
+                    'MATLAB:validation:UnableToConvert');
             end
         end
 
@@ -984,7 +985,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             args = {{'csr', 'RL06', 60}, 'Sumatra', 60, testCase.Origins(1), testCase.Lmax};
             saved = evalc('ulmo.seismic.grace2seismic(args{:});');
-            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.product, testCase.Product);
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.product, ulmo.grace.GRACESHProduct(testCase.Product));
             pairs = ULMO_SEISMIC_FIXTURE.arguments;
             forwarded = cell2struct(pairs(2:2:end), pairs(1:2:end), 2);
             testCase.verifyTrue(forwarded.Deg1Correction);
