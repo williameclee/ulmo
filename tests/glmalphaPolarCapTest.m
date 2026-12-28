@@ -4,7 +4,7 @@
 %   2026/11/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef glmalphaPolarCapTest < matlab.unittest.TestCase
 
@@ -73,12 +73,12 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
         end
 
         function preservesBlockOrderAndCachedOutputs(testCase)
-            % The cap cache retains mode order and returns the established placeholders.
-            args = {20.5, 4, 2, 1, 0.01, 1, 'BeQuiet', true};
+            % Blocked harmonic rows and native cap mode groups survive a cache hit.
+            args = {20.5, 4, 2, 1, 0.01, 1, 'SortByConcentration', false, 'BeQuiet', true};
             [G, V, EL, EM, N, power, orders, ranks] = ulmo.slepian.glmalpha(args{:});
             testCase.verifySize(power, [25 5]);
-            testCase.verifyNotEmpty(orders);
-            testCase.verifyNotEmpty(ranks);
+            testCase.verifyEqual(orders, repelem([0 -1 1 -2 2 -3 3 -4 4], [5 4 4 3 3 2 2 1 1]));
+            testCase.verifyEqual(ranks, [1:5 1:4 1:4 1:3 1:3 1:2 1:2 1 1]);
             path = fullfile(testCase.Folder, 'GLMALPHAPTO', ...
                 'GLMALPHA-DoubleCap20p5_blocks_up0p01_rescaled-L4.nc');
             testCase.verifyEqual(ncread(path, 'sh_degree'), int32(EL));
@@ -90,7 +90,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             testCase.verifyEqual(string({info.Dimensions.Name}), ["sh_mode", "slep_mode"]);
             cached = cell(1, 8);
             [cached{:}] = ulmo.slepian.glmalpha(args{:}, SaveData = false);
-            testCase.verifyEqual(cached, {G, V, EL, EM, N, [], zeros(1, 25), zeros(1, 25)});
+            testCase.verifyEqual(cached, {G, V, EL, EM, N, power, orders, ranks});
         end
 
         function distinguishesContinuationAndDegreeRanges(testCase)

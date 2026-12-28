@@ -2,25 +2,21 @@
 % This is demo 2 from ulmo.slepian.glmalpha.
 %
 % Last modified by
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function glmalpha_demo2
     % Make a demo for Saarimaki et al.
     L = 36;
-    [G0, V0, EL0, EM0] = ulmo.slepian.glmalpha(30, L, 1, 0); %#ok<ASGLU>
-    [G1, V1, EL1, EM1] = ulmo.slepian.glmalpha(30, L, 1, 1); %#ok<ASGLU>
-    [i1, j1] = sort(V1, 'descend'); %#ok<ASGLU>
-    [i0, j0] = sort(V0, 'descend'); %#ok<ASGLU>
-    N0 = round(sum(V0));
-    N1 = round(sum(V1));
-    imagefnan(G0(:, 1:N0) * G0(:, 1:N0)')
-    imagefnan(G1(:, 1:N1) * G1(:, 1:N1)')
+    G0 = ulmo.slepian.glmalpha(30, L, 1, 0, J = "Shannon");
+    G1 = ulmo.slepian.glmalpha(30, L, 1, 1, J = "Shannon");
+    imagefnan(G0 * G0')
+    imagefnan(G1 * G1')
 
-    % Geographical bases use degree-major order. Keep the upstream upscaling.
-    G0 = ulmo.slepian.glmalpha('africa', L, 10);
+    % Use the same number of geographical modes as for the cap.
+    G = ulmo.slepian.glmalpha('africa', L, 10, J = size(G0, 2));
 
     % Fake a coupling kernel a la BCOUPLING
-    M = G0(:, 1:N0) * G0(:, 1:N0)';
+    M = G * G';
     M = M .^ 2;
 
     for l = 0:L

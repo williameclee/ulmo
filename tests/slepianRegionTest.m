@@ -4,7 +4,7 @@
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
 
@@ -114,7 +114,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 t.verifyEqual(cached, {fullG(:, 1:count), fullV(1:count), EL, EM, N, GM2AL, MTAP, IMTAP});
             end
             t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], BeQuiet = true), fullG);
-            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], J = [], BeQuiet = true), fullG);
+            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], J = "all", BeQuiet = true), fullG);
             t.verifyEqual(ulmo.nc.readCreationTime(basisFile), created);
             t.verifyFalse(isfile(kernelFile));
             t.verifyNumElements(dir(fullfile(t.Folder, 'GLMALPHA', '*.nc')), 1);

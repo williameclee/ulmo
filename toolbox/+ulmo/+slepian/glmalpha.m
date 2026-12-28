@@ -4,6 +4,8 @@
 %   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L)
 %   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L, sord)
 %   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L, J=numberOfModes)
+%   [G, V] = ulmo.slepian.glmalpha(region, L, J="Shannon")
+%   [G, V] = ulmo.slepian.glmalpha(radius, L, SortByConcentration=false)
 %   [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
 %       ulmo.slepian.glmalpha(radius, L, sord, blox, upco, resc)
 %   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, Name=value)
@@ -34,10 +36,16 @@
 %       Default distance: 0.
 %   resc (optional) - Whether to rescale continued cap modes to unit energy.
 %       Default flag: false.
-%   J (optional) - Number of leading geographical modes to return.
-%       The Simons method caches all modes. A smaller J reads only the
-%       requested columns and their eigenvalues from a cached basis.
-%       Default count: all modes in the degree range.
+%   J (optional) - Number of leading modes to return.
+%       Specify a positive integer, "all" or "Shannon". The latter rounds
+%       the full Shannon number and bounds the count by 1 and the number
+%       of available modes. A numeric count cannot exceed that number.
+%       Default selection: "all".
+%   SortByConcentration (name-value) - Whether to rank polar-cap modes
+%       by decreasing concentration. Ties retain their original order.
+%       Use false with a full count to keep signed-order groups.
+%       Geographical modes already have decreasing concentration.
+%       Default flag: true.
 %   anti (optional) - Whether to concentrate in the complementary region.
 %       Default flag: false.
 %   RotateBack (optional) - Whether to restore the original orientation.
@@ -74,10 +82,10 @@
 %       Size: scalar.
 %   GM2AL - Power of each cap mode at each degree.
 %       Each entry sums the squared coefficients over all orders.
-%       Size: (nModes, Lmax+1) for a newly computed cap basis.
+%       Size: (nModes, Lmax+1) for polar caps.
 %   MTAP - Signed order of each cap mode.
 %       Size: (1, nModes) for polar caps.
-%   IMTAP - Rank of each cap mode within its order.
+%   IMTAP - Original rank of each cap mode within its signed order.
 %       Size: (1, nModes) for polar caps.
 %
 % Output files
@@ -103,17 +111,17 @@
 % Notes
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
 %   on the client and with a parallel pool.
-%   Outputs 6 to 8 are empty for geographical regions. To obtain them for
-%   a polar cap, use ForceNew=true. A cap cache hit returns an empty GM2AL
-%   and zero-filled MTAP and IMTAP.
-%   Geographical modes are sorted by decreasing concentration. Polar-cap modes
-%   are grouped by signed order and sorted within each group.
+%   The Simons method saves the full basis before selection. A geographical
+%   cache hit reads only the requested columns. Cap caches retain signed-order
+%   groups regardless of the requested output order. The blox argument
+%   controls only the harmonic rows. Outputs 6 to 8 are empty for
+%   geographical regions.
 %
 % See also
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, FJ Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
@@ -138,7 +146,7 @@ function varargout = glmalpha(varargin)
     end
 
     % Parse inputs
-    [region, L, sord, blox, upco, resc, truncation, anti, rotb, method, ...
+    [region, L, sord, blox, upco, resc, request, sortByConcentration, anti, rotb, method, ...
          forceNew, saveData, beQuiet, callChain] = ...
         parseinputs(varargin);
 
@@ -147,7 +155,7 @@ function varargout = glmalpha(varargin)
     mesg = NaN;
 
     [lp, bp, maxL, ldim] = ldimension(L);
-    truncation = conddefval(truncation, ldim);
+    minDegree = bp * L(1);
 
     isCap = isnumeric(region) && isscalar(region);
     GM2AL = [];
@@ -155,13 +163,6 @@ function varargout = glmalpha(varargin)
     IMTAP = [];
     xver = [];
     xver = conddefval(xver, 0);
-
-    if isCap
-        sord = conddefval(sord, 1);
-        % Initialise ordering matrices
-        MTAP = zeros([1, ldim]);
-        IMTAP = zeros([1, ldim]);
-    end
 
     %% Delegate to EfficientSlepian before looking up the Simons basis.
     if strcmpi(method, "efficient")
@@ -173,7 +174,7 @@ function varargout = glmalpha(varargin)
              'Change the method to "Simons".'])
 
         [shOrder, shDegree, ~, ~] = addmout(maxL);
-        [G, V, N] = glmalpha_eff(region, L, truncation, rotb, ...
+        [G, V, N] = glmalpha_eff(region, L, request, rotb, ...
             ForceNew = forceNew, SaveData = saveData, BeQuiet = beQuiet);
 
         varargout = {G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP};
@@ -185,60 +186,90 @@ function varargout = glmalpha(varargin)
         return
     end
 
-    %% Reuse a complete basis, even if its kernel has been removed.
-    if ~isCap
-        assert(isscalar(truncation) && isreal(truncation) && truncation >= 1 && ...
-            truncation <= ldim && truncation == fix(truncation), ...
-            'ULMO:glmalpha:InvalidTruncation', 'J must be an integer from 1 to %d.', ldim);
+    % Only a Shannon request needs the full basis's saved or computed N.
+    useShannon = strcmpi(request, "Shannon");
+    if ~useShannon
+        J = ulmo.slepian.resolveSlepianModeCount(request, ldim);
     end
+    if isCap
+        assert(sortByConcentration || (~useShannon && J == ldim), ...
+            'ULMO:glmalpha:UnsortedCapTruncation', ...
+            'With SortByConcentration=false, request all %d cap modes.', ldim);
+        sord = conddefval(sord, 1);
+        % Each signed order has one mode per supported degree.
+        capOrders = [0, reshape([-1; 1] * (1:maxL), 1, [])];
+        widths = maxL - max(minDegree, abs(capOrders)) + 1;
+        edges = [1, 1 + cumsum(widths)];
+    end
+
+    %% Reuse a complete basis, even if its kernel has been removed.
     [dataPath, regionId] = locateBasisFile(region, L, sord, blox, upco, resc, anti);
 
     reqVars = ["sh_mode", "sh_degree", "sh_order", "slep_mode", "slep_eigval", ...
         "slep_basis", "min_sh_degree", "max_sh_degree", "max_slep_mode", "shannon_number"];
-    if ~forceNew && ulmo.nc.hasVariables(dataPath, reqVars)
-        [G, V, shDegree, shOrder, N] = readBasis(dataPath, isCap, truncation, nargout);
+    cacheHit = ~forceNew && ulmo.nc.hasVariables(dataPath, reqVars);
+    if cacheHit
+        N = [];
+        if useShannon || nargout >= 5
+            N = ncread(dataPath, 'shannon_number');
+        end
+    else
+        [shOrder, shDegree, ~, blkm] = addmout(maxL);
+        if isCap
+            [G, V, shDegree, shOrder, N] = computeAxisymmetricBasis( ...
+                region, sord, L, lp, bp, shOrder, shDegree, blkm, blox, upco, xver, resc, edges);
+        else
+            upscale = sord;
+            [G, V, N] = computeGeographicBasis( ...
+                L, region, upscale, anti, rotb, ldim, bp, shDegree, shOrder, xver, ...
+                forceNew, saveData, beQuiet, mesg, callChain);
+        end
 
+        if saveData
+            writeBasis(dataPath, regionId, isCap, minDegree, G, V, shDegree, shOrder, N);
+            if ~beQuiet
+                fprintf('[ULMO>%s] Saved %s.\n', ...
+                    callchaintext(callChain), filehref(dataPath, 'projection matrix'));
+            end
+        end
+    end
+
+    %% Select modes only after saving the complete eigensystem.
+    if useShannon
+        J = ulmo.slepian.resolveSlepianModeCount(request, ldim, N);
+    end
+    if cacheHit
+        [G, V, shDegree, shOrder] = readBasis(dataPath, isCap, J, nargout, sortByConcentration);
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'projection matrix'));
         end
+    end
 
-        varargout = {G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP};
-
-        if nargout == 0
-            plotvweightmap(G, V, region, beQuiet, callChain)
+    if isCap
+        idxs = 1:ldim;
+        if sortByConcentration
+            idxs = ulmo.slepian.selectSlepianModes(V, J);
+            G = G(:, idxs);
+            V = V(idxs);
         end
-
-        return
-    end
-
-    %% Computing the localisation matrix
-    % Find row indices into G belonging to the orders
-    [shOrder, shDegree, ~, blkm] = addmout(maxL);
-
-    if ~isCap
-        upscale = sord;
-        [G, V, N] = computeGeographicBasis( ...
-            L, region, upscale, anti, rotb, ldim, bp, shDegree, shOrder, xver, ...
-            forceNew, saveData, beQuiet, mesg, callChain);
-    else
-        [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = computeAxisymmetricBasis( ...
-            region, sord, L, lp, bp, shOrder, shDegree, blkm, blox, upco, xver, resc);
-    end
-
-    if saveData
-        minDegree = bp * L(1);
-        writeBasis(dataPath, regionId, isCap, minDegree, G, V, shDegree, shOrder, N);
-        if ~beQuiet
-            fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'projection matrix'));
+        if nargout >= 6
+            GM2AL = zeros(J, maxL + 1);
+            for degree = minDegree:maxL
+                GM2AL(:, degree + 1) = sum(G(shDegree == degree, :) .^ 2, 1).';
+            end
+            if upco == 0
+                difer(sum(GM2AL, 2) - 1, [], [], mesg)
+            end
         end
-    end
-
-    % Save the full eigensystem before selecting the requested geographical modes.
-    if ~isCap && truncation < ldim
-        G = G(:, 1:truncation);
-        V = V(1:truncation);
+        if nargout >= 7
+            groups = discretize(idxs, edges);
+            MTAP = capOrders(groups);
+            IMTAP = idxs - edges(groups) + 1;
+        end
+    elseif ~cacheHit && J < ldim
+        G = G(:, 1:J);
+        V = V(1:J);
     end
 
     %% Returning requested variables
@@ -259,7 +290,7 @@ function varargout = parseinputs(Inputs)
     dfOpt.blox = 0;
     dfOpt.upco = 0;
     dfOpt.resc = 0;
-    dfOpt.J = [];
+    dfOpt.J = "all";
     dfOpt.anti = false;
     dfOpt.RotateBack = true;
     dfOpt.Method = "Simons";
@@ -278,11 +309,12 @@ function varargout = parseinputs(Inputs)
         @(x) isnumeric(x) || isempty(x));
     addOptional(ip, 'resc', dfOpt.resc, ...
         @(x) isnumeric(x) || isempty(x));
-    addOptional(ip, 'J', dfOpt.J, ...
-        @(x) isnumeric(x) || isempty(x));
+    addOptional(ip, 'J', dfOpt.J, @(x) isnumeric(x) || ...
+        ((isStringScalar(x) || (ischar(x) && isrow(x))) && any(strcmpi(x, {'all', 'Shannon'}))));
     addOptional(ip, 'anti', dfOpt.anti, @(x) islogical(x) || isnumeric(x));
     addOptional(ip, 'RotateBack', dfOpt.RotateBack, ...
         @(x) isnumeric(x) || islogical(x) || isempty(x));
+    addParameter(ip, 'SortByConcentration', true, @(x) islogical(x) && isscalar(x));
     addParameter(ip, 'Method', dfOpt.Method, ...
         @(x) ischar(x) || isstring(x) || any(validatestring(x, ["Simons", "efficient"])));
     addParameter(ip, 'ForceNew', false, @(x) islogical(x) || isnumeric(x));
@@ -297,7 +329,7 @@ function varargout = parseinputs(Inputs)
     blox = conddefval(ip.Results.blox, dfOpt.blox);
     upco = conddefval(ip.Results.upco, dfOpt.upco);
     resc = conddefval(ip.Results.resc, dfOpt.resc);
-    J = conddefval(ip.Results.J, dfOpt.J);
+    J = ip.Results.J;
     anti = logical(ip.Results.anti);
     rotateBack = logical(conddefval(ip.Results.RotateBack, dfOpt.RotateBack));
     method = string(ip.Results.Method);
@@ -321,7 +353,7 @@ function varargout = parseinputs(Inputs)
     end
 
     varargout = ...
-        {region, L, sord, blox, upco, resc, J, anti, rotateBack, method, ...
+        {region, L, sord, blox, upco, resc, J, ip.Results.SortByConcentration, anti, rotateBack, method, ...
          forceNew, saveData, beQuiet, callChain};
 end
 
@@ -361,16 +393,15 @@ function [path, regionId] = locateBasisFile(region, L, sord, blox, upco, resc, a
     path = fullfile(getenv('IFILES'), folder, "GLMALPHA-" + regionId + "-L" + degrees + suffix + ".nc");
 end
 
-function [G, V, EL, EM, N] = readBasis(path, isCap, truncation, nOutputs)
-% Cap modes are grouped by signed order and cannot be truncated
-% Only geographical modes are stored in decreasing order of concentration
-if isCap, truncation = Inf; end
-G = ncread(path, 'slep_basis', [1, 1], [Inf, double(truncation)]);
+function [G, V, EL, EM] = readBasis(path, isCap, J, nOutputs, sortByConcentration)
+% Cap columns are grouped by signed order. Rank them after the full read.
+if isCap, J = Inf; end
+G = ncread(path, 'slep_basis', [1, 1], [Inf, J]);
 
-[V, EL, EM, N] = deal([]);
+[V, EL, EM] = deal([]);
 
-if nOutputs ~= 1 % A call without outputs plots the eigenvalue-weighted basis
-    V = ncread(path, 'slep_eigval', 1, double(truncation));
+if nOutputs ~= 1 || (isCap && sortByConcentration)
+    V = ncread(path, 'slep_eigval', 1, J);
     if isCap
         V = V.';
     end
@@ -381,9 +412,6 @@ if nOutputs >= 3
 end
 if nOutputs >= 4
     EM = double(ncread(path, 'sh_order'));
-end
-if nOutputs >= 5
-    N = ncread(path, 'shannon_number');
 end
 end
 

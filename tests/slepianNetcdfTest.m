@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianNetcdfTest < matlab.unittest.TestCase
     properties
@@ -108,10 +111,12 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
 
         function rejectsInvalidModeCountsBeforeWriting(t)
             % Count the modes in the degree range, excluding the zero-padded rows.
-            for count = {0, 1.5, 9, Inf, [1 2]}
+            for count = {[], 0, 1.5, Inf, [1 2]}
                 t.verifyError(@() ulmo.slepian.glmalpha(t.Region, [1 2], J = count{1}), ...
-                    'ULMO:glmalpha:InvalidTruncation');
+                    'ULMO:resolveSlepianModeCount:InvalidTruncation');
             end
+            t.verifyError(@() ulmo.slepian.glmalpha(t.Region, [1 2], J = 9), ...
+                'ULMO:resolveSlepianModeCount:TooManyModes');
             t.verifyFalse(isfolder(fullfile(t.Folder, 'GLMALPHA')));
             t.verifyFalse(isfolder(fullfile(t.Folder, 'KERNELC')));
         end
