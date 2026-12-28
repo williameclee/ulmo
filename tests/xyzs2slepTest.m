@@ -112,6 +112,52 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyError(@() plm2slep_new(lmcosi, cap(1:3), 3), 'ULMO:plm2slep:InvalidCap');
         end
 
+        function selectedCapTransforms(t)
+            % Compare polar and rotated caps with their own full projections.
+            x = (1:16).' / 16;
+            plm = t.toPlm(x);
+            for angles = {[0 0 0], [84 73 12]}
+                args = [{60, 3}, num2cell(angles{1})];
+                [full, V, N, orders, G] = plm2slep_new(plm, args{:}, BeQuiet = true);
+                [native, values, ~, nativeOrders] = plm2slep_new(plm, args{:}, ...
+                    NoSort = true, J = 16, BeQuiet = true);
+                [sorted, idxs] = sort(values, 'descend');
+                t.verifyEqual({V, orders}, {sorted, nativeOrders(idxs)});
+                t.verifyEqual(full, native(idxs), AbsTol = 1e-13);
+
+                J = round(N);
+                [c, v, n, m, g] = plm2slep_new(plm, args{:}, J = "Shannon", BeQuiet = true);
+                t.verifyEqual({v, n, m, g}, {V(1:J), N, orders(1:J), G(:, 1:J)});
+                t.verifyEqual(c, full(1:J), AbsTol = 1e-13);
+                [recovered, v, n, m] = slep2plm_new(c, args{:}, Truncation = J);
+                t.verifyEqual({v, n, m}, {V, N, orders});
+                t.verifyEqual(recovered, t.toPlm(g * c), AbsTol = 1e-13);
+            end
+            for request = {1, "Shannon"}
+                t.verifyError(@() plm2slep_new(plm, [60 84 73 12], 3, ...
+                    NoSort = true, J = request{1}), 'ULMO:plm2slep:UnsortedCapTruncation');
+            end
+        end
+
+        function suppliedHarmonicModesAndErrors(t)
+            % Keep the supplied order and signs for both fields and uncertainties.
+            G = t.Basis(:, [3 1 2]);
+            G(:, 1) = -G(:, 1);
+            V = [0.3; 0.9; 0.6];
+            args = {t.Polygon, 3, 'GVN', {G, V, 1.8}, 'Format', 'traditional'};
+            x = reshape(1:32, 16, 2) / 32;
+            fields = cat(3, t.toPlm(x(:, 1)), t.toPlm(x(:, 2)));
+            [c, v, n, ~, g] = plm2slep_new(fields, args{:}, J = "Shannon");
+            t.verifyEqual({g, v, n}, {G(:, 1:2), V(1:2), 1.8});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            sigma = plm2slep_new(fields, args{:}, J = 2, IsError = true);
+            t.verifyEqual(sigma, sqrt((g .^ 2).' * (x .^ 2)), AbsTol = 1e-13);
+            t.verifyEqual(plm2slep_new(fields, args{:}), G.' * x, AbsTol = 1e-13);
+            retained = t.verifyWarning(@() plm2slep_new(fields, args{:}, J = 4), ...
+                'ULMO:resolveSlepianModeCount:InsufficientModes');
+            t.verifyEqual(retained, G.' * x, AbsTol = 1e-13);
+        end
+
         function synthesisGridUsesInverseTransform(testCase)
             % Check the grid, coordinates and basis diagnostics at the same truncation.
             c = (1:16)' / 16;
@@ -454,7 +500,10 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyError(@() xyzs2slep(vals, d.lon, d.lat, 60, 0, design = d), ...
                 'ULMO:xyzs2slep:InvalidDesign');
             testCase.verifyError(@() xyzs2slep(vals, design = d, GVN = d.GVN), 'ULMO:xyzs2slep:InvalidDesign');
-            testCase.verifyError(@() xyzs2slep(vals, design = d, truncation = 1), 'ULMO:xyzs2slep:InvalidDesign');
+            for request = {1, "Shannon", "all"}
+                testCase.verifyError(@() xyzs2slep(vals, design = d, truncation = request{1}), ...
+                    'ULMO:xyzs2slep:InvalidDesign');
+            end
             testCase.verifyError(@() xyzs2slep(vals, design = rmfield(d, 'A')), 'ULMO:xyzs2slep:InvalidDesign');
         end
 

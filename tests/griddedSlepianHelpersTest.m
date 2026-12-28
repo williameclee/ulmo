@@ -254,6 +254,16 @@ classdef griddedSlepianHelpersTest < matlab.unittest.TestCase
             prepareslepianbasis(t.Polygon, 1, 4, {G, ones(4, 1), 4}, RequireOrthonormal = true);
         end
 
+        function checksOnlyRetainedColumns(t)
+            % The third column duplicates the first and lies beyond the Shannon count.
+            G = eye(4);
+            supplied = {G(:, [1 2 1]), [0.9; 0.7; 0.2], 1.8};
+            prepare = @(request) prepareslepianbasis(t.Polygon, 1, request, supplied, ...
+                RequireOrthonormal = true);
+            t.verifyEqual(prepare("Shannon"), {G(:, 1:2), [0.9; 0.7], 1.8});
+            t.verifyError(@() prepare("all"), 'ULMO:prepareslepianbasis:Basis');
+        end
+
         function highDegreeSingleBasisChecksEachColumn(t)
             % A tall harmonic matrix still requires unit, mutually orthogonal columns.
             L = 300;

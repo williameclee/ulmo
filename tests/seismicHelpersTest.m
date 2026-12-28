@@ -338,6 +338,8 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
 
         function minimumDegreeAndMaximumTruncation(testCase)
             basis = seismiccapbasis([10, -20], 60, 2, Truncation=5, SaveData=false);
+            allModes = seismiccapbasis([10, -20], 60, 2, Truncation="all", SaveData=false);
+            testCase.verifyEqual(allModes, basis);
             testCase.verifySize(basis{1}, [9, 5]);
             testCase.verifyEqual(basis{1}(1:4, :), zeros(4, 5));
             testCase.verifyEqual(basis{1}.' * basis{1}, eye(5), AbsTol=1e-12);

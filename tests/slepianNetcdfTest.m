@@ -12,6 +12,11 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
         Region
     end
 
+    properties (TestParameter)
+        reader = {"basisOnly", "prepare", "project"}
+        incomplete = {false, true}
+    end
+
     methods (TestMethodSetup)
         function isolate(t)
             import matlab.unittest.fixtures.*
@@ -89,6 +94,64 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             t.verifyEqual(reads.names(), ["slep_basis", "slep_eigval"]);
             reads.verifySlab('slep_basis', [1 1], [Inf 3]);
             reads.verifySlab('slep_eigval', 1, 3);
+        end
+
+        function shannonReadsOnlyRetainedModes(t, reader)
+            % Read the saved scalar once, before any basis columns.
+            folder = fullfile(t.Folder, 'GLMALPHA');
+            mkdir(folder);
+            G = reshape(1:625^2, 625, 625);
+            V = [0.98; 0.95; 0.91; zeros(622, 1)];
+            N = sum(V);
+            writeBasisFixture(folder, t.Region.Id, G, V, N);
+            reads = recordNcReads(t);
+            switch reader
+                case "basisOnly"
+                    basis = ulmo.slepian.glmalpha(t.Region, 24, J = "Shannon", ...
+                        SortByConcentration = false, BeQuiet = true);
+                case "prepare"
+                    GVN = prepareslepianbasis(t.Region, 24);
+                    [basis, values, shannon] = GVN{:};
+                case "project"
+                    plm = zeros(addmup(24), 4);
+                    [~, values, shannon, ~, basis] = plm2slep_new(plm, t.Region, 24, ...
+                        J = "Shannon", NoSort = true, BeQuiet = true);
+            end
+            t.verifyEqual(basis, G(:, 1:3));
+            reads.verifySlab('slep_basis', [1 1], [Inf 3]);
+            expected = ["shannon_number", "slep_basis"];
+            if reader ~= "basisOnly"
+                t.verifyEqual({values, shannon}, {V(1:3), N});
+                reads.verifySlab('slep_eigval', 1, 3);
+                expected = [expected, "slep_eigval", "sh_degree", "sh_order"];
+            end
+            t.verifyEqual(reads.names(), expected);
+        end
+
+        function shannonMissUsesOneKernelAndSavesFullBasis(t, incomplete)
+            % A missing or incomplete complement requires one kernel read.
+            kernel = ulmo.slepian.kernelcp(4, t.Region, BeQuiet = true);
+            folder = fullfile(t.Folder, 'GLMALPHA');
+            file = fullfile(folder, "GLMALPHA-" + t.Region.Id + "-L1_4-anti.nc");
+            if incomplete
+                mkdir(folder);
+                ulmo.nc.writeVariable(file, 'max_slep_mode', int32(24));
+            end
+
+            reads = recordNcReads(t);
+            args = {t.Region, [1 4], 'anti', true, 'BeQuiet', true};
+            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, J = "Shannon");
+            t.verifyEqual(reads.names(), "localisation_kernel");
+            t.verifyEqual(N, 24 - trace(kernel(2:end, 2:end)), AbsTol = 1e-12);
+            t.assertSize(G, [25 round(N)]);
+            t.verifyLessThan(round(N), 24);
+            created = ulmo.nc.readCreationTime(file);
+            [fullG, fullV, degrees, orders, fullN] = ulmo.slepian.glmalpha(args{:}, J = "all");
+            t.verifySize(fullG, [25 24]);
+            t.verifyEqual({G, V, EL, EM, N}, ...
+                {fullG(:, 1:round(N)), fullV(1:round(N)), degrees, orders, fullN});
+            t.verifyEqual(ulmo.nc.readCreationTime(file), created);
+            t.verifyEqual(nnz(reads.names() == "localisation_kernel"), 1);
         end
 
         function refreshWithOneModeStoresFullComplement(t)

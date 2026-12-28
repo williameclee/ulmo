@@ -497,7 +497,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             calls = ULMO_SEISMIC_FIXTURE.calls;
             selected = [20, 30];
             [part, partStd, time, steps] = testCase.call('Sumatra', 60, testCase.Origins(1), ...
-                TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
+                Truncation = "sHaNnOn", TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
             testCase.verifyEqual(part, permute(all(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(partStd, permute(allStd(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(steps, permute(allSteps, [2, 3, 1]));
@@ -792,7 +792,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'PolynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
-                {'FitRange', testCase.Time([10, end]).'}, {'Deg1Correction', false}, ...
+                {'Truncation', "all"}, {'FitRange', testCase.Time([10, end]).'}, {'Deg1Correction', false}, ...
                 {'C2030Correction', "TN11e"}};
 
             for iOption = 1:numel(alternatives)
