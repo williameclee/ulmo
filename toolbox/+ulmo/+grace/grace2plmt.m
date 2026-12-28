@@ -11,9 +11,9 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Centres: CSR, GFZ, JPL or CSR mascon.
-%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
-%       RL05 uses degree 60 for CSR and 90 for GFZ/JPL. CSR mascon uses 720.
+%       See grace_sh_products.csv for supported centres, releases and source degrees.
+%       A fixed source degree overrides the requested degree with a warning.
+%       Otherwise the requested degree must match a catalogue entry.
 %       Default product: {'CSR', 'RL06', 60}.
 %   Unit (optional) - Output coefficient unit.
 %       'SD': surface load in kg/m^2, equivalent to mm of fresh
@@ -93,7 +93,7 @@
 %   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, ulmo.sle.solveDegree1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)
@@ -224,7 +224,11 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
         upper(Pcenter), Rlevel);
 
     % Find original data files if processed ones are not available
-    [inputFiles, Ldata] = getinputfiles(Pcenter, Rlevel, Ldata, inputFolder);
+    pattern = getGraceSHFilePattern(Pcenter, Rlevel, Ldata);
+    files = dir(fullfile(inputFolder, pattern));
+    assert(~isempty(files), 'ULMO:grace2plmt:LoadData:NoRawGRACEDataFound', ...
+        'No data files found in %s', inputFolder);
+    inputFiles = {files.name};
     fprintf(logFid, '%d files to process\n', length(inputFiles));
 
     isMascon = strcmp(Pcenter, 'CSR mascon');
@@ -247,7 +251,7 @@ function [gracePlmt, graceStdPlmt, dates, gravityParam, equatorRadius] = ...
 
     % Degree 1 correction setup
     % Special handling for CSR mascon
-    if strcmp(Pcenter, 'CSR mascon')
+    if isMascon
         deg1Pcenter = 'CSR';
     else
         deg1Pcenter = Pcenter;
@@ -454,66 +458,6 @@ function [inputFolder, outputPath, logPath] = ...
 
     if ~isfile(outputPath) == 2 && ~exist(inputFolder, 'dir') == 2
         error('The data you asked for are not currently stored\nPlease check the input folder %s', inputFolder)
-    end
-
-end
-
-% Get the raw input files
-function [dataFiles, Ldata] = ...
-        getinputfiles(Pcenter, Rlevel, Ldata, inputFolder)
-
-    if strcmpi(Rlevel, 'RL05')
-
-        switch Pcenter
-            case 'CSR'
-                dataFiles = ls2cell(fullfile(inputFolder, 'GSM-2_2*-2*_*_UTCSR_0060_0005*'));
-            case 'GFZ'
-                dataFiles = ls2cell(fullfile(inputFolder, 'GSM-2_2*-2*_*_EIGEN_G---_005a'));
-            case 'JPL'
-                dataFiles = ls2cell(fullfile(inputFolder, 'GSM-2_2*-2*_*_JPLEM_0000_0005*'));
-            otherwise
-                error('ULMO:grace2plmt:LoadData:SolutionDNE', ...
-                    '%s %s solutions not available', ...
-                    upper(Pcenter), Rlevel);
-        end
-
-    elseif strcmpi(Rlevel, 'RL06')
-
-        if strcmp(Pcenter, 'CSR mascon')
-            dataFiles = ls2cell(fullfile(inputFolder, 'GSU-2_*_B---_06*'));
-
-            if isempty(dataFiles)
-                error('ULMO:grace2plmt_new:LoadData:NoRawGRACEDataFound', ...
-                    'No data files found in %s', inputFolder)
-            end
-
-            return
-        end
-
-        % Get the data files
-        switch Ldata
-            case 60
-                dataFiles = ls2cell(fullfile(inputFolder, ...
-                'GSM-2_*_BA01_06*'));
-            case 96
-                dataFiles = ls2cell(fullfile(inputFolder, ...
-                'GSM-2_*_BB01_06*'));
-            otherwise
-                error("ULMO:grace2plmt:LoadData:SolutionDNE", ...
-                    '%s degree %d solutions not available', ...
-                    upper(Pcenter), Ldata);
-        end
-
-    else
-        error('ULMO:grace2plmt:LoadData:SolutionLoadingNotImplemented', ...
-            'Loading %s %s solutions is not currently implemented', ...
-            upper(Pcenter), Rlevel);
-    end
-
-    % Make sure the files exist
-    if isempty(dataFiles)
-        error("ULMO:grace2plmt:LoadData:NoRawGRACEDataFound", ...
-            'No data files found in %s', inputFolder)
     end
 
 end

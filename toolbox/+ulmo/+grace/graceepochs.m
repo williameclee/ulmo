@@ -11,14 +11,11 @@
 %   [epochs, synthetic, eqRad] = ulmo.grace.graceepochs(__)
 %
 % Input arguments
-%   product - Product specification cell array {centre, release, degree}
-%       - centre: 'CSR', 'GFZ', 'JPL' or 'CSR mascon'. Default is 'CSR'.
-%       - release: 'RL05' or 'RL06', or numeric 5 or 6. Default is 'RL06'.
-%       - degree: RL06 GSM degree 60 or 96. RL05 uses CSR degree 60 and
-%           GFZ/JPL degree 90; CSR mascons use RL06 degree 720. These fixed
-%           product degrees override the supplied value, as in ulmo.grace.grace2plmt.
-%           Default degree: 60.
-%       The default cell array is {'CSR', 'RL06', 60}.
+%   product (optional) - GRACE source as {centre, release, source degree}.
+%       See grace_sh_products.csv for supported centres, releases and source degrees.
+%       Release labels are case-insensitive. Numeric releases 5 and 6 are also accepted.
+%       A fixed source degree overrides the requested degree with a warning.
+%       Default product: {'CSR', 'RL06', 60}.
 %       Data type: CELL
 %       Dimension: [1 x 3]
 %   timelim - Time range of interest
@@ -50,7 +47,7 @@
 %   2026/09/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
 
@@ -65,36 +62,15 @@ function [epochs, synthetic, eqRad] = graceepochs(product, timelim)
         eqRad (1, 1) double
     end
 
-    centre = validatestring(product{1}, {'CSR', 'GFZ', 'JPL', 'CSR mascon'});
-    release = product{2};
-
-    if isnumeric(release)
-        validateattributes(release, {'numeric'}, {'scalar', 'integer', 'finite'});
-        release = sprintf('RL%02d', release);
+    if isnumeric(product{2})
+        validateattributes(product{2}, {'numeric'}, {'scalar', 'real', 'integer', 'finite'});
+        product{2} = sprintf('RL%02d', product{2});
     end
-
-    release = upper(string(release));
-    validateattributes(product{3}, {'numeric'}, {'scalar', 'integer', 'positive', 'finite'});
-    assert(isscalar(release) && ismember(release, ["RL05", "RL06"]), ...
-        'ULMO:Epochs:UnsupportedProduct', 'Epoch discovery supports RL05 and RL06 products.');
-
-    if strcmp(centre, 'CSR mascon')
-        assert(release == "RL06", 'ULMO:Epochs:UnsupportedProduct', 'CSR mascons require RL06.');
-        pattern = 'GSU-2_*_B---_06*';
-    elseif release == "RL05"
-
-        switch centre
-            case 'CSR', pattern = 'GSM-2_2*-2*_*_UTCSR_0060_0005*';
-            case 'GFZ', pattern = 'GSM-2_2*-2*_*_EIGEN_G---_005a';
-            case 'JPL', pattern = 'GSM-2_2*-2*_*_JPLEM_0000_0005*';
-        end
-
-    else
-        assert(ismember(product{3}, [60, 96]), 'ULMO:Epochs:UnsupportedProduct', ...
-        'RL06 GSM epoch discovery supports degree 60 or 96.');
-        patterns = {'GSM-2_*_BA01_06*', 'GSM-2_*_BB01_06*'};
-        pattern = patterns{1 + (product{3} == 96)};
-    end
+    mustBeGraceSHProduct(product);
+    product{2} = upper(product{2});
+    product = resolveGraceSHProduct(product);
+    [centre, release, degree] = product{:};
+    pattern = getGraceSHFilePattern(centre, release, degree);
 
     if ~isempty(getenv('ORIGINALGRACEDATA'))
         folder = fullfile(getenv('ORIGINALGRACEDATA'), release, centre);

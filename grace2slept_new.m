@@ -9,8 +9,7 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Centres: CSR, GFZ, JPL or CSR mascon.
-%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
+%       See grace_sh_products.csv for supported centres, releases and source degrees.
 %       Default product: {'CSR', 'RL06', 60}.
 %   region (optional) - Concentration region as a configured ulmo.GeoRegion,
 %       boundary-function name, constructor arguments,
@@ -76,7 +75,7 @@
 %   ulmo.grace.grace2plmt, PLM2SLEP
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, FJ Simons (fjsimons@alum.mit.edu)
 
@@ -261,7 +260,7 @@ function outputPath = getoutputfile(region, L, ...
     end
 
     productStr = sprintf('%s%s%d%s', erase(product{1}, " "), ...
-        extractAfter(upper(string(product{2})), 'RL'), product{3}, corrections.Suffix);
+        product{2}(3:end), product{3}, corrections.Suffix);
 
     if strcmpi(unit, 'SD')
          % Sanitize love number source for use in filenames (remove whitespace)

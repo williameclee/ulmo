@@ -12,8 +12,8 @@
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
-%   product - GRACE {centre, release, degree} cell.
-%       Supported releases are "RL05" and "RL06".
+%   product - GRACE source as {centre, release, source degree}.
+%       See grace_sh_products.csv for supported centres, releases and source degrees.
 %   eqs - Name or coordinates that identify an earthquake.
 %       Unit: degrees for coordinates.
 %   radius - Cap radius for the fit.
@@ -23,7 +23,7 @@
 %       Supply an origin for each epicentre that has no catalogue match.
 %       Supplied origins are authoritative even for named earthquakes.
 %   L (optional) - Maximum localisation/output degree.
-%       Default degree: product{3}.
+%       Default degree: the resolved source degree.
 %       The Slepian basis uses degrees 2:L; degrees 0 and 1 are excluded.
 %   RelaxationTimescales (name-value) - Relaxation timescale shared by
 %       all earthquakes or one per earthquake.
@@ -123,7 +123,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, origins, L, options)
@@ -133,7 +133,7 @@ arguments (Input)
     eqs
     radius double {mustBeReal, mustBeFinite, mustBePositive, mustBeLessThanOrEqual(radius, 180)}
     origins datetime = NaT(0, 1);
-    L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product{3}
+    L (1, 1) double {mustBeFinite, mustBeInteger} = product{3}
     options.RelaxationTimescales
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["SD", "POT", "GRAV"])} = "SD"
     options.DimensionOrder (1, 1) string ...
@@ -154,6 +154,10 @@ end
 
 % Resolve GRACE product and post-processing steps
 product = resolveGraceSHProduct(product);
+if nargin < 5
+    L = product{3};
+end
+mustBeGreaterThanOrEqual(L, 2);
 assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
 corrs = gracecorrections(product{2}, options);
 dfltCorrs = gracecorrections(product{2}, struct());

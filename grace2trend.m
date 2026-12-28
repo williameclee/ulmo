@@ -18,8 +18,7 @@
 %   fitwhat (optional) - Polynomial degree followed by periodic terms in days.
 %       Default fit: [3, 365.25, 182.625, 161].
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Centres: CSR, GFZ, JPL or CSR mascon.
-%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
+%       See grace_sh_products.csv for supported centres, releases and source degrees.
 %       Default product: {'CSR', 'RL06', 60}.
 %   GIACorrection (name-value) - GIA model to subtract. Use false to disable
 %       the correction or true to select Paulson07.
