@@ -1,4 +1,8 @@
 %% GRACE2TRENDREGIONTEST - Checks regional trend calculations and file lookup.
+%
+% Last modified
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+
 classdef grace2trendRegionTest < matlab.unittest.TestCase
     properties
         Folder
@@ -29,16 +33,13 @@ classdef grace2trendRegionTest < matlab.unittest.TestCase
             G = eye(4);
             V = [1; 0.8; 0.7; 0.6];
             N = 1;
-            EM = [];
-            EL = [];
             for iRegion = 1:2
                 id = t.Regions(iRegion).Id;
                 slept = t.Coefficients;
                 stdSlept = ones(size(slept));
                 save(fullfile(t.Folder, 'SlepianExpansions', "grace2slept-JPL0590-" + id + ...
                     "-1-4-SD_ISSM.mat"), 'dates', 'slept', 'stdSlept');
-                save(fullfile(t.Folder, 'GLMALPHA', "glmalpha-" + id + "-1-4.mat"), ...
-                    'G', 'V', 'N', 'EL', 'EM');
+                writeBasisFixture(fullfile(t.Folder, 'GLMALPHA'), id, G, V, N);
                 eigfunINT = iRegion * (1:4) / 8;
                 save(fullfile(t.Folder, 'EIGFUNINT', "EIGFUNINT-" + id + "-1.mat"), 'eigfunINT');
             end

@@ -6,7 +6,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
 
@@ -719,7 +719,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function noSaveDoesNotCreateEarthquakeOrBasisCache(testCase)
             testCase.call('Sumatra', 60, testCase.Origins(1), SaveData = false);
             testCase.verifyFalse(isfolder(fullfile(getenv('GRACEDATA'), 'Seismic')));
-            testCase.verifyEmpty(dir(fullfile(testCase.Scratch, 'GLMALPHA', '*.mat')));
+            testCase.verifyEmpty(dir(fullfile(testCase.Scratch, 'GLMALPHA', '*.nc')));
             testCase.verifyFalse(isfolder(fullfile(testCase.Scratch, 'SDWCAP')));
         end
 

@@ -6,7 +6,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianCacheWritesTest < matlab.unittest.TestCase
 
@@ -42,28 +42,22 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             name = "xyzs2slepregionfixture";
             region = ulmo.GeoRegion(name);
-            basisFile = fullfile(t.Folder, 'GLMALPHA', "glmalpha-" + region.Id + "-1-4.mat");
-            kernelFile = fullfile(t.Folder, 'KERNELC', "WREG-" + region.Id + "-1.mat");
             XY = region.Lonlat;
             expected = ulmo.slepian.kernelcp(1, XY, SaveData = false, BeQuiet = true);
 
             % An incomplete basis must use the existing kernel, even without saving.
             Klmlmp = eye(4) / 2;
-            K1 = [];
-            K = [];
-            save(kernelFile, 'Klmlmp', 'XY', 'K1', 'K');
-            G = eye(4);
+            kernelFile = writeKernelFixture(fullfile(t.Folder, 'KERNELC'), region.Id, Klmlmp, XY);
             V = ones(4, 1) / 4;
             [EM, EL] = addmout(1);
-            save(basisFile, 'G', 'V', 'EL', 'EM');
+            basisFile = writeBasisFixture(fullfile(t.Folder, 'GLMALPHA'), region.Id, eye(4), V);
             before = snapshot(t.Folder);
             [~, values] = ulmo.slepian.glmalpha(name, 1, SaveData = false, BeQuiet = true);
             t.verifyEqual(values, diag(Klmlmp));
             t.verifyEqual(snapshot(t.Folder), before);
 
             % A complete basis takes precedence over the kernel.
-            N = sum(V);
-            save(basisFile, 'N', '-append');
+            ulmo.nc.writeVariable(basisFile, 'shannon_number', sum(V));
             before = snapshot(t.Folder);
             [~, values] = ulmo.slepian.glmalpha(name, 1, BeQuiet = true);
             t.verifyEqual(values, V);
@@ -79,14 +73,12 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyEqual(shannonNumber, trace(expected), AbsTol = 1e-12);
 
             if saveData
-                kernel = load(kernelFile);
-                t.verifyEqual(kernel.Klmlmp, expected, AbsTol = 1e-12);
-                t.verifyEqual(kernel.region.Id, region.Id);
-                t.verifyEqual(kernel.XY, XY);
-                saved = load(basisFile);
-                t.verifyEqual(saved.G, basis);
-                t.verifyEqual(saved.V, values);
-                t.verifyEqual(saved.N, shannonNumber);
+                t.verifyEqual(ncread(kernelFile, 'localisation_kernel'), expected, AbsTol = 1e-12);
+                t.verifyEqual(string(ncreadatt(kernelFile, '/', 'region_id')), string(region.Id));
+                t.verifyEqual([ncread(kernelFile, 'lon'), ncread(kernelFile, 'lat')], XY);
+                t.verifyEqual(ncread(basisFile, 'slep_basis'), basis);
+                t.verifyEqual(ncread(basisFile, 'slep_eigval'), values);
+                t.verifyEqual(ncread(basisFile, 'shannon_number'), shannonNumber);
             else
                 t.verifyEqual(snapshot(t.Folder), before);
             end
@@ -102,37 +94,28 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyTrue(isfile(fullfile(t.Folder, 'gausslegendrecof.mat')));
         end
 
-        function kernelStoresRegion(t)
-            t.calculate('kernel');
-            files = dir(fullfile(t.Folder, 'KERNELC', '*.mat'));
-            t.assertNumElements(files, 1);
-            cache = load(fullfile(files.folder, files.name));
-            t.verifyEqual(cache.region, t.Polygon);
-            t.verifyFalse(isfield(cache, 'domain'));
-        end
-
-        function labelledOutlineUsesSameFileForReadAndWrite(t)
-            ulmo.slepian.kernelcp(1, t.Polygon, "test-outline", BeQuiet=true);
-            file = fullfile(t.Folder, 'KERNELC', 'WREG-test-outline-1.mat');
-            cache = load(file, 'region');
-            t.verifyEqual(cache.region, t.Polygon);
-            Klmlmp = 42;
-            save(file, 'Klmlmp', '-append');
-            cached = ulmo.slepian.kernelcp(1, t.Polygon, "test-outline", SaveData=false, BeQuiet=true);
-            t.verifyEqual(cached, Klmlmp);
+        function outlineUsesOnlyVertices(t)
+            % The same outline identifies the kernel and basis without a text label.
+            id = "Outline" + hash(t.Polygon, 'sha1');
+            t.calculate('basis');
+            path = fullfile(t.Folder, 'KERNELC', "KERNELC-" + id + "-L1-G101.nc");
+            t.verifyEqual(string(ncreadatt(path, '/', 'region_id')), id);
+            t.verifyEqual([ncread(path, 'lon'), ncread(path, 'lat')], t.Polygon);
+            t.verifyTrue(isfile(fullfile(t.Folder, 'GLMALPHA', "GLMALPHA-" + id + "-L1.nc")));
+            t.verifyError(@() ulmo.slepian.kernelcp(1, t.Polygon, "test-outline"), ...
+                'ULMO:kernelcp:OutlineLabel');
         end
 
         function ignoresRetiredKernelFolder(t)
             expected = t.calculate('kernel');
-            files = dir(fullfile(t.Folder, 'KERNELC', '*.mat'));
+            files = dir(fullfile(t.Folder, 'KERNELC', '*.nc'));
             t.assertNumElements(files, 1);
             currentFile = fullfile(files.folder, files.name);
             retiredFolder = fullfile(t.Folder, 'KERNELCP');
             mkdir(retiredFolder);
             retiredFile = fullfile(retiredFolder, files.name);
             movefile(currentFile, retiredFile);
-            Klmlmp = 42;
-            save(retiredFile, 'Klmlmp', '-append');
+            ncwrite(retiredFile, 'localisation_kernel', 42 * eye(4));
 
             actual = t.calculate('kernel', SaveData=false);
             t.verifyEqual(actual, expected, AbsTol=1e-12);

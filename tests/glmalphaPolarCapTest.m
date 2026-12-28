@@ -4,7 +4,7 @@
 %   2026/11/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef glmalphaPolarCapTest < matlab.unittest.TestCase
 
@@ -41,7 +41,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             cached = ulmo.slepian.glmalpha(60, 4, 1, 0, 0.01, SaveData = false, BeQuiet = true);
             testCase.verifyNotEqual(continued, baseline);
             testCase.verifyEqual(cached, continued);
-            testCase.verifyNumElements(dir(fullfile(testCase.Folder, 'GLMALPHAPTO', '*.mat')), 1);
+            testCase.verifyNumElements(dir(fullfile(testCase.Folder, 'GLMALPHAPTO', '*.nc')), 1);
         end
 
         function fractionalRadiiHaveDistinctCaches(testCase)
@@ -49,11 +49,11 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             [~, ~, ~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, BeQuiet = true);
             testCase.verifyNotEqual(first, second);
             folder = fullfile(testCase.Folder, 'GLMALPHA');
-            testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p1-4-1-0.mat')));
-            testCase.verifyTrue(isfile(fullfile(folder, 'glmalpha-20p2-4-1-0.mat')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap20p1-L4.nc')));
+            testCase.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap20p2-L4.nc')));
         end
 
-        function integerRadiusReusesExistingCacheName(testCase)
+        function ignoresLegacyCapEvenWhenBothFormatsExist(testCase)
             folder = fullfile(testCase.Folder, 'GLMALPHA');
             mkdir(folder);
             G = eye(25);
@@ -62,8 +62,52 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             N = 0;
             save(fullfile(folder, 'glmalpha-20-4-1-0.mat'), 'G', 'V', 'EL', 'EM', 'N');
             [cachedG, cachedV] = ulmo.slepian.glmalpha(20, 4, SaveData = false, BeQuiet = true);
-            testCase.verifyEqual(cachedG, G);
-            testCase.verifyEqual(cachedV, V);
+            testCase.verifyNotEqual(cachedG, G);
+            testCase.verifyNotEqual(cachedV, V);
+            testCase.verifyEmpty(dir(fullfile(folder, '*.nc')));
+            actual = ulmo.slepian.glmalpha(20, 4, BeQuiet = true);
+            testCase.verifyEqual(actual, cachedG);
+            testCase.verifyEqual(ulmo.slepian.glmalpha(20, 4, BeQuiet = true), actual);
+            legacy = load(fullfile(folder, 'glmalpha-20-4-1-0.mat'));
+            testCase.verifyEqual(legacy.G, G);
+        end
+
+        function preservesBlockOrderAndCachedOutputs(testCase)
+            % The cap cache retains mode order and returns the established placeholders.
+            args = {20.5, 4, 2, 1, 0.01, 1, 'BeQuiet', true};
+            [G, V, EL, EM, N, power, orders, ranks] = ulmo.slepian.glmalpha(args{:});
+            testCase.verifySize(power, [25 5]);
+            testCase.verifyNotEmpty(orders);
+            testCase.verifyNotEmpty(ranks);
+            path = fullfile(testCase.Folder, 'GLMALPHAPTO', ...
+                'GLMALPHA-DoubleCap20p5_blocks_up0p01_rescaled-L4.nc');
+            testCase.verifyEqual(ncread(path, 'sh_degree'), int32(EL));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32(EM));
+            testCase.verifyEqual(ncread(path, 'slep_mode'), int32((1:25)'));
+            info = ncinfo(path, 'slep_basis');
+            testCase.verifyEqual(info.DeflateLevel, 4);
+            testCase.verifyFalse(info.Shuffle);
+            testCase.verifyEqual(string({info.Dimensions.Name}), ["sh_mode", "slep_mode"]);
+            cached = cell(1, 8);
+            [cached{:}] = ulmo.slepian.glmalpha(args{:}, SaveData = false);
+            testCase.verifyEqual(cached, {G, V, EL, EM, N, [], zeros(1, 25), zeros(1, 25)});
+        end
+
+        function distinguishesContinuationAndDegreeRanges(testCase)
+            % Only continued bases depend on the rescaling flag.
+            original = ulmo.slepian.glmalpha(20, 4, BeQuiet = true);
+            same = ulmo.slepian.glmalpha(20, 4, 1, 0, 0, 1, BeQuiet = true);
+            testCase.verifyEqual(same, original);
+            testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'GLMALPHAPTO')));
+            downward = ulmo.slepian.glmalpha(20, 4, 1, 0, -0.01, BeQuiet = true);
+            testCase.verifyNotEqual(downward, original);
+            testCase.verifyTrue(isfile(fullfile(testCase.Folder, 'GLMALPHAPTO', ...
+                'GLMALPHA-Cap20_down0p01-L4.nc')));
+            fromZero = ulmo.slepian.glmalpha(20, [0 4], BeQuiet = true);
+            testCase.verifySize(fromZero, [25 25]);
+            files = dir(fullfile(testCase.Folder, 'GLMALPHA', '*.nc'));
+            testCase.verifyEqual(sort(string({files.name})), ...
+                ["GLMALPHA-Cap20-L0_4.nc", "GLMALPHA-Cap20-L4.nc"]);
         end
 
         function numbersRoundTripThroughFilenameTokens(testCase)
@@ -90,7 +134,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             testCase.verifyEqual(N, lowpassN, AbsTol = 1e-12);
             testCase.verifyEqual(G * diag(V) * G.', ...
                 lowpass * diag(lowpassV) * lowpass.', AbsTol = 1e-12);
-            testCase.verifyEmpty(dir(fullfile(testCase.Folder, '**', '*.mat')));
+            testCase.verifyEmpty(dir(fullfile(testCase.Folder, '**', '*.nc')));
         end
 
         function positiveMinimumMatchesIndependentKernel(testCase)
@@ -121,7 +165,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             [cachedG, cachedV] = ulmo.slepian.glmalpha(radius, [minDegree, maxDegree], SaveData = false, BeQuiet = true);
             testCase.verifyEqual(cachedG, G);
             testCase.verifyEqual(cachedV, V);
-            testCase.verifyNumElements(dir(fullfile(testCase.Folder, '**', '*.mat')), 1);
+            testCase.verifyNumElements(dir(fullfile(testCase.Folder, '**', '*.nc')), 1);
             testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'SDWCAP')));
         end
 

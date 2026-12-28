@@ -282,8 +282,8 @@
       {
         "name": "pars",
         "kind": "ordered",
-        "type": [["numeric", "vector"], ["char"], ["string", "scalar"], ["numel=0"]],
-        "purpose": "boundary upscaling, outline identifier or patch angles in radians"
+        "type": [["numeric", "vector"], ["numel=0"]],
+        "purpose": "boundary upscaling or patch angles in radians"
       },
       {
         "name": "ngl",

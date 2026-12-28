@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
     properties
@@ -705,7 +705,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             t.assertNumElements(mask, 1);
             maskPath = fullfile(mask.folder, mask.name);
             maskBytes = readbinary(maskPath);
-            basis = dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.mat'));
+            basis = dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.nc'));
             t.assertNumElements(basis, 1);
             basisPath = fullfile(basis.folder, basis.name);
             basisBytes = readbinary(basisPath);
@@ -742,12 +742,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             % An existing Arctic projection must be rebuilt using geographic observations.
             t.writePolarSSH();
             folder = fullfile(fileparts(t.Folder), 'GLMALPHA');
-            G = 1;
-            V = 0.01;
-            N = V;
-            EL = 0;
-            EM = 0;
-            save(fullfile(folder, 'glmalpha-Arctic-0-1.mat'), 'G', 'V', 'N', 'EL', 'EM');
+            writeBasisFixture(folder, 'Arctic', 1, 0.01, 0.01);
             folder = fullfile(fileparts(t.Folder), 'SSH', 'SlepianExpansions');
             mkdir(folder);
             path = fullfile(folder, 'ssh2slept-NASASSH-Tmidmonth-Arctic-0-1-m.nc');

@@ -34,7 +34,9 @@
 %       Default distance: 0.
 %   resc (optional) - Whether to rescale continued cap modes to unit energy.
 %       Default flag: false.
-%   J (optional) - Number of leading geographical modes to retain.
+%   J (optional) - Number of leading geographical modes to return.
+%       The Simons method caches all modes. A smaller J reads only the
+%       requested columns and their eigenvalues from a cached basis.
 %       Default count: all modes in the degree range.
 %   anti (optional) - Whether to concentrate in the complementary region.
 %       Default flag: false.
@@ -64,11 +66,11 @@
 %       Size: (nModes, 1) for geographical regions with the Simons method.
 %       Size: (1, nModes) for polar caps or EfficientSlepian.
 %   EL - Spherical harmonic degree of each row of G.
-%       Size: (Lmax+1)^2 elements.
+%       Size: ((Lmax+1)^2, 1).
 %   EM - Signed spherical harmonic order of each row of G.
-%       Size: (Lmax+1)^2 elements.
+%       Size: ((Lmax+1)^2, 1).
 %   N - Shannon number.
-%       The sum includes all modes in the degree range before truncation.
+%       The sum includes all modes in the degree range.
 %       Size: scalar.
 %   GM2AL - Power of each cap mode at each degree.
 %       Each entry sums the squared coefficients over all orders.
@@ -79,15 +81,24 @@
 %       Size: (1, nModes) for polar caps.
 %
 % Output files
-%   The Simons method reads or writes the following MAT files under IFILES.
-%   GLMALPHA/glmalpha-<region>-<L>-<J>[-anti].mat
-%   GLMALPHA/glmalphabl-<region>-<Lmin>-<Lmax>-<J>[-anti].mat
-%       <region> is the region identifier or the hash of an outline.
-%   GLMALPHA/glmalpha-<radius>-<L>-<sord>-<blox>.mat
-%   GLMALPHA/glmalphabl-<radius>-<Lmin>-<Lmax>-<sord>-<blox>.mat
-%   GLMALPHAPTO/<hash>.mat
-%       Continued or rescaled polar-cap basis.
-%   G, V, EL, EM, N - Basis outputs as described above.
+%   GLMALPHA/GLMALPHA-<regionId>-L<degrees>[-anti].nc
+%       Use the region ID or Outline followed by the hash of the vertices.
+%       Use Lmax or Lmin_Lmax for degrees. All J values share this file.
+%   GLMALPHA/GLMALPHA-<capId>-L<degrees>.nc
+%   GLMALPHAPTO/GLMALPHA-<capId>-L<degrees>.nc
+%       Cap or DoubleCap precedes the radius in degrees. Append _blocks
+%       for block ordering. Continued caps use GLMALPHAPTO and append
+%       _up<distance> or _down<distance>, then _rescaled if requested.
+%   sh_mode, sh_degree, sh_order - Row indices, degrees and signed orders.
+%       netCDF size: (sh_mode).
+%   slep_mode, slep_eigval - Mode indices and concentration eigenvalues.
+%       netCDF size: (slep_mode).
+%   slep_basis - Coefficients of all modes, including zero rows.
+%       netCDF size: (slep_mode, sh_mode).
+%   min_sh_degree, max_sh_degree - Limits of the concentration problem.
+%   max_slep_mode - Full mode count (Lmax+1)^2 - Lmin^2.
+%   shannon_number - Shannon number.
+%       netCDF size: scalar for each of the four variables.
 %
 % Notes
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
@@ -102,7 +113,7 @@
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, FJ Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
@@ -138,14 +149,7 @@ function varargout = glmalpha(varargin)
     [lp, bp, maxL, ldim] = ldimension(L);
     truncation = conddefval(truncation, ldim);
 
-    % Output file
-    vars = {'G', 'V', 'EL', 'EM', 'N'};
-
     isCap = isnumeric(region) && isscalar(region);
-    dataPath = ...
-        getoutputfile(region, L, sord, blox, upco, resc, ...
-        truncation, anti, bp);
-
     GM2AL = [];
     MTAP = [];
     IMTAP = [];
@@ -159,24 +163,20 @@ function varargout = glmalpha(varargin)
         IMTAP = zeros([1, ldim]);
     end
 
-    %% Short circuting for efficient Slepian
+    %% Delegate to EfficientSlepian before looking up the Simons basis.
     if strcmpi(method, "efficient")
-
-        if anti
-            error("ULMO:glmalpha:UnsupportedComputationMethod", ...
-                ['Computing the Slepian kernel for the complement of the region is not supported by the efficient method.', ...
+        assert(~anti, "ULMO:glmalpha:UnsupportedComputationMethod", ...
+            ['Computing the Slepian kernel for the complement of the region is not supported by the efficient method.', ...
              'Change the method to "Simons".'])
-        elseif ~isscalar(L)
-            error("ULMO:glmalpha:UnsupportedComputationMethod", ...
-                ['Computing the band-passed Slepian kernel is not supported by the efficient method.', ...
+        assert(isscalar(L), "ULMO:glmalpha:UnsupportedComputationMethod", ...
+            ['Computing the band-passed Slepian kernel is not supported by the efficient method.', ...
              'Change the method to "Simons".'])
-        end
 
-        [EM, EL, ~, ~] = addmout(maxL);
+        [shOrder, shDegree, ~, ~] = addmout(maxL);
         [G, V, N] = glmalpha_eff(region, L, truncation, rotb, ...
             ForceNew = forceNew, SaveData = saveData, BeQuiet = beQuiet);
 
-        varargout = {G, V, EL, EM, N, GM2AL, MTAP, IMTAP};
+        varargout = {G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP};
 
         if nargout == 0
             plotvweightmap(G, V, region, beQuiet, callChain)
@@ -185,81 +185,69 @@ function varargout = glmalpha(varargin)
         return
     end
 
-    %% Short circuting if precomputed
-    if ~forceNew && exist(dataPath, 'file') && ...
-            all(ismember(vars, who('-file', dataPath)))
-        data = load(dataPath, vars{:});
+    %% Reuse a complete basis, even if its kernel has been removed.
+    if ~isCap
+        assert(isscalar(truncation) && isreal(truncation) && truncation >= 1 && ...
+            truncation <= ldim && truncation == fix(truncation), ...
+            'ULMO:glmalpha:InvalidTruncation', 'J must be an integer from 1 to %d.', ldim);
+    end
+    [dataPath, regionId] = locateBasisFile(region, L, sord, blox, upco, resc, anti);
+
+    reqVars = ["sh_mode", "sh_degree", "sh_order", "slep_mode", "slep_eigval", ...
+        "slep_basis", "min_sh_degree", "max_sh_degree", "max_slep_mode", "shannon_number"];
+    if ~forceNew && ulmo.nc.hasVariables(dataPath, reqVars)
+        [G, V, shDegree, shOrder, N] = readBasis(dataPath, isCap, truncation, nargout);
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'projection matrix'));
         end
 
-        varargout = {data.G, data.V, data.EL, data.EM, data.N, GM2AL, MTAP, IMTAP};
+        varargout = {G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP};
 
         if nargout == 0
-            plotvweightmap(data.G, data.V, region, beQuiet, callChain)
+            plotvweightmap(G, V, region, beQuiet, callChain)
         end
 
         return
-
     end
 
     %% Computing the localisation matrix
     % Find row indices into G belonging to the orders
-    [EM, EL, ~, blkm] = addmout(maxL);
+    [shOrder, shDegree, ~, blkm] = addmout(maxL);
 
-    % For geographical or lonlat regions
     if ~isCap
         upscale = sord;
         [G, V, N] = computeGeographicBasis( ...
-            L, region, upscale, anti, rotb, ldim, bp, EL, EM, xver, ...
+            L, region, upscale, anti, rotb, ldim, bp, shDegree, shOrder, xver, ...
             forceNew, saveData, beQuiet, mesg, callChain);
-
-        G = G(:, 1:truncation);
-        V = V(1:truncation);
-
-        if saveData
-            if ~isfolder(fileparts(dataPath))
-                mkdir(fileparts(dataPath));
-            end
-            try
-                save(dataPath, '-v7.3', 'G', 'V', 'EL', 'EM', 'N')
-            catch
-                save(dataPath, 'G', 'V', 'EL', 'EM', 'N')
-            end
-
-        end
-
     else
-        % For AXISYMMETRIC REGIONS
-        [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = computeAxisymmetricBasis( ...
-            region, sord, L, lp, bp, EM, EL, blkm, blox, upco, xver, resc);
+        [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = computeAxisymmetricBasis( ...
+            region, sord, L, lp, bp, shOrder, shDegree, blkm, blox, upco, xver, resc);
+    end
 
-        if ~strcmp(dataPath, 'neveravailable') && saveData
-
-            if ~isfolder(fileparts(dataPath))
-                mkdir(fileparts(dataPath));
-            end
-
-            save(dataPath, vars{:}, '-v7.3')
-        end
-
+    if saveData
+        minDegree = bp * L(1);
+        writeBasis(dataPath, regionId, isCap, minDegree, G, V, shDegree, shOrder, N);
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'projection matrix'));
         end
+    end
 
+    % Save the full eigensystem before selecting the requested geographical modes.
+    if ~isCap && truncation < ldim
+        G = G(:, 1:truncation);
+        V = V(1:truncation);
     end
 
     %% Returning requested variables
-    varargout = {G, V, EL, EM, N, GM2AL, MTAP, IMTAP};
+    varargout = {G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP};
 
     if nargout > 0
         return
     end
 
-    %% Plot eignvalue-weighted maps
     plotvweightmap(G, V, region, beQuiet, callChain)
 end
 
@@ -337,73 +325,103 @@ function varargout = parseinputs(Inputs)
          forceNew, saveData, beQuiet, callChain};
 end
 
-function dataPath = ...
-        getoutputfile(region, L, sord, blox, upco, resc, truncation, ...
-        anti, bp)
-
-    if upco == 0 && resc == 0
-
-        if isnumeric(region) && isscalar(region)
-            regionType = 'cap';
-        elseif isa(region, 'ulmo.region.GeoRegion')
-            regionType = 'region';
-        elseif ismatrix(region)
-            regionType = 'lonlat';
-        else
-            error('Unrecognised region type.')
+function [path, regionId] = locateBasisFile(region, L, sord, blox, upco, resc, anti)
+    folder = 'GLMALPHA';
+    degrees = join(string(L(:)), "_");
+    suffix = "";
+    if isnumeric(region) && isscalar(region)
+        regionId = "Cap" + num2filename(region);
+        if sord == 2
+            regionId = "Double" + regionId;
         end
-
-        % Don't bother with Efficient Slepian's own folder because it is offloaded to glmalpha_eff
-        dataFolder = fullfile(getenv('IFILES'), 'GLMALPHA');
+        if blox
+            regionId = regionId + "_blocks";
+        end
+        if upco ~= 0
+            folder = 'GLMALPHAPTO';
+            if upco > 0
+                regionId = regionId + "_up" + num2filename(upco);
+            else
+                regionId = regionId + "_down" + num2filename(-upco);
+            end
+            if resc == 1
+                regionId = regionId + "_rescaled";
+            end
+        end
     else
-        regionType = 'pto';
-        dataFolder = fullfile(getenv('IFILES'), 'GLMALPHAPTO');
+        if isnumeric(region)
+            regionId = "Outline" + hash(region, 'sha1');
+        else
+            regionId = string(region.Id);
+        end
+        if anti
+            suffix = "-anti";
+        end
     end
+    path = fullfile(getenv('IFILES'), folder, "GLMALPHA-" + regionId + "-L" + degrees + suffix + ".nc");
+end
 
-    switch regionType
-        case 'cap'
-            sord = conddefval(sord, 1);
+function [G, V, EL, EM, N] = readBasis(path, isCap, truncation, nOutputs)
+% Cap modes are grouped by signed order and cannot be truncated
+% Only geographical modes are stored in decreasing order of concentration
+if isCap, truncation = Inf; end
+G = ncread(path, 'slep_basis', [1, 1], [Inf, double(truncation)]);
 
-            if ~bp
-                outputFile = sprintf('glmalpha-%s-%i-%i-%i.mat', ...
-                    num2filename(region), L, sord, blox);
-            else
-                outputFile = sprintf('glmalphabl-%s-%i-%i-%i-%i.mat', ...
-                    num2filename(region), L(1), L(2), sord, blox);
-            end
+[V, EL, EM, N] = deal([]);
 
-        case 'region'
-
-            if ~bp
-                outputFile = sprintf('glmalpha-%s-%i-%i.mat', ...
-                    region.Id, L, truncation);
-            else
-                outputFile = sprintf('glmalphabl-%s-%i-%i-%i.mat', ...
-                    region.Id, L(1), L(2), truncation);
-            end
-
-        case 'lonlat'
-
-            if ~bp
-                outputFile = sprintf('glmalpha-%s-%i-%i.mat', ...
-                    hash(region, 'sha1'), L, truncation);
-            else
-                outputFile = sprintf('glmalphabl-%s-%i-%i-%i.mat', ...
-                    hash(region, 'sha1'), L(1), L(2), truncation);
-            end
-
-        case 'pto'
-            % Make a hash, who cares if it's human-readable?
-            outputFile = sprintf('%s.mat', ...
-                hash([region, L(:).', conddefval(sord, 1), blox, upco, resc], 'sha1'));
-            % For excessive verification of the upco'd case
+if nOutputs ~= 1 % A call without outputs plots the eigenvalue-weighted basis
+    V = ncread(path, 'slep_eigval', 1, double(truncation));
+    if isCap
+        V = V.';
     end
+end
 
-    if anti
-        outputFile = [outputFile(1:end - 4), '-anti.mat'];
-    end
+if nOutputs >= 3
+    EL = double(ncread(path, 'sh_degree'));
+end
+if nOutputs >= 4
+    EM = double(ncread(path, 'sh_order'));
+end
+if nOutputs >= 5
+    N = ncread(path, 'shannon_number');
+end
+end
 
-    dataPath = fullfile(dataFolder, outputFile);
+function writeBasis(path, regionId, isCap, minDegree, G, V, shDegree, shOrder, N)
+folder = fileparts(path);
+if ~isfolder(folder), mkdir(folder); end
+
+tmp = string(tempname(folder)) + ".nc";
+cleanup = onCleanup(@() deletefileifpresent(tmp));
+
+ulmo.nc.writeShCoordinate(tmp, shDegree, shOrder);
+nModes = size(G, 2);
+ulmo.nc.writeCoordinate(tmp, 'slep_mode', int32(1:nModes), 'real Slepian basis mode index');
+ulmo.nc.writeVariable(tmp, 'slep_eigval', V, Dimensions = {'slep_mode'}, ...
+    Attributes = {'long_name', 'Slepian concentration eigenvalue'});
+ulmo.nc.writeVariable(tmp, 'min_sh_degree', int32(minDegree), ...
+    Attributes = {'long_name', 'minimum spherical harmonic degree of the concentration problem'});
+ulmo.nc.writeVariable(tmp, 'max_slep_mode', int32(nModes), ...
+    Attributes = {'long_name', 'maximum retained Slepian mode index'});
+ulmo.nc.writeVariable(tmp, 'shannon_number', N, ...
+    Attributes = {'long_name', 'Shannon number'});
+
+% Keep runs of zeros together in cap bases
+% Target 1 MiB per chunk
+storage = {};
+if isCap
+    columns = min(nModes, max(1, floor(131072 / size(G, 1))));
+    storage = {'ChunkSize', [size(G, 1), columns], 'DeflateLevel', 4};
+end
+ulmo.nc.writeVariable(tmp, 'slep_basis', G, storage{:}, ...
+    Dimensions = {'sh_mode', 'slep_mode'}, ...
+    Attributes = {'long_name', 'Slepian basis matrix', 'coordinates', 'sh_degree sh_order'});
+ncwriteatt(tmp, '/', 'region_id', char(regionId));
+ulmo.nc.writeCreationTime(tmp);
+
+assert(~isfolder(path), 'ULMO:glmalpha:InvalidDestination', ...
+    'Cannot replace the directory %s with a basis file.', path);
+movefile(tmp, path, 'f');
 end
 
 function [lp, bp, maxL, ldim] = ldimension(L)
@@ -423,11 +441,9 @@ function [lp, bp, maxL, ldim] = ldimension(L)
     elseif bp
         ldim = (L(2) + 1) ^ 2 - L(1) ^ 2;
     end
-
 end
 
 function plotvweightmap(G, V, region, beQuiet, callChain)
-
     if ~beQuiet
         t = tic;
         templine = 'this may take a while...';
@@ -474,5 +490,4 @@ function plotvweightmap(G, V, region, beQuiet, callChain)
         fprintf(repmat('\b', 1, length(templine) + 1));
         fprintf('took %.1f seconds.\n', toc(t));
     end
-
 end

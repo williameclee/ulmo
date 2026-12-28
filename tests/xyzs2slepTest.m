@@ -1,7 +1,7 @@
 %% XYZS2SLEPTEST - Verifies harmonic conventions, masked fits, design reuse and propagated errors.
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef xyzs2slepTest < matlab.unittest.TestCase
 
@@ -87,7 +87,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             % The constructor's explicit Upscale must override the transform default.
             configured = ulmo.GeoRegion(regionName, Upscale=4, Buffer=2);
             c = plm2slep_new(lmcosi, {regionName, 2}, 3, Upscale=3, MoreRegionSpecs={'Upscale', 4});
-            cache = fullfile(getenv('IFILES'), 'GLMALPHA', ['glmalpha-', configured.Id, '-3-16.mat']);
+            cache = fullfile(getenv('IFILES'), 'GLMALPHA', ['GLMALPHA-', configured.Id, '-L3.nc']);
             testCase.verifyTrue(isfile(cache));
             testCase.verifyEqual(slep2plm_new(c, configured, 3, Truncation=16), lmcosi, AbsTol=2e-12);
             c = plm2slep_new(lmcosi, {regionName, 'Upscale', 4, 'Buffer', 2}, 3);

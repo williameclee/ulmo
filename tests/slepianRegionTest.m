@@ -4,7 +4,7 @@
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
 
@@ -86,21 +86,38 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual({GM2AL, MTAP, IMTAP}, {[], [], []});
 
             % Truncation selects modes from the full band-pass eigensystem.
-            kernelFile = fullfile(t.Folder, 'KERNELC', "WREG-" + region.Id + "-2.mat");
-            basisFile = fullfile(t.Folder, 'GLMALPHA', "glmalphabl-" + region.Id + "-1-2-2.mat");
+            kernelFile = fullfile(t.Folder, 'KERNELC', "KERNELC-" + region.Id + "-L2-G101.nc");
+            basisFile = fullfile(t.Folder, 'GLMALPHA', "GLMALPHA-" + region.Id + "-L1_2.nc");
             t.assertTrue(isfile(basisFile));
-            kernel = load(kernelFile, 'Klmlmp');
-            band = kernel.Klmlmp(2:end, 2:end);
+            t.verifyEqual(ncread(basisFile, 'max_slep_mode'), int32(8));
+            t.verifyEqual(ncread(basisFile, 'slep_mode'), int32((1:8)'));
+            fullG = ncread(basisFile, 'slep_basis');
+            fullV = ncread(basisFile, 'slep_eigval');
+            t.verifySize(fullG, [9 8]);
+            t.verifyEqual(G, fullG(:, 1:2));
+            t.verifyEqual(V, fullV(1:2));
+            t.verifyEqual(N, sum(fullV));
+            kernel = ncread(kernelFile, 'localisation_kernel');
+            band = kernel(2:end, 2:end);
             values = sort(eig(band), 'descend');
             t.verifyEqual(V, values(1:2), AbsTol = 1e-12);
             t.verifyEqual(N, trace(band), AbsTol = 1e-12);
 
             % A sign change preserves the mode and distinguishes a cache hit from recomputation.
-            G(:, 1) = -G(:, 1);
-            save(basisFile, 'G', '-append');
+            fullG(:, 1) = -fullG(:, 1);
+            ncwrite(basisFile, 'slep_basis', fullG);
+            created = ulmo.nc.readCreationTime(basisFile);
+            delete(kernelFile);
             cached = cell(1, 8);
-            [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], J = 2, SaveData = false, BeQuiet = true);
-            t.verifyEqual(cached, {G, V, EL, EM, N, GM2AL, MTAP, IMTAP});
+            for count = [5, 1, 2, 8]
+                [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], J = count, BeQuiet = true);
+                t.verifyEqual(cached, {fullG(:, 1:count), fullV(1:count), EL, EM, N, GM2AL, MTAP, IMTAP});
+            end
+            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], BeQuiet = true), fullG);
+            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], J = [], BeQuiet = true), fullG);
+            t.verifyEqual(ulmo.nc.readCreationTime(basisFile), created);
+            t.verifyFalse(isfile(kernelFile));
+            t.verifyNumElements(dir(fullfile(t.Folder, 'GLMALPHA', '*.nc')), 1);
         end
 
         function geographicBandPass(t)
@@ -230,20 +247,52 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             end
         end
 
+        function kernelRotationDiagnostics(t)
+            % Supply an asymmetric boundary and known angles to the real rotation.
+            writelines(["function [XY, lonc, latc] = antarctica(varargin)"
+                        "XY = [10 0; 20 0; 18 10; 10 10; 10 0];"
+                        "lonc = -37;"
+                        "latc = 28;"
+                        "end"], fullfile(t.Folder, 'antarctica.m'));
+            t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Folder));
+            useRotationFixture(t);
+            mkdir(fullfile(t.Folder, 'DLMB'));
+            dlmb(2);
+            args = {2, 'antarctica', [], 200, true, 'BeQuiet', true};
+            [kernel, XY, K1, K] = ulmo.slepian.kernelcp(args{:});
+            path = fullfile(t.Folder, 'KERNELC', 'KERNELC-Antarctica-L2-G101-rotb.nc');
+            t.verifyEqual(ncreadatt(path, '/', 'rotated_back'), uint8(1));
+            t.verifyEqual(ncread(path, 'rotation_z'), 37);
+            t.verifyEqual(ncread(path, 'rotation_y'), 28);
+            t.verifyEqual(XY, [10 0; 20 0; 18 10; 10 10; 10 0]);
+            t.verifySize(K1, [9 9]);
+            t.verifySize(K, [9 9]);
+            t.verifyNotEqual(kernel, K1);
+            cached = cell(1, 4);
+            [cached{:}] = ulmo.slepian.kernelcp(args{:}, SaveData = false);
+            t.verifyEqual(cached, {kernel, XY, K1, K});
+
+            % Three outputs compute K1 alone. A later hit must not run the check.
+            [~, ~, first] = ulmo.slepian.kernelcp(args{:}, ForceNew = true);
+            t.verifyEqual(first, K1);
+            t.verifyFalse(ulmo.nc.hasVariables(path, "localisation_kernel_rotation_check"));
+            ncwrite(path, 'localisation_kernel_rows_rotated_back', zeros(9));
+            [~, ~, first, last] = ulmo.slepian.kernelcp(args{:});
+            t.verifyEqual(first, zeros(9));
+            t.verifyEqual(last, 0);
+        end
+
         function constructorPrecedenceAndCacheLookup(t)
             % The stored values distinguish a cache hit from a fresh calculation.
             name = 'xyzs2slepregionfixture';
             region = ulmo.GeoRegion(name, Upscale = 4, Buffer = 2);
-            Klmlmp = 42;
+            Klmlmp = 42 * eye(4);
             XY = [7 8];
-            K1 = 11;
-            K = 12;
-            file = fullfile(t.Folder, 'KERNELC', ['WREG-', region.Id, '-1.mat']);
-            save(file, 'Klmlmp', 'XY', 'K1', 'K');
+            writeKernelFixture(fullfile(t.Folder, 'KERNELC'), region.Id, Klmlmp, XY);
             spec = {name, 'Buffer', 2, 'Upscale', 4};
             [actual, outline, first, last] = ulmo.slepian.kernelcp(1, spec, 3, ...
                 'rotb', false, SaveData = false, BeQuiet = true);
-            t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, K1, K});
+            t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, 0, 0});
             actual = ulmo.slepian.kernelcp(1, 'region', region, SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, Klmlmp);
             mkdir(fullfile(t.Folder, 'EIGFUNINT'));
