@@ -13,7 +13,8 @@ function [p, s, dates] = grace2plmt(varargin)
         ip = inputParser;
         ip.KeepUnmatched = true;
         addParameter(ip, 'RecomputeDegree1', false);
-        assert(isequal(varargin{1}, {'CSR', 'RL06', 60}));
+        product = varargin{1};
+        assert(isa(product, 'ulmo.grace.GRACESHProduct') && product.Id == "CSR0660");
         assert(isequal(string(varargin{2}), "SD"), 'Fingerprint forcing must use surface density.');
         parse(ip, varargin{3:end});
         DEGREE1_CONVERGENCE_FIXTURE.degree1Args = ip.Results.RecomputeDegree1;

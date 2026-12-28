@@ -1,4 +1,4 @@
-%% fingerprintGsmTest - Checks GIA-corrected GSM forcing.
+%% fingerprintGsmTest - Checks GIA-corrected GSM forcing and GRACE fingerprint caches.
 % Uses synthetic readers and an SLE boundary observer; it does not test SLE physics.
 %
 % Created by
@@ -49,7 +49,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
     methods (Test)
         function forwardsJointOptions(testCase, redoDegree1)
             global DEGREE1_CONVERGENCE_FIXTURE
-            runFingerprint('RecomputeDegree1', redoDegree1, ...
+            runFingerprint({'CSR', 'RL06', 60}, 'RecomputeDegree1', redoDegree1, ...
                 'RecomputeC21S21', true, 'Unit', 'GRAV', 'SaveData', false);
             args = DEGREE1_CONVERGENCE_FIXTURE.degree1Args;
             testCase.assertClass(args, 'cell');
@@ -60,6 +60,15 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             testCase.verifyEqual(opts.OceanDomain.Id, ulmo.GeoRegion('alloceans').Id);
         end
 
+        function rejectsInvalidProductBeforeCacheLookup(testCase)
+            % Reject partial labels and unsupported degrees before creating a cache folder.
+            for source = {{'csr m', 'RL06', 720}, {'CSR mascon', 'RL06', 60}, {'CSR', 'RL06', 90}}
+                testCase.verifyError(@() runFingerprint(source{1}), 'ULMO:GRACESHProduct:UnsupportedProduct');
+            end
+            testCase.verifyError(@() runFingerprint({'CSR', 'RL06'}), 'ULMO:GRACESHProduct:InvalidProduct');
+            testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'FINGERPRINT')));
+        end
+
         function separatesAndReusesFingerprintCaches(testCase)
             global DEGREE1_CONVERGENCE_FIXTURE
             % Give each mode distinct forcing, then prove its own cache is reused.
@@ -68,13 +77,14 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             expected = cell(1, 3);
             expectedStd = cell(1, 3);
             pattern = fullfile(testCase.Folder, 'FINGERPRINT', '*.mat');
+            source = {"csr"; "rl06"; uint16(60)};
 
             for k = 1:3
                 DEGREE1_CONVERGENCE_FIXTURE.x(:) = k;
-                [expected{k}, expectedStd{k}] = runFingerprint(modes{k}{:}, 'SaveData', true);
+                [expected{k}, expectedStd{k}] = runFingerprint(source, modes{k}{:}, 'SaveData', true);
                 files = dir(pattern);
                 testCase.verifyNumElements(files, k);
-                testCase.verifyTrue(all(startsWith(string({files.name}), "CSRRL0660-synthetic-Ls2-")));
+                testCase.verifyTrue(all(startsWith(string({files.name}), "CSR0660-synthetic-Ls2-")));
                 args = DEGREE1_CONVERGENCE_FIXTURE.degree1Args;
                 if k == 1
                     testCase.verifyFalse(args);
@@ -86,12 +96,51 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
 
             reads = DEGREE1_CONVERGENCE_FIXTURE.readCount;
             DEGREE1_CONVERGENCE_FIXTURE.x(:) = 999;
+            product = ulmo.grace.GRACESHProduct({'CSR', 'RL06', 60});
             for k = 1:3
-                [actual, actualStd] = runFingerprint(modes{k}{:});
+                [actual, actualStd] = runFingerprint(product, modes{k}{:});
                 testCase.verifyEqual(actual, expected{k});
                 testCase.verifyEqual(actualStd, expectedStd{k});
             end
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.readCount, reads);
+        end
+
+        function reusesMasconCacheAtLowerSleDegree(testCase)
+            % Use the article scripts' named arguments and a precomputed GSU fingerprint.
+            ocean = ulmo.GeoRegion('alloceans');
+            folder = fullfile(testCase.Folder, 'FINGERPRINT');
+            mkdir(folder);
+            path = fullfile(folder, "CSRmascon06720-synthetic-Ls2-" + ocean.Id + ".mat");
+            rslLoadPlmt = reshape(1:24, 6, 2, 2);
+            rslLoadStdPlmt = rslLoadPlmt / 100;
+            dates = datetime(2003, [1; 2], 15);
+            save(path, 'rslLoadPlmt', 'rslLoadStdPlmt', 'dates');
+
+            [values, sigma, time] = grace2fingerprint({'CSR mascon', 'RL06', 720}, ...
+                "L", 2, "OceanDomain", ocean, "GIA", 'synthetic', ...
+                "OutputFormat", 'traditional', "TimeFormat", 'datetime', "BeQuiet", true);
+            testCase.verifyEqual(values(:, 3:4, :), rslLoadPlmt);
+            testCase.verifyEqual(sigma(:, 3:4, :), rslLoadStdPlmt);
+            testCase.verifyEqual(time, dates);
+        end
+
+        function regeneratesIncompleteFingerprint(testCase)
+            % An incomplete cache is replaced at the canonical path only when saving is enabled.
+            source = {'CSR', 'RL06', 60};
+            [expected, expectedStd] = runFingerprint(source);
+            files = dir(fullfile(testCase.Folder, 'FINGERPRINT', '*.mat'));
+            testCase.assertNumElements(files, 1);
+            path = fullfile(files.folder, files.name);
+            partial = load(path, 'rslLoadPlmt', 'dates');
+            save(path, '-struct', 'partial');
+            runFingerprint(source, 'SaveData', false);
+            testCase.verifyEqual(load(path), partial);
+            [actual, actualStd] = runFingerprint(source);
+            testCase.verifyEqual(actual, expected);
+            testCase.verifyEqual(actualStd, expectedStd);
+            cache = load(path);
+            testCase.verifyTrue(isfield(cache, 'rslLoadStdPlmt'));
+            testCase.verifyEqual(cache.creationTime.TimeZone, 'UTC');
         end
 
         function appliesGiaToHigherDegreeForcing(testCase, regional)
@@ -102,7 +151,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
                 args = {"LandDomain", ulmo.GeoRegion('alloceans')};
             end
 
-            [actual, actualStd] = runFingerprint(args{:}, "SaveData", false);
+            [actual, actualStd] = runFingerprint({'CSR', 'RL06', 60}, args{:}, "SaveData", false);
             [p, s, dates] = ulmo.grace.grace2plmt();
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaModel, 'synthetic');
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaDates, dates);
@@ -123,8 +172,8 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
     end
 end
 
-function varargout = runFingerprint(varargin)
-    [varargout{1:nargout}] = grace2fingerprint({'CSR', 'RL06', 60}, 2, ...
+function varargout = runFingerprint(product, varargin)
+    [varargout{1:nargout}] = grace2fingerprint(product, 2, ...
         ulmo.GeoRegion('alloceans'), "GIA", 'synthetic', "RotationFeedback", false, ...
         "OutputFormat", 'traditional', "TimeFormat", 'datetime', ...
         "BeQuiet", true, varargin{:});
