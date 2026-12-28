@@ -4,7 +4,7 @@
 %   digest = ulmo.util.hashArray(A)
 %
 % Input arguments
-%   A - In-memory array of any shape, including empty arrays.
+%   A - Array to hash.
 %       Supports single, double and signed or unsigned integers of
 %       width 8, 16, 32 or 64 bits.
 %
@@ -14,13 +14,6 @@
 % Notes
 %   Run BUILDHASHARRAY to compile the MEX function for your platform.
 %   This requires a supported C compiler and a 64-bit little-endian system.
-%
-%   The first XXH3-128 hash covers the exact element bits in MATLAB column
-%   order, including the sign of zero and NaN payloads. The second covers
-%   the ASCII class name followed by a zero byte, ndims(A) and size(A) as
-%   little-endian uint64 values, then the 16 canonical bytes of the first
-%   hash. Both calls use the default seed.
-%
 %   Use this non-cryptographic identifier to compare trusted data.
 %
 % See also
