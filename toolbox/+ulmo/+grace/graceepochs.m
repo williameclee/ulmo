@@ -84,14 +84,7 @@ function [timeBound, synthetic, eqRad] = graceepochs(product, timelim, options)
         pattern = patterns{1 + (degree == 96)};
     end
 
-    if ~isempty(getenv('ORIGINALGRACEDATA'))
-        folder = fullfile(getenv('ORIGINALGRACEDATA'), release, centre);
-    elseif ~isempty(getenv('GRACEDATA'))
-        folder = fullfile(getenv('GRACEDATA'), 'raw', release, centre);
-    else
-        folder = fullfile(getenv('IFILES'), 'GRACE', 'raw', release, centre);
-    end
-
+    folder = fullfile(getGraceFolderPath("raw"), release, centre);
     files = dir(fullfile(folder, pattern));
 
     if isempty(files)

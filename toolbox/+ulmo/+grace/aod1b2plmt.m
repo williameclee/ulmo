@@ -80,7 +80,7 @@
 %   ulmo.grace.graceepochs, PLM2POT, ulmo.grace.grace2plmt
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 %   2014/02/27, Chris Harig (charig@princeton.edu)
 %   2011/05/17, F J Simons (fjsimons@alum.mit.edu)
 
@@ -276,16 +276,7 @@ function [inputFolder, outputPath] = ...
             sprintf('%s_%s_%s.mat', Pcenter, Rlevel, product));
     end
 
-    if ~isempty(getenv('ORIGINALGRACEDATA'))
-        inputFolder = fullfile(getenv('ORIGINALGRACEDATA'), ...
-            Rlevel, Pcenter);
-    elseif ~isempty(getenv('GRACEDATA'))
-        inputFolder = fullfile(getenv('GRACEDATA'), ...
-            'raw', Rlevel, Pcenter);
-    else
-        inputFolder = fullfile(getenv('IFILES'), ...
-            'GRACE', 'raw', Rlevel, Pcenter);
-    end
+    inputFolder = fullfile(getGraceFolderPath("raw"), Rlevel, Pcenter);
 
 end
 

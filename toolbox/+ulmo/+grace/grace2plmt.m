@@ -93,7 +93,7 @@
 %   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, ulmo.sle.solveDegree1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)
@@ -429,16 +429,7 @@ end
 function [inputFolder, outputPath, logPath] = ...
         getIOpaths(Pcenter, Rlevel, Ldata, corrections)
 
-    if ~isempty(getenv('ORIGINALGRACEDATA'))
-        inputFolder = fullfile(getenv('ORIGINALGRACEDATA'), ...
-            Rlevel, Pcenter);
-    elseif ~isempty(getenv('GRACEDATA'))
-        inputFolder = fullfile(getenv('GRACEDATA'), 'raw', ...
-            Rlevel, Pcenter);
-    else
-        inputFolder = fullfile(getenv('IFILES'), 'GRACE', 'raw', ...
-            Rlevel, Pcenter);
-    end
+    inputFolder = fullfile(getGraceFolderPath("raw"), Rlevel, Pcenter);
 
     % Where you would like to save the new .mat file
     if ~isempty(getenv('GRACEDATA'))
