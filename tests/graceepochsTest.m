@@ -31,7 +31,6 @@ classdef graceepochsTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders = true));
@@ -43,11 +42,9 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
                 'ORIGINALGRACEDATA', fullfile(testCase.Folder, 'source')));
         end
-
     end
 
     methods (Test)
-
         function discoversProductsAndPreservesActualWindows(testCase, product)
             % Resolve aliases outside the checkout and retain the exact source degree.
             testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
@@ -63,6 +60,26 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyEqual(epochs(~synthetic, :), testCase.Windows);
             testCase.verifyEqual(sum(synthetic), 1);
             testCase.verifyEqual(radius, 6378136.3);
+        end
+
+        function observedEpochsMatchFilteredSchedule(testCase)
+            % File order differs from midpoint order. Include exact midpoint limits.
+            spec = {'CSR', 'RL06', 60};
+            testCase.writeFiles(spec, flipud(testCase.Windows), [6378136.3; 6378136.3], ...
+                getenv('ORIGINALGRACEDATA'), true);
+            midpoints = mean(testCase.Windows, 2);
+            gap = [datetime(2003, 2, 1), datetime(2003, 2, 28)];
+            last = [gap(1); midpoints(2)];
+            ranges = {[], [midpoints(1), gap(2)], last, datenum(last), gap, datenum(gap)}; %#ok<DATNM>
+            for iRange = 1:numel(ranges)
+                range = ranges{iRange};
+                [filled, flags] = ulmo.grace.graceepochs(spec, range);
+                expected = filled(~flags, :);
+                [epochs, synthetic, radius] = ulmo.grace.graceepochs(spec, range, FillGaps=false);
+                testCase.verifyEqual(epochs, expected);
+                testCase.verifyEqual(synthetic, false(size(expected, 1), 1));
+                testCase.verifyEqual(radius, 6378136.3);
+            end
         end
 
         function rejectsMissingOrIncompleteFirstRecord(testCase, invalidRecords)
@@ -131,21 +148,29 @@ classdef graceepochsTest < matlab.unittest.TestCase
         end
 
         function aliasesAndFixedProductDegreesFollowTheLoader(testCase)
-            % Epoch discovery also accepts numeric and lowercase release labels.
+            % Centre aliases and fixed source degrees follow the shared resolver.
             warningId = 'ULMO:grace2plmt:InvalidLdata';
             testCase.writeFiles({'CSR', 'RL05', 60}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs({'csr', 5, 96}), warningId);
-            testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
             testCase.writeFiles({'CSR mascon', 'RL06', 720}, testCase.Windows, [1; 1], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs({'csr m', 'rl06', 60}), warningId);
-            testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+            for spec = {{'csr', 'RL05', 96}, {'csr mascon', 'RL06', 60}, {'csr m', 'RL06', 60}}
+                epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs(spec{1}), warningId);
+                testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+            end
             for centre = ["GFZ", "JPL"]
                 request = {lower(extractBefore(centre, 3)), "RL05", 60};
                 resolved = testCase.verifyWarning(@() resolveGraceSHProduct(request), warningId);
                 testCase.verifyEqual(resolved, {char(centre), 'RL05', 90});
             end
+        end
+
+        function rejectsNoncanonicalReleases(testCase)
+            % Apply the same release validation as grace2plmt.
+            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 5, 60}), ...
+                'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'rl06', 60}), ...
+                'ULMO:resolveGraceSHProduct:UnsupportedProduct');
         end
 
         function rootsUseTheExistingPriority(testCase)

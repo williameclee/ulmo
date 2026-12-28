@@ -4,7 +4,7 @@
 %   2026/11/01, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceSourceEpochTest < matlab.unittest.TestCase
     properties (Constant, Access = private)
@@ -26,13 +26,24 @@ classdef graceSourceEpochTest < matlab.unittest.TestCase
     methods (TestMethodSetup)
         function isolateGraceFiles(testCase)
             folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
-            for name = ["GRACEDATA", "ORIGINALGRACEDATA"]
-                testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture(name, folder.Folder));
-            end
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                'GRACEDATA', folder.Folder));
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                'ORIGINALGRACEDATA', fullfile(folder.Folder, 'source')));
         end
     end
 
     methods (Test)
+        function rawFolderOverrideIsSpecificToSourceFiles(testCase)
+            % Resolve raw data directly and create that folder only on request.
+            source = string(getenv('ORIGINALGRACEDATA'));
+            testCase.verifyEqual(getGraceFolderPath("raw"), source);
+            testCase.verifyFalse(isfolder(source));
+            testCase.verifyEqual(getGraceFolderPath("raw", EnsureExists=true), source);
+            testCase.verifyTrue(isfolder(source));
+            testCase.verifyEqual(getGraceFolderPath("Degree1"), fullfile(getenv('GRACEDATA'), "Degree1"));
+        end
+
         function rejectsInvalidYamlReferenceParameters(testCase, invalidYaml)
             % Epoch discovery needs no constants, but the gravity reader requires both.
             folder = fullfile(getenv('ORIGINALGRACEDATA'), 'RL06', 'CSR');

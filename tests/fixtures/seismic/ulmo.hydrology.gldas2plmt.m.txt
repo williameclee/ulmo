@@ -1,0 +1,6 @@
+function [gldas, time] = gldas2plmt(varargin)
+% Supply matched GLDAS fields when a forced fit bypasses the harmonic cache.
+    global ULMO_SEISMIC_FIXTURE
+    gldas = ULMO_SEISMIC_FIXTURE.gldas;
+    time = ULMO_SEISMIC_FIXTURE.time;
+end

@@ -1,8 +1,10 @@
-%% GETGRACEFOLDERPATH - Returns the path to a folder under the GRACE data root.
-% Uses GRACEDATA when set and IFILES/GRACE otherwise.
+%% GETGRACEFOLDERPATH - Returns the path to a GRACE data folder.
+% Uses GRACEDATA when set and IFILES/GRACE otherwise. For "raw" only,
+% ORIGINALGRACEDATA specifies the complete raw data folder when set.
 %
 % Syntax
 %   folder = getGraceFolderPath(subfolder)
+%   folder = getGraceFolderPath("raw")
 %   folder = getGraceFolderPath(subfolder, EnsureExists=true)
 %
 % Input arguments
@@ -15,6 +17,9 @@
 %
 % Created by
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function folder = getGraceFolderPath(subfolder, options)
 
@@ -27,13 +32,16 @@ function folder = getGraceFolderPath(subfolder, options)
         folder (1, 1) string
     end
 
-    root = getenv('GRACEDATA');
-
-    if isempty(root)
-        root = fullfile(getenv('IFILES'), 'GRACE');
+    rawFolder = getenv('ORIGINALGRACEDATA');
+    if subfolder == "raw" && ~isempty(rawFolder)
+        folder = string(rawFolder);
+    else
+        root = getenv('GRACEDATA');
+        if isempty(root)
+            root = fullfile(getenv('IFILES'), 'GRACE');
+        end
+        folder = fullfile(root, subfolder);
     end
-
-    folder = fullfile(root, subfolder);
 
     if options.EnsureExists && ~isfolder(folder)
         mkdir(folder);

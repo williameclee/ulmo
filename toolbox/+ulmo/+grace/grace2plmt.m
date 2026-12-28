@@ -433,16 +433,7 @@ end
 function [inputFolder, outputPath, logPath] = ...
         getIOpaths(Pcenter, Rlevel, Ldata, corrections)
 
-    if ~isempty(getenv('ORIGINALGRACEDATA'))
-        inputFolder = fullfile(getenv('ORIGINALGRACEDATA'), ...
-            Rlevel, Pcenter);
-    elseif ~isempty(getenv('GRACEDATA'))
-        inputFolder = fullfile(getenv('GRACEDATA'), 'raw', ...
-            Rlevel, Pcenter);
-    else
-        inputFolder = fullfile(getenv('IFILES'), 'GRACE', 'raw', ...
-            Rlevel, Pcenter);
-    end
+    inputFolder = fullfile(getGraceFolderPath("raw"), Rlevel, Pcenter);
 
     % Where you would like to save the new .mat file
     if ~isempty(getenv('GRACEDATA'))
