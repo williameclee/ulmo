@@ -214,15 +214,15 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(basis, {fullBasis{1}(:, 1:J), fullBasis{2}(1:J), fullBasis{3}});
             delete(t.NativePath);
 
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             [cached, time] = ulmo.steric.steric2slept(args{:});
             t.verifyEqual({cached, time}, {c, dates});
             t.verifyEqual(ulmo.steric.steric2slept(args{:}, truncation = 4), full);
             t.verifyEmpty(intersect(reads.names(), ["slep_basis", "slep_eigval"]));
             [~, ~, cachedBasis] = ulmo.steric.steric2slept(args{:}, truncation = J);
             t.verifyEqual(cachedBasis, basis);
-            reads.verifySlab('slep_basis', [1 1], [Inf J]);
-            reads.verifySlab('slep_eigval', 1, J);
+            reads.verifySlab('slep_basis', [1 1], [4 J]);
+            reads.verifySlab('slep_eigval');
         end
 
         function noWritesAndSuppliedBasis(t)

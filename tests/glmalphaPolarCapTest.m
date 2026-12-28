@@ -142,15 +142,16 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             G = ulmo.slepian.glmalpha(60, 3, BeQuiet = true);
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             for request = {1, "Shannon"}
                 t.verifyError(@() ulmo.slepian.glmalpha(60, 3, J = request{1}, ...
                     SortByConcentration = false), 'ULMO:glmalpha:UnsortedCapTruncation');
             end
             t.verifyEmpty(reads.names());
             t.verifyEqual(ulmo.slepian.glmalpha(60, 3, J = 1, BeQuiet = true), G(:, 1));
-            reads.verifySlab('slep_basis', [1 1], [Inf Inf]);
-            reads.verifySlab('slep_eigval', 1, Inf);
+            t.verifyEqual(reads.names(), ["shannon_number", "slep_eigval", "slep_basis"]);
+            reads.verifySlab('slep_eigval');
+            reads.verifySlab('slep_basis', [1 1], [16 1]);
         end
 
         function distinguishesContinuationAndDegreeRanges(testCase)

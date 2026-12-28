@@ -70,14 +70,14 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             t.verifyEqual(cachedBasis, {G, V, EL, EM, N});
         end
 
-        function readsOnlyRequestedVariables(t)
-            % A one-output hit reads just the primary matrix from each file.
+        function basisOnlySkipsHarmonicCoordinates(t)
+            % The basis reader always loads the Shannon number and eigenvalues.
             G = ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true);
             kernel = ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true);
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             t.verifyEqual(ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true), G);
             t.verifyEqual(ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true), kernel);
-            t.verifyEqual(reads.names(), ["slep_basis", "localisation_kernel"]);
+            t.verifyEqual(reads.names(), ["shannon_number", "slep_eigval", "slep_basis", "localisation_kernel"]);
         end
 
         function readsOnlyLeadingGeographicalModes(t)
@@ -87,13 +87,13 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             G = reshape(1:625^2, 625, 625);
             V = (625:-1:1)' / 625;
             writeBasisFixture(folder, t.Region.Id, G, V, sum(V));
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             [basis, values] = ulmo.slepian.glmalpha(t.Region, 24, J = 3, SaveData = false, BeQuiet = true);
             t.verifyEqual(basis, G(:, 1:3));
             t.verifyEqual(values, V(1:3));
-            t.verifyEqual(reads.names(), ["slep_basis", "slep_eigval"]);
-            reads.verifySlab('slep_basis', [1 1], [Inf 3]);
-            reads.verifySlab('slep_eigval', 1, 3);
+            t.verifyEqual(reads.names(), ["shannon_number", "slep_eigval", "slep_basis"]);
+            reads.verifySlab('slep_basis', [1 1], [625 3]);
+            reads.verifySlab('slep_eigval');
         end
 
         function shannonReadsOnlyRetainedModes(t, reader)
@@ -104,7 +104,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             V = [0.98; 0.95; 0.91; zeros(622, 1)];
             N = sum(V);
             writeBasisFixture(folder, t.Region.Id, G, V, N);
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             switch reader
                 case "basisOnly"
                     basis = ulmo.slepian.glmalpha(t.Region, 24, J = "Shannon", ...
@@ -118,12 +118,12 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                         J = "Shannon", NoSort = true, BeQuiet = true);
             end
             t.verifyEqual(basis, G(:, 1:3));
-            reads.verifySlab('slep_basis', [1 1], [Inf 3]);
-            expected = ["shannon_number", "slep_basis"];
+            reads.verifySlab('slep_basis', [1 1], [625 3]);
+            expected = ["shannon_number", "slep_eigval", "slep_basis"];
+            reads.verifySlab('slep_eigval');
             if reader ~= "basisOnly"
                 t.verifyEqual({values, shannon}, {V(1:3), N});
-                reads.verifySlab('slep_eigval', 1, 3);
-                expected = [expected, "slep_eigval", "sh_degree", "sh_order"];
+                expected = [expected, "sh_degree", "sh_order"];
             end
             t.verifyEqual(reads.names(), expected);
         end
@@ -138,7 +138,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                 ulmo.nc.writeVariable(file, 'max_slep_mode', int32(24));
             end
 
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             args = {t.Region, [1 4], 'anti', true, 'BeQuiet', true};
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, J = "Shannon");
             t.verifyEqual(reads.names(), "localisation_kernel");
