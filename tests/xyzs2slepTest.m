@@ -141,6 +141,22 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             end
         end
 
+        function cachedBandPassCapProjection(t)
+            % Compute fields and propagated uncertainties from the full native basis.
+            args = {60, [2 3], 'BeQuiet', true};
+            [G, V, ~, ~, N, ~, orders] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
+            [~, idxs] = sort(V, 'descend');
+            ids = idxs(1:round(N));
+            x = reshape(1:32, 16, 2) / 32;
+            fields = cat(3, t.toPlm(x(:, 1)), t.toPlm(x(:, 2)));
+            args = [args, {'J', 'Shannon', 'Format', 'traditional'}];
+            [c, v, n, m, g] = plm2slep_new(fields, args{:});
+            sigma = plm2slep_new(fields, args{:}, IsError = true);
+            t.verifyEqual({g, v, n, m}, {G(:, ids), V(ids), N, orders(ids)});
+            t.verifyEqual(c, G(:, ids).' * x, AbsTol = 1e-13);
+            t.verifyEqual(sigma, sqrt((G(:, ids) .^ 2).' * x .^ 2), AbsTol = 1e-13);
+        end
+
         function suppliedHarmonicModesAndErrors(t)
             % Keep the supplied order and signs for both fields and uncertainties.
             G = t.Basis(:, [3 1 2]);

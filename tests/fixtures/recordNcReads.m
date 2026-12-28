@@ -5,14 +5,18 @@
 %   reads = recordNcReads(testCase)
 %   reads = recordNcReads(testCase, "netcdf.getVar")
 %   names = reads.names()
+%   slabs = reads.slabs(variable)
 %   reads.verifySlab(variable, start, count)
 %
 % Input arguments
 %   testCase - Test case that restores the search path and clears the log.
-%   variable - Name of the variable expected to be read exactly once.
+%   variable - Name of the variable to inspect. verifySlab expects one read.
 %   reader (optional) - "ncread" (default) or "netcdf.getVar".
 %   start, count - Expected one-based start indices and counts.
 %       Omit both to verify a whole-variable read.
+%
+% Output arguments
+%   slabs - One cell of read arguments per call, in order, with one-based starts.
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
@@ -48,6 +52,7 @@ function reads = recordNcReads(testCase, reader)
                 "end"], wrapper);
     testCase.applyFixture(matlab.unittest.fixtures.PathFixture(tmp.Folder));
     reads.names = @variableNames;
+    reads.slabs = @slabs;
     reads.verifySlab = @verifySlab;
 
     function result = recordRead(varargin)
@@ -73,8 +78,12 @@ function reads = recordNcReads(testCase, reader)
         result = names;
     end
 
-    function verifySlab(variable, varargin)
+    function selected = slabs(variable)
         selected = calls(names == string(variable));
+    end
+
+    function verifySlab(variable, varargin)
+        selected = slabs(variable);
         testCase.assertNumElements(selected, 1);
         testCase.verifyEqual(selected{1}, varargin);
     end
