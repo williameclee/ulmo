@@ -1,7 +1,7 @@
 %% EIGWMESHTEST - Checks eigenvalue weighting for a truncated basis.
 %
 % Created by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef eigwmeshTest < matlab.unittest.TestCase
     methods (Test)
@@ -10,6 +10,8 @@ classdef eigwmeshTest < matlab.unittest.TestCase
             import matlab.unittest.fixtures.*
             tmp = t.applyFixture(TemporaryFolderFixture);
             t.applyFixture(EnvironmentVariableFixture('IFILES', tmp.Folder));
+            t.applyFixture(PathFixture(fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+            isolateWorkerIfiles(t, tmp.Folder);
             mkdir(tmp.Folder, 'LEGENDRE');
             G = eye(4);
             G = G(:, [1 3]);

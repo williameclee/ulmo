@@ -4,7 +4,7 @@
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
 
@@ -23,6 +23,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('IFILES', tmp.Folder));
             t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+            isolateWorkerIfiles(t, tmp.Folder);
             mkdir(fullfile(tmp.Folder, 'KERNELC'));
             mkdir(fullfile(tmp.Folder, 'EARTHMODELS', 'CONSTANTS'));
             Earth.Radius = 6371000;
@@ -147,7 +148,6 @@ classdef slepianRegionTest < matlab.unittest.TestCase
 
         function rotatesSquareAndTruncatedBases(t)
             % At degree one, a 90-degree y rotation sends [x,z,y] to [-z,x,y].
-            useRotationFixture(t);
             rotation = [1 0 0 0; 0 0 -1 0; 0 1 0 0; 0 0 0 1];
             G = reshape(1:16, 4, 4);
 
@@ -170,7 +170,6 @@ classdef slepianRegionTest < matlab.unittest.TestCase
 
         function explicitEulerAngles(t)
             % Compare both cache paths with one direct rotation per retained mode.
-            useRotationFixture(t);
             angles = [37, -28, 61];
             G = reshape(sin(1:100), 25, 4);
             unsaved = ulmo.slepian.rotateGp(G, angles, SaveData = false);
@@ -222,7 +221,6 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             % Rotate the modes when only the requested Arctic outline is available.
             t.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture('COASTS', t.Folder));
             writeArcticCoastlineFixture(t.Folder, [10 60; 20 60; 20 65; 10 65; 10 60]);
-            useRotationFixture(t);
             region = ulmo.GeoRegion('arctic', Buffer = arcticBuffer);
 
             if arcticBuffer > 0
@@ -255,7 +253,6 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                         "latc = 28;"
                         "end"], fullfile(t.Folder, 'antarctica.m'));
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Folder));
-            useRotationFixture(t);
             mkdir(fullfile(t.Folder, 'DLMB'));
             dlmb(2);
             args = {2, 'antarctica', [], 200, true, 'BeQuiet', true};
@@ -368,25 +365,5 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             actual = integratebasis_new(modes, radius, 1, longitude, colatitude, SaveData = false);
             t.verifyEqual(actual, expected, AbsTol = 1e-12);
         end
-    end
-end
-
-function useRotationFixture(t)
-    folder = t.Folder;
-
-    if license('test', 'Distrib_Computing_Toolbox') && ~isempty(ver('parallel'))
-        % Existing workers retain their own IFILES between test methods.
-        spmd
-            previousFolder = getenv('IFILES');
-            setenv('IFILES', folder);
-        end
-
-        t.addTeardown(@restoreWorkerFolders, previousFolder);
-    end
-end
-
-function restoreWorkerFolders(previousFolder)
-    spmd
-        setenv('IFILES', previousFolder);
     end
 end

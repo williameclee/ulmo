@@ -1,7 +1,7 @@
 %% XYZS2SLEPTEST - Verifies harmonic conventions, masked fits, design reuse and propagated errors.
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef xyzs2slepTest < matlab.unittest.TestCase
     properties
@@ -23,6 +23,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             original = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', original));
             setenv('IFILES', root);
+            isolateWorkerIfiles(testCase, root);
 
             for folder = ["GLMALPHA", "KERNELC", "KERNELCP", "SDWCAP", "GLMALPHAPTO", "LEGENDRE", "DLMB"]
                 mkdir(fullfile(root, folder));

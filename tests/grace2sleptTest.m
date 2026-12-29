@@ -1,7 +1,7 @@
 %% GRACE2SLEPTTEST - Checks regional projections of a selected Stokes field.
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2sleptTest < matlab.unittest.TestCase
 
@@ -23,8 +23,6 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             % Complete the cached basis with the other seven coordinate vectors.
             identity = eye(9);
             G = [G, identity(:, ronm ~= 4 & ronm ~= 5)];
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             mkdir(fullfile(folder, 'GLMALPHA'));
             writeBasisFixture(fullfile(folder, 'GLMALPHA'), domain.Id, G, [0.9; 0.8; 0.3; zeros(6, 1)], 2);
 
@@ -124,10 +122,13 @@ end
 function [folder, source, dates] = prepareStokesField(testCase)
     import matlab.unittest.fixtures.TemporaryFolderFixture
     import matlab.unittest.fixtures.EnvironmentVariableFixture
+    import matlab.unittest.fixtures.PathFixture
     folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
     for name = ["GRACE", "GRACEDATA", "IFILES", "ORIGINALGRACEDATA"]
         testCase.applyFixture(EnvironmentVariableFixture(name, folder));
     end
+    testCase.applyFixture(PathFixture(fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+    isolateWorkerIfiles(testCase, folder);
 
     inputFolder = fullfile(folder, 'RL06', 'CSR');
     mkdir(inputFolder);
