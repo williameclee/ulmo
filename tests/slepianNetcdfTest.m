@@ -97,7 +97,9 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                     t.verifySize(expected{7}, [1 2]);
                     t.verifySize(expected{8}, [1 2]);
                 else
-                    t.verifyEqual(expected(6:8), {[], [], []});
+                    for iOutput = 6:8
+                        t.verifyEmpty(expected{iOutput});
+                    end
                 end
                 for nOutputs = 1:8
                     actual = cell(1, nOutputs);
@@ -141,6 +143,9 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             V = [0.98; 0.95; 0.91; zeros(622, 1)];
             N = sum(V);
             writeBasisFixture(folder, t.Region.Id, G, V, N);
+            % Add the identifier once before measuring selective reads.
+            prepared = ulmo.slepian.glmalpha(t.Region, 24, Truncation = 1, BeQuiet = true);
+            t.verifyEqual(prepared, G(:, 1));
             reads = recordNcReads(t, "netcdf.getVar");
             switch reader
                 case "basisOnly"
@@ -180,7 +185,8 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             reads = recordNcReads(t, "netcdf.getVar");
             args = {t.Region, [1 4], 'Complement', true, 'BeQuiet', true};
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
-            t.verifyEqual(reads.names(), "localisation_kernel");
+            % Requesting the fifth kernel output includes the boundary coordinates.
+            t.verifyEqual(reads.names(), ["localisation_kernel", "lon", "lat"]);
             t.verifyEqual(N, 24 - trace(kernel(2:end, 2:end)), AbsTol = 1e-12);
             t.assertSize(G, [25 round(N)]);
             t.verifyLessThan(round(N), 24);

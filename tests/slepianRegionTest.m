@@ -83,7 +83,9 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.assertSize(G, [9, 2]);
             t.verifyEqual(G(1, :), zeros(1, 2));
             t.verifySize(V, [1, 2]);
-            t.verifyEqual({GM2AL, MTAP, IMTAP}, {[], [], []});
+            t.verifyEmpty(GM2AL);
+            t.verifyEmpty(MTAP);
+            t.verifyEmpty(IMTAP);
 
             % Truncation selects modes from the full band-pass eigensystem.
             kernelFile = fullfile(t.Folder, 'KERNELC', "KERNELC-" + region.Id + "-L2-G101.nc");
