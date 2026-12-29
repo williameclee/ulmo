@@ -1,6 +1,7 @@
-function [gldas, time] = gldas2plmt(varargin)
-% Supply matched GLDAS fields when a forced fit bypasses the harmonic cache.
+function [gldas, time] = gldas2plmt(~, ~, varargin)
+% Record the refresh and save options passed to the GLDAS reader.
     global ULMO_SEISMIC_FIXTURE
+    ULMO_SEISMIC_FIXTURE.gldasArguments = varargin;
     gldas = ULMO_SEISMIC_FIXTURE.gldas;
     time = ULMO_SEISMIC_FIXTURE.time;
 end
