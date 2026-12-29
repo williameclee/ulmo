@@ -68,7 +68,7 @@
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [esm, time] = esm2plmt(comp, timeRange, timeStep, options)
 
@@ -123,11 +123,12 @@ else
     assert(all(mod(hours(inTime - datetime(2000, 1, 1)), 6) == 0), ...
         'ULMO:esm2plmt:InvalidPreparedData', 'Prepared samples must lie on the six-hour grid.');
 
-    data.esm = ulmo.nc.readShmodeVariable(inPath, "esm_stokes");
-    nModes = size(data.esm, 1);
-    data.esm = reshape(data.esm, nModes, 1, []);
-    [data, time, timeBound] = processfieldtime(data, inTime, timeStep, method);
-    esmShmode = reshape(data.esm, nModes, []);
+    esmShmode = ulmo.nc.readShmodeVariable(inPath, "esm_stokes");
+    nModes = size(esmShmode, 1);
+    esmShmode = reshape(esmShmode, nModes, 1, []);
+    [time, timeBound, esmShmode] = processfieldtime(inTime, esmShmode, ...
+        TimeStep = timeStep, Method = method);
+    esmShmode = reshape(esmShmode, nModes, []);
 
     if options.SaveData && ~isempty(time)
         saveCache(outPath, esmShmode, time, timeBound, equatorRadius);
@@ -198,5 +199,4 @@ time = time(:);
 if options.OutputFormat == "traditional"
     esm = permute(esm, [2, 3, 1]);
 end
-
 end

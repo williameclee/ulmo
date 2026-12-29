@@ -147,7 +147,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -240,7 +240,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         if nativeDepth == "shallow"
             schema.supported(:, [1, 3]) = false;
         end
-
     else
         error('ULMO:LoadData:FileNotFound', 'Input file %s not found.', nativePath);
     end
@@ -282,7 +281,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         if ~isDerived
             dataVars = cellstr(gridNames(sourceComponents, iDepth));
         end
-
     end
 
     if options.BeQuiet == 0 || (cacheHit && options.BeQuiet <= 1)
@@ -307,7 +305,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     % Process the complete record. Output time limits are applied only after
     % saving or reading the shared configuration cache.
     if ~cacheHit && isDerived
-
         if regrid
             % The cache filename includes only explicitly supplied spatial options.
             if isempty(gridSize)
@@ -317,7 +314,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
             end
 
             if ~useMean
-                [data, coord.dates] = processfieldtime(data, coord.dates, timestep, intpMthd, []);
+                [data, coord.dates] = processGridTime(data, coord.dates, timestep, intpMthd);
             end
 
             [data, coord] = preparegrid(data, coord, gridSize, lonOrigin, spatialIntpMthd, options.BeQuiet, callChain);
@@ -326,7 +323,7 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         [data, masks] = maskstericgrids(data, schema, numel(coord.dates));
 
         if ~regrid || useMean
-            [data, coord.dates] = processfieldtime(data, coord.dates, timestep, intpMthd, []);
+            [data, coord.dates] = processGridTime(data, coord.dates, timestep, intpMthd);
         end
 
         data = componentfields(data, schema);
@@ -336,7 +333,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
     saveMeans = false;
 
     if needMeans
-
         if nargout >= 6 && ~supported(3, iDepth)
             error('ULMO:steric2lonlatt:UnsupportedField', ...
                 'Product %s has no halosteric GMSL at Depth=%s.', char(product), options.Depth);
@@ -350,7 +346,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         if meansHit
             means = load(outPath, names{:});
         else
-
             if ~isfile(nativePath)
                 error('ULMO:LoadData:FileNotFound', 'Rebuilding native means requires %s.', nativePath);
             end
@@ -360,40 +355,34 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
                 ForceNew = options.ForceNew, SaveData = saveData, ...
                 BeQuiet = double(options.BeQuiet) / 2);
 
-            for iMean = 1:numel(names)
-                % Temporal helpers expect time on axis three.
-                means.(names{iMean}) = reshape(values(:, iMean), 1, 1, []);
-            end
-
-            [means, meanDates] = processfieldtime(means, nativeDates, timestep, intpMthd, []);
+            % Process all GMSL series together with time on the third dimension.
+            values = permute(values, [2 3 1]);
+            [meanDates, ~, values] = processfieldtime(nativeDates, values, ...
+                TimeStep = timestep, Method = intpMthd);
             assert(isequal(meanDates(:), coord.dates(:)), ...
                 'ULMO:steric2lonlatt:MeanDates', 'GMSL and grid dates must agree.');
 
             for iMean = 1:numel(names)
-                means.(names{iMean}) = reshape(means.(names{iMean}), [], 1);
+                means.(names{iMean}) = reshape(values(iMean, 1, :), [], 1);
             end
 
             % Nonlinear interpolation need not commute with layer addition.
             % Define the processed full-depth mean from the processed layers so the
             % returned depths remain additive under methods such as pchip.
             for iMeanComponent = 1:3
-
                 if all(supported(iMeanComponent, :))
                     means.(meanNames(iMeanComponent, 1)) = ...
                         means.(meanNames(iMeanComponent, 2)) + means.(meanNames(iMeanComponent, 3));
                 end
-
             end
 
             saveMeans = true;
         end
-
     end
 
     % Only ulmo.steric.steric2gmsl appends means to the native file.
     % Append missing means to an existing derived grid cache.
     if saveData && isDerived
-
         if ~cacheHit
             stored = masks;
             stored.lon = coord.lon;
@@ -415,7 +404,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         elseif saveMeans
             save(outPath, '-struct', 'means', '-append');
         end
-
     end
 
     if isDerived
@@ -451,7 +439,6 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
         warning('ULMO:Plotting:PlotFailed', ...
             'Plotting steric sea level change failed with error:\n%s\nSkipping plotting.', ME.message);
     end
-
 end
 
 %% Subfunctions
@@ -462,7 +449,6 @@ function schema = nativefields(metadata, nativeDepth)
         error('ULMO:steric2lonlatt:InvalidSchema', ...
         'A depth split requires explicit full-depth, shallow and deep grids.');
     end
-
 end
 
 function valid = cachecontains(path, names)
@@ -518,7 +504,6 @@ function data = nativedeepfields(nativePath, schema, coord, sourceComponents, iD
     else
         data = load(nativePath, requestedFields{:});
     end
-
 end
 
 function savegridcache(path, data)
@@ -530,6 +515,13 @@ function savegridcache(path, data)
     movefile(temporary, path, 'f');
 end
 
+function [data, time] = processGridTime(data, time, timeStep, method)
+    names = fieldnames(data);
+    fields = struct2cell(data);
+    [time, ~, fields{:}] = processfieldtime(time, fields{:}, TimeStep = timeStep, Method = method);
+    data = cell2struct(fields, names, 1);
+end
+
 function processed = componentfields(data, schema)
     % Assign explicit depth names to supplied components only.
     processed = struct();
@@ -539,7 +531,6 @@ function processed = componentfields(data, schema)
         processed.(schema.cacheGridNames(iField)) = ...
             selectsteric(data, schema.gridNames, iComp, iDepth);
     end
-
 end
 
 function [data, coord] = preparegrid(data, coord, gridSize, lonOrigin, intpMthd, beQuiet, callChain)
@@ -561,22 +552,18 @@ function [data, coord] = preparegrid(data, coord, gridSize, lonOrigin, intpMthd,
         fprintf(repmat('\b', 1, length(templine) + 1));
         fprintf('took %.1f seconds.\n', toc(t));
     end
-
 end
 
 function steric = selectsteric(data, rasterNames, iComp, iDepth)
-
     if iComp > 3
         steric = data.(rasterNames(1, iDepth)) - data.(rasterNames(iComp - 2, iDepth));
     else
         steric = data.(rasterNames(iComp, iDepth));
     end
-
 end
 
 function [meshIntp, lonIntp, latIntp] = interpStericGrid( ...
         lon, lat, mesh, meshSize, lonOrigin, intpMthd)
-
     arguments (Input)
         lon (:, :) double
         lat (:, :) double
@@ -602,7 +589,6 @@ end
 
 % Format output
 function [steric, stericSigma, lon, lat] = formatoutput(steric, lon, lat, outFmt, unit)
-
     switch outFmt
         case 'meshgrid'
             lon = lon(:)';
@@ -628,5 +614,4 @@ function [steric, stericSigma, lon, lat] = formatoutput(steric, lon, lat, outFmt
 
     % Currently no sigma data available
     stericSigma = zeros(size(steric), 'like', steric);
-
 end
