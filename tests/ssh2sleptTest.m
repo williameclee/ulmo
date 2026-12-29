@@ -511,13 +511,13 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
 
             optional = ["time_bounds", "fit_observation_count", "observed_target_area_fraction", ...
                 "fit_condition_number", "residual_rms"];
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             [cached, dates] = ulmo.ssh.ssh2slept(args{:}, Truncation = "Shannon");
             t.verifyEqual({cached, dates}, {c, time});
             t.verifyEmpty(intersect(reads.names(), ["slep_basis", "slep_eigval"]));
             [cached, dates, cachedBasis] = ulmo.ssh.ssh2slept(args{:});
-            reads.verifySlab('slep_basis', [1 1], [Inf size(c, 1)]);
-            reads.verifySlab('slep_eigval', 1, size(c, 1));
+            reads.verifySlab('slep_basis', [1 1], [4 size(c, 1)]);
+            reads.verifySlab('slep_eigval');
             t.verifyEmpty(intersect(reads.names(), optional));
             t.verifyEqual(cached, c);
             t.verifyEqual(dates, time);

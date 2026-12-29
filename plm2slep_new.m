@@ -92,6 +92,9 @@ function varargout = plm2slep_new(varargin)
         parseinputs(varargin{:});
 
     maxL = max(L);
+    lowPassCap = isnumeric(region) && isscalar(region) && isscalar(L);
+    rotated = phi ~= 0 || theta ~= 0 || omega ~= 0;
+    partial = strcmpi(J, "Shannon") || (isnumeric(J) && J < (maxL + 1) ^ 2);
 
     %% Select the projection basis
     if ~isempty(GVN)
@@ -103,11 +106,15 @@ function varargout = plm2slep_new(varargin)
             V = V(1:J);
         end
         MTAP = NaN;
-    elseif phi == 0 && theta == 0 && omega == 0
+    elseif ~rotated || (lowPassCap && partial && ~nosort)
         [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, J = J, ...
             SortByConcentration = ~nosort, BeQuiet = beQuiet, CallChain = callChain);
+        if rotated
+            % PTOSLEP applies these angles to each low-pass mode independently
+            G = ulmo.slepian.rotateGp(G, [omega, -theta, -phi]);
+        end
     else
-        % The rotated modes retain the signed orders of the original cap.
+        % Reuse full rotations. Band-pass SDWCAP modes can differ in sign and order
         available = (maxL + 1) ^ 2;
         if ~isscalar(L)
             available = available - L(1) ^ 2;

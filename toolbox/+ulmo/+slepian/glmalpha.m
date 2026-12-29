@@ -71,8 +71,7 @@
 %       Size: ((Lmax+1)^2, nModes), where nModes is the number returned.
 %   V - Concentration eigenvalues.
 %       The entries follow the column order of G.
-%       Size: (nModes, 1) for geographical regions with the Simons method.
-%       Size: (1, nModes) for polar caps or EfficientSlepian.
+%       Size: (1, nModes).
 %   EL - Spherical harmonic degree of each row of G.
 %       Size: ((Lmax+1)^2, 1).
 %   EM - Signed spherical harmonic order of each row of G.
@@ -111,11 +110,10 @@
 % Notes
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
 %   on the client and with a parallel pool.
-%   The Simons method saves the full basis before selection. A geographical
-%   cache hit reads only the requested columns. Cap caches retain signed-order
-%   groups regardless of the requested output order. The blox argument
-%   controls only the harmonic rows. Outputs 6 to 8 are empty for
-%   geographical regions.
+%   The Simons method saves the full basis before selection.
+%   Cap caches retain signed-order groups.
+%   The blox argument controls only the harmonic rows.
+%   Outputs 6 to 8 are empty for geographical regions.
 %
 % See also
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
@@ -186,7 +184,7 @@ function varargout = glmalpha(varargin)
         return
     end
 
-    % Only a Shannon request needs the full basis's saved or computed N.
+    % Reject invalid counts before reading or computing a basis
     useShannon = strcmpi(request, "Shannon");
     if ~useShannon
         J = ulmo.slepian.resolveSlepianModeCount(request, ldim);
@@ -205,14 +203,11 @@ function varargout = glmalpha(varargin)
     %% Reuse a complete basis, even if its kernel has been removed.
     [dataPath, regionId] = locateBasisFile(region, L, sord, blox, upco, resc, anti);
 
-    reqVars = ["sh_mode", "sh_degree", "sh_order", "slep_mode", "slep_eigval", ...
-        "slep_basis", "min_sh_degree", "max_sh_degree", "max_slep_mode", "shannon_number"];
-    cacheHit = ~forceNew && ulmo.nc.hasVariables(dataPath, reqVars);
+    [fileId, closeFile] = openBasis(dataPath, forceNew); %#ok<ASGLU>
+    cacheHit = ~isempty(fileId);
     if cacheHit
-        N = [];
-        if useShannon || nargout >= 5
-            N = ncread(dataPath, 'shannon_number');
-        end
+        N = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'shannon_number'));
+        V = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'slep_eigval'));
     else
         [shOrder, shDegree, ~, blkm] = addmout(maxL);
         if isCap
@@ -238,21 +233,28 @@ function varargout = glmalpha(varargin)
     if useShannon
         J = ulmo.slepian.resolveSlepianModeCount(request, ldim, N);
     end
+    idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && sortByConcentration);
+    V = reshape(V(idxs), 1, []);
+
     if cacheHit
-        [G, V, shDegree, shOrder] = readBasis(dataPath, isCap, J, nargout, sortByConcentration);
+        G = readBasisColumns(fileId, idxs, (maxL + 1) ^ 2, ldim);
+        [shDegree, shOrder] = deal([]);
+        if nargout >= 3
+            shDegree = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'sh_degree'), 'double');
+        end
+        if nargout >= 4
+            shOrder = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'sh_order'), 'double');
+        end
+        clear closeFile
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'projection matrix'));
         end
+    elseif J < ldim || ~issorted(idxs)
+        G = G(:, idxs);
     end
 
     if isCap
-        idxs = 1:ldim;
-        if sortByConcentration
-            idxs = ulmo.slepian.selectSlepianModes(V, J);
-            G = G(:, idxs);
-            V = V(idxs);
-        end
         if nargout >= 6
             GM2AL = zeros(J, maxL + 1);
             for degree = minDegree:maxL
@@ -267,9 +269,6 @@ function varargout = glmalpha(varargin)
             MTAP = capOrders(groups);
             IMTAP = idxs - edges(groups) + 1;
         end
-    elseif ~cacheHit && J < ldim
-        G = G(:, 1:J);
-        V = V(1:J);
     end
 
     %% Returning requested variables
@@ -392,25 +391,47 @@ function [path, regionId] = locateBasisFile(region, L, sord, blox, upco, resc, a
     path = fullfile(getenv('IFILES'), folder, "GLMALPHA-" + regionId + "-L" + degrees + suffix + ".nc");
 end
 
-function [G, V, EL, EM] = readBasis(path, isCap, J, nOutputs, sortByConcentration)
-% Cap columns are grouped by signed order. Rank them after the full read.
-if isCap, J = Inf; end
-G = ncread(path, 'slep_basis', [1, 1], [Inf, J]);
+function [fileId, closeFile] = openBasis(path, forceNew)
+% Check completeness on the same handle used for all subsequent reads.
+fileId = [];
+closeFile = [];
+if forceNew || ~isfile(path)
+    return
+end
 
-[V, EL, EM] = deal([]);
+fileId = netcdf.open(path, 'NOWRITE');
+closeFile = onCleanup(@() netcdf.close(fileId));
+reqVars = ["sh_mode", "sh_degree", "sh_order", "slep_mode", "slep_eigval", ...
+    "slep_basis", "min_sh_degree", "max_sh_degree", "max_slep_mode", "shannon_number"];
+if ~ulmo.nc.hasVariables(fileId, reqVars)
+    % Release an incomplete cache before replacing it.
+    closeFile = [];
+    fileId = [];
+end
+end
 
-if nOutputs ~= 1 || (isCap && sortByConcentration)
-    V = ncread(path, 'slep_eigval', 1, J);
-    if isCap
-        V = V.';
+function G = readBasisColumns(fileId, idxs, nRows, nModes)
+basisId = netcdf.inqVarID(fileId, 'slep_basis');
+J = numel(idxs);
+% Read a full basis or a leading geographical subset in one call.
+if J == nModes || isequal(idxs, 1:J)
+    G = netcdf.getVar(fileId, basisId, [0, 0], [nRows, J]);
+    if ~issorted(idxs)
+        G = G(:, idxs);
     end
+    return
 end
 
-if nOutputs >= 3
-    EL = double(ncread(path, 'sh_degree'));
-end
-if nOutputs >= 4
-    EM = double(ncread(path, 'sh_order'));
+% Read adjacent file columns together and place them in concentration order.
+[fileCols, outCols] = sort(idxs);
+starts = [1, find(diff(fileCols) > 1) + 1];
+counts = diff([starts, J + 1]);
+G = zeros(nRows, J);
+for iRun = 1:numel(starts)
+    first = starts(iRun);
+    count = counts(iRun);
+    cols = outCols(first:first + count - 1);
+    G(:, cols) = netcdf.getVar(fileId, basisId, [0, fileCols(first) - 1], [nRows, count]);
 end
 end
 

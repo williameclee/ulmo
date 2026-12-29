@@ -12,11 +12,11 @@
 %       Also returns the longitudes and latitudes of the mesh.
 %
 % Input arguments
-%   G - The localisation matrix of the Slepian functions
+%   G - The localisation matrix of the Slepian functions.
 %       The matrix is the projection matrix of the Slepian functions onto
 %       the spherical harmonics.
-%   V - The eigenvalues of the Slepian functions
-%   h - The mesh size in degrees
+%   V - Eigenvalue of the basis vectors.
+%   h - The mesh size in degrees.
 %       The default value is 1.
 %
 % Output arguments
@@ -32,8 +32,8 @@
 % See also
 %   COEF2LMCOSI, PLM2XYZ
 %
-% Last modified by
-%   2024/08/15, williameclee@arizona.edu (@williameclee)
+% Last modified
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [mesh, lon, lat] = eigwmesh(varargin)
     %% Initialisation
@@ -58,10 +58,10 @@ function [mesh, lon, lat] = eigwmesh(varargin)
     lat = 90:-meshSize:-90;
     mesh = zeros([length(lat), length(lon)]);
     % Sum each Slepian function
-    parfor i = 1:length(V)
-        sphCoeffs = coef2lmcosi(G(:, i), 1);
+    parfor iMode = 1:size(G, 2)
+        sphCoeffs = coef2lmcosi(G(:, iMode), 1);
         meshI = plm2xyz(sphCoeffs, meshSize, "BeQuiet", true);
-        mesh = mesh + meshI .^ 2 * V(i);
+        mesh = mesh + meshI .^ 2 * V(iMode);
     end
 
 end
@@ -76,10 +76,8 @@ function varargout = parseinputs(varargin)
     G = p.Results.G;
     V = p.Results.V;
     meshSize = p.Results.MeshSize;
-    % Input validation
-    if size(G, 1) ~= size(V, 1)
-        error('G and V must have the same number of rows');
-    end
+    assert(numel(V) == size(G, 2), 'ULMO:eigwmesh:ModeCountMismatch', ...
+        'Supply one eigenvalue per column of G.');
 
     varargout = {G, V, meshSize};
 end
