@@ -23,7 +23,7 @@
 %   Id - Product identifier for cache filenames, such as "CSR0660".
 %
 % Created by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef (Sealed) GRACESHProduct
     properties (SetAccess = immutable)
@@ -51,7 +51,9 @@ classdef (Sealed) GRACESHProduct
                 'Specify the GRACE product as {centre, release, source degree}.');
             [centre, release, degree] = spec{:};
             mustBeTextScalar(centre);
+            mustBeNonmissing(centre);
             mustBeTextScalar(release);
+            mustBeNonmissing(release);
             validateattributes(degree, {'numeric'}, {'scalar', 'real', 'finite', 'integer', 'positive'});
 
             catalog = readtable(...

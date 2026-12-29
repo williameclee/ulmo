@@ -78,8 +78,12 @@
 %
 % Output files
 %   FINGERPRINT/<product ID>-<GIA>-Ls<L>-<ocean>[_<land>][-CM][-NRot][-Rdeg1[CS21]].mat
-%   rslLoadPlmt, rslLoadStdPlmt - Load coefficients and formal standard deviations.
+%   rslLoadPlmt, rslLoadStdPlmt - Load coefficients and formal standard deviations
+%       in two-column cosi layout without degree/order columns.
+%       Size: (addmup(L), 2, N).
+%       Unit: kg/m^2.
 %   dates - GRACE epoch midpoints.
+%       Size: (N, 1).
 %   creationTime - UTC time when the cache was written.
 %
 % Notes
@@ -95,7 +99,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -153,7 +157,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
         grace2fingerprintCore(prod, ocnDom, lndDom, Lsle, giaMdl, redoDeg1, redoCS21, doRot, ocnKernel, beQuiet)
     %% Loading data
     deg1Args = false;
-    Ldata = prod.Degree;
+    Ldata = min(prod.Degree, Lsle);
 
     if redoDeg1
         deg1Args = {"Lsle", Lsle, "GiaModel", giaMdl, "OceanDomain", ocnDom, "IncludeC21S21", redoCS21};
@@ -161,7 +165,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
 
     [sdPlmt, sdStdPlmt, dates] = ...
         ulmo.grace.grace2plmt(prod, "SD", "RecomputeDegree1", deg1Args, ...
-        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+        "Loutput", Ldata, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     sdPlmt = ensureplmdegree(sdPlmt, Ldata);
     sdStdPlmt = ensureplmdegree(sdStdPlmt, Ldata);
