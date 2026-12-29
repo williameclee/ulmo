@@ -412,7 +412,7 @@ if Lmax ~= product.Degree
 end
 
 if isfield(options, "FitRange")
-    stem = stem + "-F" + join(string(options.FitRange, "yyyyMMdd"), "_");
+    stem = stem + "-F" + erase(join(string(options.FitRange, "yyyyMMdd"), "_"), "-");
 end
 
 path = fullfile(dataFolder, stem + ".nc");
