@@ -11,6 +11,7 @@ classdef convertgravityTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         epochCount = {1, 2}
+        target = {"POT", "GRAV"}
     end
 
     methods (TestClassSetup)
@@ -55,6 +56,17 @@ classdef convertgravityTest < matlab.unittest.TestCase
             factor = testCase.Radius * 5517 / 3 .* (2 * degree + 1) ./ ...
                 (1 + testCase.LoveNumbers(degree + 1));
             testCase.verifyConversion(input, "GRAV", "SD", input(:, 3:4, :) .* factor);
+        end
+
+        function loadToGeoidOrStokes(testCase, epochCount, target)
+            % Apply one factor per degree to both coefficients in every epoch.
+            input = sampleField(epochCount);
+            degree = input(:, 1, 1);
+            factor = 3 ./ (5517 * (2 * degree + 1)) .* (1 + testCase.LoveNumbers(degree + 1));
+            if target == "GRAV"
+                factor = factor / testCase.Radius;
+            end
+            testCase.verifyConversion(input, "SD", target, input(:, 3:4, :) .* factor);
         end
 
         function traditionalRoundTrip(testCase)
