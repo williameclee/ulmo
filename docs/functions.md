@@ -67,6 +67,7 @@ Many functions have been modified from their original versions in the dependent 
 | Function name | Description | Package dependencies | Data dependencies | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | [`download_grace_l2.py`](../tools/download_grace_l2.py) | Downloads monthly GRACE RL06 and GRACE-FO RL06.3 Level-2 fields for one processing centre. | `podaac-data-subscriber` (Python) | PO.DAAC | Pass `CSR`, `GFZ` or `JPL` followed by the final directory for that centre. |
+| `ulmo.grace.GRACESHProduct` (class) | Identifies a supported GRACE spherical harmonic product from `grace_sh_products.csv` and locates its raw folder. | none | none | |
 | `ulmo.grace.gracedeg1` | Reads and converts GRACE TN-13 degree-1 data to appropriate field and format. | | GRACE | Replacement for `gracedeg1` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.gracedeg2` | Reads full normalised C20 and C30, their standard deviations and epoch midpoints. | | GSFC TN14 or CSR TN11e | Replacement for `gracedeg2` in [slepian_delta](https://github.com/csdms-contrib/slepian_delta.git). |
 | `ulmo.grace.graceepochs` | Returns GRACE and GRACE-FO epoch bounds, flags synthetic epochs and optionally reads the reference radius. | none | GSM or CSR mascon GSU files | |
@@ -206,4 +207,4 @@ Many functions have been modified from their original versions in the dependent 
 
 ---
 
-Last modified: 2026/12/27, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/29, [@williameclee](mailto:williameclee@gmail.com)
