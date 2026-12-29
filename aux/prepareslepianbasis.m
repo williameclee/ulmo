@@ -2,7 +2,8 @@
 %
 % Syntax
 %   GVN = PREPARESLEPIANBASIS(region, L)
-%   GVN = PREPARESLEPIANBASIS(region, L, J, GVN, SaveData=false)
+%   [GVN, slepBasisHash, truncation] = PREPARESLEPIANBASIS(region, L, J, GVN, SaveData=false)
+%   [~, slepBasisHash, truncation] = PREPARESLEPIANBASIS(region, L, J, {}, ReadMetadataOnly=true)
 %
 % Input arguments
 %   region - Concentration region accepted by ulmo.slepian.glmalpha.
@@ -17,10 +18,13 @@
 %       G is the harmonic coefficient matrix, V contains one concentration
 %       per column, and N is the full Shannon number.
 %       Default basis: {}.
-%   SaveData (name-value) - Whether to save computed basis and kernel caches.
-%       Default flag: true.
 %   RequireOrthonormal (name-value) - Whether to check the retained
 %       columns for orthonormality using the input precision of G.
+%       Default flag: false.
+%   SaveData (name-value) - Whether to save computed basis and kernel caches.
+%       Default flag: true.
+%   ReadMetadataOnly (name-value) - Whether to return only the saved hash and mode count.
+%       All outputs are empty for a cache miss or a supplied basis.
 %       Default flag: false.
 %
 % Output arguments
@@ -28,6 +32,10 @@
 %       Computed columns are sorted by descending concentration. Supplied
 %       columns retain their input order and signs.
 %       Size: G is ((L+1)^2, J), V is (J, 1), and N is scalar.
+%   slepBasisHash - Identifier of the full stored basis before selection.
+%       Size: scalar string when available. Empty for a supplied basis.
+%   truncation - Number of retained modes.
+%       Size: scalar when available.
 %
 % See also
 %   ulmo.slepian.glmalpha, mustBeGVN, xyzs2slep, fitgriddedslepian
@@ -38,19 +46,38 @@
 % Last modified
 %   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
-function GVN = prepareslepianbasis(region, L, J, GVN, options)
+function [GVN, basisHash, truncation] = prepareslepianbasis(region, L, J, GVN, options)
     arguments (Input)
         region
         L (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative}
         J {ulmo.slepian.mustBeTruncation} = "Shannon"
         GVN cell = {}
-        options.SaveData (1, 1) logical = true
         options.RequireOrthonormal (1, 1) logical = false
+        options.SaveData (1, 1) logical = true
+        options.ReadMetadataOnly (1, 1) logical = false
+    end
+
+    basisHash = strings(0, 0);
+    if options.ReadMetadataOnly
+        truncation = [];
+        if isempty(GVN)
+            [~, ~, ~, ~, N, ~, ~, ~, basisHash] = ulmo.slepian.glmalpha( ...
+                region, L, ReadMetadataOnly=true, BeQuiet=true);
+            if ~isempty(N)
+                truncation = ulmo.slepian.resolveSlepianModeCount(J, (L + 1)^2, N);
+            end
+        end
+        GVN = {};
+        return
     end
 
     if isempty(GVN)
-        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
-            SaveData = options.SaveData, BeQuiet = true);
+        args = {'Truncation', J, 'SaveData', options.SaveData, 'BeQuiet', true};
+        if nargout >= 2
+            [G, V, ~, ~, N, ~, ~, ~, basisHash] = ulmo.slepian.glmalpha(region, L, args{:});
+        else
+            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, args{:});
+        end
     else
         mustBeGVN(GVN, L);
         [G, V, N] = GVN{:};
@@ -73,4 +100,5 @@ function GVN = prepareslepianbasis(region, L, J, GVN, options)
     end
 
     GVN = {G, V(:), N};
+    truncation = size(G, 2);
 end

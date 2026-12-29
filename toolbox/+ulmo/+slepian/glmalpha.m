@@ -6,7 +6,10 @@
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
 %   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = ...
 %       ulmo.slepian.glmalpha(radius, L, NumberOfCaps=2, BlockOrdering=true)
-%   [G, V, shDegree, shOrder, N] = ulmo.slepian.glmalpha(__, Name=value)
+%   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = ...
+%       ulmo.slepian.glmalpha(__, Name=value)
+%   [~, ~, ~, ~, N, ~, ~, ~, slepBasisHash] = ...
+%       ulmo.slepian.glmalpha(region, L, ReadMetadataOnly=true)
 %
 % Input arguments
 %   region (optional) - Concentration region.
@@ -60,6 +63,10 @@
 %       Default flag: false.
 %   SaveData (name-value) - Whether to save computed results.
 %       Default flag: true.
+%   ReadMetadataOnly (name-value) - Whether to return only N and the saved basis hash.
+%       A missing or incomplete cache, missing hash or efficient method gives
+%       empty outputs.
+%       Default flag: false.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default flag: false.
 %
@@ -84,6 +91,8 @@
 %       Size: (1, nModes) for polar caps.
 %   IMTAP - Original rank of each cap mode within its signed order.
 %       Size: (1, nModes) for polar caps.
+%   slepBasisHash - Identifier of the full basis before mode selection.
+%       Size: scalar string when available. Empty for the efficient method.
 %
 % Output files
 %   GLMALPHA/GLMALPHA-<regionId>-L<degrees>[-anti].nc
@@ -104,6 +113,8 @@
 %   max_slep_mode - Full mode count (Lmax+1)^2 - Lmin^2.
 %   shannon_number - Shannon number.
 %       netCDF size: scalar for each of the four variables.
+%   Global attributes: region_id, date_created, slep_basis_hash and, for a
+%   geographical basis with known source, kernel_hash.
 %
 % Examples
 %   outline = [0 -60; 120 -60; 120 60; 0 60; 0 -60];
@@ -119,6 +130,8 @@
 %   Cap caches retain signed-order groups.
 %   BlockOrdering controls only the harmonic rows.
 %   Outputs 6 to 8 are empty for geographical regions.
+%   A missing kernel permits reuse. Different saved kernel hashes cause
+%   a warning. Use ForceNew=true to compute a new basis and kernel.
 %
 % See also
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
@@ -129,7 +142,7 @@
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
 
-function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, options)
+function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmalpha(region, L, options)
 
     arguments (Input)
         region {mustBeNonempty, ...
@@ -148,6 +161,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         options.Rescale (1, 1) logical
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
+        options.ReadMetadataOnly (1, 1) logical = false
         options.BeQuiet (1, 1) {mustBeNumericOrLogical} = false
         options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
     end
@@ -157,10 +171,11 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         V (1, :)
         shDegree (:, 1)
         shOrder (:, 1)
-        N (1, 1)
+        N {mustBeScalarOrEmpty}
         GM2AL (:, :)
         MTAP (1, :)
         IMTAP (1, :)
+        slepBasisHash string
     end
 
     isCap = isnumeric(region) && isscalar(region);
@@ -172,7 +187,9 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     ldim = (maxL + 1) ^ 2 - minDegree ^ 2;
     request = options.Truncation;
     callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
-    [GM2AL, MTAP, IMTAP] = deal([]);
+    [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = deal([]);
+    slepBasisHash = strings(0, 0);
+    kernelHash = strings(0, 0);
 
     if isCap
         options = resolveCapOptions(options, L);
@@ -190,6 +207,9 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     if options.Method == "efficient"
         assert(~options.Complement && lp, 'ULMO:glmalpha:UnsupportedComputationMethod', ...
             'The efficient method requires a scalar degree and Complement=false.');
+        if options.ReadMetadataOnly
+            return
+        end
         assert(exist('glmalpha_eff', 'file') ~= 0, 'ULMO:glmalpha:MissingEfficientSlepian', ...
             'Add EfficientSlepian to the MATLAB path to use the efficient method.');
         if ~isfield(options, 'RotateBack')
@@ -203,6 +223,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         end
         return
     end
+
     assert(~isfield(options, 'RotateBack'), 'ULMO:glmalpha:UnexpectedRotateBack', ...
         'Specify RotateBack only with the efficient method.');
 
@@ -226,9 +247,30 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
 
     [fileId, closeFile] = openBasis(dataPath, options.ForceNew); %#ok<ASGLU>
     cacheHit = ~isempty(fileId);
+    needHash = options.SaveData || nargout >= 9;
     if cacheHit
+        if options.ReadMetadataOnly || needHash
+            slepBasisHash = ulmo.nc.readTextAttribute(fileId, 'slep_basis_hash', AttributeMustExist=false);
+        end
+        if options.ReadMetadataOnly && isempty(slepBasisHash)
+            return
+        end
+        if ~isCap
+            checkKernelHash(fileId, region, maxL);
+        end
         N = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'shannon_number'));
+        if options.ReadMetadataOnly
+            return
+        end
         V = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'slep_eigval'));
+        addHash = needHash && isempty(slepBasisHash);
+        if addHash
+            % Reuse the full read below instead of reading selected columns twice.
+            G = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'slep_basis'));
+            slepBasisHash = hashBasis(G, V);
+        end
+    elseif options.ReadMetadataOnly
+        return
     else
         [shOrder, shDegree, ~, blkm] = addmout(maxL);
         if isCap
@@ -236,13 +278,16 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
                 region, options.NumberOfCaps, L, lp, bp, shOrder, shDegree, blkm, options.BlockOrdering, ...
                 options.ContinuationDistance, false, options.Rescale, edges);
         else
-            [G, V, N] = computeGeographicBasis( ...
+            [G, V, N, kernelHash] = computeGeographicBasis( ...
                 L, region, options.Complement, ldim, bp, shDegree, shOrder, ...
                 options.ForceNew, options.SaveData, options.BeQuiet, callChain);
         end
 
+        if needHash, slepBasisHash = hashBasis(G, V); end
+
         if options.SaveData
-            writeBasis(dataPath, regionId, isCap, minDegree, G, V, shDegree, shOrder, N);
+            writeBasis(dataPath, regionId, isCap, minDegree, G, V, shDegree, shOrder, N, ...
+                slepBasisHash, kernelHash);
             if ~options.BeQuiet
                 fprintf('[ULMO>%s] Saved %s.\n', ...
                     callchaintext(callChain), filehref(dataPath, 'projection matrix'));
@@ -258,8 +303,9 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     V = reshape(V(idxs), 1, []);
 
     if cacheHit
-        G = readBasisColumns(fileId, idxs, (maxL + 1) ^ 2, ldim);
-        [shDegree, shOrder] = deal([]);
+        if ~addHash
+            G = readBasisColumns(fileId, idxs, (maxL + 1) ^ 2, ldim);
+        end
         if nargout >= 3
             shDegree = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'sh_degree'), 'double');
         end
@@ -267,11 +313,15 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
             shOrder = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'sh_order'), 'double');
         end
         clear closeFile
+        if addHash && options.SaveData
+            ncwriteatt(dataPath, '/', 'slep_basis_hash', char(slepBasisHash));
+        end
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
                 callchaintext(callChain), filehref(dataPath, 'projection matrix'));
         end
-    elseif J < ldim || ~issorted(idxs)
+    end
+    if (~cacheHit || addHash) && (J < ldim || ~issorted(idxs))
         G = G(:, idxs);
     end
 
@@ -407,7 +457,31 @@ for iRun = 1:numel(starts)
 end
 end
 
-function writeBasis(path, regionId, isCap, minDegree, G, V, shDegree, shOrder, N)
+function digest = hashBasis(G, V)
+gHash = ulmo.util.hashArray(G);
+vHash = ulmo.util.hashArray(V(:));
+digest = ulmo.util.hashArray(uint8(char(gHash + vHash)));
+end
+
+function checkKernelHash(fileId, region, maxL)
+storedHash = ulmo.nc.readTextAttribute(fileId, 'kernel_hash', AttributeMustExist=false);
+% Relaxed check: if the cache does not store its source kernel's hash, assume it is valid
+% although it is probably not
+if isempty(storedHash)
+    warning('ULMO:glmalpha:KernelHashMismatch', ...
+        'The saved freshness of the cached Slepian basis can not be checked because "kernel_hash" attribute is missing.');
+    return
+end
+[~, ~, ~, ~, currentHash] = ulmo.slepian.kernelcp(region, maxL, ReadMetadataOnly=true);
+if ~isempty(currentHash) && currentHash ~= storedHash
+    warning('ULMO:glmalpha:KernelHashMismatch', ...
+        ['The saved localisation kernel differs from the source of the cached basis. ', ...
+        'Reusing the basis. Use ForceNew=true to recompute both.']);
+end
+end
+
+function writeBasis(path, regionId, isCap, Lmin, G, V, shDegree, shOrder, N, ...
+    basisHash, kernelHash)
 folder = fileparts(path);
 if ~isfolder(folder), mkdir(folder); end
 
@@ -419,7 +493,7 @@ nModes = size(G, 2);
 ulmo.nc.writeCoordinate(tmp, 'slep_mode', int32(1:nModes), 'real Slepian basis mode index');
 ulmo.nc.writeVariable(tmp, 'slep_eigval', V, Dimensions = {'slep_mode'}, ...
     Attributes = {'long_name', 'Slepian concentration eigenvalue'});
-ulmo.nc.writeVariable(tmp, 'min_sh_degree', int32(minDegree), ...
+ulmo.nc.writeVariable(tmp, 'min_sh_degree', int32(Lmin), ...
     Attributes = {'long_name', 'minimum spherical harmonic degree of the concentration problem'});
 ulmo.nc.writeVariable(tmp, 'max_slep_mode', int32(nModes), ...
     Attributes = {'long_name', 'maximum retained Slepian mode index'});
@@ -428,15 +502,17 @@ ulmo.nc.writeVariable(tmp, 'shannon_number', N, ...
 
 % Keep runs of zeros together in cap bases
 % Target 1 MiB per chunk
-storage = {};
+storageArgs = {};
 if isCap
     columns = min(nModes, max(1, floor(131072 / size(G, 1))));
-    storage = {'ChunkSize', [size(G, 1), columns], 'DeflateLevel', 4};
+    storageArgs = {'ChunkSize', [size(G, 1), columns], 'DeflateLevel', 4};
 end
-ulmo.nc.writeVariable(tmp, 'slep_basis', G, storage{:}, ...
+ulmo.nc.writeVariable(tmp, 'slep_basis', G, storageArgs{:}, ...
     Dimensions = {'sh_mode', 'slep_mode'}, ...
     Attributes = {'long_name', 'Slepian basis matrix', 'coordinates', 'sh_degree sh_order'});
 ncwriteatt(tmp, '/', 'region_id', char(regionId));
+ncwriteatt(tmp, '/', 'slep_basis_hash', char(basisHash));
+if ~isempty(kernelHash), ncwriteatt(tmp, '/', 'kernel_hash', char(kernelHash)); end
 ulmo.nc.writeCreationTime(tmp);
 
 assert(~isfolder(path), 'ULMO:glmalpha:InvalidDestination', ...

@@ -17,7 +17,7 @@
 % Last modified
 %   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
-function [G, V, N] = computeGeographicBasis( ...
+function [G, V, N, kernelHash] = computeGeographicBasis( ...
         L, region, isComplement, ldim, isBp, EL, EM, ...
         forceNew, saveData, beQuiet, callChain)
 
@@ -25,8 +25,14 @@ function [G, V, N] = computeGeographicBasis( ...
     maxL = L(end);
     mesg = NaN;
     % Use the same region and cache handling on the client and on workers.
-    Kernel = ulmo.slepian.kernelcp(region, maxL, ...
-        ForceNew=forceNew, SaveData=saveData, BeQuiet=beQuiet, CallChain=callChain);
+    % Record the source matrix before taking a complement or selecting degrees.
+    args = {'ForceNew', forceNew, 'SaveData', saveData, 'BeQuiet', beQuiet, 'CallChain', callChain};
+    if saveData
+        [Kernel, ~, ~, ~, kernelHash] = ulmo.slepian.kernelcp(region, maxL, args{:});
+    else
+        Kernel = ulmo.slepian.kernelcp(region, maxL, args{:});
+        kernelHash = strings(0, 0);
+    end
 
     if isComplement
         % Get the complementary region
