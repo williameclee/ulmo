@@ -129,7 +129,8 @@
 %   is conditional on the prescribed timescales.
 %
 % See also
-%   ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt, ulmo.seismic.slept2seismic
+%   ulmo.seismic.processing.resolveEarthquakeSpecs, ulmo.seismic.slept2seismic,
+%   ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -174,7 +175,7 @@ eqArgs = {'Origins', origins};
 if isfield(options, 'RelaxationTimescales')
     eqArgs = [eqArgs, {'RelaxationTimescales', options.RelaxationTimescales}];
 end
-[eqCoords, eqIds, origins, timescales] = resolveEarthquakeSpecs(eqs, eqArgs{:});
+[eqCoords, eqIds, origins, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, eqArgs{:});
 hasRelax = ~ismissing(timescales);
 nEqs = size(eqCoords, 1);
 
