@@ -1,6 +1,6 @@
 %% FIELDTIMEHELPERSTEST - Tests temporal field processing and projection cache tokens.
-% Covers native date handling, independent monthly means, selection by
-% window centre, fixed-step interpolation and averaging, and cache tokens.
+% Covers argument validation, independent fields, native timestamps,
+% epoch selection, interpolation, averaging and cache tokens.
 %
 % Syntax
 %   results = runtests('tests/fieldTimeHelpersTest.m')
@@ -33,6 +33,64 @@ classdef fieldTimeHelpersTest < matlab.unittest.TestCase
             t.verifyNotEqual(a, b);
             [~, ~, ~, b] = normalisetimeconfig(days(1), 'mean');
             t.verifyNotEqual(a, b);
+        end
+
+        function requiresNamedTimeStepAndMethod(t)
+            % Explicit native sampling still requires both options.
+            time = datetime(2020, 1, 1);
+            t.verifyError(@() processfieldtime(time, 1, Method = "mean"), ...
+                'ULMO:processfieldtime:MissingTimeStep');
+            t.verifyError(@() processfieldtime(time, 1, TimeStep = []), ...
+                'ULMO:processfieldtime:MissingMethod');
+        end
+
+        function rejectsInvalidNativeTimestamps(t)
+            % Check timestamps before returning the native fields.
+            time = datetime(2020, 1, 1:2);
+            field = reshape(1:2, 1, 1, []);
+            native = @(dates) processfieldtime(dates, field, TimeStep = [], Method = "mean");
+            t.verifyError(@() native(NaT(0, 1)), 'MATLAB:validators:mustBeNonempty');
+            t.verifyError(@() native([time(1), NaT]), 'MATLAB:validators:mustBeFinite');
+            t.verifyError(@() native(time([1 1])), 'ULMO:processfieldtime:InvalidTime');
+            t.verifyError(@() native(flip(time)), 'ULMO:processfieldtime:InvalidTime');
+        end
+
+        function requiresNumericFieldsWithMatchingTimeSlices(t)
+            % Check every field, including those whose outputs are omitted.
+            time = datetime(2020, 1, 1:2);
+            field = reshape(1:2, 1, 1, []);
+            t.verifyError(@() processfieldtime(time, TimeStep = [], Method = "mean"), ...
+                'ULMO:processfieldtime:EmptyFields');
+            t.verifyError(@() processfieldtime(time, field, {field}, TimeStep = [], Method = "mean"), ...
+                'MATLAB:validators:mustBeNumeric');
+            t.verifyError(@() processfieldtime(time, field, ones(2), TimeStep = [], Method = "mean"), ...
+                'ULMO:processfieldtime:DimensionMismatch');
+            t.verifyError(@() processfieldtime(time, ones(1, 1, 2, 2), TimeStep = [], Method = "mean"), ...
+                'ULMO:processfieldtime:DimensionMismatch');
+
+            % A pair of timestamps cannot serve as epoch bounds for a single slice.
+            t.verifyError(@() processfieldtime(time, ones(2), TimeStep = 1, Method = "mean"), ...
+                'ULMO:processfieldtime:DimensionMismatch');
+        end
+
+        function singleTimestampAcceptsSpatialGrid(t)
+            % A single time slice has an implicit third dimension of length one.
+            time = datetime(2020, 1, 1);
+            grid = single(reshape(1:6, 2, 3));
+            [~, ~, actual] = processfieldtime(time, grid, TimeStep = [], Method = "linear");
+            t.verifyEqual(actual, grid);
+        end
+
+        function mixedFieldsKeepOrderAndSpatialDimensions(t)
+            % Skipping or omitting an output must preserve the other field's position.
+            time = datetime(2020, 1, 1:4);
+            series = reshape([1, NaN, 3, 5], 1, 1, []);
+            grid = single(reshape(1:16, 2, 2, 4));
+            [dates, ~, first] = processfieldtime(time, series, grid, TimeStep = 2, Method = "mean");
+            [~, ~, ~, second] = processfieldtime(time, series, grid, TimeStep = 2, Method = "mean");
+            t.verifyEqual(dates, time([2 4]).');
+            t.verifyEqual(first, reshape([1, 4], 1, 1, []));
+            t.verifyEqual(second, single(cat(3, [3, 5; 4, 6], [11, 13; 12, 14])));
         end
 
         function nativeKeepsDataAndIgnoresLimits(t)

@@ -5,13 +5,17 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef stericRawFieldsTest < matlab.unittest.TestCase
 
     properties
         fixtureData
         nativePath
+    end
+
+    properties (TestParameter)
+        method = {"mean", "linear", "pchip"}
     end
 
     methods (TestMethodSetup)
@@ -183,6 +187,40 @@ classdef stericRawFieldsTest < matlab.unittest.TestCase
             testCase.verifyEqual(halo(1), mean(nativeHalo(1:31)), AbsTol = 1e-12);
             before = mean(testCase.fixtureData.stericSl(1, 1, 1:31) - reshape(nativeHalo(1:31), 1, 1, []), 3, 'omitmissing');
             testCase.verifyGreaterThan(abs(raw(1, 1, 1) - halo(1) - before), 0.01);
+        end
+
+        function batchedMeansMatchIndependentSeries(testCase, method)
+            % Supply native means with different gaps on the same irregular dates.
+            samples = [1, 6, 11, 19, 24, 30, 38, 44, 51, 60];
+            data.lon = testCase.fixtureData.lon;
+            data.lat = testCase.fixtureData.lat;
+            data.dates = testCase.fixtureData.dates(samples);
+            components = ["steric", "thermosteric", "halosteric"];
+            for iComponent = 1:numel(components)
+                gridName = components(iComponent) + "Sl";
+                data.(gridName) = testCase.fixtureData.(gridName)(:, :, samples);
+                series = ((1:numel(samples)).' + iComponent).^2;
+                series([1, 5] + iComponent) = NaN;
+                data.(components(iComponent) + "Gmsl") = series;
+            end
+            testCase.fixtureData = data;
+            testCase.writeNative;
+
+            timeStep = days(7);
+            [~, ~, dates, ~, ~, halo] = ulmo.steric.steric2lonlatt('EN4c14', ...
+                TimeStep = timeStep, Interpolation = method, BeQuiet = true);
+            path = ulmo.steric.buildFilePath('EN4c14', timeStep, [], [], method);
+            stored = load(path);
+
+            % Check the name and column orientation of each cached series.
+            for name = components + "Gmsl"
+                field = reshape(data.(name), 1, 1, []);
+                [time, ~, expected] = processfieldtime(data.dates, field, TimeStep = timeStep, Method = method);
+                testCase.verifyEqual(stored.dates, time);
+                testCase.verifyEqual(stored.(name), expected(:), AbsTol = 1e-12);
+            end
+            testCase.verifyEqual(dates, stored.dates.');
+            testCase.verifyEqual(halo, stored.halostericGmsl.');
         end
 
         function allMeansAndFieldsInEpochCache(testCase)
