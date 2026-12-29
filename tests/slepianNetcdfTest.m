@@ -80,6 +80,30 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             t.verifyEqual(reads.names(), ["slep_basis", "localisation_kernel"]);
         end
 
+        function partialOutputsMatchFullCall(t)
+            % Every output count must retain the same order and diagnostic shapes.
+            for region = {t.Region, 60}
+                args = {region{1}, 2, 'Truncation', 2, 'BeQuiet', true};
+                expected = cell(1, 8);
+                [expected{:}] = ulmo.slepian.glmalpha(args{:});
+                for nOutputs = 1:8
+                    actual = cell(1, nOutputs);
+                    [actual{:}] = ulmo.slepian.glmalpha(args{:});
+                    t.verifyEqual(actual, expected(1:nOutputs));
+                end
+            end
+        end
+
+        function readsDegreesWithoutOrdersOrShannonNumber(t)
+            % A three-output call reads the degree coordinate but stops before order.
+            [G, V, degrees] = ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true);
+            reads = recordNcReads(t);
+            [basis, values, actual] = ulmo.slepian.glmalpha(t.Region, 2, ...
+                Truncation = 2, BeQuiet = true);
+            t.verifyEqual({basis, values, actual}, {G(:, 1:2), V(1:2), degrees});
+            t.verifyEqual(reads.names(), ["slep_basis", "slep_eigval", "sh_degree"]);
+        end
+
         function readsOnlyLeadingGeographicalModes(t)
             % Verify the actual ranges read for a small selection from a large basis.
             folder = fullfile(t.Folder, 'GLMALPHA');

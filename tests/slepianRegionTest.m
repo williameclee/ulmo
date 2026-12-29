@@ -271,6 +271,12 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             [cached{:}] = ulmo.slepian.kernelcp(args{:}, SaveData = false);
             t.verifyEqual(cached, {kernel, XY, K1, K});
 
+            % Requesting the boundary alone must skip both rotation matrices.
+            reads = recordNcReads(t);
+            [hit, vertices] = ulmo.slepian.kernelcp(args{:});
+            t.verifyEqual({hit, vertices}, {kernel, XY});
+            t.verifyEqual(reads.names(), ["localisation_kernel", "lon", "lat"]);
+
             % Three outputs compute K1 alone. A later hit must not run the check.
             [~, ~, first] = ulmo.slepian.kernelcp(args{:}, ForceNew = true);
             t.verifyEqual(first, K1);
@@ -294,6 +300,12 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, 0, 0});
             actual = ulmo.slepian.kernelcp(region, 1, SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, Klmlmp);
+            mkdir(fullfile(t.Folder, 'GLMALPHA'));
+            G = -eye(4);
+            writeBasisFixture(fullfile(t.Folder, 'GLMALPHA'), region.Id, G, ones(4, 1), 4);
+            % A constructor option overrides the default. A missing one inherits it.
+            t.verifyEqual(ulmo.slepian.glmalpha(spec, 1, Upscale = 3, BeQuiet = true), G);
+            t.verifyEqual(ulmo.slepian.glmalpha({name, 2}, 1, Upscale = 4, BeQuiet = true), G);
             mkdir(fullfile(t.Folder, 'EIGFUNINT'));
             eigfunINT = [7 9];
             save(fullfile(t.Folder, 'EIGFUNINT', ['EIGFUNINT-', region.Id, '-1.mat']), 'eigfunINT');
@@ -327,6 +339,34 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.verifyEqual(ulmo.slepian.kernelcp("patch", 0, SaveData = false, BeQuiet = true), K);
             K = ulmo.slepian.kernelcp("sqpatch", 0, SaveData = false, BeQuiet = true);
             t.verifyEqual(K, (cosd(30) - cosd(90)) * deg2rad(80) / (4 * pi), AbsTol = 1e-12);
+        end
+
+        function plotsTruncatedBasesWithoutOutputs(t)
+            % A row or column of eigenvalues weights the retained modes in both cases.
+            t.assumeEmpty(findall(groot, 'Type', 'figure', 'Number', 999), ...
+                'The plot would overwrite an existing figure.');
+            visible = get(groot, 'DefaultFigureVisible');
+            t.addTeardown(@() set(groot, 'DefaultFigureVisible', visible));
+            set(groot, 'DefaultFigureVisible', 'off');
+            fig = figure(999);
+            t.addTeardown(@() delete(fig));
+            mkdir(fullfile(t.Folder, 'LEGENDRE'));
+            useRotationFixture(t);
+
+            for region = {30, [0 -60; 120 -60; 120 60; 0 60; 0 -60]}
+                ulmo.slepian.glmalpha(region{1}, 3, Truncation = 2, BeQuiet = true);
+                fresh = findall(fig, 'Type', 'contour');
+                t.assertNumElements(fresh, 1);
+                power = fresh.ZData;
+                t.verifyTrue(all(isfinite(power), 'all'));
+                t.verifyEqual(max(power, [], 'all'), 1);
+                clf(fig);
+                ulmo.slepian.glmalpha(region{1}, 3, Truncation = 2, BeQuiet = true);
+                cached = findall(fig, 'Type', 'contour');
+                t.assertNumElements(cached, 1);
+                t.verifyEqual(cached.ZData, power, AbsTol = 1e-12);
+                clf(fig);
+            end
         end
 
         function emptyMoreRegionSpecs(t)

@@ -98,7 +98,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
 
         function selectedCapDiagnostics(t, cap, blockOrdering)
             % A partial first call must save all modes in signed-order groups.
-            args = {cap{:}, 'BlockOrdering', blockOrdering, 'BeQuiet', true};
+            args = [cap, {'BlockOrdering', blockOrdering, 'BeQuiet', true}];
             fresh = cell(1, 8);
             [fresh{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
@@ -137,6 +137,20 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
                     t.verifyEqual(fresh, expected);
                 end
             end
+        end
+
+        function unsortedBasisSkipsEigenvalues(t)
+            % Only concentration ordering needs eigenvalues for a one-output cache hit.
+            t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
+            G = ulmo.slepian.glmalpha(60, 3, SortByConcentration = false, BeQuiet = true);
+            reads = recordNcReads(t);
+            cached = ulmo.slepian.glmalpha(60, 3, SortByConcentration = false, BeQuiet = true);
+            t.verifyEqual(cached, G);
+            t.verifyEqual(reads.names(), "slep_basis");
+            ranked = ulmo.slepian.glmalpha(60, 3, Truncation = 2, BeQuiet = true);
+            t.verifySize(ranked, [16 2]);
+            t.verifyEqual(reads.names(), ["slep_basis", "slep_basis", "slep_eigval"]);
         end
 
         function rejectsPartialUnsortedCapBeforeReading(t)
