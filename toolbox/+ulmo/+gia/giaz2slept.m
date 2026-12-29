@@ -56,7 +56,7 @@
 %   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = giaz2slept(varargin)
     %% Initialisation
@@ -67,7 +67,7 @@ function varargout = giaz2slept(varargin)
     %% Loading the model
     % Get the yearly trend
     [wPlm, wUPlm, wLPlm] = ulmo.gia.giaz2plmt(model, L);
-    [wSlep, ~, N, ~, G] = ...
+    [wSlep, ~, N, G] = ...
         plm2slep_new(wPlm, domain, L, "BeQuiet", beQuiet);
     wSlept = wSlep * dYear;
 
