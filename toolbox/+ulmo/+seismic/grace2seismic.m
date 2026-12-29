@@ -88,11 +88,10 @@
 %       The optional values in relaxation_timescale_yr are in years.
 %
 % Output files
-%   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<earthquake>[_T<years>]-R<radius>[-L<L>].nc
+%   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<earthquake>[_T<years>]-R<radius>[-L<L>][-F<start>_<end>].nc
 %       Use the catalogue name and append yyyyMMdd for a different UTC day.
 %       For an unmatched epicentre use X<lon>Y<lat>O<yyyyMMdd>.
 %       Omit _T<years> for a step alone and -L<L> at the product degree.
-%       The radius is in degrees. Earlier cache files are left untouched.
 %   seismic_step_stokes, seismic_step_stokes_std - Co-seismic step amplitudes
 %       and their standard deviations.
 %       netCDF size: (origin_time, sh_mode).
@@ -112,7 +111,7 @@
 %   Fitting and reconstruction use the epoch means of each co-seismic step
 %   and post-seismic relaxation. The background uses GRACE midpoints.
 %   Degrees 0 and 1 have zero coefficients and standard deviations.
-%   A numeric count, "all", FitRange or nondefault Periods require
+%   A numeric count, "all" or nondefault Periods require
 %   ForceNew=true and SaveData=false.
 %   ISSM load Love numbers are used for both GLDAS and output conversion.
 %   GLDAS includes soil moisture, canopy water and snow water equivalent.
@@ -128,7 +127,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, origins, L, options)
@@ -183,7 +182,7 @@ if nondefaultCount
     options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (L + 1) ^ 2 - 4);
 end
 hasFitRange = isfield(options, 'FitRange');
-nondefault = nondefaultCount || hasFitRange || options.PolynomialDegree ~= 2 || ...
+nondefault = nondefaultCount || options.PolynomialDegree ~= 2 || ...
     ~isequal(options.Periods, years([1, 0.5])) || ...
     ~isequal(corrs, dfltCorrs) || ...
     ~isequal(options.RecomputeDegree1, false);
@@ -216,16 +215,14 @@ gldasProduct = "";
 if options.RemoveGLDAS
     gldasProduct = "NOAH21";
 end
-folder = getGraceFolderPath("Seismic", EnsureExists = options.SaveData);
+
 for iEq = 1:nEqs
     eqId = eqIds(iEq);
-    outPath = locateEarthquakeCacheFile(folder, product, gldasProduct, eqId, ...
-        timescales(iEq), radius(iEq), L);
+    outPath = locateCacheFile(product, gldasProduct, eqId, ...
+        timescales(iEq), radius(iEq), L, options);
 
     reqVars = stepVars;
-    if hasRelax(iEq)
-        reqVars = jointVars;
-    end
+    if hasRelax(iEq), reqVars = jointVars; end
     if ~options.ForceNew && ulmo.nc.hasVariables(outPath, reqVars)
         [steps(:, iEq), stepStds(:, iEq), relaxs(:, iEq), ...
             relaxStds(:, iEq), stepRelaxCov(:, iEq)] = loadCache(outPath, hasRelax(iEq));
@@ -236,7 +233,7 @@ for iEq = 1:nEqs
         continue
     end
 
-    % All uncached earthquakes share the same GRACE observations.
+    % All earthquakes share the same GRACE observations, so load them once
     if isempty(gsm)
         gsm = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, L, options);
     end
@@ -264,7 +261,7 @@ end
     TimeBounds = timeBound);
 keep = true(numel(time), 1);
 
-if isfield(options, 'TimeRange')
+if isfield(options, "TimeRange")
     keep = time >= options.TimeRange(1) & time <= options.TimeRange(2);
 end
 
@@ -291,12 +288,13 @@ relaxs = formatShOutput(relaxs, earthRadius, options);
 end
 
 %% FITONEEARTHQUAKE - Fits one earthquake in its cap and projects the amplitudes to Stokes coefficients
-function [step, stepStd, relax, relaxStd, stepRelaxCov] = fitOneEarthquake( ...
+function [step, stepStd, relax, relaxStd, cov] = fitOneEarthquake( ...
     gsm, G, time, origin, timescale, fitArgs)
 if ismissing(timescale)
     timescale = [];
 end
-[stepSlep, stepStdSlep, relaxSlep, relaxStdSlep, stepRelaxCovSlep] = ulmo.seismic.slept2seismic( ...
+
+[stepSlep, stepStdSlep, relaxSlep, relaxStdSlep, covSlep] = ulmo.seismic.slept2seismic( ...
     gsm.' * G, time, origin, [], fitArgs{:}, RelaxationTimescales = timescale);
 
 % Convert from Slepian modes back to spherical harmonics
@@ -306,21 +304,21 @@ stepStd = sqrt(G2 * (stepStdSlep.' .^ 2));
 if isempty(timescale)
     relax = zeros(size(step));
     relaxStd = zeros(size(step));
-    stepRelaxCov = zeros(size(step));
+    cov = zeros(size(step));
 else
     relax = G * relaxSlep.';
     relaxStd = sqrt(G2 * (relaxStdSlep.' .^ 2));
-    stepRelaxCov = G2 * stepRelaxCovSlep.';
+    cov = G2 * covSlep.';
 end
 end
 
-function gsm = loadGraceData(product, gldasProduct, corrs, time, timeBound, equatorRadius, Lmax, options)
+function gsm = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, Lmax, options)
 [gsmShlmcs, ~, expTimes] = ulmo.grace.grace2plmt(product, "GRAV", ...
     OutputFormat = "timefirst", TimeFormat = "datetime", ...
     Deg1Correction = corrs.Deg1Correction, ...
     C2030Correction = corrs.C2030Correction, ...
     RecomputeDegree1 = options.RecomputeDegree1, ...
-    ForceNew = options.ForceNew, SaveData = options.SaveData, ...
+    ForceNew = false, SaveData = options.SaveData, ...
     BeQuiet = options.BeQuiet, CallChain = options.CallChain);
 [matched, locs] = ismember(time, expTimes);
 assert(all(matched) && numel(expTimes) == numel(time), ...
@@ -340,8 +338,8 @@ assert(all(isfinite(gsm(fittedModes, :)), 'all'), ...
 if gldasProduct ~= ""
     [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt(gldasProduct, Lmax, ...
         TimeStep = "GRACE", Component = "total", Quantity = "GRAV", ...
-        EquatorRadius = equatorRadius, LoveNumSource = "ISSM", ...
-        ForceNew = options.ForceNew, SaveData = options.SaveData, ...
+        EquatorRadius = earthRadius, LoveNumSource = "ISSM", ...
+        ForceNew = false, SaveData = options.SaveData, ...
         BeQuiet = options.BeQuiet, CallChain = options.CallChain);
     % Each actual GRACE epoch must use a distinct CSR midpoint in time order.
     idx = ulmo.time.matchEpochs(timeBound, gldasTime);
@@ -382,7 +380,9 @@ if options.DimensionOrder == "timelast"
 end
 end
 
-function path = locateEarthquakeCacheFile(folder, product, gldas, eqId, timescale, radius, Lmax)
+function path = locateCacheFile(product, gldas, eqId, timescale, radius, Lmax, options)
+dataFolder = fullfile(getenv("IFILES"), "Seismic");
+
 stem = "GRACE2SEISMIC-" + product.Id;
 if gldas ~= ""
     stem = stem + "_" + gldas;
@@ -397,7 +397,12 @@ if Lmax ~= product.Degree
     stem = stem + "-L" + Lmax;
 end
 
-path = fullfile(folder, stem + ".nc");
+if isfield(options, "FitRange")
+    stem = stem + sprintf('-F%s_%s', ...
+        datetime(options.FitRange(1), "Format", "uuuuMMdd"), datetime(options.FitRange(2), "Format", "uuuuMMdd"));
+end
+
+path = fullfile(dataFolder, stem + ".nc");
 end
 
 function [step, stepStd, relax, relaxStd, stepRelaxCov] = loadCache(path, hasRelax)
@@ -416,6 +421,7 @@ end
 
 function saveCache(path, step, stepStd, relax, relaxStd, stepRelaxCov, ...
     origin, timescale, eqCoord, radius, Lmax, truncation, shannonNum, time, options)
+if ~isfolder(fileparts(path)), mkdir(fileparts(path)); end
 tmpPath = string(tempname(fileparts(path))) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 ulmo.nc.writeCoordinate(tmpPath, 'origin_time', seconds(origin - datetime(2000, 1, 1)), ...
