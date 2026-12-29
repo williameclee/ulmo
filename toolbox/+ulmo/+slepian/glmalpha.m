@@ -6,9 +6,9 @@
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
 %   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = ...
 %       ulmo.slepian.glmalpha(radius, L, NumberOfCaps=2, BlockOrdering=true)
-%   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = ...
+%   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, basisHash] = ...
 %       ulmo.slepian.glmalpha(__, Name=value)
-%   [~, ~, ~, ~, N, ~, ~, ~, slepBasisHash] = ...
+%   [~, ~, ~, ~, N, ~, ~, ~, basisHash] = ...
 %       ulmo.slepian.glmalpha(region, L, ReadMetadataOnly=true)
 %
 % Input arguments
@@ -91,7 +91,7 @@
 %       Size: (1, nModes) for polar caps.
 %   IMTAP - Original rank of each cap mode within its signed order.
 %       Size: (1, nModes) for polar caps.
-%   slepBasisHash - Identifier of the full basis before mode selection.
+%   basisHash - Identifier of the full basis before mode selection.
 %       Size: scalar string when available. Empty for the efficient method.
 %
 % Output files
@@ -142,7 +142,7 @@
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
 
-function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmalpha(region, L, options)
+function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, basisHash] = glmalpha(region, L, options)
 
     arguments (Input)
         region {mustBeNonempty, ...
@@ -175,7 +175,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmal
         GM2AL (:, :)
         MTAP (1, :)
         IMTAP (1, :)
-        slepBasisHash string
+        basisHash string
     end
 
     isCap = isnumeric(region) && isscalar(region);
@@ -188,7 +188,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmal
     request = options.Truncation;
     callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
     [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = deal([]);
-    slepBasisHash = strings(0, 0);
+    basisHash = strings(0, 0);
     kernelHash = strings(0, 0);
 
     if isCap
@@ -250,9 +250,9 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmal
     needHash = options.SaveData || nargout >= 9;
     if cacheHit
         if options.ReadMetadataOnly || needHash
-            slepBasisHash = ulmo.nc.readTextAttribute(fileId, 'slep_basis_hash', AttributeMustExist=false);
+            basisHash = ulmo.nc.readTextAttribute(fileId, 'slep_basis_hash', AttributeMustExist=false);
         end
-        if options.ReadMetadataOnly && isempty(slepBasisHash)
+        if options.ReadMetadataOnly && isempty(basisHash)
             return
         end
         if ~isCap
@@ -263,11 +263,11 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmal
             return
         end
         V = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'slep_eigval'));
-        addHash = needHash && isempty(slepBasisHash);
+        addHash = needHash && isempty(basisHash);
         if addHash
             % Reuse the full read below instead of reading selected columns twice.
             G = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'slep_basis'));
-            slepBasisHash = hashBasis(G, V);
+            basisHash = hashBasis(G, V);
         end
     elseif options.ReadMetadataOnly
         return
@@ -283,11 +283,11 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmal
                 options.ForceNew, options.SaveData, options.BeQuiet, callChain);
         end
 
-        if needHash, slepBasisHash = hashBasis(G, V); end
+        if needHash, basisHash = hashBasis(G, V); end
 
         if options.SaveData
             writeBasis(dataPath, regionId, isCap, minDegree, G, V, shDegree, shOrder, N, ...
-                slepBasisHash, kernelHash);
+                basisHash, kernelHash);
             if ~options.BeQuiet
                 fprintf('[ULMO>%s] Saved %s.\n', ...
                     callchaintext(callChain), filehref(dataPath, 'projection matrix'));
@@ -314,7 +314,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP, slepBasisHash] = glmal
         end
         clear closeFile
         if addHash && options.SaveData
-            ncwriteatt(dataPath, '/', 'slep_basis_hash', char(slepBasisHash));
+            ncwriteatt(dataPath, '/', 'slep_basis_hash', char(basisHash));
         end
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
