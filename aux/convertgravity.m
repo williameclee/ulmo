@@ -212,9 +212,9 @@ function pot = sd2pot(sd, degree, avgDensity, inputFmt, timeDim, lovenumSrc)
 
                 switch timeDim
                     case 'timefirst'
-                        degree = sd(:, :, 1);
+                        degree = sd(1, :, 1);
                     case 'traditional'
-                        degree = sd(:, 1, :);
+                        degree = sd(:, 1, 1);
                 end
 
             end
