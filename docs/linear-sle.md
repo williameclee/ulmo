@@ -1,11 +1,11 @@
-# Linear sea-level and low-degree solvers
+# Linear Sea-Level and Low-Degree Solvers
 
 `ulmo.sle.solveSle` computes the relative sea-level load for a prescribed
 surface load. `ulmo.sle.solveDegree1` estimates missing low-degree GRACE
 coefficients from an ocean constraint. Both solvers use the same elastic
 Earth response, fixed ocean geometry and mass constraint for fingerprints.
 
-## Full sea-level solution
+## Full Sea-Level Solution
 
 The examples use the standard ULMO paths, Earth constants, ISSM Love numbers
 and whole-ocean geometry. The second example also needs CSR RL06 degree-60
@@ -31,7 +31,7 @@ supplied. Localise it to land first if required. The relative sea-level load
 and its standard deviation use kg/m². Barystatic sea level and its standard
 deviation use mm. Pass `[]` for `forcingStd` to skip uncertainty propagation.
 
-## Selected low-degree estimates
+## Selected Low-Degree Estimates
 
 Reuse the ocean kernel above to estimate C10, C11, S11, C21 and S21.
 The locator returns one row per output column. Each row gives the
@@ -54,7 +54,7 @@ The solver removes GIA from degrees 2 and above before estimation and restores
 it to estimated coefficients of those degrees. Degree 1 remains GIA-free.
 The default output is surface load in kg/m², with one row per epoch.
 
-## Shared matrices
+## Shared Matrices
 
 Internally, each column holds one epoch in kernel order. Let `O` denote
 the ocean localisation matrix, `e` the constant-harmonic unit vector, `F`
@@ -101,7 +101,7 @@ With `Method="uniform"`, the solver uses
 `D = -O(U,1)/O(1,1) * e.' * (I-O)` and skips the elastic system.
 Neither method needs a full sea-level solution for each epoch.
 
-## Supplied kernels and coefficient caches
+## Supplied Kernels and Coefficient Caches
 
 Both solvers accept an `OceanKernel` matching the ocean geometry, bandwidth
 and harmonic ordering. For `ulmo.sle.solveSle`, use the specified
@@ -130,11 +130,14 @@ flag is `-WC21S21` for C21/S21 alone or `-WC2030C21S21` for both pairs.
 Fingerprint filenames end in `-SLF-SD.mat` without rotational feedback.
 Uniform solutions share the suffix `-uniform-SD.mat` for both rotation settings.
 
-## Uncertainty and numerical settings
+## Uncertainty and Numerical Settings
 
 Both solvers propagate independent input variances through the complete
 response. They retain the correlations induced by localisation, ocean
 feedback and mass conservation. They exclude GIA model uncertainty.
+CSR mascon GSU files can report zero formal standard deviations.
+Those coefficients contribute zero variance, so the propagated uncertainty can be incomplete.
+
 For full fields, the private helper
 [`propagateSleVariance`](../toolbox/+ulmo/+sle/private/propagateSleVariance.m)
 computes columns of `A \ KF` in blocks and multiplies their element-wise

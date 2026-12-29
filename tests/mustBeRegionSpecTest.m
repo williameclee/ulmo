@@ -5,6 +5,13 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
         namedForm = {'name', 'object', 'bufferCell', 'constructorCell'}
     end
 
+    methods (TestClassSetup)
+        function addLegacyPath(t)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            t.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'legacy')));
+        end
+    end
+
     methods (Test)
         function sharedDefaults(t)
             ulmo.region.mustBeRegionSpec('greenland');
@@ -120,7 +127,7 @@ classdef mustBeRegionSpecTest < matlab.unittest.TestCase
             trendFolder = fullfile(root, 'GRACE2TREND');
             mkdir(trendFolder);
             G2T = struct('Region', region, 'L', 3, 'TimeRange', dates, ...
-                'Product', {product}, 'Corrections', {{false, false, "none"}}, ...
+                'Product', ulmo.grace.GRACESHProduct(product), 'Corrections', {{false, false, "none"}}, ...
                 'Date', dates, 'Total', [31; 41], 'TotalError', 0, 'TotalFit', [], ...
                 'FitParams', [], 'FitParamErrors', []);
             save(fullfile(trendFolder, 'grace2trend-greenland.mat'), 'G2T');

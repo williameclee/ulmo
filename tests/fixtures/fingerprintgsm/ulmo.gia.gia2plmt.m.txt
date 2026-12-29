@@ -2,10 +2,18 @@
 %
 % Created by
 %   2026/10/26, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function p = gia2plmt(dates, model, varargin)
     global DEGREE1_CONVERGENCE_FIXTURE
+    ip = inputParser;
+    ip.KeepUnmatched = true;
+    addParameter(ip, 'L', 2);
+    parse(ip, varargin{:});
     DEGREE1_CONVERGENCE_FIXTURE.giaDates = dates;
     DEGREE1_CONVERGENCE_FIXTURE.giaModel = model;
-    p = DEGREE1_CONVERGENCE_FIXTURE.gia;
+    DEGREE1_CONVERGENCE_FIXTURE.giaL = ip.Results.L;
+    p = ensureplmdegree(DEGREE1_CONVERGENCE_FIXTURE.gia, ip.Results.L);
 end
