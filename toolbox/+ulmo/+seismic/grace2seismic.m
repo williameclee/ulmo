@@ -12,8 +12,7 @@
 %   [__] = ulmo.seismic.grace2seismic(__, RemoveGLDAS=true, SaveData=false)
 %
 % Input arguments
-%   product - GRACE {centre, release, degree} cell.
-%       Supported releases are "RL05" and "RL06".
+%   product - GRACE source as {centre, release, source degree}.
 %   eqs - Name or coordinates that identify an earthquake.
 %       Unit: degrees for coordinates.
 %   radius - Cap radius for the fit.
@@ -23,7 +22,7 @@
 %       Supply an origin for each epicentre that has no catalogue match.
 %       Supplied origins are authoritative even for named earthquakes.
 %   L (optional) - Maximum localisation/output degree.
-%       Default degree: product{3}.
+%       Default degree: the source degree.
 %       The Slepian basis uses degrees 2:L; degrees 0 and 1 are excluded.
 %   RelaxationTimescales (name-value) - Relaxation timescale shared by
 %       all earthquakes or one per earthquake.
@@ -40,7 +39,7 @@
 %       This does not affect the fit.
 %       Default range: all available GRACE observations.
 %   RemoveGLDAS (name-value) - Whether to subtract total Noah 2.1 surface load
-%       before fitting. 
+%       before fitting.
 %       If all GLDAS coefficients at degrees 2:L are NaN for
 %       a matched epoch, the fit skips it and the correction still covers it.
 %       A warning reports the number of skipped epochs within FitRange.
@@ -135,11 +134,11 @@ function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, origins, L, options)
 
 arguments (Input)
-    product {mustBeGraceSHProduct}
+    product (1, 1) ulmo.grace.GRACESHProduct
     eqs
     radius double {mustBeReal, mustBeFinite, mustBePositive, mustBeLessThanOrEqual(radius, 180)}
     origins datetime = NaT(0, 1);
-    L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product{3}
+    L (1, 1) double {mustBeFinite, mustBeInteger, mustBeGreaterThanOrEqual(L, 2)} = product.Degree
     options.RelaxationTimescales
     options.Quantity (1, 1) string {mustBeMember(options.Quantity, ["SD", "POT", "GRAV"])} = "SD"
     options.DimensionOrder (1, 1) string ...
@@ -158,11 +157,10 @@ arguments (Input)
     options.BeQuiet (1, 1) logical = false
 end
 
-% Resolve GRACE product and post-processing steps
-product = resolveGraceSHProduct(product);
-assert(L <= product{3}, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
-corrs = gracecorrections(product{2}, options);
-dfltCorrs = gracecorrections(product{2}, struct());
+% Resolve GRACE corrections at the requested bandwidth.
+assert(L <= product.Degree, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
+corrs = gracecorrections(product.Release, options);
+dfltCorrs = gracecorrections(product.Release, struct());
 
 % Resolve seismic correction fit parameters
 eqArgs = {'Origins', origins};
@@ -384,19 +382,18 @@ if options.DimensionOrder == "timelast"
 end
 end
 
-function path = locateEarthquakeCacheFile(folder, grace, gldas, eqId, timescale, radius, Lmax)
-product = string(replace(grace{1}, ' ', '')) + extractAfter(string(grace{2}), 2) + grace{3};
+function path = locateEarthquakeCacheFile(folder, product, gldas, eqId, timescale, radius, Lmax)
+stem = "GRACE2SEISMIC-" + product.Id;
 if gldas ~= ""
-    product = product + "_" + gldas;
+    stem = stem + "_" + gldas;
 end
-
-stem = "GRACE2SEISMIC-" + product + "-" + eqId;
+stem = stem + "-" + eqId;
 
 if ~ismissing(timescale)
     stem = stem + "_T" + num2filename(years(timescale));
 end
 stem = stem + "-R" + num2filename(radius);
-if Lmax ~= grace{3}
+if Lmax ~= product.Degree
     stem = stem + "-L" + Lmax;
 end
 

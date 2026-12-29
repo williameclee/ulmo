@@ -9,9 +9,7 @@
 %   [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(__, "RecomputeC21S21", true)
 %
 % Input arguments
-%   product (optional) - GRACE product specification.
-%       Cell array {centre, release, degree}.
-%       Size: (1, 3).
+%   product (optional) - GRACE source as {centre, release, source degree}.
 %       Default product: {'CSR', 'RL06', 60}.
 %   L (optional) - SLE bandwidth.
 %       Default bandwidth: 96.
@@ -78,6 +76,16 @@
 %   dates - Epochs in the selected TimeFormat.
 %       Size: (N, 1).
 %
+% Output files
+%   FINGERPRINT/<product ID>-<GIA>-Ls<L>-<ocean>[_<land>][-CM][-NRot][-Rdeg1[CS21]].mat
+%   rslLoadPlmt, rslLoadStdPlmt - Load coefficients and formal standard deviations
+%       in two-column cosi layout without degree/order columns.
+%       Size: (addmup(L), 2, N).
+%       Unit: kg/m^2.
+%   dates - GRACE epoch midpoints.
+%       Size: (N, 1).
+%   creationTime - UTC time when the cache was written.
+%
 % Notes
 %   Forcing remains GSM-like.
 %   ForceNew applies to this fingerprint cache, not upstream solver caches.
@@ -91,7 +99,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -105,7 +113,7 @@ function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
 
     vars = {'rslLoadPlmt', 'rslLoadStdPlmt', 'dates'};
 
-    if ~forceNew && exist(outPath, 'file')
+    if ~forceNew && isfile(outPath) && all(ismember(vars, who('-file', outPath)))
         data = load(outPath, vars{:});
 
         if beQuiet <= 1
@@ -127,7 +135,8 @@ function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
 
     %% Saving and returning data
     if saveData
-        save(outPath, vars{:}, '-v7.3');
+        creationTime = datetime('now', 'TimeZone', 'UTC');
+        save(outPath, vars{:}, 'creationTime', '-v7.3');
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -148,7 +157,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
         grace2fingerprintCore(prod, ocnDom, lndDom, Lsle, giaMdl, redoDeg1, redoCS21, doRot, ocnKernel, beQuiet)
     %% Loading data
     deg1Args = false;
-    Ldata = prod{3};
+    Ldata = min(prod.Degree, Lsle);
 
     if redoDeg1
         deg1Args = {"Lsle", Lsle, "GiaModel", giaMdl, "OceanDomain", ocnDom, "IncludeC21S21", redoCS21};
@@ -156,7 +165,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
 
     [sdPlmt, sdStdPlmt, dates] = ...
         ulmo.grace.grace2plmt(prod, "SD", "RecomputeDegree1", deg1Args, ...
-        "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
+        "Loutput", Ldata, "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
         "BeQuiet", beQuiet);
     sdPlmt = ensureplmdegree(sdPlmt, Ldata);
     sdStdPlmt = ensureplmdegree(sdStdPlmt, Ldata);
@@ -203,7 +212,7 @@ end
 function varargout = parseinputs(inputs)
     ip = inputParser;
     addOptional(ip, 'Product', {'CSR', 'RL06', 60}, ...
-        @(x) iscell(x) && length(x) == 3);
+        @(x) iscell(x) || isa(x, 'ulmo.grace.GRACESHProduct'));
     addOptional(ip, 'L', 96, @(x) isscalar(x) && isnumeric(x));
     addOptional(ip, 'OceanDomain', ulmo.GeoRegion('alloceans', "Buffer", 0.5), ...
         @(x) isa(x, 'ulmo.region.GeoRegion') || ischar(x) || (iscell(x) && length(x) == 2) ...
@@ -239,7 +248,7 @@ function varargout = parseinputs(inputs)
     addParameter(ip, 'CallChain', {}, @iscell);
     parse(ip, inputs{:});
 
-    prod = ip.Results.Product;
+    prod = ulmo.grace.GRACESHProduct(ip.Results.Product);
     L = round(ip.Results.L);
     Lout = round(ip.Results.Truncation);
     ocnDom = ip.Results.OceanDomain;
@@ -272,8 +281,6 @@ end
 % Get the output path
 function outPath = ...
         findoutputpath(prod, L, ocnDom, lndDom, frame, giaMdl, doRot, redoDeg1, redoC21S21)
-    prodFlag = sprintf("%s%s%d", prod{:});
-
     switch class(ocnDom)
         case 'ulmo.region.GeoRegion'
             ocnFlag = ocnDom.Id;
@@ -332,7 +339,7 @@ function outPath = ...
     end
 
     outFile = sprintf('%s-%s-Ls%d-%s%s%s%s%s.mat', ...
-        prodFlag, giaMdl, L, ocnFlag, lndFlag, frameFlag, rotFlag, redoFlag);
+        prod.Id, giaMdl, L, ocnFlag, lndFlag, frameFlag, rotFlag, redoFlag);
     outPath = fullfile(outFolder, outFile);
 end
 

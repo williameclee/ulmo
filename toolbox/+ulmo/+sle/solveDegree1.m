@@ -5,7 +5,7 @@
 % Syntax
 %   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1()
 %   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(product, ...
-%       Ltruncation, Lsle=96, GiaModel="ice6gd", OceanDomain=domain)
+%       Lused, Lsle=96, GiaModel="ice6gd", OceanDomain=domain)
 %   [coeffs, coeffStds, dates, gracePlmt, coeffLocs] = ulmo.sle.solveDegree1(__)
 %   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(__, "IncludeC21S21", true)
 %   [coeffs, coeffStds, dates] = ulmo.sle.solveDegree1(__, RotationFeedback=false)
@@ -13,12 +13,10 @@
 %       EarthResponseKernel=G, ForcingKernel=F, RotationFeedback=false)
 %
 % Input arguments
-%   product (optional) - GRACE source as {centre, release, source degree}.
-%       Centres: CSR, GFZ or JPL.
-%       Releases: "RL04", "RL05" or "RL06".
+%   product (optional) - GRACE source as {centre, release, degree}.
 %       Default product: {'CSR', 'RL06', 60}.
-%   Ltruncation (optional) - Input truncation degree.
-%       Default truncation: Ldata (no truncation).
+%   Lused (optional) - Truncation degree for the GRACE coefficients.
+%       Default truncation: the source degree.
 %   Lsle (name-value) - SLE bandwidth.
 %       Default bandwidth: 96.
 %   GiaModel (name-value) - GIA model name.
@@ -88,6 +86,9 @@
 %   coeffStds - Formal standard deviations.
 %       Uses the same coefficient order as coeffs. GIA uncertainty is
 %       not included.
+%       CSR mascon files can report zero formal standard deviations.
+%       These coefficients contribute zero to the propagated variance,
+%       so coeffStds can underestimate the uncertainty.
 %       Size: (N, K).
 %       Unit: same as coeffs.
 %   dates - Coefficient epochs as a datetime column vector.
@@ -96,7 +97,7 @@
 %       The four columns are degree, order, cosine and sine coefficients.
 %       Uses the GRACE reader's epoch order; coeffs, coeffStds and dates
 %       retain the solved epoch order. Every GRACE epoch must have an estimate.
-%       Size: (N, addmup(Ldata), 4).
+%       Size: (N, addmup(Ldata), 4), where Ldata is the resolved source degree.
 %       Unit: selected Unit for coefficient columns.
 %   coeffLocs - Locations corresponding to columns of coeffs.
 %       Each row is [lmcosi row, cosine/sine selector (1/2)].
@@ -167,12 +168,12 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveDegree1(product, Lused, options)
     arguments (Input)
-        product {mustBeGraceSHProduct(product, "GSM")} = {'CSR', 'RL06', 60}
-        Lused (1,1) double {mustBePositive} = graceSHSourceDegree(product, "GSM")
+        product (1, 1) ulmo.grace.GRACESHProduct = {'CSR', 'RL06', 60}
+        Lused (1, 1) double {mustBePositive} = product.Degree
         options.Lsle (1,1) double {mustBePositive} = 96
         options.GiaModel (1,1) string = "ice6gd"
         options.OceanDomain (1,1) ulmo.GeoRegion = ulmo.GeoRegion('alloceans', 'Buffer', 0.5)
@@ -195,7 +196,6 @@ function varargout = solveDegree1(product, Lused, options)
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceSHProduct(product, "GSM");
     giaMdl = options.GiaModel;
     timelim = graceTimeRange(options);
     beQuiet = options.BeQuiet * 2;
@@ -204,7 +204,7 @@ function varargout = solveDegree1(product, Lused, options)
         callChain = [options.CallChain, callChain];
     end
 
-    options.C2030Correction = gracecorrections(product{2}, options).C2030Correction;
+    options.C2030Correction = gracecorrections(product.Release, options).C2030Correction;
     if options.IncludeC2030
         if options.Lsle < 3
             error('ULMO:solvedegree1:InsufficientDegree', 'Estimating C20 and C30 requires Lsle >= 3.');
@@ -437,9 +437,9 @@ function outPath = getoutputfile(prod, Lused, giaMdl, options)
             mthdFlag = '-uniform';
     end
 
-    prodFlag = sprintf('%s%s%d', prod{1}, prod{2}(3:end), prod{3});
+    prodFlag = prod.Id;
     if options.C2030Correction ~= "none"
-        prodFlag = sprintf('%s_%s', prodFlag, options.C2030Correction);
+        prodFlag = prodFlag + "_" + options.C2030Correction;
     end
     deg1Flag = sprintf('%s%s-Ld%d_Ls%d-%s%s', ...
         giaMdl, moreCoeffFlag, ...

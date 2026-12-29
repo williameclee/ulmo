@@ -9,8 +9,6 @@
 %
 % Input arguments
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Centres: CSR, GFZ, JPL or CSR mascon.
-%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
 %       Default product: {'CSR', 'RL06', 60}.
 %   region (optional) - Concentration region as a configured ulmo.GeoRegion,
 %       boundary-function name, constructor arguments,
@@ -82,7 +80,7 @@
 
 function varargout = grace2slept_new(product, region, L, phi, theta, omega, options)
     arguments (Input)
-        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
+        product (1, 1) ulmo.grace.GRACESHProduct = {'CSR', 'RL06', 60}
         region {mustBeNonempty, ulmo.region.mustBeRegionSpec(region, ...
             AcceptLonLat=1, AcceptCapRadius=1, AcceptConstructorCell=1)} = 'greenland'
         L double {mustBeBandwidth} = 60
@@ -115,8 +113,7 @@ function varargout = grace2slept_new(product, region, L, phi, theta, omega, opti
         callChain = [options.CallChain, callChain];
     end
 
-    product = resolveGraceSHProduct(product);
-    corrections = gracecorrections(product{2}, options);
+    corrections = gracecorrections(product.Release, options);
 
     region = ulmo.region.resolveRegionSpec(region, regionSpecs{:});
 
@@ -260,9 +257,6 @@ function outputPath = getoutputfile(region, L, ...
         Lstr = sprintf('%i', L);
     end
 
-    productStr = sprintf('%s%s%d%s', erase(product{1}, " "), ...
-        extractAfter(upper(string(product{2})), 'RL'), product{3}, corrections.Suffix);
-
     if strcmpi(unit, 'SD')
          % Sanitize love number source for use in filenames (remove whitespace)
         loveNumSrcSanitized = regexprep(loveNumSrc, '\s+', '');
@@ -276,8 +270,8 @@ function outputPath = getoutputfile(region, L, ...
     else
         regionId = hash(region, 'sha1');
     end
-    outputFile = sprintf('grace2slept-%s-%s-%s-%i-%s.mat', ...
-        productStr, regionId, Lstr, truncation, unit);
+    outputFile = sprintf('grace2slept-%s%s-%s-%s-%i-%s.mat', ...
+        product.Id, corrections.Suffix, regionId, Lstr, truncation, unit);
 
     outputPath = fullfile(outputFolder, outputFile);
 end

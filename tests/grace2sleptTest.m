@@ -26,7 +26,7 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             mkdir(fullfile(folder, 'GLMALPHA'));
             writeBasisFixture(fullfile(folder, 'GLMALPHA'), domain.Id, G, [0.9; 0.8; 0.3; zeros(6, 1)], 2);
 
-            args = {{'CSR', 'RL06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
+            args = {{'csr', 'rl06', 60}, domain, 2, 'Truncation', 2, 'Unit', 'GRAV', ...
                 'C2030Correction', 'TN11e', 'BeQuiet', true};
             [values, sigma, midpoints] = grace2slept_new(args{:});
             testCase.verifyEqual(values, [11, -2; 25, 0] / 5, 'AbsTol', 1e-14);
@@ -36,8 +36,10 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             testCase.verifyError(@() grace2slept_new(args{1:3}, [], args{4:end}), ...
                 'MATLAB:validation:IncompatibleSize');
 
+            % A product object must reuse the projection created from the cell triple.
             delete(source);
-            [cached, cachedStd] = grace2slept_new(args{:});
+            product = ulmo.grace.GRACESHProduct({'CSR', 'RL06', 60});
+            [cached, cachedStd] = grace2slept_new(product, args{2:end});
             testCase.verifyEqual(cached, values);
             testCase.verifyEqual(cachedStd, sigma);
         end
