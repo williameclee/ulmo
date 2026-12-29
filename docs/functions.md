@@ -167,6 +167,7 @@ Many functions have been modified from their original versions in the dependent 
 | `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
 | `ulmo.nc.readShmodeVariable` | Reads a SH coefficient variable. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for `"lmcs"` | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
+| `ulmo.nc.readTextAttribute` | Reads a global text attribute using a netCDF file path or open file ID. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the UTC cache creation time in the ISO 8601 global attribute `date_created`. | None | None |
 | `ulmo.nc.readCreationTime` | Reads the UTC creation time from the required global attribute `date_created`. | None | None |
 
