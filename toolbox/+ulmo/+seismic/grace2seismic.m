@@ -110,7 +110,9 @@
 %   origin_time - Earthquake origin time.
 %   max_sh_degree, max_slep_mode, shannon_number - Maximum degree, retained
 %       mode count and Shannon number of the restricted cap basis.
-%   Attributes record the epicentre, radius, background, fit dates and GLDAS.
+%   The global attributes fit_start and fit_end give the first and last
+%   GRACE midpoints used in the fit after excluding missing GLDAS observations.
+%   Other attributes record the epicentre, radius, background and GLDAS product.
 %
 % Notes
 %   Fitting and reconstruction use the epoch means of each co-seismic step
@@ -240,7 +242,19 @@ for iEq = 1:nEqs
 
     % All earthquakes share the same GRACE observations, so load them once
     if isempty(gsm)
-        gsm = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, L, options);
+        [gsm, isAvailable] = loadGraceData(product, gldasProduct, corrs, ...
+            time, timeBound, earthRadius, L, options);
+        if hasFitRange
+            inFitRange = time >= options.FitRange(1) & time <= options.FitRange(2);
+        else
+            inFitRange = true(size(time));
+        end
+        fitTime = time(inFitRange & isAvailable);
+        nMissing = nnz(inFitRange & ~isAvailable);
+        if nMissing > 0
+            warning('ULMO:grace2seismic:MissingGldas', ...
+                'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
+        end
     end
     GVN = seismiccapbasis(eqCoords(iEq, :), radius(iEq), L, ...
         Truncation = options.Truncation, SaveData = options.SaveData);
@@ -253,7 +267,7 @@ for iEq = 1:nEqs
         saveCache(outPath, steps(:, iEq), stepStds(:, iEq), ...
             relaxs(:, iEq), relaxStds(:, iEq), stepRelaxCov(:, iEq), ...
             origins(iEq), timescales(iEq), eqCoords(iEq, :), radius(iEq), ...
-            L, size(GVN{1}, 2), GVN{3}, time, options);
+            L, size(GVN{1}, 2), GVN{3}, fitTime, options);
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqId)));
@@ -317,7 +331,7 @@ else
 end
 end
 
-function gsm = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, Lmax, options)
+function [gsm, isAvailable] = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, Lmax, options)
 [gsmShlmcs, ~, expTimes] = ulmo.grace.grace2plmt(product, "GRAV", ...
     OutputFormat = "timefirst", TimeFormat = "datetime", ...
     Deg1Correction = corrs.Deg1Correction, ...
@@ -352,20 +366,14 @@ if gldasProduct ~= ""
         'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
     gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
     % Keep missing fields as NaN so fittimeseries skips them in every Slepian mode.
-    noDataMask = all(isnan(gldas(fittedModes, :)), 1).';
-    assert(all(isfinite(gldas(fittedModes, ~noDataMask)), 'all'), ...
+    isAvailable = ~all(isnan(gldas(fittedModes, :)), 1).';
+    assert(all(isfinite(gldas(fittedModes, isAvailable)), 'all'), ...
         'ULMO:grace2seismic:GldasCoverage', ...
         'GLDAS degrees 2:Lmax must be all finite or all NaN at each observation.');
 
-    if isfield(options, 'FitRange')
-        noDataMask = noDataMask & (time >= options.FitRange(1) & time <= options.FitRange(2));
-    end
-    nMissing = nnz(noDataMask);
-    if nMissing > 0
-        warning('ULMO:grace2seismic:MissingGldas', ...
-            'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
-    end
     gsm = gsm - gldas;
+else
+    isAvailable = true(size(time));
 end
 
 gsm(~fittedModes, :) = 0;
@@ -424,7 +432,7 @@ end
 end
 
 function saveCache(path, step, stepStd, relax, relaxStd, stepRelaxCov, ...
-    origin, timescale, eqCoord, radius, Lmax, truncation, shannonNum, time, options)
+    origin, timescale, eqCoord, radius, Lmax, truncation, shannonNum, fitTime, options)
 dataFolder = fileparts(path);
 if ~isfolder(dataFolder), mkdir(dataFolder); end
 tmpPath = string(tempname(dataFolder)) + ".nc";
@@ -467,8 +475,8 @@ ncwriteatt(tmpPath, '/', 'epicentre', eqCoord);
 ncwriteatt(tmpPath, '/', 'radius', radius);
 ncwriteatt(tmpPath, '/', 'polynomial_degree', options.PolynomialDegree);
 ncwriteatt(tmpPath, '/', 'periods_years', years(options.Periods));
-ncwriteatt(tmpPath, '/', 'fit_start', char(string(time(1), 'yyyy-MM-dd HH:mm:ss')));
-ncwriteatt(tmpPath, '/', 'fit_end', char(string(time(end), 'yyyy-MM-dd HH:mm:ss')));
+ncwriteatt(tmpPath, '/', 'fit_start', char(string(fitTime(1), 'yyyy-MM-dd HH:mm:ss')));
+ncwriteatt(tmpPath, '/', 'fit_end', char(string(fitTime(end), 'yyyy-MM-dd HH:mm:ss')));
 ncwriteatt(tmpPath, '/', 'love_number_source', 'ISSM');
 ncwriteatt(tmpPath, '/', 'gldas_removed', double(options.RemoveGLDAS));
 ncwriteatt(tmpPath, '/', 'gldas_product', gldasDesc);
