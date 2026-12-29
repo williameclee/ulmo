@@ -65,9 +65,9 @@
 %       Accepts a logical flag, a GIA model name as a character vector
 %       or a nonempty cell array of solver arguments.
 %       Default option: false.
-%   ForceNew (name-value) - Whether to bypass earthquake, GRACE and GLDAS caches.
+%   ForceNew (name-value) - Whether to refit the requested earthquakes.
 %       Default flag: false.
-%   SaveData (name-value) - Whether to save earthquake and supported upstream caches.
+%   SaveData (name-value) - Whether to save seismic fits and upstream data.
 %       Default flag: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default flag: false.
@@ -118,8 +118,9 @@
 %   Fitting and reconstruction use the epoch means of each co-seismic step
 %   and post-seismic relaxation. The background uses GRACE midpoints.
 %   Degrees 0 and 1 have zero coefficients and standard deviations.
-%   A numeric count, "all" or nondefault Periods require
-%   ForceNew=true and SaveData=false.
+%   ForceNew=true only refreshes the seismic correction caches. The upstream data
+%   must be updated separately.
+%
 %   ISSM load Love numbers are used for both GLDAS and output conversion.
 %   GLDAS includes soil moisture, canopy water and snow water equivalent.
 %   Masked cells contribute zero in each month. The uncertainty calculation
@@ -128,7 +129,7 @@
 %   is conditional on the prescribed timescales.
 %
 % See also
-%   ulmo.grace.graceepochs, ulmo.time.matchEpochs, ulmo.seismic.slept2seismic
+%   ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt, ulmo.seismic.slept2seismic
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
