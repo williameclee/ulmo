@@ -151,7 +151,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             orders = orders(idxs);
             x = (1:16).' / 16;
             plm = t.toPlm(x);
-            polar = ulmo.slepian.glmalpha(60, 3, BeQuiet = true, J = 1);
+            polar = ulmo.slepian.glmalpha(60, 3, BeQuiet = true, Truncation = 1);
             t.assertSize(polar, [16 1]);
             reads = recordNcReads(t, "netcdf.getVar");
             [c, v, n, m, g] = plm2slep_new(plm, args{:}, J = 2, BeQuiet = true);
@@ -705,7 +705,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         end
 
         function capAndDegreeZero(testCase)
-            G = ulmo.slepian.glmalpha(40, 3, J = 4, BeQuiet = true);
+            G = ulmo.slepian.glmalpha(40, 3, Truncation = 4, BeQuiet = true);
             c = (1:4)';
             data = testCase.synthesize(G * c);
             actual = xyzs2slep(data, testCase.Lon, testCase.Lat, 40, 3, truncation = 4);

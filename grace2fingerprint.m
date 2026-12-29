@@ -181,8 +181,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
 
     %% Data preprocessing
     if isempty(ocnKernel)
-        ocnKernel = ulmo.slepian.kernelcp(Lsle, ocnDom, ...
-            "BeQuiet", beQuiet);
+        ocnKernel = ulmo.slepian.kernelcp(ocnDom, Lsle, BeQuiet=beQuiet);
     end
 
     if ((isnumeric(lndDom) || ischar(lndDom) || islogical(lndDom)) && ...
@@ -192,8 +191,7 @@ function [rslSdPlmt, rslSdStdPlmt, dates] = ...
         forcStdPlmt = localise(sdStdPlmt, "L", Lsle, "K", ocnKernel, ...
             "Inverse", true, "IsError", true);
     else
-        lndKernel = ulmo.slepian.kernelcp(Ldata, lndDom, ...
-            "rotb", true, "BeQuiet", beQuiet);
+        lndKernel = ulmo.slepian.kernelcp(lndDom, Ldata, RotateBack=true, BeQuiet=beQuiet);
         forcPlmt = localise(sdPlmt, "L", Ldata, "K", lndKernel);
         forcStdPlmt = localise(sdStdPlmt, "L", Ldata, "K", lndKernel, "IsError", true);
     end

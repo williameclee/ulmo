@@ -7,7 +7,6 @@
 %   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
-
     properties
         Folder
     end
@@ -61,12 +60,12 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             name = "xyzs2slepregionfixture";
             region = ulmo.GeoRegion(name);
             basis = eye(4);
-            expectedK = ulmo.slepian.kernelcp(1, region, SaveData = false, BeQuiet = true);
+            expectedK = ulmo.slepian.kernelcp(region, 1, SaveData = false, BeQuiet = true);
             expectedI = integratebasis_new(basis, region.Lonlat, SaveData = false);
 
             for spec = {name, {name, 0}, region}
-                K = ulmo.slepian.kernelcp(1, spec{1}, SaveData = false, BeQuiet = true);
-                [~, values] = ulmo.slepian.glmalpha(spec{1}, 1, "J", 2, SaveData = false, BeQuiet = true);
+                K = ulmo.slepian.kernelcp(spec{1}, 1, SaveData = false, BeQuiet = true);
+                [~, values] = ulmo.slepian.glmalpha(spec{1}, 1, Truncation = 2, SaveData = false, BeQuiet = true);
                 I = integratebasis_new(basis, spec{1}, SaveData = false);
                 t.verifyEqual(K, expectedK, AbsTol = 1e-12);
                 sorted = sort(eig(expectedK), 'descend');
@@ -80,7 +79,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             name = "xyzs2slepregionfixture";
             region = ulmo.GeoRegion(name);
             [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ulmo.slepian.glmalpha( ...
-                name, [1, 2], J = 2, BeQuiet = true);
+                name, [1, 2], Truncation = 2, BeQuiet = true);
             t.assertSize(G, [9, 2]);
             t.verifyEqual(G(1, :), zeros(1, 2));
             t.verifySize(V, [1, 2]);
@@ -111,11 +110,11 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             delete(kernelFile);
             cached = cell(1, 8);
             for count = [5, 1, 2, 8]
-                [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], J = count, BeQuiet = true);
+                [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], Truncation = count, BeQuiet = true);
                 t.verifyEqual(cached, {fullG(:, 1:count), fullV(1:count), EL, EM, N, GM2AL, MTAP, IMTAP});
             end
             t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], BeQuiet = true), fullG);
-            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], J = "all", BeQuiet = true), fullG);
+            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], Truncation = "all", BeQuiet = true), fullG);
             t.verifyEqual(ulmo.nc.readCreationTime(basisFile), created);
             t.verifyFalse(isfile(kernelFile));
             t.verifyNumElements(dir(fullfile(t.Folder, 'GLMALPHA', '*.nc')), 1);
@@ -128,7 +127,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(4);
 
             for region = {outline, named}
-                K = ulmo.slepian.kernelcp(4, region{1}, SaveData = false, BeQuiet = true);
+                K = ulmo.slepian.kernelcp(region{1}, 4, SaveData = false, BeQuiet = true);
                 K = K(toBasis, toBasis);
                 [G, V, degrees, ~, N] = ulmo.slepian.glmalpha(region{1}, [1 4], SaveData = false, BeQuiet = true);
                 inBand = degrees >= 1;
@@ -227,7 +226,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 movefile(fullfile(t.Folder, 'Arctic.mat'), oceanfilename(region));
             end
 
-            K = ulmo.slepian.kernelcp(1, region.Lonlat, SaveData = false, BeQuiet = true);
+            K = ulmo.slepian.kernelcp(region.Lonlat, 1, SaveData = false, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
             K = K(toBasis, toBasis);
             % In degree-one basis order [C11, C10, S11], the Arctic's
@@ -255,7 +254,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Folder));
             mkdir(fullfile(t.Folder, 'DLMB'));
             dlmb(2);
-            args = {2, 'antarctica', [], 200, true, 'BeQuiet', true};
+            args = {'antarctica', 2, 'QuadratureDegree', 200, 'RotateBack', true, 'BeQuiet', true};
             [kernel, XY, K1, K] = ulmo.slepian.kernelcp(args{:});
             path = fullfile(t.Folder, 'KERNELC', 'KERNELC-Antarctica-L2-G101-rotb.nc');
             t.verifyEqual(ncreadatt(path, '/', 'rotated_back'), uint8(1));
@@ -268,6 +267,12 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             cached = cell(1, 4);
             [cached{:}] = ulmo.slepian.kernelcp(args{:}, SaveData = false);
             t.verifyEqual(cached, {kernel, XY, K1, K});
+
+            % Requesting the boundary alone must skip both rotation matrices.
+            reads = recordNcReads(t);
+            [hit, vertices] = ulmo.slepian.kernelcp(args{:});
+            t.verifyEqual({hit, vertices}, {kernel, XY});
+            t.verifyEqual(reads.names(), ["localisation_kernel", "lon", "lat"]);
 
             % Three outputs compute K1 alone. A later hit must not run the check.
             [~, ~, first] = ulmo.slepian.kernelcp(args{:}, ForceNew = true);
@@ -287,11 +292,17 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             XY = [7 8];
             writeKernelFixture(fullfile(t.Folder, 'KERNELC'), region.Id, Klmlmp, XY);
             spec = {name, 'Buffer', 2, 'Upscale', 4};
-            [actual, outline, first, last] = ulmo.slepian.kernelcp(1, spec, 3, ...
-                'rotb', false, SaveData = false, BeQuiet = true);
+            [actual, outline, first, last] = ulmo.slepian.kernelcp(spec, 1, Upscale = 3, ...
+                RotateBack = false, SaveData = false, BeQuiet = true);
             t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, 0, 0});
-            actual = ulmo.slepian.kernelcp(1, 'region', region, SaveData = false, BeQuiet = true);
+            actual = ulmo.slepian.kernelcp(region, 1, SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, Klmlmp);
+            mkdir(fullfile(t.Folder, 'GLMALPHA'));
+            G = -eye(4);
+            writeBasisFixture(fullfile(t.Folder, 'GLMALPHA'), region.Id, G, ones(4, 1), 4);
+            % A constructor option overrides the default. A missing one inherits it.
+            t.verifyEqual(ulmo.slepian.glmalpha(spec, 1, Upscale = 3, BeQuiet = true), G);
+            t.verifyEqual(ulmo.slepian.glmalpha({name, 2}, 1, Upscale = 4, BeQuiet = true), G);
             mkdir(fullfile(t.Folder, 'EIGFUNINT'));
             eigfunINT = [7 9];
             save(fullfile(t.Folder, 'EIGFUNINT', ['EIGFUNINT-', region.Id, '-1.mat']), 'eigfunINT');
@@ -301,20 +312,57 @@ classdef slepianRegionTest < matlab.unittest.TestCase
         end
 
         function rejectsDomainOption(t)
-            % Once name-value arguments start, only region can name the region input.
+            % The retired Domain option must fail for each interface.
             region = ulmo.GeoRegion("xyzs2slepregionfixture");
-            expected = 'MATLAB:InputParser:UnmatchedParameter';
-            t.verifyError(@() ulmo.slepian.glmalpha(region, 1, SaveData = false, Domain = region), expected);
-            t.verifyError(@() ulmo.slepian.kernelcp(1, region, SaveData = false, Domain = region), expected);
-            t.verifyError(@() integratebasis_new(eye(4), region, SaveData = false, Domain = region), expected);
+            t.verifyError(@() ulmo.slepian.glmalpha(region, 1, SaveData = false, Domain = region), ...
+                'MATLAB:TooManyInputs');
+            t.verifyError(@() ulmo.slepian.kernelcp(region, 1, SaveData = false, Domain = region), ...
+                'MATLAB:TooManyInputs');
+            t.verifyError(@() integratebasis_new(eye(4), region, SaveData = false, Domain = region), ...
+                'MATLAB:InputParser:UnmatchedParameter');
+        end
+
+        function kernelRequiresRegion(t)
+            % Require the region so MATLAB cannot interpret "patch" as PatchParameters.
+            t.verifyError(@() ulmo.slepian.kernelcp(), 'MATLAB:minrhs');
+            t.verifyEmpty(dir(fullfile(t.Folder, 'KERNELC', '*.nc')));
         end
 
         function patches(t)
             % The degree-zero kernel is the fractional area on the sphere.
-            K = ulmo.slepian.kernelcp(0, 'patch', deg2rad([90, 75, 30]), SaveData = false, BeQuiet = true);
+            K = ulmo.slepian.kernelcp('patch', 0, PatchParameters = deg2rad([90, 75, 30]), ...
+                SaveData = false, BeQuiet = true);
             t.verifyEqual(K, (1 - cosd(30)) / 2, AbsTol = 1e-6);
-            K = ulmo.slepian.kernelcp(0, "sqpatch", [], SaveData = false, BeQuiet = true);
+            t.verifyEqual(ulmo.slepian.kernelcp("patch", 0, SaveData = false, BeQuiet = true), K);
+            K = ulmo.slepian.kernelcp("sqpatch", 0, SaveData = false, BeQuiet = true);
             t.verifyEqual(K, (cosd(30) - cosd(90)) * deg2rad(80) / (4 * pi), AbsTol = 1e-12);
+        end
+
+        function plotsTruncatedBasesWithoutOutputs(t)
+            % Fresh and cached modes must give the same eigenvalue-weighted map.
+            t.assumeEmpty(findall(groot, 'Type', 'figure', 'Number', 999), ...
+                'The plot would overwrite an existing figure.');
+            visible = get(groot, 'DefaultFigureVisible');
+            t.addTeardown(@() set(groot, 'DefaultFigureVisible', visible));
+            set(groot, 'DefaultFigureVisible', 'off');
+            fig = figure(999);
+            t.addTeardown(@() delete(fig));
+            mkdir(fullfile(t.Folder, 'LEGENDRE'));
+
+            for region = {30, [0 -60; 120 -60; 120 60; 0 60; 0 -60]}
+                ulmo.slepian.glmalpha(region{1}, 3, Truncation = 2, BeQuiet = true);
+                fresh = findall(fig, 'Type', 'contour');
+                t.assertNumElements(fresh, 1);
+                power = fresh.ZData;
+                t.verifyTrue(all(isfinite(power), 'all'));
+                t.verifyEqual(max(power, [], 'all'), 1);
+                clf(fig);
+                ulmo.slepian.glmalpha(region{1}, 3, Truncation = 2, BeQuiet = true);
+                cached = findall(fig, 'Type', 'contour');
+                t.assertNumElements(cached, 1);
+                t.verifyEqual(cached.ZData, power, AbsTol = 1e-12);
+                clf(fig);
+            end
         end
 
         function emptyMoreRegionSpecs(t)

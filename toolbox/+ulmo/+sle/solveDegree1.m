@@ -277,7 +277,7 @@ function [coeffs, coeffStds, dates] = solveDegree1Core( ...
     if isfield(options, 'OceanKernel')
         ocnKer = options.OceanKernel;
     else
-        ocnKer = ulmo.slepian.kernelcp(options.Lsle, options.OceanDomain, "BeQuiet", beQuiet);
+        ocnKer = ulmo.slepian.kernelcp(options.OceanDomain, options.Lsle, BeQuiet=beQuiet);
     end
 
     if options.Method == "fingerprint"

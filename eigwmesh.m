@@ -15,7 +15,7 @@
 %   G - The localisation matrix of the Slepian functions.
 %       The matrix is the projection matrix of the Slepian functions onto
 %       the spherical harmonics.
-%   V - Eigenvalue of the basis vectors.
+%   V - Row or column vector with one eigenvalue per column of G.
 %   h - The mesh size in degrees.
 %       The default value is 1.
 %

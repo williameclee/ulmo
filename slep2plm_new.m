@@ -49,7 +49,7 @@
 %   ulmo.slepian.glmalpha, PLM2SLEP_NEW, SLEP2XYZ
 %
 % Last modified by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 %   2023/10/21, FJ Simons (fjsimons@alum.mit.edu)
 
 function varargout = slep2plm_new(varargin)
@@ -83,7 +83,7 @@ function varargout = slep2plm_new(varargin)
         if rotateSelected && nargout <= 1 && (isempty(truncation) || truncation > 0)
             J = conddefval(truncation, "Shannon");
         end
-        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, J = J, BeQuiet = beQuiet);
+        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, Truncation = J, BeQuiet = beQuiet);
     else
         % Reuse full rotations and preserve the band-pass SDWCAP modes
         [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);

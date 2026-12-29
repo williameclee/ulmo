@@ -43,7 +43,7 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             name = "xyzs2slepregionfixture";
             region = ulmo.GeoRegion(name);
             XY = region.Lonlat;
-            expected = ulmo.slepian.kernelcp(1, XY, SaveData = false, BeQuiet = true);
+            expected = ulmo.slepian.kernelcp(XY, 1, SaveData = false, BeQuiet = true);
 
             % An incomplete basis must use the existing kernel, even without saving.
             Klmlmp = eye(4) / 2;
@@ -102,8 +102,8 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyEqual(string(ncreadatt(path, '/', 'region_id')), id);
             t.verifyEqual([ncread(path, 'lon'), ncread(path, 'lat')], t.Polygon);
             t.verifyTrue(isfile(fullfile(t.Folder, 'GLMALPHA', "GLMALPHA-" + id + "-L1.nc")));
-            t.verifyError(@() ulmo.slepian.kernelcp(1, t.Polygon, "test-outline"), ...
-                'ULMO:kernelcp:OutlineLabel');
+            t.verifyError(@() ulmo.slepian.kernelcp(t.Polygon, 1, "test-outline"), ...
+                'MATLAB:TooManyInputs');
         end
 
         function ignoresRetiredKernelFolder(t)
@@ -140,7 +140,7 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
                 [g, v] = ulmo.slepian.glmalpha(t.Polygon, 1, 'BeQuiet', 2, varargin{:});
                 result = [g; v(:).'];
             else
-                result = ulmo.slepian.kernelcp(1, t.Polygon, 10, "BeQuiet", 2, varargin{:});
+                result = ulmo.slepian.kernelcp(t.Polygon, 1, "BeQuiet", 2, varargin{:});
             end
         end
     end

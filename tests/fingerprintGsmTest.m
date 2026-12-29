@@ -164,7 +164,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             % Only degrees >= 2 are corrected; formal GRACE errors are unchanged.
             p(:, 4:end, 3:4) = p(:, 4:end, 3:4) - ...
                 DEGREE1_CONVERGENCE_FIXTURE.gia(:, 4:end, 3:4);
-            K = ulmo.slepian.kernelcp(2);
+            K = ulmo.slepian.kernelcp(ulmo.GeoRegion('alloceans'), 2);
 
             if ~regional
                 K = eye(size(K)) - K;

@@ -1,3 +1,14 @@
-function K=kernelcp(varargin)
-    K=eye(9)*0.6;K(1,2)=.1;K(2,1)=.1;K(2,5)=.05;K(5,2)=.05;
+function K = kernelcp(region, L, options)
+    arguments (Input)
+        region {ulmo.region.mustBeRegionSpec}
+        L (1, 1) {mustBeNumeric, mustBeInteger, mustBeNonnegative}
+        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = 0.5
+        options.RotateBack (1, 1) logical = false
+    end
+
+    K = 0.6 * eye(9);
+    K(1, 2) = 0.1;
+    K(2, 1) = 0.1;
+    K(2, 5) = 0.05;
+    K(5, 2) = 0.05;
 end
