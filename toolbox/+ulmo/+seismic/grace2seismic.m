@@ -54,6 +54,7 @@
 %   Periods (name-value) - Harmonic periods for the background in the fit.
 %       Default periods: years([1, 0.5]).
 %   FitRange (name-value) - Inclusive range of GRACE midpoints to fit.
+%       Specify whole dates. Cache filenames distinguish dates only.
 %       Default range: all available GRACE observations.
 %   Deg1Correction (name-value) - Whether to apply the degree-1 replacement.
 %       Omit this option to use the GRACE loader default for the release.
@@ -89,9 +90,13 @@
 %
 % Output files
 %   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<earthquake>[_T<years>]-R<radius>[-L<L>][-F<start>_<end>].nc
+%       Save one file per earthquake and fit in the Seismic folder under IFILES.
 %       Use the catalogue name and append yyyyMMdd for a different UTC day.
 %       For an unmatched epicentre use X<lon>Y<lat>O<yyyyMMdd>.
 %       Omit _T<years> for a step alone and -L<L> at the product degree.
+%       The radius is in degrees. The -F suffix gives the requested FitRange
+%       dates as yyyyMMdd. Omit it when FitRange is unspecified.
+%       Changing TimeRange reuses the same fit.
 %   seismic_step_stokes, seismic_step_stokes_std - Co-seismic step amplitudes
 %       and their standard deviations.
 %       netCDF size: (origin_time, sh_mode).
@@ -176,7 +181,7 @@ if isscalar(radius)
     radius = repmat(radius, nEqs, 1);
 end
 
-% Only cache results if the default arguments are used for simplicity
+% Cache only fits with the default truncation, background model and GRACE corrections
 nondefaultCount = ~strcmpi(options.Truncation, "Shannon");
 if nondefaultCount
     options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (L + 1) ^ 2 - 4);
@@ -398,8 +403,7 @@ if Lmax ~= product.Degree
 end
 
 if isfield(options, "FitRange")
-    stem = stem + sprintf('-F%s_%s', ...
-        datetime(options.FitRange(1), "Format", "uuuuMMdd"), datetime(options.FitRange(2), "Format", "uuuuMMdd"));
+    stem = stem + "-F" + join(string(options.FitRange, "yyyyMMdd"), "_");
 end
 
 path = fullfile(dataFolder, stem + ".nc");
@@ -421,8 +425,9 @@ end
 
 function saveCache(path, step, stepStd, relax, relaxStd, stepRelaxCov, ...
     origin, timescale, eqCoord, radius, Lmax, truncation, shannonNum, time, options)
-if ~isfolder(fileparts(path)), mkdir(fileparts(path)); end
-tmpPath = string(tempname(fileparts(path))) + ".nc";
+dataFolder = fileparts(path);
+if ~isfolder(dataFolder), mkdir(dataFolder); end
+tmpPath = string(tempname(dataFolder)) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmpPath));
 ulmo.nc.writeCoordinate(tmpPath, 'origin_time', seconds(origin - datetime(2000, 1, 1)), ...
     'earthquake origin time', 'seconds since 2000-01-01 00:00:00', StandardName = 'time');
