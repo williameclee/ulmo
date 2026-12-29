@@ -121,7 +121,7 @@ function [Kernel, XY, K1, K] = kernelcp(region, L, options)
 
     arguments (Output)
         Kernel (:, :)
-        XY (:, :)
+        XY (:, 2)
         K1 (:, :)
         K (:, :)
     end

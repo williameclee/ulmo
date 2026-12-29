@@ -154,13 +154,13 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
 
     arguments (Output)
         G (:, :)
-        V (:, :)
-        shDegree (:, :)
-        shOrder (:, :)
-        N {mustBeScalarOrEmpty}
+        V (1, :)
+        shDegree (:, 1)
+        shOrder (:, 1)
+        N (1, 1)
         GM2AL (:, :)
-        MTAP (:, :)
-        IMTAP (:, :)
+        MTAP (1, :)
+        IMTAP (1, :)
     end
 
     isCap = isnumeric(region) && isscalar(region);

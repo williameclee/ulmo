@@ -35,6 +35,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
         function coordinatesAndComplement(t)
             % Match modes by (degree, order) independently of the solver permutation.
             [kernel, XY] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
+            t.verifySize(XY, [size(t.Region.Lonlat, 1), 2]);
             path = fullfile(t.Folder, 'KERNELC', "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             info = ncinfo(path, 'localisation_kernel');
             t.verifyEmpty(info.ChunkSize);
@@ -86,6 +87,18 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                 args = {region{1}, 2, 'Truncation', 2, 'BeQuiet', true};
                 expected = cell(1, 8);
                 [expected{:}] = ulmo.slepian.glmalpha(args{:});
+                t.verifySize(expected{1}, [9 2]);
+                t.verifySize(expected{2}, [1 2]);
+                t.verifySize(expected{3}, [9 1]);
+                t.verifySize(expected{4}, [9 1]);
+                t.verifySize(expected{5}, [1 1]);
+                if isnumeric(region{1})
+                    t.verifySize(expected{6}, [2 3]);
+                    t.verifySize(expected{7}, [1 2]);
+                    t.verifySize(expected{8}, [1 2]);
+                else
+                    t.verifyEqual(expected(6:8), {[], [], []});
+                end
                 for nOutputs = 1:8
                     actual = cell(1, nOutputs);
                     [actual{:}] = ulmo.slepian.glmalpha(args{:});
