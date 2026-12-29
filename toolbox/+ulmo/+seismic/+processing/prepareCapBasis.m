@@ -1,13 +1,17 @@
-%% SEISMICCAPBASIS - Constructs a retained Slepian basis for an epicentral cap.
+%% PREPARECAPBASIS - Constructs a retained Slepian basis for an epicentral cap.
 %
 % Syntax
-%   GVN = seismiccapbasis(epicentre, radius, L)
-%   GVN = seismiccapbasis(epicentre, radius, L, Truncation=4, SaveData=false)
+%   GVN = ulmo.seismic.processing.prepareCapBasis(epicentre, radius, L)
+%   GVN = ulmo.seismic.processing.prepareCapBasis(epicentre, radius, L, ...
+%       Truncation = 4, SaveData = false)
 %
 % Input arguments
-%   epicentre - [longitude, latitude] in degrees.
-%   radius - Cap radius in degrees, including both land and ocean.
-%   L - Maximum harmonic degree, at least 2. The basis uses degrees 2:L.
+%   epicentre - Centre of the cap in [longitude, latitude] order.
+%       Size: (1, 2).
+%       Unit: degree.
+%   radius - Radius of the cap, which includes both land and ocean.
+%       Unit: degree.
+%   L - Maximum spherical harmonic degree. The basis uses degrees 2 through L.
 %   Truncation (name-value) - Number of leading Slepian modes to retain.
 %       Specify a positive integer, "all" or "Shannon". The latter rounds
 %       the Shannon number for degrees 2 to L and retains at least one mode.
@@ -16,11 +20,19 @@
 %       Default flag: true.
 %
 % Output arguments
-%   GVN - {G, V, N}, with G in ADDMOUT order and descending concentrations.
-%       Only retained columns are rotated; their order and signs are kept.
+%   GVN - Cell array {G, V, N}.
+%       Each column of G gives the spherical harmonic coefficients of one
+%       retained Slepian mode. Rows follow ADDMOUT order. Degrees 0 and 1 are zero.
+%       Size of G: ((L+1)^2, nModes).
+%       V contains the corresponding concentration eigenvalues in descending order.
+%       Size of V: (nModes, 1).
+%       N is the Shannon number for all modes of degrees 2 through L.
+%
+% Notes
+%   Only retained modes are rotated. Rotation preserves their order and signs.
 %
 % See also
-%   ulmo.slepian.glmalpha, ulmo.slepian.rotateGp
+%   ulmo.seismic.grace2seismic, ulmo.slepian.glmalpha, ulmo.slepian.rotateGp
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
@@ -28,7 +40,7 @@
 % Last modified
 %   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
-function GVN = seismiccapbasis(epicentre, radius, L, options)
+function GVN = prepareCapBasis(epicentre, radius, L, options)
 
     arguments (Input)
         epicentre (1, 2) double {mustBeFinite, mustBeReal}

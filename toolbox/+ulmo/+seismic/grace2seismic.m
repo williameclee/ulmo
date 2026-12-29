@@ -129,8 +129,8 @@
 %   is conditional on the prescribed timescales.
 %
 % See also
-%   ulmo.seismic.processing.resolveEarthquakeSpecs, ulmo.seismic.slept2seismic,
-%   ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt
+%   ulmo.seismic.processing.resolveEarthquakeSpecs, ulmo.seismic.processing.prepareCapBasis,
+%   ulmo.seismic.slept2seismic, ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -258,7 +258,7 @@ for iEq = 1:nEqs
                 'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
         end
     end
-    GVN = seismiccapbasis(eqCoords(iEq, :), radius(iEq), L, ...
+    GVN = ulmo.seismic.processing.prepareCapBasis(eqCoords(iEq, :), radius(iEq), L, ...
         Truncation = options.Truncation, SaveData = options.SaveData);
 
     [steps(:, iEq), stepStds(:, iEq), relaxs(:, iEq), ...

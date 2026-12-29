@@ -366,8 +366,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyWarningFree(fit); % Reusing cached amplitudes does not repeat the warning.
 
             % Fit only the observations with GLDAS, then reconstruct every GRACE window.
-            testCase.prepareCapReference();
-            basis = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
+            basis = ulmo.seismic.processing.prepareCapBasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
             G = basis{1};
             gsm = 0.75 * ulmo.sh.shlmcs2shmode(ULMO_SEISMIC_FIXTURE.plmt(keep, :, :));
             [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
@@ -444,8 +443,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
         function defaultFitMatchesDirectBasisCalculation(testCase)
             [~, ~, ~, step] = testCase.call('Sumatra', 60, testCase.Origins(1), Quantity = "GRAV");
-            testCase.prepareCapReference();
-            GVN = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
+            GVN = ulmo.seismic.processing.prepareCapBasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
             G = GVN{1};
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
@@ -493,8 +491,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [seis, seisStd, time, steps, relaxs] = testCase.call('Sumatra', 60, origin, ...
                 Quantity = quantity, DimensionOrder = dimOrder, RelaxationTimescales = timescale);
             testCase.verifyEqual(time, testCase.Time);
-            testCase.prepareCapReference();
-            basis = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
+            basis = ulmo.seismic.processing.prepareCapBasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
             G = basis{1};
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(time), []);
@@ -940,8 +937,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 ForceNew = true, SaveData = false);
             testCase.verifyEqual(time, testCase.Time);
 
-            testCase.prepareCapReference();
-            basis = seismiccapbasis([0, 90], 60, testCase.Lmax, Truncation = 2, SaveData = false);
+            basis = ulmo.seismic.processing.prepareCapBasis([0, 90], 60, testCase.Lmax, ...
+                Truncation = 2, SaveData = false);
             G = basis{1};
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(selected, :, 3:4), numel(selected), []);
@@ -1125,12 +1122,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             values = reshape(gldas(:, :, 3:4), size(timeBound, 1), []);
             ulmo.nc.writeShmodeVariable(path, 'gldas_load', values(:, mapping).', ...
                 LongName = 'water mass per unit area over land from GLDAS', Units = 'kg m-2');
-        end
-
-        function prepareCapReference(testCase)
-            % Make the cap calculation available for the independent reference.
-            copyfile(fullfile(testCase.Root, 'toolbox', '+ulmo', '+seismic', ...
-                'private', 'seismiccapbasis.m'), testCase.Scratch);
         end
 
         function path = cache(testCase, stem)
