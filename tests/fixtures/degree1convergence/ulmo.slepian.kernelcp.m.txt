@@ -1,17 +1,3 @@
-%% KERNELCP - Keeps the degree-2 coupling for both solver and fingerprint tests.
-%
-% Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
-
-function K = kernelcp(L, varargin)
-    % Regional fingerprint forcing is localised at the full GRACE source degree.
-    if L > 2
-        K = 0.6 * speye((L + 1)^2);
-    else
-        K = 0.6 * eye(9);
-    end
-    K(1, 2) = .1;
-    K(2, 1) = .1;
-    K(2, 5) = .05;
-    K(5, 2) = .05;
+function K=kernelcp(varargin)
+    K=eye(9)*0.6;K(1,2)=.1;K(2,1)=.1;K(2,5)=.05;K(5,2)=.05;
 end

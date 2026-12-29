@@ -1,7 +1,7 @@
 %% GRACESHPRODUCTTEST - Checks GRACE product identity and source file selection.
 %
 % Created by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef GRACESHProductTest < matlab.unittest.TestCase
     properties (TestParameter)
@@ -67,6 +67,8 @@ classdef GRACESHProductTest < matlab.unittest.TestCase
             testCase.verifyError(@() construct("CSR0660"), 'ULMO:GRACESHProduct:InvalidProduct');
             testCase.verifyError(@() construct({'CSR', 'RL06'}), 'ULMO:GRACESHProduct:InvalidProduct');
             testCase.verifyError(@() construct({'CSR', 6, 60}), 'MATLAB:validators:mustBeTextScalar');
+            testCase.verifyError(@() construct({string(missing), 'RL06', 60}), 'MATLAB:validators:mustBeNonmissing');
+            testCase.verifyError(@() construct({'CSR', string(missing), 60}), 'MATLAB:validators:mustBeNonmissing');
             testCase.verifyError(@() construct({'CSR', 'RL06', -1}), 'MATLAB:expectedPositive');
         end
 

@@ -5,7 +5,7 @@
 %   2026/10/25, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef fingerprintGsmTest < matlab.unittest.TestCase
 
@@ -16,6 +16,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
     properties (TestParameter)
         redoDegree1 = {false, true}
         regional = {false, true}
+        source = {{'CSR', 'RL06', 60}, {'CSR mascon', 'RL06', 720}}
     end
 
     methods (TestMethodSetup)
@@ -40,8 +41,10 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             DEGREE1_CONVERGENCE_FIXTURE = struct( ...
                 'x', reshape(sin(1:27), 9, 3), 'sigma', ones(9, 3) * .1);
             % Include nonzero low-degree GIA to catch accidental correction of degree 1.
-            DEGREE1_CONVERGENCE_FIXTURE.gia = zeros(3, addmup(60), 4);
-            DEGREE1_CONVERGENCE_FIXTURE.gia(:, 1:addmup(2), 3:4) = reshape(1:36, 3, 6, 2) / 100;
+            [order, degree] = addmon(2);
+            DEGREE1_CONVERGENCE_FIXTURE.gia = zeros(3, addmup(2), 4);
+            DEGREE1_CONVERGENCE_FIXTURE.gia(:, :, 1:2) = repmat(permute([degree, order], [3, 1, 2]), 3, 1, 1);
+            DEGREE1_CONVERGENCE_FIXTURE.gia(:, :, 3:4) = reshape(1:36, 3, 6, 2) / 100;
             testCase.assertEqual(which('grace2fingerprint'), fullfile(repo, 'grace2fingerprint.m'));
         end
     end
@@ -143,7 +146,7 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
             testCase.verifyEqual(cache.creationTime.TimeZone, 'UTC');
         end
 
-        function appliesGiaToHigherDegreeForcing(testCase, regional)
+        function appliesGiaToHigherDegreeForcing(testCase, source, regional)
             global DEGREE1_CONVERGENCE_FIXTURE
             args = {};
 
@@ -151,8 +154,11 @@ classdef fingerprintGsmTest < matlab.unittest.TestCase
                 args = {"LandDomain", ulmo.GeoRegion('alloceans')};
             end
 
-            [actual, actualStd] = runFingerprint({'CSR', 'RL06', 60}, args{:}, "SaveData", false);
+            [actual, actualStd] = runFingerprint(source, args{:}, "SaveData", false);
             [p, s, dates] = ulmo.grace.grace2plmt();
+            testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.product, ulmo.grace.GRACESHProduct(source));
+            testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.loutput, 2);
+            testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaL, 2);
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaModel, 'synthetic');
             testCase.verifyEqual(DEGREE1_CONVERGENCE_FIXTURE.giaDates, dates);
             % Only degrees >= 2 are corrected; formal GRACE errors are unchanged.
