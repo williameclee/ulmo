@@ -1,19 +1,20 @@
 %% PROCESSFIELDTIME - Averages or interpolates fields in time.
 %
 % Syntax
-%   [data, dates] = PROCESSFIELDTIME(data, dates, timestep, mthd)
-%   [data, dates, timeBound] = PROCESSFIELDTIME(data, dates, timestep, mthd, limits)
+%   [time, timeBound, a] = PROCESSFIELDTIME(inTime, a, TimeStep = step, Method = method)
+%   [time, ~, a, b] = PROCESSFIELDTIME(inTime, a, b, TimeStep = step, Method = method, TimeRange = limits)
 %
 % Input arguments
-%   data - Scalar structure of fields with time on the third dimension.
+%   inTime - Native sample timestamps.
+%       Supply a nonempty datetime vector of finite, strictly increasing values.
+%   fields (repeating) - One or more numeric fields with time on the third dimension.
 %       Size of each field: (nX, nY, nNativeTime). Spatial sizes may differ.
-%   dates - Strictly increasing datetime vector with one date per native sample.
-%   timestep - Native sampling ([]), a positive scalar number of days or
+%   TimeStep (required name-value) - Native sampling ([]), a positive scalar number of days or
 %       duration, or one of the names 'midmonth' and 'GRACE'.
-%   mthd - Interpolation method or 'mean' for fixed-step averaging.
+%   Method (required name-value) - Interpolation method or 'mean' for fixed-step averaging.
 %       Named steps always use epoch means. Native sampling returns all
-%       fields and dates directly, regardless of the method or limits.
-%   limits (optional) - Inclusive time limits for temporal processing.
+%       fields and timestamps directly, regardless of Method or TimeRange.
+%   TimeRange (name-value) - Inclusive time limits for temporal processing.
 %       Monthly and GRACE means select epochs by midpoint. Fixed-step
 %       means start at the lower limit and include epoch starts up to
 %       the upper limit. Each epoch uses all its available native samples.
@@ -21,12 +22,13 @@
 %       Default range: [] (full native date range).
 %
 % Output arguments
-%   data - Processed fields with their original names, spatial dimensions and units.
-%       Size of each field: (nX, nY, nTime).
-%   dates - Processed datetime column vector.
+%   time - Processed datetime column vector.
 %       Size: (nTime, 1).
 %   timeBound - Start and exclusive end of each averaging epoch.
 %       Size: (nTime, 2) for means or (0, 2) for native and interpolated samples.
+%   fields (repeating) - Processed fields in input order with their original units.
+%       Size of each field: (nX, nY, nTime).
+%       All fields are processed even if fewer outputs are requested.
 %
 % See also
 %   normalisetimeconfig, interptemporal, ulmo.time.buildEpochBounds, ulmo.time.averageTemporal
@@ -35,44 +37,59 @@
 %   2026/11/06, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/17, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
-function [data, dates, timeBound] = processfieldtime(data, dates, timestep, mthd, limits)
+function [time, timeBound, fields] = processfieldtime(inTime, fields, options)
+arguments (Input)
+    inTime (:, 1) datetime {mustBeNonempty, mustBeFinite}
+end
 
-    arguments (Input)
-        data (1, 1) struct
-        dates datetime
-        timestep {mustBeTimeStep}
-        mthd {mustBeTextScalar}
-        limits = []
-    end
+arguments (Input, Repeating)
+    fields {mustBeNumeric}
+end
 
-    [timestep, mthd, useMean] = normalisetimeconfig(timestep, mthd);
-    timeBound = NaT(0, 2);
+arguments (Input)
+    options.TimeStep {mustBeTimeStep}
+    options.Method {mustBeTextScalar}
+    options.TimeRange = []
+end
 
-    if isempty(timestep) % No interpolation needed
-        dates = dates(:);
-        return
-    end
+arguments (Output)
+    time (:, 1) datetime
+    timeBound (:, 2) datetime
+end
 
-    names = fieldnames(data);
-    assert(~isempty(names), 'ULMO:processfieldtime:EmptyFields', 'Supply at least one field.');
+arguments (Output, Repeating)
+    fields {mustBeNumeric}
+end
 
+assert(isfield(options, 'TimeStep'), 'ULMO:processfieldtime:MissingTimeStep', 'Specify TimeStep.');
+assert(isfield(options, 'Method'), 'ULMO:processfieldtime:MissingMethod', 'Specify Method.');
+assert(issorted(inTime, 'strictascend'), 'ULMO:processfieldtime:InvalidTime', ...
+    'Input timestamps must be strictly increasing.');
+assert(~isempty(fields), 'ULMO:processfieldtime:EmptyFields', 'Supply at least one field.');
+
+for iField = 1:numel(fields)
+    assert(ndims(fields{iField}) <= 3 && size(fields{iField}, 3) == numel(inTime), ...
+        'ULMO:processfieldtime:DimensionMismatch', ...
+        'Field %d must have at most three dimensions and one time slice per timestamp.', iField);
+end
+
+[timeStep, method, useMean] = normalisetimeconfig(options.TimeStep, options.Method);
+timeBound = NaT(0, 2);
+
+if isempty(timeStep), time = inTime; return; end
+
+if useMean
+    timeBound = ulmo.time.buildEpochBounds(inTime, timeStep, options.TimeRange);
+end
+
+for iField = 1:numel(fields)
     if useMean
-        timeBound = ulmo.time.buildEpochBounds(dates, timestep, limits);
+        [fields{iField}, time] = ulmo.time.averageTemporal(inTime, fields{iField}, timeBound);
+    else
+        [fields{iField}, time] = interptemporal(inTime, fields{iField}, ...
+            timeStep, method, TimeRange = options.TimeRange, BeQuiet = true);
     end
-
-    for iName = 1:numel(names)
-
-        if useMean
-            [data.(names{iName}), outputDates] = ulmo.time.averageTemporal( ...
-                dates, data.(names{iName}), timeBound);
-        else
-            [data.(names{iName}), outputDates] = interptemporal(dates, data.(names{iName}), ...
-                timestep, mthd, TimeRange = limits, BeQuiet = true);
-        end
-
-    end
-
-    dates = outputDates(:);
+end
 end
