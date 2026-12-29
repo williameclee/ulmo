@@ -6,16 +6,16 @@
       "type": "cell",
       "elements": [
         {
-          "type": ["char", "choices={'CSR', 'JPL', 'GFZ'}"],
+          "type": [["char"], ["string", "scalar"]],
           "purpose": "data centre"
         },
         {
-          "type": ["char", "choices={'RL06'}"],
+          "type": [["char"], ["string", "scalar"]],
           "purpose": "release level"
         },
         {
-          "type": ["numeric", "choices={60,96}"],
-          "purpose": "SH d/o"
+          "type": ["numeric", "scalar", "integer", ">0"],
+          "purpose": "source degree"
         }
       ]
     }
@@ -113,13 +113,13 @@
     "inputs": [
       {
         "name": "product",
-        "kind": "required",
-        "type": ["cell:GRACE_product", "numel=3"],
-        "purpose": "product code"
+        "kind": "ordered",
+        "type": [["cell:GRACE_product", "numel=3"], ["ulmo.grace.GRACESHProduct", "scalar"]],
+        "purpose": "GRACE spherical harmonic product"
       },
       {
         "name": "L",
-        "kind": "required",
+        "kind": "ordered",
         "type": ["numeric", "integer", "scalar", ">0"],
         "purpose": "SLE SH d/o"
       },

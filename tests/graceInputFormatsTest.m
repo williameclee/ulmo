@@ -3,7 +3,7 @@
 %   2026/09/26, En-Chi Lee (williameclee@azirona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef graceInputFormatsTest < matlab.unittest.TestCase
 
@@ -24,7 +24,6 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             testCase.Scratch = tempname;
             mkdir(testCase.Scratch);
@@ -48,11 +47,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             save(fullfile(testCase.Scratch, 'LOVENUMS', 'lovenumbers-ISSM.mat'), ...
                 'loadinggravitationalpotential');
         end
-
     end
 
     methods (Test)
-
         function stokesReaderIsPrivate(testCase)
             % Only readers in ulmo.grace can invoke the shared parser.
             testCase.verifyEmpty(which('readGraceStokes'));
@@ -129,11 +126,10 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
         end
 
         function csrBandwidthAndOutputPadding(testCase)
-            % Verify bandwidth limits and output zero/NaN padding for CSR RL05, checking that exceeding
-            % input data degree issues a warning and specifying Loutput pads higher degrees appropriately.
+            % CSR RL05 requires source degree 60 but permits padding the output to degree 96.
             testCase.fixture('CSR', 'RL05', 60, 1, 'legacy', 6378136.3);
-            testCase.verifyWarning(@() testCase.process('CSR', 'RL05', 96, 'SD'), ...
-                'ULMO:grace2plmt:InvalidLdata');
+            testCase.verifyError(@() testCase.process('CSR', 'RL05', 96, 'SD'), ...
+                'MATLAB:validation:UnableToConvert');
             [p, s] = testCase.process('CSR', 'RL05', 60, 'SD', 'Loutput', 96);
             testCase.verifySize(p, [1, 4753, 4]);
             testCase.verifySize(s, size(p));
@@ -165,7 +161,6 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 testCase.verifyError(@() ulmo.grace.grace2plmt(args{:}, retired, false), ...
                     'MATLAB:TooManyInputs');
             end
-
         end
 
         function masconReferenceAndCorrections(testCase)
@@ -180,7 +175,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             expected(1, 3) = 0;
             testCase.verifyEqual(squeeze(p), expected);
             testCase.corrections();
-            [p, correctedStd] = testCase.process('CSR mascon', 'RL06', 720, 'GRAV');
+            product = ulmo.grace.GRACESHProduct({'csr MASCON', 'rl06', 720});
+            [p, correctedStd] = ulmo.grace.grace2plmt(product, 'GRAV', BeQuiet=true);
+            testCase.verifyTrue(isfile(fullfile(testCase.Scratch, 'CSRmascon06720-TN13_TN14.mat')));
             testCase.verifyEqual(p(1, 4, 3), 2e-10, 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 7, 3), 3e-10, 'AbsTol', 1e-19);
             testCase.verifyEqual(p(1, 11, 3), expected(11, 3));
@@ -196,6 +193,27 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             [values, sigma] = testCase.process('CSR', 'RL05', 60, 'GRAV');
             testCase.verifyEqual(values(1, 11, 3), 5e-10 - 7.9030373351e-7, 'AbsTol', 1e-21);
             testCase.verifyEqual(sigma(1, 11, 3), 1e-12);
+        end
+
+        function rl06DegreesUseSeparateFilesAndCaches(testCase)
+            % Keep both source degrees in one folder with distinct observation months.
+            testCase.fixture('CSR', 'RL06', 60, 1, 'yaml', 6378136.3);
+            testCase.fixture('CSR', 'RL06', 96, 2, 'yaml', 6378136.3);
+            opts = {'Deg1Correction', false, 'C2030Correction', 'none', ...
+                'TimeFormat', 'datetime', 'BeQuiet', true};
+            degrees = [60, 96];
+            for iMonth = 1:2
+                degree = degrees(iMonth);
+                product = {'csr', 'rl06', degree};
+                [field, sigma, dates] = ulmo.grace.grace2plmt(product, 'GRAV', opts{:});
+                testCase.verifyEqual(month(dates), iMonth);
+                testCase.verifySize(field, [1, addmup(degree), 4]);
+                testCase.verifyEqual(field(1, end, 3), (degree + 1) * 1e-10, RelTol=1e-14);
+                testCase.verifyEqual(sigma(1, end, 3), 1e-12);
+                path = fullfile(testCase.Scratch, sprintf('CSR06%d.mat', degree));
+                testCase.assertTrue(isfile(path));
+                testCase.verifyEqual(load(path, 'dates'), struct('dates', dates));
+            end
         end
 
         function rl06GsmKeepsFullFieldConvention(testCase)
@@ -529,11 +547,9 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
             saved = load(cachePath);
             testCase.verifyEqual(rmfield(saved, 'creationDate'), complete);
         end
-
     end
 
     methods
-
         function varargout = process(~, center, release, L, unit, varargin)
             [varargout{1:nargout}] = ulmo.grace.grace2plmt({center, release, L}, unit, ...
                 'ForceNew', true, 'SaveData', false, 'BeQuiet', true, varargin{:});
@@ -557,6 +573,8 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
                 prefix = 'GSM';
             elseif strcmp(center, 'CSR mascon')
                 prefix = 'GSU'; suffix = 'UTCSR_B---_0600.txt';
+            elseif L == 96
+                prefix = 'GSM'; suffix = 'UTCSR_BB01_0600.txt';
             else
                 prefix = 'GSM'; suffix = 'UTCSR_BA01_0600.txt';
             end
@@ -616,7 +634,5 @@ classdef graceInputFormatsTest < matlab.unittest.TestCase
 
             fclose(fid);
         end
-
     end
-
 end

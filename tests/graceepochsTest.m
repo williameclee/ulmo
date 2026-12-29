@@ -18,8 +18,10 @@ classdef graceepochsTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         product = { ...
-            {'CSR', 'RL06', 60}, {'GFZ', 'RL06', 96}, {'JPL', 'RL06', 60}, ...
             {'CSR', 'RL05', 60}, {'GFZ', 'RL05', 90}, {'JPL', 'RL05', 90}, ...
+            {'CSR', 'RL06', 60}, {'CSR', 'RL06', 96}, ...
+            {'GFZ', 'RL06', 60}, {'GFZ', 'RL06', 96}, ...
+            {'JPL', 'RL06', 60}, {'JPL', 'RL06', 96}, ...
             {'CSR mascon', 'RL06', 720}}
         invalidRecords = struct( ...
             'missing', "# No coefficient records", ...
@@ -44,9 +46,12 @@ classdef graceepochsTest < matlab.unittest.TestCase
 
     methods (Test)
         function discoversProductsAndPreservesActualWindows(testCase, product)
+            % Find each catalogue product from a lower-case column triple outside the checkout.
+            testCase.applyFixture(matlab.unittest.fixtures.WorkingFolderFixture);
+            request = {lower(string(product{1})); lower(string(product{2})); uint16(product{3})};
             testCase.writeFiles(product, testCase.Windows, [6378136.3; 6378136.3], ...
                 getenv('ORIGINALGRACEDATA'), true);
-            [epochs, synthetic, radius] = ulmo.grace.graceepochs(product);
+            [epochs, synthetic, radius] = ulmo.grace.graceepochs(request);
             [expected, expectedSynthetic] = fillgraceepochs(testCase.Windows);
             testCase.verifyEqual(epochs, expected);
             testCase.verifyEqual(synthetic, expectedSynthetic);
@@ -140,25 +145,16 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyEqual(radius, 6378136.3);
         end
 
-        function aliasesAndFixedProductDegreesFollowTheLoader(testCase)
-            % Centre aliases and fixed source degrees follow the shared resolver.
-            testCase.writeFiles({'CSR', 'RL05', 60}, testCase.Windows, [1; 1], ...
-                getenv('ORIGINALGRACEDATA'), true);
-            testCase.writeFiles({'CSR mascon', 'RL06', 720}, testCase.Windows, [1; 1], ...
-                getenv('ORIGINALGRACEDATA'), true);
-            for spec = {{'csr', 'RL05', 96}, {'csr mascon', 'RL06', 60}}
-                epochs = testCase.verifyWarning(@() ulmo.grace.graceepochs(spec{1}), ...
-                    'ULMO:grace2plmt:InvalidLdata');
-                testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+        function rejectsInvalidRequestsBeforeDiscovery(testCase)
+            % Existing mascon files cannot make a partial centre or wrong source degree valid.
+            mascon = {'CSR mascon', 'RL06', 720};
+            testCase.writeFiles(mascon, testCase.Windows, [1; 1], getenv('ORIGINALGRACEDATA'), true);
+            epochs = ulmo.grace.graceepochs(ulmo.grace.GRACESHProduct(mascon));
+            testCase.verifyEqual(epochs, fillgraceepochs(testCase.Windows));
+            for spec = {{'csr m', 'RL06', 720}, {'CSR mascon', 'RL06', 60}, {'CSR', 5, 60}}
+                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), ...
+                    'MATLAB:validation:UnableToConvert');
             end
-        end
-
-        function rejectsNoncanonicalReleases(testCase)
-            % Apply the same release validation as grace2plmt.
-            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 5, 60}), ...
-                'MATLAB:validators:mustBeTextScalar');
-            testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'rl06', 60}), ...
-                'MATLAB:validators:mustBeMember');
         end
 
         function rootsUseTheExistingPriority(testCase)
@@ -187,7 +183,8 @@ classdef graceepochsTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.grace.graceepochs({'CSR', 'RL06', 60}), 'ULMO:Epochs:MissingReference');
 
             for spec = {{'CSR', 'RL04', 60}, {'CSR', 'RL06', 90}, {'CSR mascon', 'RL05', 720}}
-                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), 'ULMO:Epochs:UnsupportedProduct');
+                testCase.verifyError(@() ulmo.grace.graceepochs(spec{1}), ...
+                    'MATLAB:validation:UnableToConvert');
             end
         end
 
@@ -215,7 +212,6 @@ classdef graceepochsTest < matlab.unittest.TestCase
                     if spec{3} == 60, bandwidth = 'BA01'; else, bandwidth = 'BB01'; end
                     name = ['GSM-2_', dateTag, '_', bandwidth, '_0600'];
                 else
-
                     switch spec{1}
                         case 'CSR', suffix = 'UTCSR_0060_0005';
                         case 'GFZ', suffix = 'EIGEN_G---_005a';
@@ -237,7 +233,6 @@ classdef graceepochsTest < matlab.unittest.TestCase
 end
 
 function radius = readreference(spec, range)
-
 arguments (Input)
     spec
     range = []

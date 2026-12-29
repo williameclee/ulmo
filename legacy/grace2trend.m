@@ -1,4 +1,5 @@
-%% GRACE2TREND - Reads GRACE data and computes the mass trend projected onto a set of Slepian functions, with optional corrections applied.
+%% GRACE2TREND - Computes regional GRACE mass trends from Slepian coefficients.
+% Legacy function for existing trend analyses.
 %
 % Syntax
 %   [date, total] = grace2trend(region)
@@ -18,8 +19,6 @@
 %   fitwhat (optional) - Polynomial degree followed by periodic terms in days.
 %       Default fit: [3, 365.25, 182.625, 161].
 %   product (optional) - GRACE source as {centre, release, source degree}.
-%       Centres: CSR, GFZ, JPL or CSR mascon.
-%       Releases: "RL04", "RL05" or "RL06". RL04 loading is not implemented.
 %       Default product: {'CSR', 'RL06', 60}.
 %   GIACorrection (name-value) - GIA model to subtract. Use false to disable
 %       the correction or true to select Paulson07.
@@ -58,7 +57,7 @@
 % Output file content
 %   G2T - One record per saved calculation. Region stores the configured
 %       ulmo.GeoRegion used for projection, integration and area normalisation.
-%       Remove outdated trend files containing the former Domain field.
+%       Product stores the ulmo.grace.GRACESHProduct used for the calculation.
 %   creationDate - UTC datetime when the cache was written.
 %
 % See also
@@ -68,7 +67,7 @@
 %   2024/08/13, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = grace2trend(region, L, timeRange, fitwhat, product, options)
     arguments (Input)
@@ -76,7 +75,7 @@ function varargout = grace2trend(region, L, timeRange, fitwhat, product, options
         L double {mustBeNonempty} = 30
         timeRange datetime {mustBeNonempty, mustBeTimeRange} = [datetime(2003, 1, 1), datetime(2022, 12, 31)]
         fitwhat double {mustBeNonempty} = [3, 365.25, 182.625, 161]
-        product {mustBeGraceSHProduct} = {'CSR', 'RL06', 60}
+        product (1, 1) ulmo.grace.GRACESHProduct = {'CSR', 'RL06', 60}
         options.GIACorrection {mustBeNonempty, mustBeModelOrFlag} = 'ICE-6G_D'
         options.Deg1Correction (1,1) logical
         options.C2030Correction (1,1) string {mustBeMember(options.C2030Correction, ["TN14", "TN11e", "none"])}
@@ -89,9 +88,8 @@ function varargout = grace2trend(region, L, timeRange, fitwhat, product, options
         options.CallChain cell {mustBeNonempty}
     end
 
-    product = resolveGraceSHProduct(product);
     gia = options.GIACorrection;
-    selection = gracecorrections(product{2}, options);
+    selection = gracecorrections(product.Release, options);
     callChain = {mfilename};
     if isfield(options, 'CallChain')
         callChain = [options.CallChain, callChain];
@@ -242,7 +240,7 @@ function iExp = ...
         if isequal(G2T(iiExp).Region, region) && ...
                 isequal(G2T(iiExp).L, L) && ...
                 isequal(G2T(iiExp).TimeRange, timeRange) && ...
-                isequal(G2T(iiExp).Product, product) && ...
+                G2T(iiExp).Product.Id == product.Id && ...
                 isequal(G2T(iiExp).Corrections, corrections)
             iExp = iiExp;
             break
