@@ -1,12 +1,12 @@
-%% GLMALPHA - Computes Slepian basis for a polar cap or geographical region.
+%% GLMALPHA - Computes a Slepian basis for a polar cap or geographical region.
 %
 % Syntax
 %   G = ulmo.slepian.glmalpha()
-%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(region, L)
+%   [G, V, shDegree, shOrder, N] = ulmo.slepian.glmalpha(region, L)
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
-%   [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
+%   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = ...
 %       ulmo.slepian.glmalpha(radius, L, NumberOfCaps=2, BlockOrdering=true)
-%   [G, V, EL, EM, N] = ulmo.slepian.glmalpha(__, Name=value)
+%   [G, V, shDegree, shOrder, N] = ulmo.slepian.glmalpha(__, Name=value)
 %
 % Input arguments
 %   region (optional) - Concentration region.
@@ -37,8 +37,7 @@
 %       Default flag: false.
 %   Truncation (name-value) - Number of leading modes to return.
 %       Specify a positive integer, "all" or "Shannon". The latter rounds
-%       the full Shannon number and bounds the count by 1 and the number
-%       of available modes. A numeric count cannot exceed that number.
+%       the full Shannon number.
 %       Default selection: "all".
 %   SortByConcentration (name-value) - Whether to rank polar-cap modes
 %       by decreasing concentration. Ties retain their original order.
@@ -48,8 +47,9 @@
 %   Complement (name-value) - Whether to concentrate in the geographical complement.
 %       Default flag: false.
 %   RotateBack (name-value) - Whether to restore the original orientation
-%       with the efficient method. The Simons method automatically restores
-%       the orientation of named regions that specify a rotation.
+%       with the efficient method.
+%       The Simons method automatically restores the orientation of named
+%       regions that specify a rotation.
 %       Default flag for the efficient method: true.
 %   Method (name-value) - Method for computing the Slepian basis.
 %       "Simons" uses the ULMO geographical or polar-cap calculation.
@@ -62,6 +62,8 @@
 %       Default flag: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default flag: false.
+%   CallChain (name-value) - Calling functions for progress messages.
+%       Default list: {}.
 %
 % Output arguments
 %   G - Spherical harmonic coefficients of the Slepian modes.
@@ -71,9 +73,9 @@
 %       The entries follow the column order of G.
 %       Size: (nModes, 1) for geographical regions with the Simons method.
 %       Size: (1, nModes) for polar caps or EfficientSlepian.
-%   EL - Spherical harmonic degree of each row of G.
+%   shDegree - Spherical harmonic degree of each row of G.
 %       Size: ((Lmax+1)^2, 1).
-%   EM - Signed spherical harmonic order of each row of G.
+%   shOrder - Signed spherical harmonic order of each row of G.
 %       Size: ((Lmax+1)^2, 1).
 %   N - Shannon number.
 %       The sum includes all modes in the degree range.
@@ -106,13 +108,18 @@
 %   shannon_number - Shannon number.
 %       netCDF size: scalar for each of the four variables.
 %
+% Examples
+%   outline = [0 -60; 120 -60; 120 60; 0 60; 0 -60];
+%   [G, V, ~, ~, N] = ulmo.slepian.glmalpha(outline, 6, ...
+%       Truncation="Shannon", SaveData=false);
+%   Gcap = ulmo.slepian.glmalpha(30, 6, NumberOfCaps=2, ...
+%       BlockOrdering=true, ContinuationDistance=0.01, Rescale=true, SaveData=false);
+%
 % Notes
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
 %   on the client and with a parallel pool.
-%   The Simons method saves the full basis before selection. A geographical
-%   cache hit reads only the requested columns. Cap caches retain signed-order
-%   groups regardless of the requested output order. BlockOrdering
-%   controls only the harmonic rows. Outputs 6 to 8 are empty for
+%   Cap caches retain signed-order groups regardless of the requested output order.
+%   BlockOrdering controls only the harmonic rows. Outputs 6 to 8 are empty for
 %   geographical regions.
 %
 % See also
@@ -127,7 +134,8 @@
 function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, options)
 
     arguments (Input)
-        region {mustBeNonempty} = 30
+        region {mustBeNonempty, ...
+            ulmo.region.mustBeRegionSpec(region, AcceptCapRadius=1, AcceptLonLat=1, AcceptConstructorCell=1)} = 30
         L (1, :) {mustBeNumeric, mustBeReal, mustBeFinite, mustBeInteger, ...
             mustBeNonnegative, mustBeDegreeRange} = 18
         options.Upscale (1, 1) {mustBeNumeric, mustBeInteger, mustBeNonnegative}
@@ -157,7 +165,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         IMTAP (:, :)
     end
 
-    ulmo.region.mustBeRegionSpec(region, AcceptCapRadius=true, AcceptLonLat=true, AcceptConstructorCell=true);
     isCap = isnumeric(region) && isscalar(region);
     L = double(L);
     lp = isscalar(L);

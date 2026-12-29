@@ -49,8 +49,8 @@ Many functions have been modified from their original versions in the dependent 
 | :--- | :--- | :--- | :--- | :--- |
 | `ulmo.sh.shlmcs2shmode` | Converts degree-major `[l, m, C, S]` rows to one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.sh.shmode2shlmcs` | Restores `[l, m, C, S]` rows from one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
-| `ulmo.slepian.glmalpha` | Computes Slepian basis for a polar cap or geographical concentration region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | |
-| `ulmo.slepian.kernelcp` | Computes the localisation kernel for a patch, named concentration region or longitude–latitude outline. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
+| [`ulmo.slepian.glmalpha`](../toolbox/+ulmo/+slepian/glmalpha.m) | Computes a Slepian basis for a polar cap or geographical region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | |
+| [`ulmo.slepian.kernelcp`](../toolbox/+ulmo/+slepian/kernelcp.m) | Computes the localisation kernel for a patch, named concentration region or longitude–latitude outline. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.slepian.resolveSlepianModeCount` | Resolves the number of Slepian modes to retain. | none | none | |
 | `ulmo.slepian.rotateGp` | Rotates the spherical harmonic coefficients of each Slepian mode. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.slepian.selectSlepianModes` | Selects Slepian basis column indices by concentration or input order. | none | none | |
