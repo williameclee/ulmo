@@ -4,7 +4,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef GeoRegionIdentityTest < matlab.unittest.TestCase
 
@@ -65,7 +65,7 @@ classdef GeoRegionIdentityTest < matlab.unittest.TestCase
             expectedMask = false(2);
             expectedMask(:, expectedIdx) = true;
             t.verifyEqual(ulmo.region.regionmask(dom, lon, lat, BeQuiet = true), expectedMask);
-            t.verifyEqual(ulmo.slepian.kernelcp(0, dom, BeQuiet = true), expectedIdx / 10);
+            t.verifyEqual(ulmo.slepian.kernelcp(dom, 0, BeQuiet = true), expectedIdx / 10);
             [~, eigenvalue] = ulmo.slepian.glmalpha(dom, 0, BeQuiet = true);
             t.verifyEqual(eigenvalue, expectedIdx / 10);
         end

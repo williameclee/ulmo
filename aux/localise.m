@@ -37,7 +37,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [plm, K] = localise(plm, varargin)
     ip = inputParser;
@@ -116,7 +116,7 @@ function [plm, K] = localise(plm, varargin)
     end
 
     if isempty(K)
-        K = ulmo.slepian.kernelcp(L, domain, "BeQuiet", beQuiet);
+        K = ulmo.slepian.kernelcp(domain, L, BeQuiet=beQuiet);
     end
 
     if isInverted

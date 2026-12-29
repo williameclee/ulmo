@@ -120,7 +120,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveSle(varargin)
     %% Initialisation
@@ -146,7 +146,7 @@ function varargout = solveSle(varargin)
             waitbar(0, wbar, 'Computing ocean kernel');
         end
 
-        ocnKer = ulmo.slepian.kernelcp(L, ocean, "BeQuiet", true);
+        ocnKer = ulmo.slepian.kernelcp(ocean, L, BeQuiet=true);
     end
 
     % Multiplying a constant field by the ocean mask gives this column.

@@ -20,7 +20,7 @@
 %   ulmo.slepian.glmalpha, ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N] = computeGeographicBasis( ...
         L, region, upscale, isComplement, rotateBack, ldim, isBp, ...
@@ -29,7 +29,7 @@ function [G, V, N] = computeGeographicBasis( ...
     %% Computing the kernel
     maxL = L(end);
     % Use the same region and cache handling on the client and on workers.
-    Kernel = ulmo.slepian.kernelcp(maxL, region, upscale, ...
+    Kernel = ulmo.slepian.kernelcp(region, maxL, ...
         ForceNew=forceNew, SaveData=saveData, BeQuiet=beQuiet, CallChain=callChain);
 
     if isComplement

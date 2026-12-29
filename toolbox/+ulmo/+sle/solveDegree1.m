@@ -167,7 +167,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveDegree1(product, Lused, options)
     arguments (Input)
@@ -277,7 +277,7 @@ function [coeffs, coeffStds, dates] = solveDegree1Core( ...
     if isfield(options, 'OceanKernel')
         ocnKer = options.OceanKernel;
     else
-        ocnKer = ulmo.slepian.kernelcp(options.Lsle, options.OceanDomain, "BeQuiet", beQuiet);
+        ocnKer = ulmo.slepian.kernelcp(options.OceanDomain, options.Lsle, BeQuiet=beQuiet);
     end
 
     if options.Method == "fingerprint"

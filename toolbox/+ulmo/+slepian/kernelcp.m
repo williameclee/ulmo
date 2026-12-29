@@ -1,37 +1,38 @@
 %% KERNELCP - Computes the localisation kernel for a concentration region.
 %
 % Syntax
-%   [Kernel, XY] = ulmo.slepian.kernelcp(Lmax, region)
-%   [Kernel, XY, K1, K] = ulmo.slepian.kernelcp(Lmax, region, pars, ngl, rotb)
-%   Kernel = ulmo.slepian.kernelcp(__, Name=value)
-%   ulmo.slepian.kernelcp(demoId)
+%   Kernel = ulmo.slepian.kernelcp(region)
+%   [Kernel, XY] = ulmo.slepian.kernelcp(region, L)
+%   [Kernel, XY, K1, K] = ulmo.slepian.kernelcp(region, L, Name=value)
 %
 % Input arguments
-%   Lmax (optional) - Maximum spherical harmonic degree.
-%       Default degree: 12.
-%   region (optional) - Concentration region.
+%   region - Concentration region.
 %       Supply a boundary-function name, {name, buffer}, a constructor
 %       cell, a ulmo.GeoRegion object or a boundary outline.
 %       Use 'patch' or 'sqpatch' for a parameterised patch.
 %       Outline size: (nVtx, 2) for [longitude, latitude].
 %       Coordinate unit: degrees.
-%       Default region: 'greenland'.
-%   pars (optional) - Region parameters.
-%       For a name or constructor cell, specify the boundary upscaling.
-%       For an outline, omit pars or supply []. The vertices identify the cache.
+%   L (optional) - Maximum spherical harmonic degree.
+%       Nonnegative integer.
+%       Default degree: 12.
+%   Upscale (name-value) - Default boundary upscaling for a named region.
+%       An explicit constructor setting takes precedence.
+%       Default upscaling: set by the region constructor.
+%   PatchParameters (name-value) - Angles for a parameterised patch.
 %       For 'patch', supply [centre colatitude, centre longitude, radius].
 %       For 'sqpatch', supply [north colatitude, south colatitude,
 %       west longitude, east longitude].
-%       Unit: radians for patch angles.
-%       Default upscaling: set by the region constructor.
+%       Unit: radians.
 %       Default 'patch' angles: deg2rad([90, 75, 30]).
 %       Default 'sqpatch' angles: deg2rad([30, 90, 10, 90]).
-%   ngl (optional) - Gauss-Legendre quadrature degree.
-%       The calculation uses at least 2*Lmax.
-%       Use 'alternative' for the serial grid method, which bypasses
+%   IntegrationMethod (name-value) - Method of integration.
+%       Use "GaussLegendre" or "Grid". The serial grid method bypasses
 %       the kernel cache.
+%       Default method: "GaussLegendre".
+%   QuadratureDegree (name-value) - Gauss-Legendre quadrature degree.
+%       The calculation uses at least 2*L. Omit for grid integration.
 %       Default degree: 200.
-%   rotb (optional) - Whether to restore the original kernel orientation.
+%   RotateBack (name-value) - Whether to restore the original kernel orientation.
 %       Applies to 'antarctica' and 'contshelves'.
 %       Default flag: false.
 %   ForceNew (name-value) - Whether to bypass the kernel cache.
@@ -42,15 +43,15 @@
 %   BeQuiet (name-value) - Whether to suppress progress and cache messages.
 %       Use 0.5 to report cache reads and writes only.
 %       Default message level: 0.5.
-%   demoId - Demonstration to run.
-%       Options: 'demo1' through 'demo5'.
+%   CallChain (name-value) - Calling functions for progress messages.
+%       Default list: {}.
 %
 % Output arguments
 %   Kernel - Localisation kernel.
 %       Each degree l starts with order 0, followed by pairs (-m, m)
 %       for m = 1 to l.
 %       The first diagonal entry is the fractional area of the region.
-%       Size: ((Lmax+1)^2, (Lmax+1)^2).
+%       Size: ((L+1)^2, (L+1)^2).
 %   XY - Boundary vertices.
 %       Columns give longitude and latitude, respectively.
 %       Size: (nVtx, 2).
@@ -63,7 +64,7 @@
 %       Each diagnostic has the size of Kernel, or is scalar zero if absent.
 %
 % Output files
-%   KERNELC/KERNELC-<regionId>-L<Lmax>-G<N>[-rotb].nc
+%   KERNELC/KERNELC-<regionId>-L<L>-G<N>[-rotb].nc
 %       N is the node count. Append -rotb only for rotation back.
 %       Use the region ID or Outline followed by the hash of the vertices.
 %       Cap<radius>X<longitude>Y<latitude> uses degrees rounded to six
@@ -89,65 +90,71 @@
 %   gausslegendrecof.mat
 %
 % Examples
-%   [Kernel, XY] = ulmo.slepian.kernelcp(8, 'greenland', SaveData=false);
+%   [Kernel, XY] = ulmo.slepian.kernelcp("greenland", 8, SaveData=false);
 %   angles = deg2rad([30, 90, 10, 90]);
-%   K = ulmo.slepian.kernelcp(4, 'sqpatch', angles, SaveData=false);
-%   ulmo.slepian.kernelcp('demo5')
+%   K = ulmo.slepian.kernelcp("sqpatch", 4, PatchParameters=angles, SaveData=false);
+%   kernelcp_demo5
 %
 % See also
 %   ulmo.slepian.glmalpha
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, FJ Simons (fjsimons@alum.mit.edu)
 %   2017/05/26, Alain Plattner (plattner@alumni.ethz.ch)
 %   2016/09/23, Chris Harig (charig@princeton.edu)
 
-function varargout = kernelcp(varargin)
-    % Demos
-    if nargin && (ischar(varargin{1}) || isStringScalar(varargin{1})) && ...
-            startsWith(varargin{1}, 'demo')
+function [Kernel, XY, K1, K] = kernelcp(region, L, options)
 
-        switch varargin{1}
-            case 'demo1'
-                kernelcp_demo1
-            case 'demo2'
-                kernelcp_demo2
-            case 'demo3'
-                kernelcp_demo3
-            case 'demo4'
-                kernelcp_demo4
-            case 'demo5'
-                kernelcp_demo5
-            otherwise
-                error('ULMO:kernelcp:UnknownDemo', 'Unknown demo %s.', varargin{1})
-        end
-
-        return
-
+    arguments (Input)
+        region {mustBeNonempty}
+        L (1, 1) {mustBeNumeric, mustBeInteger, mustBeNonnegative} = 12
+        options.Upscale (1, 1) {mustBeNumeric, mustBeInteger, mustBeNonnegative}
+        options.PatchParameters (1, :) {mustBeNumeric, mustBeReal, mustBeFinite, mustBeNonempty}
+        options.IntegrationMethod (1, 1) string ...
+            {mustBeMember(options.IntegrationMethod, ["GaussLegendre", "Grid"])} = "GaussLegendre"
+        options.QuadratureDegree (1, 1) {mustBeNumeric, mustBeInteger, mustBeNonnegative}
+        options.RotateBack (1, 1) logical = false
+        options.ForceNew (1, 1) logical = false
+        options.SaveData (1, 1) logical = true
+        options.BeQuiet (1, 1) {mustBeNumericOrLogical} = 0.5
+        options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
     end
 
-    % Parse inputs
-    [Lmax, region, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain] = ...
-        parseinputs(varargin);
+    arguments (Output)
+        Kernel (:, :)
+        XY (:, :)
+        K1 (:, :)
+        K (:, :)
+    end
 
-    alternative = strcmp(ngl, 'alternative');
-    rotatedBack = rotb && isa(region, 'ulmo.region.GeoRegion') && ...
+    useGrid = options.IntegrationMethod == "Grid";
+    assert(~useGrid || ~isfield(options, 'QuadratureDegree'), ...
+        'ULMO:kernelcp:GridQuadratureDegree', ...
+        'Specify QuadratureDegree only for Gauss-Legendre integration.');
+    [region, patchParameters] = resolveKernelRegion(region, options);
+    L = double(L);
+    beQuiet = uint8(double(options.BeQuiet) * 2);
+    callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
+    rotatedBack = options.RotateBack && isa(region, 'ulmo.region.GeoRegion') && ...
         ismember(region.Name, {'antarctica', 'contshelves'});
-    if ~alternative
-        nGL = max(ngl, 2 * Lmax);
+
+    if ~useGrid
+        if ~isfield(options, 'QuadratureDegree')
+            options.QuadratureDegree = 200;
+        end
+        nGL = max(double(options.QuadratureDegree), 2 * L);
         nNodes = ceil((nGL + 1) / 2);
-        [outputPath, regionId] = locateKernelFile(Lmax, region, pars, nNodes, rotatedBack);
+        [outputPath, regionId] = locateKernelFile(L, region, patchParameters, nNodes, rotatedBack);
         reqVars = ["sh_mode_1", "sh_degree_1", "sh_order_1", ...
             "sh_mode_2", "sh_degree_2", "sh_order_2", "max_sh_degree", ...
             "localisation_kernel", "lon", "lat"];
-        if ~forceNew && ulmo.nc.hasVariables(outputPath, reqVars)
-            [Klmlmp, XY, K1, K] = readKernel(outputPath, nargout);
+        if ~options.ForceNew && ulmo.nc.hasVariables(outputPath, reqVars)
+            [Kernel, XY, K1, K] = readKernel(outputPath, nargout);
             if beQuiet <= 1
                 fprintf('[ULMO>%s] Loaded %s.\n', ...
                     callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
             end
-            varargout = {Klmlmp, XY, K1, K};
             return
         end
     end
@@ -161,21 +168,9 @@ function varargout = kernelcp(varargin)
     end
 
     if strcmp(region, 'patch')
-        % For future reference
-        th0 = pars(1);
-        ph0 = pars(2);
-        thR = pars(3);
-
-        if th0 == 0
-            disp('Really, should be putting in the GRUNBAUM call here')
-            error('Not for polar caps! Use GRUNBAUM or SDWCAP instead')
-            % BUT IN COMPARING, NOTE THAT THE SIGN MAY BE OFF
-        end
-
-        if thR > th0
-            disp('Really, should be putting in the GRUNBAUM call here')
-            error('Not for near-polar caps! Use GRUNBAUM, SDWCAP, then rotate')
-        end
+        th0 = patchParameters(1);
+        ph0 = patchParameters(2);
+        thR = patchParameters(3);
 
         % Convert all angles to degrees for CAPLOC only
         [lon, lat] = caploc(rad2deg([ph0 pi / 2 - th0]), rad2deg(thR), 100, 1);
@@ -184,10 +179,10 @@ function varargout = kernelcp(varargin)
         thS = (th0 + thR);
         XY = [lon, lat];
     elseif strcmp(region, 'sqpatch')
-        thN = pars(1);
-        thS = pars(2);
-        phW = pars(3);
-        phE = pars(4);
+        thN = patchParameters(1);
+        thS = patchParameters(2);
+        phW = patchParameters(3);
+        phE = patchParameters(4);
         XY = rad2deg( ...
             [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
              phE, pi / 2 - thN; phW, pi / 2 - thN]);
@@ -212,18 +207,18 @@ function varargout = kernelcp(varargin)
     end
 
     % Introduce and dimensionalize variables and arrays
-    [dems, ~, ~, ~, ~, mzo, bigm, bigl] = addmon(Lmax);
-    dimK = (Lmax + 1) ^ 2;
+    [dems, ~, ~, ~, ~, mzo, bigm, bigl] = addmon(L);
+    dimK = (L + 1) ^ 2;
     lenm = length(dems);
-    Klmlmp = NaN(dimK, dimK);
+    Kernel = NaN(dimK, dimK);
 
-    if alternative
+    if useGrid
         % Hold on and see if we can go more quickly here using GEOBOXCAP
         fax = 2 ^ 5;
         % Try oversampling the Nyquist degree by a certain factor
-        degres = 180 / sqrt(Lmax * (Lmax + 1)) / fax;
+        degres = 180 / sqrt(L * (L + 1)) / fax;
         % Calculate the mask function
-        [~, ~, r, lon, lat] = geoboxcap(Lmax, region, [], degres);
+        [~, ~, r, lon, lat] = geoboxcap(L, region, [], degres);
         % Prepare the reindexing arrays
         % We're not fully using the recursion here, so there is wastage
         % Perform the masked spherical harmonic transform
@@ -234,7 +229,7 @@ function varargout = kernelcp(varargin)
         % With the recursions as they are, we are not yet taking full
         % advantage of this method. See Mark Wieczorek's Fortran code which
         % presumably works better for this case.
-        for l = 0:Lmax
+        for l = 0:L
 
             % Stop if cancelled by user
             if getappdata(wbar, 'canceling')
@@ -248,24 +243,24 @@ function varargout = kernelcp(varargin)
                 * 2 * sqrt(pi);
 
             for m = 0:l
-                waitbar((addmup(l) + m) / addmup(Lmax), wbar);
+                waitbar((addmup(l) + m) / addmup(L), wbar);
                 % Return the expansion coefficients in "standard" real
                 % harmonics order
-                lmcosiplus = xyz2plm((-1) ^ m * theYplus(:, :, m + 1) .* r, Lmax);
+                lmcosiplus = xyz2plm((-1) ^ m * theYplus(:, :, m + 1) .* r, L);
                 % Reindex the coefficients to "standard" localization kernel order
                 % and put them into where the positive m sits
                 posm = addmoff(l - 1) + 2 * m + 1;
                 % Redundant check that we are at the right order and degree
                 % difer(bigl(posm)-l)
                 % difer(bigm(posm)-m)
-                Klmlmp(posm, :) = lmcosiplus(2 * size(lmcosiplus, 1) + mzo)';
+                Kernel(posm, :) = lmcosiplus(2 * size(lmcosiplus, 1) + mzo)';
 
                 if m > 0
                     % Return the expansion coefficients in "standard" real
                     % harmonics order
-                    lmcosimins = xyz2plm((-1) ^ m * theYmins(:, :, m) .* r, Lmax);
+                    lmcosimins = xyz2plm((-1) ^ m * theYmins(:, :, m) .* r, L);
                     % Also do the negatives which come right before the positives
-                    Klmlmp(posm - 1, :) = lmcosimins(2 * size(lmcosimins, 1) + mzo)';
+                    Kernel(posm - 1, :) = lmcosimins(2 * size(lmcosimins, 1) + mzo)';
                 end
 
             end
@@ -277,7 +272,7 @@ function varargout = kernelcp(varargin)
         % to rotate it back so its eigenvectors are "right", right away,
         % e.g. for Antarctica or ContShelves without needing to rotate as
         % part of LOCALIZATION
-        if rotb
+        if options.RotateBack
             disp(' ')
             disp('The input coordinates were rotated. Kernel will be unrotated,')
             disp('so its eigenfunctions will show up in the right place')
@@ -286,23 +281,21 @@ function varargout = kernelcp(varargin)
             if isa(region, 'ulmo.region.GeoRegion')
                 [XY, lonc, latc] = region.Lonlat;
             else
-                [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region), pars);
+                [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region), patchParameters);
             end
 
             if nargout < 4
                 % Rotate the kernel, properly
-                [Klmlmp, ~] = klmlmp2rot(Klmlmp, lonc, latc);
+                [Kernel, ~] = klmlmp2rot(Kernel, lonc, latc);
             else
                 % Some extra verification in here
-                [Klmlmp, ~, ~] = klmlmp2rot(Klmlmp, lonc, latc);
+                [Kernel, ~, ~] = klmlmp2rot(Kernel, lonc, latc);
             end
-
             % else
             %     [lonc, latc, K1, K] = deal(0);
         end
-
     else
-        % Regular Gauss-Legendre method here (not alternative)
+        % Gauss-Legendre integration
 
         % Calculating different Gauss-Legendre points for all possible product
         % degrees is not a good idea since they get multiplied by more
@@ -311,7 +304,7 @@ function varargout = kernelcp(varargin)
         % These are going to be the required colatitudes - forget XY
         [w, x, N] = gausslegendrecof(nGL, [], intv);
 
-        if saveData
+        if options.SaveData
             save(fullfile(getenv('IFILES'), 'gausslegendrecof.mat'), 'w', 'x', 'N')
         end
 
@@ -328,7 +321,7 @@ function varargout = kernelcp(varargin)
         % Calculate the Legendre polynomials
         ind = 0;
 
-        for l = 0:Lmax
+        for l = 0:L
             Xlm(:, ind + 1:ind + l + 1) = ...
                 (legendre(l, x(:)', 'sch') * sqrt(2 * l + 1))';
             ind = ind + l + 1;
@@ -352,13 +345,13 @@ function varargout = kernelcp(varargin)
         parfor lm1dex = 1:dimK
             l1 = bigl(lm1dex);
             m1 = bigm(lm1dex);
-            % Can only use the loop variable once per index.  So for Klmlmp,
+            % Can only use the loop variable once per index.  So for Kernel,
             % also use index=lm1dex
             index = lm1dex;
             ondex = 0;
             I = NaN([length(x), dimK - index + 1]);
             % Instead of counting up andex and undex, write expressions for
-            % them analytically for the row of Klmlmp we are calculating
+            % them analytically for the row of Kernel we are calculating
             % countdown = [dimK:-1:1];
             % andex = 1 + sum(countdown(1:(index - 1)));
             % undex = sum(countdown(1:index));
@@ -382,7 +375,7 @@ function varargout = kernelcp(varargin)
                     I(:, ondex) = sinsin(acos(x), m1, m2, phint);
                 elseif m1 <= 0 && m2 <= 0
                     I(:, ondex) = coscos(acos(x), m1, m2, phint);
-                elseif m1 > 0 && m2 <= 0 % Got rid of redundant, pars below here
+                elseif m1 > 0 && m2 <= 0
                     I(:, ondex) = sincos(acos(x), m1, m2, phint);
                 elseif m1 <= 0 && m2 > 0
                     I(:, ondex) = sincos(acos(x), m2, m1, phint);
@@ -395,19 +388,19 @@ function varargout = kernelcp(varargin)
             % Pad the temp variable with the appropriate zeros out front
             temprow = [zeros(1, (index - 1)) temprow];
             % Now we can distribute over the kernel.  We need to do it this way
-            % because if you slice Klmlmp with the loop variable (lm1dex) then
+            % because if you slice Kernel with the loop variable (lm1dex) then
             % all other indicies need to be constant, or ':', or 'end.'
-            Klmlmp(lm1dex, :) = temprow;
+            Kernel(lm1dex, :) = temprow;
         end %parfor
 
         % Symmetrize the Kernel
-        Klmlmp = Klmlmp + Klmlmp' - eye(size(Klmlmp)) .* Klmlmp;
+        Kernel = Kernel + Kernel' - eye(size(Kernel)) .* Kernel;
 
         % Verify that the first value correctly gives the area of
         % the patch
         if strcmp(region, 'patch')
             parea = 2 * pi * (1 - cos(thR));
-            apo = abs(parea - Klmlmp(1)) / parea;
+            apo = abs(parea - Kernel(1)) / parea;
             % fprintf( ...
             %     'Area of the patch approximated to within %5.2f %s\n', ...
             %     apo * 100, '%')
@@ -418,7 +411,7 @@ function varargout = kernelcp(varargin)
 
         elseif strcmp(region, 'sqpatch')
             parea = (cos(thN) - cos(thS)) * (phE - phW);
-            apo = abs(parea - Klmlmp(1)) / parea;
+            apo = abs(parea - Kernel(1)) / parea;
             % fprintf( ...
             %     'Area of the patch approximated to within %5.2f %s\n', ...
             %     apo * 100, '%')
@@ -429,14 +422,14 @@ function varargout = kernelcp(varargin)
 
         else
             % fprintf('Area of the region approximated as %8.3e\n', ...
-            %     Klmlmp(1))
+            %     Kernel(1))
         end
 
         % To make this exactly equivalent to Tony's \ylm, i.e. undo what we
         % did above here, taking the output of YLM and multiplying
-        Klmlmp = Klmlmp / (4 * pi);
+        Kernel = Kernel / (4 * pi);
 
-        % This then makes Klmlmp(1) the fractional area on the sphere
+        % This then makes Kernel(1) the fractional area on the sphere
     end
 
     if beQuiet == 0
@@ -455,110 +448,83 @@ function varargout = kernelcp(varargin)
 
         if nargout < 4
             % Rotate the kernel, properly
-            [Klmlmp, K1] = klmlmp2rot(Klmlmp, lonc, latc);
+            [Kernel, K1] = klmlmp2rot(Kernel, lonc, latc);
             K = 0;
         else
             % Some extra verification in here
-            [Klmlmp, K1, K] = klmlmp2rot(Klmlmp, lonc, latc);
+            [Kernel, K1, K] = klmlmp2rot(Kernel, lonc, latc);
         end
 
     else
         [lonc, latc, K1, K] = deal(0);
     end
 
-    %% Saving and returning variables
-    varargout = {Klmlmp, XY, K1, K};
-
-    if alternative || ~saveData
+    %% Save the kernel
+    if useGrid || ~options.SaveData
         return
     end
 
-    writeKernel(outputPath, regionId, nGL, N, bigl, bigm, XY, Klmlmp, ...
+    writeKernel(outputPath, regionId, nGL, N, bigl, bigm, XY, Kernel, ...
         rotatedBack, -lonc, latc, K1, K, nargout >= 4);
 
     if beQuiet <= 1
         fprintf('[ULMO>%s] Saved %s.\n', ...
             callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
     end
-
 end
 
 %% Subfunctions
-function varargout = parseinputs(Inputs)
-    % Define fallback values
-    dfOpt.Lmax = 12;
-    dfOpt.region = 'greenland';
-    dfOpt.pars = [];
-    dfOpt.ngl = 200;
-    dfOpt.rotb = false;
-    dfOpt.ForceNew = false;
-    dfOpt.SaveData = true;
-    dfOpt.BeQuiet = 0.5;
-
-    ip = inputParser;
-    addOptional(ip, 'Lmax', dfOpt.Lmax, ...
-        @(x) isnumeric(x) || isempty(x));
-    addOptional(ip, 'region', dfOpt.region, ...
-        @(x) isnumeric(x) || iscell(x) || isa(x, 'ulmo.region.GeoRegion') || isempty(x) || ...
-        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
-    addOptional(ip, 'pars', dfOpt.pars, ...
-        @(x) isnumeric(x) || iscell(x) || isempty(x) || ...
-        ((ischar(x) || isStringScalar(x)) && ~any(strcmpi(x, ip.Parameters))));
-    addOptional(ip, 'ngl', dfOpt.ngl, ...
-        @(x) isnumeric(x) || strcmp(x, 'alternative') || isempty(x));
-    addOptional(ip, 'rotb', dfOpt.rotb, ...
-        @(x) isnumeric(x) || islogical(x) || isempty(x));
-    addParameter(ip, 'ForceNew', dfOpt.ForceNew, ...
-        @(x) islogical(x) || isnumeric(x));
-    addParameter(ip, 'SaveData', dfOpt.SaveData, ...
-        @(x) islogical(x) || isnumeric(x));
-    addParameter(ip, 'BeQuiet', dfOpt.BeQuiet, ...
-        @(x) (isnumeric(x) || islogical(x)) && isscalar(x));
-    addParameter(ip, 'CallChain', {}, @iscell);
-    parse(ip, Inputs{:});
-
-    Lmax = conddefval(ip.Results.Lmax, dfOpt.Lmax);
-    region = conddefval(ip.Results.region, dfOpt.region);
-    pars = conddefval(ip.Results.pars, dfOpt.pars);
-    ngl = conddefval(ip.Results.ngl, dfOpt.ngl);
-    rotb = logical(conddefval(ip.Results.rotb, dfOpt.rotb));
-    forceNew = logical(ip.Results.ForceNew);
-    saveData = logical(ip.Results.SaveData);
-    beQuiet = uint8(double(ip.Results.BeQuiet) * 2);
-    callChain = [ip.Results.CallChain, {['ulmo.slepian.', mfilename]}];
-
-    if (ischar(region) || isStringScalar(region)) && strcmp(region, 'patch')
-        pars = conddefval(pars, deg2rad([90, 75, 30]));
-    elseif (ischar(region) || isStringScalar(region)) && strcmp(region, 'sqpatch')
-        pars = conddefval(pars, deg2rad([30, 90, 10, 90]));
-    else
-        ulmo.region.mustBeRegionSpec(region, AcceptLonLat=true, AcceptConstructorCell=true);
-        assert(~isnumeric(region) || ~(ischar(pars) || isStringScalar(pars)), ...
-            'ULMO:kernelcp:OutlineLabel', 'Omit the outline label. The vertices identify the cache.');
-        region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=pars);
+function [region, angles] = resolveKernelRegion(region, options)
+    angles = [];
+    if (ischar(region) || isStringScalar(region)) && any(strcmp(region, {'patch', 'sqpatch'}))
+        assert(~isfield(options, 'Upscale'), 'ULMO:kernelcp:PatchUpscale', ...
+            'Omit Upscale for a parameterised patch.');
+        if strcmp(region, 'patch')
+            angles = deg2rad([90, 75, 30]);
+        else
+            angles = deg2rad([30, 90, 10, 90]);
+        end
+        if isfield(options, 'PatchParameters')
+            assert(numel(options.PatchParameters) == numel(angles), ...
+                'ULMO:kernelcp:InvalidPatchParameters', ...
+                'Supply %d angles for %s.', numel(angles), region);
+            angles = options.PatchParameters;
+        end
+        if strcmp(region, 'patch')
+            assert(angles(1) ~= 0 && angles(3) <= angles(1), ...
+                'ULMO:kernelcp:PolarPatch', ...
+                'The centre colatitude must be nonzero and at least the patch radius.');
+        end
+        return
     end
 
-    varargout = ...
-        {Lmax, region, pars, ngl, rotb, forceNew, saveData, beQuiet, callChain};
+    assert(~isfield(options, 'PatchParameters'), 'ULMO:kernelcp:UnexpectedPatchParameters', ...
+        'Specify PatchParameters only for "patch" or "sqpatch".');
+    ulmo.region.mustBeRegionSpec(region, AcceptLonLat=true, AcceptConstructorCell=true);
+    if isfield(options, 'Upscale')
+        region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=options.Upscale);
+    else
+        region = ulmo.region.resolveRegionSpec(region);
+    end
 end
 
-function [path, regionId] = locateKernelFile(Lmax, region, pars, nNodes, rotatedBack)
+function [path, regionId] = locateKernelFile(L, region, patchParameters, nNodes, rotatedBack)
 if isnumeric(region)
     regionId = "Outline" + hash(region, 'sha1');
 elseif isa(region, 'ulmo.region.GeoRegion')
     regionId = string(region.Id);
 elseif strcmp(region, 'sqpatch')
-    angles = arrayfun(@num2filename, pars(:), UniformOutput = false);
+    angles = arrayfun(@num2filename, patchParameters(:), UniformOutput = false);
     regionId = "SqPatch" + strjoin(angles, '_');
 else
-    angles = rad2deg(pars);
+    angles = rad2deg(patchParameters);
     angles(1) = 90 - angles(1);
     angles = round(angles, 6);
     regionId = "Cap" + num2filename(angles(3)) + "X" + num2filename(angles(2)) + ...
         "Y" + num2filename(angles(1));
 end
 
-name = "KERNELC-" + regionId + "-L" + Lmax + "-G" + nNodes;
+name = "KERNELC-" + regionId + "-L" + L + "-G" + nNodes;
 if rotatedBack
     name = name + "-rotb";
 end

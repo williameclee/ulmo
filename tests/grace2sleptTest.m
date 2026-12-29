@@ -1,7 +1,7 @@
 %% GRACE2SLEPTTEST - Checks regional projections of a selected Stokes field.
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2sleptTest < matlab.unittest.TestCase
 
@@ -53,7 +53,7 @@ classdef grace2sleptTest < matlab.unittest.TestCase
             [values, sigma, midpoints, ~, G, ~, V, N] = grace2slept_new(args{:});
             t.assertSize(G, [25, 1]);
 
-            K = ulmo.slepian.kernelcp(4, outline, SaveData=false, BeQuiet=true);
+            K = ulmo.slepian.kernelcp(outline, 4, SaveData=false, BeQuiet=true);
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis, ronm] = addmon(4);
             K = K(toBasis, toBasis);
             bandK = K(2:end, 2:end);

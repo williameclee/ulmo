@@ -34,7 +34,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
     methods (Test)
         function coordinatesAndComplement(t)
             % Match modes by (degree, order) independently of the solver permutation.
-            [kernel, XY] = ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true);
+            [kernel, XY] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
             path = fullfile(t.Folder, 'KERNELC', "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             info = ncinfo(path, 'localisation_kernel');
             t.verifyEmpty(info.ChunkSize);
@@ -46,7 +46,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                 t.verifyEqual(ncread(path, "sh_order" + suffix), int32(orders));
                 t.verifyEqual(ncread(path, "sh_degree" + suffix), int32(degrees));
             end
-            [cached, outline, K1, K] = ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true);
+            [cached, outline, K1, K] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
             t.verifyEqual({cached, outline, K1, K}, {kernel, XY, 0, 0});
             t.verifyTrue(any(isnan(outline), 'all'));
 
@@ -73,10 +73,10 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
         function readsOnlyRequestedVariables(t)
             % A one-output hit reads just the primary matrix from each file.
             G = ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true);
-            kernel = ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true);
+            kernel = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
             reads = recordNcReads(t);
             t.verifyEqual(ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true), G);
-            t.verifyEqual(ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true), kernel);
+            t.verifyEqual(ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true), kernel);
             t.verifyEqual(reads.names(), ["slep_basis", "localisation_kernel"]);
         end
 
@@ -130,7 +130,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
 
         function shannonMissUsesOneKernelAndSavesFullBasis(t, incomplete)
             % A missing or incomplete complement requires one kernel read.
-            kernel = ulmo.slepian.kernelcp(4, t.Region, BeQuiet = true);
+            kernel = ulmo.slepian.kernelcp(t.Region, 4, BeQuiet = true);
             folder = fullfile(t.Folder, 'GLMALPHA');
             file = fullfile(folder, "GLMALPHA-" + t.Region.Id + "-L1_4-anti.nc");
             if incomplete
@@ -188,16 +188,17 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             % Degrees 4 and 5 use the same three nodes at Lmax = 2.
             folder = fullfile(t.Folder, 'KERNELC');
             path = fullfile(folder, "KERNELC-" + t.Region.Id + "-L2-G3.nc");
-            kernel = ulmo.slepian.kernelcp(2, t.Region, [], 1, true, BeQuiet = true);
-            t.verifyEqual(ncreadatt(path, '/', 'quadrature_degree'), 4);
+            kernel = ulmo.slepian.kernelcp(t.Region, 2, QuadratureDegree = 1, ...
+                RotateBack = true, BeQuiet = true);
+            t.verifyEqual(ncreadatt(path, '/', 'quadrature_degree'), int32(4));
             t.verifyEqual(ncreadatt(path, '/', 'quadrature_node_count'), int32(3));
             t.verifyEqual(ncreadatt(path, '/', 'rotated_back'), uint8(0));
             created = ulmo.nc.readCreationTime(path);
             ncwrite(path, 'localisation_kernel', 2 * kernel);
-            hit = ulmo.slepian.kernelcp(2, t.Region, [], 5, BeQuiet = true);
+            hit = ulmo.slepian.kernelcp(t.Region, 2, QuadratureDegree = 5, BeQuiet = true);
             t.verifyEqual(hit, 2 * kernel);
             t.verifyEqual(ulmo.nc.readCreationTime(path), created);
-            other = ulmo.slepian.kernelcp(2, t.Region, [], 6, BeQuiet = true);
+            other = ulmo.slepian.kernelcp(t.Region, 2, QuadratureDegree = 6, BeQuiet = true);
             t.verifyNotEqual(other, hit);
             t.verifyTrue(isfile(fullfile(folder, "KERNELC-" + t.Region.Id + "-L2-G4.nc")));
         end
@@ -206,14 +207,14 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             % Circular angles use degrees. Rectangular angles retain the input radians.
             folder = fullfile(t.Folder, 'KERNELC');
             for angles = {[90 75 30], [102.5 -75.25 30.125]}
-                args = {0, 'patch', deg2rad(angles{1}), 'BeQuiet', true};
+                args = {'patch', 0, 'PatchParameters', deg2rad(angles{1}), 'BeQuiet', true};
                 [kernel, XY] = ulmo.slepian.kernelcp(args{:});
                 [cached, outline] = ulmo.slepian.kernelcp(args{:});
                 t.verifyEqual({cached, outline}, {kernel, XY});
             end
             t.verifyTrue(isfile(fullfile(folder, 'KERNELC-Cap30X75Y0-L0-G101.nc')));
             t.verifyTrue(isfile(fullfile(folder, 'KERNELC-Cap30p125Xn75p25Yn12p5-L0-G101.nc')));
-            kernel = ulmo.slepian.kernelcp(0, 'sqpatch', [0.5 1.5 -0.25 1], BeQuiet = true);
+            kernel = ulmo.slepian.kernelcp('sqpatch', 0, PatchParameters = [0.5 1.5 -0.25 1], BeQuiet = true);
             path = fullfile(folder, 'KERNELC-SqPatch0p5_1p5_n0p25_1-L0-G101.nc');
             t.verifyEqual(ncread(path, 'localisation_kernel'), kernel);
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(t.Region, 0, BeQuiet = true);
@@ -232,7 +233,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             K1 = 0;
             K = 0;
             save(legacy, 'Klmlmp', 'XY', 'K1', 'K');
-            args = {1, t.Region, 'BeQuiet', true};
+            args = {t.Region, 1, 'BeQuiet', true};
             kernel = ulmo.slepian.kernelcp(args{:});
             t.verifyNotEqual(kernel, Klmlmp);
             path = fullfile(folder, "KERNELC-" + t.Region.Id + "-L1-G101.nc");
@@ -255,7 +256,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             folder = fullfile(t.Folder, 'GLMALPHA');
             mkdir(folder);
             path = writeBasisFixture(folder, t.Region.Id, eye(9), ones(9, 1));
-            kernel = ulmo.slepian.kernelcp(2, t.Region, BeQuiet = true);
+            kernel = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
             kernelPath = fullfile(t.Folder, 'KERNELC', "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             created = ulmo.nc.readCreationTime(kernelPath);
             ncwrite(kernelPath, 'localisation_kernel', 0.5 * kernel);
@@ -275,7 +276,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             % A directory at the destination must never absorb the temporary file.
             folder = fullfile(t.Folder, 'KERNELC');
             mkdir(fullfile(folder, "KERNELC-" + t.Region.Id + "-L1-G101.nc"));
-            t.verifyError(@() ulmo.slepian.kernelcp(1, t.Region, BeQuiet = true), ...
+            t.verifyError(@() ulmo.slepian.kernelcp(t.Region, 1, BeQuiet = true), ...
                 'ULMO:kernelcp:InvalidDestination');
             files = dir(fullfile(folder, '**', '*'));
             t.verifyTrue(all([files.isdir]));

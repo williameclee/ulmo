@@ -18,7 +18,7 @@
 %   2026/10/26, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef degree1SelectedLocalisationTest < matlab.unittest.TestCase
 
@@ -403,7 +403,7 @@ function [coeffs, stds] = fullFieldReference(p, s, gia, locs, ids, mthd, tol, li
         s(locs(k, 1), 2 + locs(k, 2), :) = 0;
     end
 
-    K = ulmo.slepian.kernelcp(L);
+    K = ulmo.slepian.kernelcp(ulmo.GeoRegion('alloceans'), L);
     land = eye((L + 1) ^ 2) - K;
     block = K(ids, ids);
     known = select(localise(p, 'L', L, 'K', K), locs);
