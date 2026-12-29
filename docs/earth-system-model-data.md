@@ -60,6 +60,20 @@ ulmo.esm.importEsm(sourceFolder, "O", ForceNew=true);
 [monthly, monthlyDates] = ulmo.esm.esm2plmt("O", [], "midmonth", ForceNew=true, Loutput=60);
 ```
 
+## Plot a GRACE Epoch
+
+For each component (`H`, `I` and `O`), [`esm2plmt_demo`](../demos/esm2plmt_demo.m) compares the native surface load field with the same field truncated to degree 60.
+With the CSR RL06 degree-60 GSM files available, these dates select the January 2003 epoch.
+
+```matlab
+timeRange = [datetime(2003, 1, 10), datetime(2003, 1, 20)];
+esm2plmt_demo(timeRange);
+```
+
+The `"GRACE"` schedule uses CSR epoch bounds and inserts synthetic epochs for missing months.
+The inclusive limits in `timeRange` must contain exactly one epoch midpoint.
+The demo averages the available six-hour samples over the full epoch, including samples outside `timeRange`.
+
 ## Interpret the Fields
 
 - The fields are anomalies that retain $C_{0,0}$ and degree 1.
