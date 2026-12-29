@@ -1,7 +1,8 @@
-%% GLMALPHA - Computes a Slepian basis for a polar cap or geographical region.
+%% GLMALPHA - Computes a Slepian basis for a circular cap or geographical region.
 %
 % Syntax
 %   G = ulmo.slepian.glmalpha()
+%   G = ulmo.slepian.glmalpha(radius, L, CapCentre=[lon, lat])
 %   [G, V, shDegree, shOrder, N] = ulmo.slepian.glmalpha(region, L)
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
 %   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = ...
@@ -21,6 +22,13 @@
 %   Upscale (name-value) - Default boundary upscaling for a named region.
 %       An explicit constructor setting takes precedence.
 %       Default upscaling: set by the region constructor.
+%   CapCentre (name-value) - Centre [longitude, latitude] of a circular cap.
+%       Supply a radius with Method="Simons", NumberOfCaps=1 and
+%       BlockOrdering=false. Continuation and rescaling remain available
+%       for scalar L. Latitude must lie between -90 and 90 inclusive.
+%       Size: (1, 2).
+%       Unit: degrees.
+%       Default centre: north pole [0, 90].
 %   NumberOfCaps (name-value) - One or two polar caps.
 %       Double caps require a scalar L.
 %       Default count: 1.
@@ -116,7 +124,11 @@
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
 %   on the client and with a parallel pool.
 %   The Simons method saves the full basis before selection.
-%   Cap caches retain signed-order groups.
+%   Cap caches retain the polar basis in signed-order groups for all centres.
+%   CapCentre rotates only the selected columns using [0, lat - 90, -lon].
+%   This preserves the polar mode convention when a cutoff splits a pair
+%   of equally concentrated modes.
+%   MTAP and IMTAP describe the polar modes before rotation.
 %   BlockOrdering controls only the harmonic rows.
 %   Outputs 6 to 8 are empty for geographical regions.
 %
@@ -124,7 +136,7 @@
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, FJ Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
@@ -142,6 +154,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         options.SortByConcentration (1, 1) logical = true
         options.Complement (1, 1) logical = false
         options.RotateBack (1, 1) logical
+        options.CapCentre (1, :) {mustBeNumeric, mustBeReal, mustBeFinite}
         options.NumberOfCaps (1, 1) {mustBeNumeric, mustBeMember(options.NumberOfCaps, [1 2])}
         options.BlockOrdering (1, 1) logical
         options.ContinuationDistance (1, 1) {mustBeNumeric, mustBeReal, mustBeFinite}
@@ -177,7 +190,8 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     if isCap
         options = resolveCapOptions(options, L);
     else
-        assert(~any(isfield(options, {'NumberOfCaps', 'BlockOrdering', 'ContinuationDistance', 'Rescale'})), ...
+        capOptions = {'CapCentre', 'NumberOfCaps', 'BlockOrdering', 'ContinuationDistance', 'Rescale'};
+        assert(~any(isfield(options, capOptions)), ...
             'ULMO:glmalpha:UnexpectedCapOptions', 'Specify polar-cap options only for a cap radius.');
         if isfield(options, 'Upscale')
             region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=options.Upscale);
@@ -292,6 +306,11 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         end
     end
 
+    if isfield(options, 'CapCentre')
+        centre = double(options.CapCentre);
+        G = ulmo.slepian.rotateGp(G, [0, centre(2) - 90, -centre(1)], SaveData = options.SaveData);
+    end
+
     if nargout == 0
         plotvweightmap(G, V, region, options.BeQuiet, callChain)
     end
@@ -318,6 +337,14 @@ function options = resolveCapOptions(options, L)
     end
     if ~isfield(options, 'Rescale')
         options.Rescale = false;
+    end
+    if isfield(options, 'CapCentre')
+        assert(numel(options.CapCentre) == 2 && abs(double(options.CapCentre(2))) <= 90, ...
+            'ULMO:glmalpha:InvalidCapCentre', ...
+            'Specify [longitude, latitude] in degrees with latitude in [-90, 90].');
+        assert(options.Method == "Simons" && options.NumberOfCaps == 1 && ~options.BlockOrdering, ...
+            'ULMO:glmalpha:UnsupportedCapCentre', ...
+            'CapCentre requires Method="Simons", NumberOfCaps=1 and BlockOrdering=false.');
     end
     assert(isscalar(L) || (options.NumberOfCaps == 1 && options.ContinuationDistance == 0), ...
         'ULMO:glmalpha:InvalidCapDegreeRange', ...
