@@ -346,11 +346,6 @@ function [rslPlmt, rslStdPlmt, dates] = ...
         formatoutput(rslPlmt, rslStdPlmt, dates, timelim, L, Lout, unit, ...
         outputFmt, timeFmt)
 
-    rslPlmt = convertgravity(rslPlmt, 'SD', unit, ...
-        "InputFormat", 'lmcosi', "TimeDim", 'timefirst');
-    rslStdPlmt = convertgravity(rslStdPlmt, 'SD', unit, ...
-        "InputFormat", 'lmcosi', "TimeDim", 'timefirst');
-
     if ~isempty(timelim)
         isValidTime = dates >= timelim(1) & dates <= timelim(2);
         rslPlmt = rslPlmt(:, :, isValidTime);
@@ -371,6 +366,12 @@ function [rslPlmt, rslStdPlmt, dates] = ...
 
     rslPlmt = cat(2, degree, order, rslPlmt);
     rslStdPlmt = cat(2, degree, order, rslStdPlmt);
+
+    % Conversion needs the degree labels from the first selected epoch.
+    if ~isempty(rslPlmt) && ~strcmp(unit, 'SD')
+        rslPlmt = convertgravity(rslPlmt, 'SD', unit, TimeDim = "traditional");
+        rslStdPlmt = convertgravity(rslStdPlmt, 'SD', unit, TimeDim = "traditional");
+    end
 
     if strcmpi(outputFmt, 'timefirst')
         rslPlmt = permute(rslPlmt, [3, 1, 2]);
