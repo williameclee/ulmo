@@ -4,7 +4,7 @@
 %   2026/11/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef glmalphaPolarCapTest < matlab.unittest.TestCase
     properties
@@ -39,6 +39,69 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             testCase.verifyNumElements(V, 25);
             testCase.verifyEqual(N, 25 * (1 - cosd(60)) / 2, AbsTol = 1e-12);
             testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'GLMALPHA')));
+        end
+
+        function centresRetainedModes(t)
+            % Compare columns directly, including a cutoff inside an equal pair.
+            isolateWorkerIfiles(t, t.Folder);
+            for degree = {4, [2 4]}
+                args = {60, degree{1}, 'BeQuiet', true, 'SaveData', false};
+                [polar, V, ~, ~, N] = ulmo.slepian.glmalpha(args{:});
+                if ~isscalar(degree{1})
+                    t.assertEqual(V(4), V(5));
+                end
+                north = ulmo.slepian.glmalpha(args{:}, CapCentre = [0 90]);
+                t.verifyEqual(north, polar);
+                for request = {4, "Shannon", "all"}
+                    [G, values, ~, ~, shannon] = ulmo.slepian.glmalpha(args{:}, ...
+                        CapCentre = [-72.5 -46], Truncation = request{1});
+                    count = ulmo.slepian.resolveSlepianModeCount(request{1}, numel(V), N);
+                    expected = ulmo.slepian.rotateGp(polar(:, 1:count), [0 -136 72.5], SaveData = false);
+                    t.verifyEqual(G, expected, AbsTol = 1e-13);
+                    t.verifyEqual(values, V(1:count));
+                    t.verifyEqual(shannon, N);
+                end
+            end
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'GLMALPHA')));
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'DLMB')));
+        end
+
+        function reusesPolarCacheAcrossCentres(t)
+            % A centred miss stores the full polar basis. A hit rotates only retained modes.
+            isolateWorkerIfiles(t, t.Folder);
+            args = {60, [2 4], 'BeQuiet', true};
+            [polar, V, ~, ~, N] = ulmo.slepian.glmalpha(args{:}, SaveData = false);
+            [first, values, ~, ~, shannon] = ulmo.slepian.glmalpha(args{:}, CapCentre = [141 38], Truncation = 4);
+            t.verifyEqual(first, ulmo.slepian.rotateGp(polar(:, 1:4), [0 -52 -141]), AbsTol = 1e-13);
+            t.verifyEqual({values, shannon}, {V(1:4), N});
+            path = fullfile(t.Folder, 'GLMALPHA', 'GLMALPHA-Cap60-L2_4.nc');
+            created = ulmo.nc.readCreationTime(path);
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}), polar);
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, CapCentre = [141 38], Truncation = 4), first);
+            second = ulmo.slepian.glmalpha(args{:}, CapCentre = [275 -20], Truncation = 4);
+            t.verifyEqual(second, ulmo.slepian.rotateGp(polar(:, 1:4), [0 -110 -275]), AbsTol = 1e-13);
+            t.verifyEqual(ulmo.nc.readCreationTime(path), created);
+            t.verifyNumElements(dir(fullfile(t.Folder, '**', '*.nc')), 1);
+
+            % Distinguish a cache hit from a forced calculation without replacing the file.
+            ncwrite(path, 'slep_basis', zeros(size(polar)));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, CapCentre = [141 38], Truncation = 4), zeros(25, 4));
+            fresh = ulmo.slepian.glmalpha(args{:}, CapCentre = [141 38], Truncation = 4, ...
+                ForceNew = true, SaveData = false);
+            t.verifyEqual(fresh, first);
+            t.verifyEqual(ncread(path, 'slep_basis'), zeros(size(polar)));
+        end
+
+        function centresContinuedModes(t)
+            % Continuation and rescaling apply before rotation.
+            isolateWorkerIfiles(t, t.Folder);
+            args = {45, 4, 'ContinuationDistance', 0.01, 'Rescale', true, ...
+                'Truncation', 3, 'SaveData', false, 'BeQuiet', true};
+            [polar, V, ~, ~, N] = ulmo.slepian.glmalpha(args{:});
+            [G, values, ~, ~, shannon] = ulmo.slepian.glmalpha(args{:}, CapCentre = [14 37]);
+            t.verifyEqual(G, ulmo.slepian.rotateGp(polar, [0 -53 -14], SaveData = false), AbsTol = 1e-13);
+            t.verifyEqual({values, shannon}, {V, N});
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'GLMALPHAPTO')));
         end
 
         function continuationUsesItsOwnCache(testCase)
