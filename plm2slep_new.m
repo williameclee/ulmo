@@ -63,7 +63,7 @@
 %   ulmo.slepian.glmalpha, SLEP2PLM_NEW
 %
 % Last modified by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 %   2023/09/26, FJ Simons (fjsimons@alum.mit.edu)
 %   2013/04/24, Chris Harig (charig@princeton.edu)
 
@@ -104,7 +104,7 @@ function varargout = plm2slep_new(varargin)
         end
         MTAP = NaN;
     elseif phi == 0 && theta == 0 && omega == 0
-        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, J = J, ...
+        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
             SortByConcentration = ~nosort, BeQuiet = beQuiet, CallChain = callChain);
     else
         % The rotated modes retain the signed orders of the original cap.

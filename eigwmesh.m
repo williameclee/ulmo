@@ -15,7 +15,7 @@
 %   G - The localisation matrix of the Slepian functions
 %       The matrix is the projection matrix of the Slepian functions onto
 %       the spherical harmonics.
-%   V - The eigenvalues of the Slepian functions
+%   V - Row or column vector with one eigenvalue per column of G.
 %   h - The mesh size in degrees
 %       The default value is 1.
 %
@@ -33,7 +33,7 @@
 %   COEF2LMCOSI, PLM2XYZ
 %
 % Last modified by
-%   2024/08/15, williameclee@arizona.edu (@williameclee)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [mesh, lon, lat] = eigwmesh(varargin)
     %% Initialisation
@@ -77,9 +77,8 @@ function varargout = parseinputs(varargin)
     V = p.Results.V;
     meshSize = p.Results.MeshSize;
     % Input validation
-    if size(G, 1) ~= size(V, 1)
-        error('G and V must have the same number of rows');
-    end
+    assert(size(G, 2) == numel(V), 'ULMO:eigwmesh:ModeCountMismatch', ...
+        'Supply one eigenvalue per column of G.');
 
     varargout = {G, V, meshSize};
 end

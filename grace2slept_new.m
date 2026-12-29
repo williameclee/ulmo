@@ -76,7 +76,7 @@
 %   ulmo.grace.grace2plmt, PLM2SLEP
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, FJ Simons (fjsimons@alum.mit.edu)
 
@@ -169,23 +169,21 @@ function varargout = grace2slept_new(product, region, L, phi, theta, omega, opti
                 callchaintext(callChain), filehref(outputPath, 'localised GRACE data'));
         end
 
-        [slept, stdSlept, dates] = ...
-            formatoutput(data.slept, data.stdSlept, data.dates, timelim, options.OutputFormat, options.TimeFormat);
+        [slept, stdSlept, dates] = formatoutput(data.slept, data.stdSlept, data.dates, ...
+            timelim, options.OutputFormat, options.TimeFormat);
 
         if nargout <= 4
             varargout = {slept, stdSlept, dates, region};
             return
         end
 
-        [G, CC, V, N] = ...
-            getslepianbasis(region, L, phi, theta, omega, maxL, truncation, options.BeQuiet);
+        [G, CC, V, N] = getslepianbasis(region, L, phi, theta, omega, ...
+            maxL, truncation, options.BeQuiet);
         varargout = {slept, stdSlept, dates, region, G, CC, V, N};
-
         return
     end
 
     %% Processing GRACE data
-    % Use ulmo.grace.grace2plmt to get the GRACE data
     [plmt, stdPlmt, dates] = ...
         ulmo.grace.grace2plmt(product, options.Unit, "LoveNumSource", options.LoveNumSource, ...
         "OutputFormat", 'timefirst', "TimeFormat", 'datetime', ...
@@ -232,7 +230,6 @@ function varargout = grace2slept_new(product, region, L, phi, theta, omega, opti
 
     % Collect output
     varargout = {slept, stdSlept, dates, region, G, CC, V, N};
-
 end
 
 %% Subfunctions
@@ -289,7 +286,7 @@ function [G, CC, V, N, ronmW] = ...
 
     if phi == 0 && theta == 0 && omega == 0
         [G, V, ~, ~, N] = ulmo.slepian.glmalpha( ...
-            region, L, "J", truncation, "BeQuiet", beQuiet);
+            region, L, Truncation = truncation, BeQuiet = beQuiet);
     else
         [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
         idxs = ulmo.slepian.selectSlepianModes(V, truncation);
@@ -308,7 +305,6 @@ function [G, CC, V, N, ronmW] = ...
         % Construct the full matrix
         CC{j} = [lmcosiW(:, 1:2), cosi];
     end
-
 end
 
 % Format outputs
@@ -330,7 +326,6 @@ function [slept, stdSlept, dates] = ...
     if strcmp(timeFmt, 'datenum')
         dates = datenum(dates); %#ok<DATNM>
     end
-
 end
 
 function mustBeBandwidth(value)

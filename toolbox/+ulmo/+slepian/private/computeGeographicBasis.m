@@ -5,12 +5,7 @@
 %   region - The concentration region
 %       - A ulmo.GeoRegion object.
 %       - A lonlat matrix.
-%   upscale - How many times to upscale the data
-%       This corresponds to the argument sord in ulmo.slepian.glmalpha.
 %   isComplement - Whether to concentrate in the complement of the region
-%   rotb - Whether to rotate back the region
-%       This is only available for an ulmo.GeoRegion object, where the region
-%       function supports the argument 'rotated'.
 %   ldim - The dimension of the kernel
 %   bp - is a band-pass L
 %   saveData (optional) - Whether to save kernel, quadrature and rotation cache files.
@@ -20,14 +15,15 @@
 %   ulmo.slepian.glmalpha, ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N] = computeGeographicBasis( ...
-        L, region, upscale, isComplement, rotateBack, ldim, isBp, ...
-        EL, EM, xver, forceNew, saveData, beQuiet, mesg, callChain)
+        L, region, isComplement, ldim, isBp, EL, EM, ...
+        forceNew, saveData, beQuiet, callChain)
 
     %% Computing the kernel
     maxL = L(end);
+    mesg = NaN;
     % Use the same region and cache handling on the client and on workers.
     Kernel = ulmo.slepian.kernelcp(region, maxL, ...
         ForceNew=forceNew, SaveData=saveData, BeQuiet=beQuiet, CallChain=callChain);
@@ -55,7 +51,7 @@ function [G, V, N] = computeGeographicBasis( ...
     V = V(:);
     G = G(:, fliplr(isrt));
 
-    [~, ~, ~, ~, ~, ~, ems, els, R1, R2] = addmon(maxL);
+    [~, ~, ~, ~, ~, ~, ems, els, R1] = addmon(maxL);
     % This indexes the orders of G back as 0 -101 -2-1012 etc
     G = G(R1, :);
     % Check indexing
@@ -67,36 +63,8 @@ function [G, V, N] = computeGeographicBasis( ...
 
     difer(ldim * areaFraction - N, [], [], mesg)
 
-    % Check if the expansion of a basis function is indeed either 1 or 0
-    if ~isBp && xver == 1
-        disp('Excessive verification')
-        % Is the area right? Don't be too demanding
-        difer(Kernel(1) - abs(isComplement - spharea(region)), 4, [], mesg)
-        % This is a bit double up... but it's only for excessive verification
-        [V1, C, ~, ~, ~, ~, GG] = localization(L, region, upscale);
-        difer(V(:) - V1(:), [], [], mesg)
-        % A test by expansion and orthogonality
-        for index = 1:length(C)
-            salpha = G' * C{index}(R2);
-            % Only one of these functions should get "hit"
-            difer(sum(abs(salpha) > 1e-8) - 1, [], [], mesg)
-        end
-
-        % Yet another way, see LOCALIZATION
-        [~, ~, ~, ~, ~, ~, ~, ~, R1, ~] = addmon(L);
-        % It's only a matter of indexing and ordering
-        difer(GG(R1, :) - G)
-    end
-
-    %% Rotation checking
-    % This is only available for an ulmo.GeoRegion object and not a lonlat
-    % matrix.
+    % Named regions specify their own rotation. Outlines are already in place.
     if isnumeric(region)
-
-        if rotateBack
-            warning('Rotation is not supported for lonlat matrices')
-        end
-
         return
     end
 
@@ -111,5 +79,4 @@ function [G, V, N] = computeGeographicBasis( ...
         [~, lonc, latc] = region.Lonlat;
         G = ulmo.slepian.rotateGp(G, [-lonc, latc, 0], SaveData=saveData);
     end
-
 end

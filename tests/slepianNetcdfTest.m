@@ -4,7 +4,7 @@
 %   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianNetcdfTest < matlab.unittest.TestCase
     properties
@@ -50,7 +50,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             t.verifyEqual({cached, outline, K1, K}, {kernel, XY, 0, 0});
             t.verifyTrue(any(isnan(outline), 'all'));
 
-            args = {t.Region, [0 2], 'anti', true, 'BeQuiet', true};
+            args = {t.Region, [0 2], 'Complement', true, 'BeQuiet', true};
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:});
             [~, indices] = ismember([EL EM], [degrees orders], 'rows');
             complement = eye(9) - kernel(indices, indices);
@@ -88,7 +88,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             V = (625:-1:1)' / 625;
             writeBasisFixture(folder, t.Region.Id, G, V, sum(V));
             reads = recordNcReads(t);
-            [basis, values] = ulmo.slepian.glmalpha(t.Region, 24, J = 3, SaveData = false, BeQuiet = true);
+            [basis, values] = ulmo.slepian.glmalpha(t.Region, 24, Truncation = 3, SaveData = false, BeQuiet = true);
             t.verifyEqual(basis, G(:, 1:3));
             t.verifyEqual(values, V(1:3));
             t.verifyEqual(reads.names(), ["slep_basis", "slep_eigval"]);
@@ -107,7 +107,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             reads = recordNcReads(t);
             switch reader
                 case "basisOnly"
-                    basis = ulmo.slepian.glmalpha(t.Region, 24, J = "Shannon", ...
+                    basis = ulmo.slepian.glmalpha(t.Region, 24, Truncation = "Shannon", ...
                         SortByConcentration = false, BeQuiet = true);
                 case "prepare"
                     GVN = prepareslepianbasis(t.Region, 24);
@@ -139,14 +139,14 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             end
 
             reads = recordNcReads(t);
-            args = {t.Region, [1 4], 'anti', true, 'BeQuiet', true};
-            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, J = "Shannon");
+            args = {t.Region, [1 4], 'Complement', true, 'BeQuiet', true};
+            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
             t.verifyEqual(reads.names(), "localisation_kernel");
             t.verifyEqual(N, 24 - trace(kernel(2:end, 2:end)), AbsTol = 1e-12);
             t.assertSize(G, [25 round(N)]);
             t.verifyLessThan(round(N), 24);
             created = ulmo.nc.readCreationTime(file);
-            [fullG, fullV, degrees, orders, fullN] = ulmo.slepian.glmalpha(args{:}, J = "all");
+            [fullG, fullV, degrees, orders, fullN] = ulmo.slepian.glmalpha(args{:}, Truncation = "all");
             t.verifySize(fullG, [25 24]);
             t.verifyEqual({G, V, EL, EM, N}, ...
                 {fullG(:, 1:round(N)), fullV(1:round(N)), degrees, orders, fullN});
@@ -156,29 +156,29 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
 
         function refreshWithOneModeStoresFullComplement(t)
             % A forced calculation returns one mode but replaces all stored modes.
-            args = {t.Region, 2, 'anti', true, 'BeQuiet', true};
+            args = {t.Region, 2, 'Complement', true, 'BeQuiet', true};
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:});
             path = fullfile(t.Folder, 'GLMALPHA', "GLMALPHA-" + t.Region.Id + "-L2-anti.nc");
             ncwrite(path, 'slep_basis', zeros(9));
             one = cell(1, 5);
-            [one{:}] = ulmo.slepian.glmalpha(args{:}, J = 1, ForceNew = true, SaveData = false);
+            [one{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = 1, ForceNew = true, SaveData = false);
             t.verifyEqual(one, {G(:, 1), V(1), EL, EM, N});
             t.verifyEqual(ncread(path, 'slep_basis'), zeros(9));
-            [one{:}] = ulmo.slepian.glmalpha(args{:}, J = 1, ForceNew = true);
+            [one{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = 1, ForceNew = true);
             t.verifyEqual(one, {G(:, 1), V(1), EL, EM, N});
             t.verifyEqual(ncread(path, 'slep_basis'), G);
             t.verifyEqual(ncread(path, 'slep_eigval'), V);
             t.verifyEqual(ncread(path, 'max_slep_mode'), int32(9));
-            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, J = 3), G(:, 1:3));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 3), G(:, 1:3));
         end
 
         function rejectsInvalidModeCountsBeforeWriting(t)
             % Count the modes in the degree range, excluding the zero-padded rows.
             for count = {[], 0, 1.5, Inf, [1 2]}
-                t.verifyError(@() ulmo.slepian.glmalpha(t.Region, [1 2], J = count{1}), ...
+                t.verifyError(@() ulmo.slepian.glmalpha(t.Region, [1 2], Truncation = count{1}), ...
                     'ULMO:resolveSlepianModeCount:InvalidTruncation');
             end
-            t.verifyError(@() ulmo.slepian.glmalpha(t.Region, [1 2], J = 9), ...
+            t.verifyError(@() ulmo.slepian.glmalpha(t.Region, [1 2], Truncation = 9), ...
                 'ULMO:resolveSlepianModeCount:TooManyModes');
             t.verifyFalse(isfolder(fullfile(t.Folder, 'GLMALPHA')));
             t.verifyFalse(isfolder(fullfile(t.Folder, 'KERNELC')));

@@ -7,7 +7,6 @@
 %   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
-
     properties
         Folder
     end
@@ -65,7 +64,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
 
             for spec = {name, {name, 0}, region}
                 K = ulmo.slepian.kernelcp(spec{1}, 1, SaveData = false, BeQuiet = true);
-                [~, values] = ulmo.slepian.glmalpha(spec{1}, 1, "J", 2, SaveData = false, BeQuiet = true);
+                [~, values] = ulmo.slepian.glmalpha(spec{1}, 1, Truncation = 2, SaveData = false, BeQuiet = true);
                 I = integratebasis_new(basis, spec{1}, SaveData = false);
                 t.verifyEqual(K, expectedK, AbsTol = 1e-12);
                 sorted = sort(eig(expectedK), 'descend');
@@ -79,7 +78,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             name = "xyzs2slepregionfixture";
             region = ulmo.GeoRegion(name);
             [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ulmo.slepian.glmalpha( ...
-                name, [1, 2], J = 2, BeQuiet = true);
+                name, [1, 2], Truncation = 2, BeQuiet = true);
             t.assertSize(G, [9, 2]);
             t.verifyEqual(G(1, :), zeros(1, 2));
             t.verifySize(V, [2, 1]);
@@ -110,11 +109,11 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             delete(kernelFile);
             cached = cell(1, 8);
             for count = [5, 1, 2, 8]
-                [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], J = count, BeQuiet = true);
+                [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], Truncation = count, BeQuiet = true);
                 t.verifyEqual(cached, {fullG(:, 1:count), fullV(1:count), EL, EM, N, GM2AL, MTAP, IMTAP});
             end
             t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], BeQuiet = true), fullG);
-            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], J = "all", BeQuiet = true), fullG);
+            t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], Truncation = "all", BeQuiet = true), fullG);
             t.verifyEqual(ulmo.nc.readCreationTime(basisFile), created);
             t.verifyFalse(isfile(kernelFile));
             t.verifyNumElements(dir(fullfile(t.Folder, 'GLMALPHA', '*.nc')), 1);
@@ -306,11 +305,12 @@ classdef slepianRegionTest < matlab.unittest.TestCase
         function rejectsDomainOption(t)
             % The retired Domain option must fail for each interface.
             region = ulmo.GeoRegion("xyzs2slepregionfixture");
-            expected = 'MATLAB:InputParser:UnmatchedParameter';
-            t.verifyError(@() ulmo.slepian.glmalpha(region, 1, SaveData = false, Domain = region), expected);
+            t.verifyError(@() ulmo.slepian.glmalpha(region, 1, SaveData = false, Domain = region), ...
+                'MATLAB:TooManyInputs');
             t.verifyError(@() ulmo.slepian.kernelcp(region, 1, SaveData = false, Domain = region), ...
                 'MATLAB:TooManyInputs');
-            t.verifyError(@() integratebasis_new(eye(4), region, SaveData = false, Domain = region), expected);
+            t.verifyError(@() integratebasis_new(eye(4), region, SaveData = false, Domain = region), ...
+                'MATLAB:InputParser:UnmatchedParameter');
         end
 
         function kernelRequiresRegion(t)

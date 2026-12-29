@@ -1,7 +1,7 @@
 %% XYZS2SLEPTEST - Verifies harmonic conventions, masked fits, design reuse and propagated errors.
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef xyzs2slepTest < matlab.unittest.TestCase
     properties
@@ -645,7 +645,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         end
 
         function capAndDegreeZero(testCase)
-            G = ulmo.slepian.glmalpha(40, 3, J = 4, BeQuiet = true);
+            G = ulmo.slepian.glmalpha(40, 3, Truncation = 4, BeQuiet = true);
             c = (1:4)';
             data = testCase.synthesize(G * c);
             actual = xyzs2slep(data, testCase.Lon, testCase.Lat, 40, 3, truncation = 4);
