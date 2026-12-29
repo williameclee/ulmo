@@ -52,7 +52,7 @@
 %   2025/05/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/11/23, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function output = convertgravity(input, inUnit, outUnit, options)
 
@@ -119,7 +119,7 @@ function pot = grav2pot(grav, eqRad, inputFmt, timeDim)
                     pot = grav;
                     pot(:, :, 3:4) = grav(:, :, 3:4) * eqRad;
                 case 'traditional'
-                    pot = grav * eqRad;
+                    pot = grav;
                     pot(:, 3:4, :) = grav(:, 3:4, :) * eqRad;
             end
 
@@ -145,7 +145,7 @@ function grav = pot2grav(pot, eqRad, inputFmt, timeDim)
                     grav = pot;
                     grav(:, :, 3:4) = pot(:, :, 3:4) / eqRad;
                 case 'traditional'
-                    grav = pot * eqRad;
+                    grav = pot;
                     grav(:, 3:4, :) = pot(:, 3:4, :) / eqRad;
             end
 
