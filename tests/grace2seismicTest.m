@@ -108,7 +108,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function maximumDegreeMustBeAtLeastTwo(testCase)
-
             for degree = [0, 1]
                 testCase.verifyError(@() ulmo.seismic.grace2seismic(testCase.Product, 'Sumatra', 60, ...
                     testCase.Origins(1), degree), 'MATLAB:validators:mustBeGreaterThanOrEqual');
@@ -625,7 +624,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             calls = ULMO_SEISMIC_FIXTURE.calls;
             selected = [20, 30];
             [part, partStd, time, steps] = testCase.call('Sumatra', 60, testCase.Origins(1), ...
-                TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
+                Truncation = "sHaNnOn", TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
             testCase.verifyEqual(part, permute(all(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(partStd, permute(allStd(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(steps, permute(allSteps, [2, 3, 1]));
@@ -852,14 +851,14 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function emptyRangesAndTruncationAreRejected(testCase)
-            % Only omission selects the default range or mode count.
+            % An empty array cannot select the default range or mode count.
             args = {'Sumatra', 60, testCase.Origins(1)};
             testCase.verifyError(@() testCase.call(args{:}, TimeRange = datetime.empty), ...
                 'MATLAB:validation:IncompatibleSize');
             testCase.verifyError(@() testCase.call(args{:}, FitRange = datetime.empty), ...
                 'MATLAB:validation:IncompatibleSize');
             testCase.verifyError(@() testCase.call(args{:}, Truncation = []), ...
-                'MATLAB:validation:IncompatibleSize');
+                'ULMO:resolveSlepianModeCount:InvalidTruncation');
         end
 
         function originsAndRangesRejectSerialDates(testCase)
@@ -920,7 +919,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'PolynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
-                {'FitRange', testCase.Time([10, end]).'}, {'Deg1Correction', false}, ...
+                {'Truncation', "all"}, {'FitRange', testCase.Time([10, end]).'}, {'Deg1Correction', false}, ...
                 {'C2030Correction', "TN11e"}};
 
             for iOption = 1:numel(alternatives)

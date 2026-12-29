@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -203,6 +203,26 @@ classdef steric2sleptTest < matlab.unittest.TestCase
             t.verifyEqual(ncread(path, 'deepHalostericGmsl'), 2 * oldMean, AbsTol = 1e-12);
             native = load(t.NativePath, 'deepHalostericGmsl');
             t.verifyEqual(native.deepHalostericGmsl, 2 * stericgmslExpected(t.Data), AbsTol = 1e-12);
+        end
+
+        function cacheHitUsesSavedModeCount(t)
+            args = {'EN4c14', t.Polygon, 1, 'TimeStep', 'midmonth', 'BeQuiet', 1};
+            [full, ~, fullBasis] = ulmo.steric.steric2slept(args{:}, truncation = "all");
+            [c, dates, basis] = ulmo.steric.steric2slept(args{:}, truncation = "Shannon");
+            J = max(1, round(fullBasis{3}));
+            t.assertLessThan(J, 4);
+            t.verifyEqual(basis, {fullBasis{1}(:, 1:J), fullBasis{2}(1:J), fullBasis{3}});
+            delete(t.NativePath);
+
+            reads = recordNcReads(t);
+            [cached, time] = ulmo.steric.steric2slept(args{:});
+            t.verifyEqual({cached, time}, {c, dates});
+            t.verifyEqual(ulmo.steric.steric2slept(args{:}, truncation = 4), full);
+            t.verifyEmpty(intersect(reads.names(), ["slep_basis", "slep_eigval"]));
+            [~, ~, cachedBasis] = ulmo.steric.steric2slept(args{:}, truncation = J);
+            t.verifyEqual(cachedBasis, basis);
+            reads.verifySlab('slep_basis', [1 1], [Inf J]);
+            reads.verifySlab('slep_eigval', 1, J);
         end
 
         function noWritesAndSuppliedBasis(t)

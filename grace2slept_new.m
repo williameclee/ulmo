@@ -286,12 +286,10 @@ function [G, CC, V, N, ronmW] = ...
             region, L, "J", truncation, "BeQuiet", beQuiet);
     else
         [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
+        idxs = ulmo.slepian.selectSlepianModes(V, truncation);
+        G = G(:, idxs);
+        V = V(idxs);
     end
-
-    % Cap bases group modes by harmonic order. Rank them globally before truncation.
-    [V, sortId] = sort(V, 'descend');
-    G = G(:, sortId(1:truncation));
-    V = V(1:truncation);
 
     % Collect the eigenvector output into a format that PLM2XYZ knows how to interpret
     CC = cell(1, size(G, 2));

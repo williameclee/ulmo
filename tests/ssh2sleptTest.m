@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/27, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
     properties
@@ -17,7 +17,7 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         polarBuffer = {0, 1.5}
         nearby = {false, true}
         forceNew = {false, true}
-        truncation = struct('defaultCount', [], 'explicitCount', 4)
+        truncation = struct('defaultCount', "Shannon", 'explicitCount', 4)
         sampling = {{}, {'TimeStep', 'midmonth'}, {'TimeStep', 'GRACE'}, ...
             {'TimeStep', 30}, {'TimeStep', 30, 'Interpolation', 'nearest'}, ...
             {'TimeStep', 30, 'Interpolation', 'mean'}}
@@ -512,7 +512,12 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             optional = ["time_bounds", "fit_observation_count", "observed_target_area_fraction", ...
                 "fit_condition_number", "residual_rms"];
             reads = recordNcReads(t);
+            [cached, dates] = ulmo.ssh.ssh2slept(args{:}, Truncation = "Shannon");
+            t.verifyEqual({cached, dates}, {c, time});
+            t.verifyEmpty(intersect(reads.names(), ["slep_basis", "slep_eigval"]));
             [cached, dates, cachedBasis] = ulmo.ssh.ssh2slept(args{:});
+            reads.verifySlab('slep_basis', [1 1], [Inf size(c, 1)]);
+            reads.verifySlab('slep_eigval', 1, size(c, 1));
             t.verifyEmpty(intersect(reads.names(), optional));
             t.verifyEqual(cached, c);
             t.verifyEqual(dates, time);
@@ -665,8 +670,8 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
         function separateTruncationsAndDefaultLookup(t)
             % An explicit four-mode file cannot satisfy the one-mode default.
             args = {"NASASSH", t.Polygon, 1, 'TimeStep', 'midmonth'};
-            explicit = ulmo.ssh.ssh2slept(args{:}, Truncation = 4);
-            [defaultC, ~, expectedBasis] = ulmo.ssh.ssh2slept(args{:});
+            explicit = ulmo.ssh.ssh2slept(args{:}, Truncation = "all");
+            [defaultC, ~, expectedBasis] = ulmo.ssh.ssh2slept(args{:}, Truncation = 'Shannon');
             t.verifySize(expectedBasis{1}, [4 1]);
             t.verifySize(defaultC, [1 4]);
             folder = fullfile(t.Folder, 'SlepianExpansions');
@@ -676,6 +681,11 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
             [cached, ~, cachedBasis] = ulmo.ssh.ssh2slept(args{:});
             t.verifyEqual(cached, defaultC);
             t.verifyEqual(cachedBasis, expectedBasis);
+            % A cache hit must still validate the requested mode count.
+            for request = {{'Shannon'}, {"all"}}
+                t.verifyError(@() ulmo.ssh.ssh2slept(args{:}, Truncation = request{1}), ...
+                    'ULMO:resolveSlepianModeCount:InvalidTruncation');
+            end
             t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, Truncation = 1), defaultC);
 
             % Simulate a four-mode default with stale metadata in the first candidate.

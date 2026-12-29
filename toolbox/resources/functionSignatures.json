@@ -217,8 +217,14 @@
       {
         "name": "J",
         "kind": "namevalue",
-        "type": ["numeric", "integer", "scalar", ">0"],
-        "purpose": "number of leading geographical modes"
+        "type": [["numeric", "integer", "scalar", ">0"], ["char", "choices={'all', 'Shannon'}"], ["string", "choices={'all', 'Shannon'}"]],
+        "purpose": "number of leading modes, all modes or the rounded Shannon count"
+      },
+      {
+        "name": "SortByConcentration",
+        "kind": "namevalue",
+        "type": ["logical", "scalar"],
+        "purpose": "whether to rank polar-cap modes by decreasing concentration"
       },
       {
         "name": "anti",

@@ -38,12 +38,13 @@
 %       Default method: linear.
 %   Unit (name-value) - Output heights in m or mm.
 %       Default unit: m.
-%   truncation (name-value) - Retained mode count, as in XYZS2SLEP.
-%       Default count: [] (bounded round of the Shannon number).
-%   GVN (name-value) - Optional orthonormal basis {G,V,N} with (L+1)^2
-%       harmonic rows. Supplied columns retain their order and signs.
-%       Bypasses projection-cache reads/writes and uses all supplied columns
-%       by default for an already truncated basis.
+%   truncation (name-value) - Number of leading modes to retain.
+%       Specify a positive integer, "all" or "Shannon". The latter uses
+%       the rounded full Shannon number even for a supplied subset.
+%       Default selection: "Shannon".
+%   GVN (name-value) - Supplied basis {G, V, N} with (L+1)^2 harmonic rows.
+%       Retained columns must be orthonormal and keep their order and signs.
+%       A supplied basis bypasses projection cache reads and writes.
 %       Default basis: {} (calculate the regional basis).
 %   ForceNew (name-value) - Whether to rebuild all supported projections and
 %       native/processed means for this configuration, regardless of outputs.
@@ -124,7 +125,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -139,7 +140,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         options.TimeStep {mustBeTimeStep} = []
         options.Interpolation (1, 1) string = "linear"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "m"
-        options.truncation double {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
+        options.truncation {ulmo.slepian.mustBeTruncation} = "Shannon"
         options.GVN cell = {}
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
@@ -174,6 +175,9 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     isCustomGVN = ~isempty(options.GVN);
 
     dataPath = '';
+    if ~isCustomGVN && ~strcmpi(options.truncation, "Shannon")
+        options.truncation = ulmo.slepian.resolveSlepianModeCount(options.truncation, (L + 1) ^ 2);
+    end
     if ~options.ForceNew && ~isCustomGVN
         dataPath = getoutputfile(product, domain, L, timestep, ...
             options.Interpolation, options.truncation);
@@ -240,7 +244,7 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
 
     % Save the complete record before selecting the requested dates.
     if saveData
-        defaultJ = min((L + 1) ^ 2, max(1, round(GVN{3})));
+        defaultJ = ulmo.slepian.resolveSlepianModeCount("Shannon", (L + 1) ^ 2, GVN{3});
         [path, domainId, config] = getoutputfile(product, domain, L, ...
             timestep, options.Interpolation, size(GVN{1}, 2));
         saveCache(path, coeffs, means, dates, fits, constSlept, ...
@@ -347,7 +351,7 @@ function [path, domainId, config] = getoutputfile(product, domain, L, timestep, 
     folder = fullfile(root, 'STERIC', char(product), 'SlepianExpansions');
     stem = sprintf('steric2slept-%s-%s-%s-%d', char(product), config, domainId, L);
 
-    if isempty(J)
+    if ~isnumeric(J)
         files = dir(fullfile(folder, [stem, '-*-m.nc']));
         names = string({files.name});
         first = find(matches(names, stem + "-" + digitsPattern + "-m.nc"), 1);

@@ -27,10 +27,10 @@
 %       Default method: "linear".
 %   Unit (name-value) - Height unit for coefficients, "mm" or "m".
 %       Default unit: "mm".
-%   Truncation (name-value) - Number of leading basis functions to retain.
-%       With a full basis, [] uses round(N) bounded by 1 and the column count.
-%       With a truncated basis, [] retains all supplied columns.
-%       Default count: [].
+%   Truncation (name-value) - Number of leading modes to retain.
+%       Specify a positive integer, "all" or "Shannon". The latter uses
+%       the rounded full Shannon number even for a supplied subset.
+%       Default selection: "Shannon".
 %   GVN (name-value) - Supplied basis {G, V, N}, as in prepareslepianbasis.
 %       A supplied basis bypasses projection cache reads and writes.
 %       Default basis: {} (compute or load the region basis).
@@ -92,7 +92,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, options)
 
@@ -104,8 +104,7 @@ function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, opti
         options.TimeStep {mustBeTimeStep} = []
         options.Interpolation (1, 1) string = "linear"
         options.Unit (1, 1) string {mustBeMember(options.Unit, ["m", "mm"])} = "mm"
-        options.Truncation double ...
-            {mustBeScalarOrEmpty, mustBeFinite, mustBeInteger, mustBePositive} = []
+        options.Truncation {ulmo.slepian.mustBeTruncation} = "Shannon"
         options.GVN cell = {}
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
@@ -126,6 +125,9 @@ function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, opti
     % Only the standard basis has a corresponding projection cache.
     standardBasis = isempty(options.GVN);
     path = "";
+    if standardBasis && ~strcmpi(options.Truncation, "Shannon")
+        options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (Lmax + 1) ^ 2);
+    end
     if standardBasis && ~options.ForceNew
         path = locateProjectionFile(product, timeConfig, region, Lmax, options.Truncation);
     end
@@ -168,23 +170,24 @@ function path = locateProjectionFile(product, timeConfig, region, Lmax, truncati
     end
 
     stem = sprintf("ssh2slept-%s-%s-%s-%d", char(product), timeConfig, regionId, Lmax);
-    if isempty(truncation)
+    if ~isnumeric(truncation)
         % Any complete projection for this basis supplies the full Shannon number.
         files = dir(fullfile(folder, stem + "-*-m.nc"));
         names = string({files.name});
+        shannonNum = [];
         for name = names(matches(names, stem + "-" + digitsPattern + "-m.nc"))
             candidate = fullfile(folder, name);
             if isCompleteProjection(candidate)
                 shannonNum = ncread(candidate, 'shannon_number');
-                truncation = min((Lmax + 1)^2, max(1, round(shannonNum)));
                 break
             end
         end
 
-        if isempty(truncation)
+        if isempty(shannonNum)
             path = "";
             return
         end
+        truncation = ulmo.slepian.resolveSlepianModeCount(truncation, (Lmax + 1) ^ 2, shannonNum);
     end
 
     path = fullfile(folder, stem + "-" + truncation + "-m.nc");

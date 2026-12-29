@@ -5,32 +5,18 @@
 % 	2024/07/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
 
-function [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
+function [G, V, EL, EM, N] = ...
         computeAxisymmetricBasis(TH, sord, L, lp, bp, EM, EL, blkm, ...
-        blox, upco, xver, resc)
+        blox, upco, xver, resc, edges)
 
     maxL = max(L);
-    ldim = (maxL + 1) ^ 2 - bp * L(1) ^ 2;
+    ldim = edges(end) - 1;
     mesg = NaN;
-    MTAP = zeros(1, ldim);
-    IMTAP = zeros(1, ldim);
 
     G = zeros((maxL + 1) ^ 2, ldim);
     V = zeros(1, ldim);
-
-    % Find increasing column index; that's how many belong to this order
-    % alpha=cumsum([1 L+1 gamini(L:-1:1,2)]);
-    % The middle bit is twice for every nonzero order missing
-    % alpha=cumsum([1 L(2-lp)-bp*L(1)+1 ...
-    %   		gamini(L(2-lp)-bp*(L(1)-1),bp*2*(L(1)-1)) ...
-    %   		gamini(L(2-lp)-bp*(L(1)-1):-1:1,2)]);
-    % This should be the same for L and [0 L]
-    alpha = cumsum( ...
-        [1 L(2 - lp) - bp * L(1) + 1 ...
-         gamini(L(2 - lp) - bp * (L(1) - 1), bp * 2 * L(1)) ...
-         gamini(L(2 - lp) - bp * L(1):-1:1, 2)]);
 
     if blox ~= 0 && blox ~= 1
         error('Specify valid block-sorting option ''blox''')
@@ -124,22 +110,15 @@ function [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
 
         end
 
-        % Distribute this at the right point in the huge matrix
+        % The two signed orders share the same coefficients and eigenvalues.
         if m > 0
-            % Here you supply the negative orders
-            G(EM == -m, alpha(2 * m):alpha(2 * m + 1) - 1) = C;
-            V(alpha(2 * m):alpha(2 * m + 1) - 1) = Vp;
-            MTAP(alpha(2 * m):alpha(2 * m + 1) - 1) = -m;
-            % It's all neatly ordered here, downgoing within every order
-            IMTAP(alpha(2 * m):alpha(2 * m + 1) - 1) = 1:length(Vp);
+            cols = edges(2 * m):edges(2 * m + 1) - 1;
+            G(EM == -m, cols) = C;
+            V(cols) = Vp;
         end
-
-        % Duplicate for the positive order in case the region is axisymmetric
-        G(EM == m, alpha(2 * m + 1):alpha(2 * m + 2) - 1) = C;
-        V(alpha(2 * m + 1):alpha(2 * m + 2) - 1) = Vp;
-        MTAP(alpha(2 * m + 1):alpha(2 * m + 2) - 1) = m;
-        % It's all neatly ordered here, downgoing within every order
-        IMTAP(alpha(2 * m + 1):alpha(2 * m + 2) - 1) = 1:length(Vp);
+        cols = edges(2 * m + 1):edges(2 * m + 2) - 1;
+        G(EM == m, cols) = C;
+        V(cols) = Vp;
     end
 
     % Calculate the Shannon number and compare it to the theory
@@ -149,22 +128,6 @@ function [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ...
         difer(N - ldim * sord * (1 - cos(TH / 180 * pi)) / 2, [], [], mesg);
     end
 
-    % Compute the sum over all orders of the squared coefficients
-    % Thus works when they have not been blocksorted yet.
-    GM2AL = zeros(ldim, maxL + 1);
-
-    for l = 0:maxL
-        b = (l - 1 + 1) ^ 2 + 1;
-        e = (l + 1) ^ 2;
-        GM2AL(:, l + 1) = sum(G(b:e, :) .^ 2, 1)';
-    end
-
-    % Uncontinued eigenfunctions have unit global energy.
-    if upco == 0
-        difer(sum(GM2AL, 2) - 1, [], [], mesg)
-    end
-
-    % This is not blockdiagonal, unless you make it thus
     if blox == 1
         G = G(blkm, :);
         EM = EM(blkm);
