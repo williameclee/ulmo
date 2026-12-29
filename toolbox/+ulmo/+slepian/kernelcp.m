@@ -43,8 +43,6 @@
 %   BeQuiet (name-value) - Whether to suppress progress and cache messages.
 %       Use 0.5 to report cache reads and writes only.
 %       Default message level: 0.5.
-%   CallChain (name-value) - Calling functions for progress messages.
-%       Default list: {}.
 %
 % Output arguments
 %   Kernel - Localisation kernel.

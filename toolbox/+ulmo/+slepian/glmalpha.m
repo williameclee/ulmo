@@ -62,8 +62,6 @@
 %       Default flag: true.
 %   BeQuiet (name-value) - Whether to suppress progress messages.
 %       Default flag: false.
-%   CallChain (name-value) - Calling functions for progress messages.
-%       Default list: {}.
 %
 % Output arguments
 %   G - Spherical harmonic coefficients of the Slepian modes.
