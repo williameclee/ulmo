@@ -78,12 +78,11 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             % A region object must reuse the basis saved under its name.
             name = "xyzs2slepregionfixture";
             region = ulmo.GeoRegion(name);
-            [G, V, EL, EM, N, GM2AL, MTAP, IMTAP] = ulmo.slepian.glmalpha( ...
+            [G, V, N] = ulmo.slepian.glmalpha( ...
                 name, [1, 2], Truncation = 2, BeQuiet = true);
             t.assertSize(G, [9, 2]);
             t.verifyEqual(G(1, :), zeros(1, 2));
             t.verifySize(V, [1, 2]);
-            t.verifyEqual({GM2AL, MTAP, IMTAP}, {[], [], []});
 
             % Truncation selects modes from the full band-pass eigensystem.
             kernelFile = fullfile(t.Folder, 'KERNELC', "KERNELC-" + region.Id + "-L2-G101.nc");
@@ -108,10 +107,10 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             ncwrite(basisFile, 'slep_basis', fullG);
             created = ulmo.nc.readCreationTime(basisFile);
             delete(kernelFile);
-            cached = cell(1, 8);
+            cached = cell(1, 3);
             for count = [5, 1, 2, 8]
                 [cached{:}] = ulmo.slepian.glmalpha(region, [1, 2], Truncation = count, BeQuiet = true);
-                t.verifyEqual(cached, {fullG(:, 1:count), fullV(1:count), EL, EM, N, GM2AL, MTAP, IMTAP});
+                t.verifyEqual(cached, {fullG(:, 1:count), fullV(1:count), N});
             end
             t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], BeQuiet = true), fullG);
             t.verifyEqual(ulmo.slepian.glmalpha(region, [1 2], Truncation = "all", BeQuiet = true), fullG);
@@ -129,7 +128,8 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             for region = {outline, named}
                 K = ulmo.slepian.kernelcp(region{1}, 4, SaveData = false, BeQuiet = true);
                 K = K(toBasis, toBasis);
-                [G, V, degrees, ~, N] = ulmo.slepian.glmalpha(region{1}, [1 4], SaveData = false, BeQuiet = true);
+                [G, V, N] = ulmo.slepian.glmalpha(region{1}, [1 4], SaveData = false, BeQuiet = true);
+                [~, degrees] = addmout(4);
                 inBand = degrees >= 1;
                 bandK = K(inBand, inBand);
                 t.assertSize(G, [25, 24]);
