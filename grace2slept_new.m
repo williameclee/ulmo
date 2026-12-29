@@ -278,10 +278,15 @@ function [G, CC, V, N, ronmW] = ...
         getslepianbasis(region, L, phi, theta, omega, maxL, truncation, beQuiet)
     [~, ~, ~, lmcosiW, ~, ~, ~, ~, ~, ronmW] = addmon(maxL);
 
-    if phi == 0 && theta == 0 && omega == 0
-        [G, V, ~, ~, N] = ulmo.slepian.glmalpha( ...
-            region, L, Truncation = truncation, BeQuiet = beQuiet);
+    lowPassCap = isnumeric(region) && isscalar(region) && isscalar(L);
+    rotated = phi ~= 0 || theta ~= 0 || omega ~= 0;
+    if ~rotated || (lowPassCap && truncation < (maxL + 1) ^ 2)
+        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, Truncation = truncation, BeQuiet = beQuiet);
+        if rotated
+            G = ulmo.slepian.rotateGp(G, [omega, -theta, -phi]);
+        end
     else
+        % Reuse full rotations and preserve the band-pass SDWCAP modes
         [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
         idxs = ulmo.slepian.selectSlepianModes(V, truncation);
         G = G(:, idxs);

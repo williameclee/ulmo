@@ -23,6 +23,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             original = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', original));
             setenv('IFILES', root);
+            isolateWorkerIfiles(testCase, root);
 
             for folder = ["GLMALPHA", "KERNELC", "KERNELCP", "SDWCAP", "GLMALPHAPTO", "LEGENDRE", "DLMB"]
                 mkdir(fullfile(root, folder));
@@ -41,8 +42,10 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             k = (1:80)';
             testCase.Lon = mod(round(k * 137.507764), 360);
             testCase.Lat = round(asind(-0.95 + 1.9 * (k - 0.5) / 80));
-            [testCase.Basis, testCase.Eigenvalues, ~, ~, testCase.ShannonNumber] = ...
+            [testCase.Basis, V, ~, ~, testCase.ShannonNumber] = ...
                 ulmo.slepian.glmalpha(testCase.Polygon, 3, 'BeQuiet', true);
+            % The gridded fit returns one eigenvalue per row of coefficients.
+            testCase.Eigenvalues = V.';
         end
     end
 
@@ -137,6 +140,63 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
                 t.verifyError(@() plm2slep_new(plm, [60 84 73 12], 3, ...
                     NoSort = true, J = request{1}), 'ULMO:plm2slep:UnsortedCapTruncation');
             end
+        end
+
+        function selectsBeforeLowPassRotation(t)
+            % Compare both transforms with upstream modes, including their signs.
+            args = {60, 3, -72.5, 136, -31};
+            [G, V, ~, ~, N, ~, orders] = glmalphapto(args{:});
+            [V, idxs] = sort(V, 'descend');
+            G = G(:, idxs);
+            orders = orders(idxs);
+            x = (1:16).' / 16;
+            plm = t.toPlm(x);
+            polar = ulmo.slepian.glmalpha(60, 3, BeQuiet = true, Truncation = 1);
+            t.assertSize(polar, [16 1]);
+            reads = recordNcReads(t, "netcdf.getVar");
+            [c, v, n, m, g] = plm2slep_new(plm, args{:}, J = 2, BeQuiet = true);
+            t.verifyEqual({v, n, m, g}, {V(1:2), N, orders(1:2), G(:, 1:2)});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            expected = t.toPlm(g * c);
+            t.verifyEqual(slep2plm_new(c, args{:}, Truncation = 2), expected, AbsTol = 1e-13);
+            % Each transform reads just the two selected columns.
+            slabs = reads.slabs("slep_basis");
+            t.verifyEqual(slabs, repmat({{[1 1], [16 1]}, {[1 5], [16 1]}}, 1, 2));
+
+            J = round(N);
+            c = G(:, 1:J).' * x;
+            [field, v, n, m, count] = slep2plm_new(c, args{:});
+            t.verifyEqual({v, n, m, count}, {V, N, orders, J});
+            t.verifyEqual(field, t.toPlm(G(:, 1:J) * c), AbsTol = 1e-13);
+            t.verifyEqual(slep2plm_new(c, args{:}), field);
+        end
+
+        function preservesRotatedBandPassModes(t)
+            % SDWCAP and direct quadrature can give different signs and ranks.
+            args = {60, [2 3], 84, 73, 12};
+            [G, V, ~, ~, N, ~, orders] = glmalphapto(args{:});
+            [V, idxs] = sort(V, 'descend');
+            ids = idxs(1:round(N));
+            x = (1:16).' / 16;
+            [c, v, n, m, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon", BeQuiet = true);
+            t.verifyEqual({v, n, m, g}, {V(1:numel(ids)), N, orders(ids), G(:, ids)});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+        end
+
+        function cachedBandPassCapProjection(t)
+            % Compute fields and propagated uncertainties from the full native basis.
+            args = {60, [2 3], 'BeQuiet', true};
+            [G, V, ~, ~, N, ~, orders] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
+            [~, idxs] = sort(V, 'descend');
+            ids = idxs(1:round(N));
+            x = reshape(1:32, 16, 2) / 32;
+            fields = cat(3, t.toPlm(x(:, 1)), t.toPlm(x(:, 2)));
+            args = [args, {'J', 'Shannon', 'Format', 'traditional'}];
+            [c, v, n, m, g] = plm2slep_new(fields, args{:});
+            sigma = plm2slep_new(fields, args{:}, IsError = true);
+            t.verifyEqual({g, v, n, m}, {G(:, ids), V(ids), N, orders(ids)});
+            t.verifyEqual(c, G(:, ids).' * x, AbsTol = 1e-13);
+            t.verifyEqual(sigma, sqrt((G(:, ids) .^ 2).' * x .^ 2), AbsTol = 1e-13);
         end
 
         function suppliedHarmonicModesAndErrors(t)

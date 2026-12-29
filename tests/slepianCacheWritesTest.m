@@ -48,12 +48,12 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             % An incomplete basis must use the existing kernel, even without saving.
             Klmlmp = eye(4) / 2;
             kernelFile = writeKernelFixture(fullfile(t.Folder, 'KERNELC'), region.Id, Klmlmp, XY);
-            V = ones(4, 1) / 4;
+            V = ones(1, 4) / 4;
             [EM, EL] = addmout(1);
             basisFile = writeBasisFixture(fullfile(t.Folder, 'GLMALPHA'), region.Id, eye(4), V);
             before = snapshot(t.Folder);
             [~, values] = ulmo.slepian.glmalpha(name, 1, SaveData = false, BeQuiet = true);
-            t.verifyEqual(values, diag(Klmlmp));
+            t.verifyEqual(values, diag(Klmlmp).');
             t.verifyEqual(snapshot(t.Folder), before);
 
             % A complete basis takes precedence over the kernel.
@@ -77,7 +77,7 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
                 t.verifyEqual(string(ncreadatt(kernelFile, '/', 'region_id')), string(region.Id));
                 t.verifyEqual([ncread(kernelFile, 'lon'), ncread(kernelFile, 'lat')], XY);
                 t.verifyEqual(ncread(basisFile, 'slep_basis'), basis);
-                t.verifyEqual(ncread(basisFile, 'slep_eigval'), values);
+                t.verifyEqual(ncread(basisFile, 'slep_eigval'), values.');
                 t.verifyEqual(ncread(basisFile, 'shannon_number'), shannonNumber);
             else
                 t.verifyEqual(snapshot(t.Folder), before);

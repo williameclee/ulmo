@@ -49,7 +49,7 @@
 %   ulmo.slepian.glmalpha, PLM2SLEP_NEW, SLEP2XYZ
 %
 % Last modified by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 %   2023/10/21, FJ Simons (fjsimons@alum.mit.edu)
 
 function varargout = slep2plm_new(varargin)
@@ -74,12 +74,18 @@ function varargout = slep2plm_new(varargin)
         parseinputs(varargin{:});
 
     %% Computing the projection
-    % Find the projection of the Slepian basis onto the spherical harmonics
-    if phi == 0 && theta == 0 && omega == 0
-        % North-polar cap or geographical concentration region
-        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, "BeQuiet", beQuiet);
+    lowPassCap = isnumeric(region) && isscalar(region) && isscalar(L);
+    rotated = phi ~= 0 || theta ~= 0 || omega ~= 0;
+    rotateSelected = rotated && lowPassCap && (isempty(truncation) || truncation < (L + 1) ^ 2);
+    if ~rotated || rotateSelected
+        % Only a reconstruction without diagnostics can read a partial basis.
+        J = "all";
+        if rotateSelected && nargout <= 1 && (isempty(truncation) || truncation > 0)
+            J = conddefval(truncation, "Shannon");
+        end
+        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, Truncation = J, BeQuiet = beQuiet);
     else
-        % The upstream rotated cap retains the original signed-order groups.
+        % Reuse full rotations and preserve the band-pass SDWCAP modes
         [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);
         idxs = ulmo.slepian.selectSlepianModes(V, numel(V));
         G = G(:, idxs);
@@ -87,8 +93,10 @@ function varargout = slep2plm_new(varargin)
         MTAP = MTAP(idxs);
     end
 
-    % Keep the full eigenvalue and order outputs even for a partial expansion.
     truncation = conddefval(truncation, round(N));
+    if rotateSelected
+        G = ulmo.slepian.rotateGp(G(:, 1:truncation), [omega, -theta, -phi]);
+    end
 
     %% Expansion
     % Get the mapping from LMCOSI into not-block-sorted GLMALPHA

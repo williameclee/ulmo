@@ -13,8 +13,12 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         blockOrdering = {false, true}
-        cap = struct('bandPass', {{60, [2 4]}}, ...
-            'continued', {{45, 4, 'NumberOfCaps', 2, 'ContinuationDistance', 0.01, 'Rescale', true}})
+        cap = struct('singleCap', {{35, 4}}, ...
+            'doubleCap', {{45, 4, 'NumberOfCaps', 2}}, ...
+            'bandPass', {{60, [2 4]}}, ...
+            'fromZero', {{30, [0 4]}}, ...
+            'upwardRescaled', {{45, 4, 'NumberOfCaps', 2, 'ContinuationDistance', 0.01, 'Rescale', true}}, ...
+            'downward', {{40, 4, 'ContinuationDistance', -0.01}})
     end
 
     methods (TestMethodSetup)
@@ -101,6 +105,10 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             args = [cap, {'BlockOrdering', blockOrdering, 'BeQuiet', true}];
             fresh = cell(1, 8);
             [fresh{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
+            files = dir(fullfile(t.Folder, '**', 'GLMALPHA-*.nc'));
+            t.assertNumElements(files, 1);
+            path = fullfile(files.folder, files.name);
+            created = ulmo.nc.readCreationTime(path);
             [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
             width = 25;
             if ~isscalar(cap{2})
@@ -108,6 +116,8 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             end
             t.assertSize(G, [25 width]);
             t.assertSize(V, [1 width]);
+            t.verifyEqual(G, ncread(path, 'slep_basis'));
+            t.verifyEqual(V, ncread(path, 'slep_eigval').');
             t.verifyEqual(N, sum(V));
             t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = width, SortByConcentration = false), G);
             t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon"), fresh{1});
@@ -127,7 +137,9 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             [~, idxs] = sort(V, 'descend');
             J = max(1, round(N));
             cached = cell(1, 8);
-            for nModes = [J, 1, width]
+            [cached{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
+            t.verifyEqual(cached, fresh);
+            for nModes = unique([1, 2, J, width - 1, width])
                 ids = idxs(1:nModes);
                 expected = {G(:, ids), V(ids), EL, EM, N, power(ids, :), orders(ids), ranks(ids)};
                 [cached{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = nModes);
@@ -137,35 +149,92 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
                     t.verifyEqual(fresh, expected);
                 end
             end
+            t.verifyEqual(ulmo.nc.readCreationTime(path), created);
+            t.verifyNumElements(dir(fullfile(t.Folder, '**', 'GLMALPHA-*.nc')), 1);
         end
 
-        function unsortedBasisSkipsEigenvalues(t)
-            % Only concentration ordering needs eigenvalues for a one-output cache hit.
+        function readsOnlySelectedCapRuns(t)
+            % Set a known ranking across several chunks of a compressed cap cache.
+            args = {60, 24, 'BeQuiet', true};
+            G = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
+            path = fullfile(t.Folder, 'GLMALPHA', 'GLMALPHA-Cap60-L24.nc');
+            V = zeros(625, 1);
+            V([313 312 625 2 3 5]) = [0.99 0.97 0.90 0.70 0.70 0.70];
+            ncwrite(path, 'slep_eigval', V);
+            ncwrite(path, 'shannon_number', sum(V));
+
+            % The rounded Shannon count cuts the tie after columns 2 and 3.
+            reads = recordNcReads(t, "netcdf.getVar");
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 1), G(:, 313));
+            ids = [313 312 625 2 3];
+            [basis, values, ~, ~, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
+            t.verifyEqual({basis, values, N}, {G(:, ids), V(ids).', sum(V)});
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, SortByConcentration = false), G);
+
+            metadata = ["shannon_number", "slep_eigval"];
+            t.verifyEqual(reads.names(), [metadata, "slep_basis", ...
+                metadata, "slep_basis", "slep_basis", "slep_basis", "sh_degree", "sh_order", ...
+                metadata, "slep_basis"]);
+            t.verifyEqual(reads.slabs('slep_basis'), {{[1 313], [625 1]}, ...
+                {[1 2], [625 2]}, {[1 312], [625 2]}, {[1 625], [625 1]}, ...
+                {[1 1], [625 625]}});
+        end
+
+        function partialRefreshPreservesFullCapCache(t)
+            % A forced partial request must bypass the cache even with writes disabled.
+            args = {60, [2 4], 'BeQuiet', true};
+            [G, V] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
+            [~, idxs] = sort(V, 'descend');
+            expected = G(:, idxs(1:3));
+            path = fullfile(t.Folder, 'GLMALPHA', 'GLMALPHA-Cap60-L2_4.nc');
+            ncwrite(path, 'slep_basis', zeros(size(G)));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 3, ForceNew = true, SaveData = false), expected);
+            t.verifyEqual(ncread(path, 'slep_basis'), zeros(size(G)));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 3, ForceNew = true), expected);
+            t.verifyEqual(ncread(path, 'slep_basis'), G);
+
+            % A basis-only request also needs eigenvalues to rank the modes.
+            fileId = netcdf.open(path, 'WRITE');
+            closeFile = onCleanup(@() netcdf.close(fileId));
+            netcdf.renameVar(fileId, netcdf.inqVarID(fileId, 'slep_eigval'), 'hidden_eigval');
+            clear closeFile
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 3, SaveData = false), expected);
+            t.verifyFalse(ulmo.nc.hasVariables(path, "slep_eigval"));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 3), expected);
+            t.verifyEqual(ncread(path, 'slep_eigval'), V.');
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, SortByConcentration = false), G);
+        end
+
+        function unsortedBasisPreservesFileOrder(t)
+            % An unsorted request reads the full basis in its stored order.
             t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             G = ulmo.slepian.glmalpha(60, 3, SortByConcentration = false, BeQuiet = true);
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             cached = ulmo.slepian.glmalpha(60, 3, SortByConcentration = false, BeQuiet = true);
             t.verifyEqual(cached, G);
-            t.verifyEqual(reads.names(), "slep_basis");
+            metadata = ["shannon_number", "slep_eigval"];
+            t.verifyEqual(reads.names(), [metadata, "slep_basis"]);
+            reads.verifySlab('slep_basis', [1 1], [16 16]);
             ranked = ulmo.slepian.glmalpha(60, 3, Truncation = 2, BeQuiet = true);
             t.verifySize(ranked, [16 2]);
-            t.verifyEqual(reads.names(), ["slep_basis", "slep_basis", "slep_eigval"]);
+            t.verifyEqual(reads.names(), [metadata, "slep_basis", metadata, "slep_basis", "slep_basis"]);
         end
 
         function rejectsPartialUnsortedCapBeforeReading(t)
             t.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             G = ulmo.slepian.glmalpha(60, 3, BeQuiet = true);
-            reads = recordNcReads(t);
+            reads = recordNcReads(t, "netcdf.getVar");
             for request = {1, "Shannon"}
                 t.verifyError(@() ulmo.slepian.glmalpha(60, 3, Truncation = request{1}, ...
                     SortByConcentration = false), 'ULMO:glmalpha:UnsortedCapTruncation');
             end
             t.verifyEmpty(reads.names());
             t.verifyEqual(ulmo.slepian.glmalpha(60, 3, Truncation = 1, BeQuiet = true), G(:, 1));
-            reads.verifySlab('slep_basis', [1 1], [Inf Inf]);
-            reads.verifySlab('slep_eigval', 1, Inf);
+            t.verifyEqual(reads.names(), ["shannon_number", "slep_eigval", "slep_basis"]);
+            reads.verifySlab('slep_eigval');
+            reads.verifySlab('slep_basis', [1 1], [16 1]);
         end
 
         function distinguishesContinuationAndDegreeRanges(testCase)
