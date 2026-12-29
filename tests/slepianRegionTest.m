@@ -4,7 +4,7 @@
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
     properties
@@ -244,7 +244,7 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             end
         end
 
-        function kernelRotationDiagnostics(t)
+        function rotatedKernelCache(t)
             % Supply an asymmetric boundary and known angles to the real rotation.
             writelines(["function [XY, lonc, latc] = antarctica(varargin)"
                         "XY = [10 0; 20 0; 18 10; 10 10; 10 0];"
@@ -255,33 +255,42 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             mkdir(fullfile(t.Folder, 'DLMB'));
             dlmb(2);
             args = {'antarctica', 2, 'QuadratureDegree', 200, 'RotateBack', true, 'BeQuiet', true};
-            [kernel, XY, K1, K] = ulmo.slepian.kernelcp(args{:});
+            kernel = ulmo.slepian.kernelcp(args{:});
+            original = ulmo.slepian.kernelcp('antarctica', 2, SaveData = false, BeQuiet = true);
+            expected = klmlmp2rot(original, -37, 28);
+            t.verifyEqual(kernel, expected, AbsTol = 1e-12);
+            t.verifyNotEqual(kernel, original);
+
             path = fullfile(t.Folder, 'KERNELC', 'KERNELC-Antarctica-L2-G101-rotb.nc');
             t.verifyEqual(ncreadatt(path, '/', 'rotated_back'), uint8(1));
             t.verifyEqual(ncread(path, 'rotation_z'), 37);
             t.verifyEqual(ncread(path, 'rotation_y'), 28);
-            t.verifyEqual(XY, [10 0; 20 0; 18 10; 10 10; 10 0]);
-            t.verifySize(K1, [9 9]);
-            t.verifySize(K, [9 9]);
-            t.verifyNotEqual(kernel, K1);
-            cached = cell(1, 4);
-            [cached{:}] = ulmo.slepian.kernelcp(args{:}, SaveData = false);
-            t.verifyEqual(cached, {kernel, XY, K1, K});
+            outline = [10 0; 20 0; 18 10; 10 10; 10 0];
+            t.verifyEqual([ncread(path, 'lon'), ncread(path, 'lat')], outline);
+            t.verifyEqual(ulmo.slepian.kernelcp(args{:}, SaveData = false), kernel);
 
-            % Requesting the boundary alone must skip both rotation matrices.
+            % Older caches may contain two additional matrices. Ignore both on a hit.
+            diagnostics = ["localisation_kernel_rows_rotated_back", "localisation_kernel_rotation_check"];
+            created = ulmo.nc.readCreationTime(path);
+            for name = diagnostics
+                t.verifyFalse(ulmo.nc.hasVariables(path, name));
+                ulmo.nc.writeVariable(path, name, zeros(9), Dimensions = {'sh_mode_1', 'sh_mode_2'});
+            end
+            ncwrite(path, 'localisation_kernel', 2 * kernel);
             reads = recordNcReads(t);
-            [hit, vertices] = ulmo.slepian.kernelcp(args{:});
-            t.verifyEqual({hit, vertices}, {kernel, XY});
-            t.verifyEqual(reads.names(), ["localisation_kernel", "lon", "lat"]);
+            t.verifyEqual(ulmo.slepian.kernelcp(args{:}), 2 * kernel);
+            t.verifyEqual(reads.names(), "localisation_kernel");
+            t.verifyEqual(ulmo.nc.readCreationTime(path), created);
+            t.verifyTrue(ulmo.nc.hasVariables(path, diagnostics));
 
-            % Three outputs compute K1 alone. A later hit must not run the check.
-            [~, ~, first] = ulmo.slepian.kernelcp(args{:}, ForceNew = true);
-            t.verifyEqual(first, K1);
-            t.verifyFalse(ulmo.nc.hasVariables(path, "localisation_kernel_rotation_check"));
-            ncwrite(path, 'localisation_kernel_rows_rotated_back', zeros(9));
-            [~, ~, first, last] = ulmo.slepian.kernelcp(args{:});
-            t.verifyEqual(first, zeros(9));
-            t.verifyEqual(last, 0);
+            % A forced refresh writes only the final matrix and its metadata.
+            t.verifyEqual(ulmo.slepian.kernelcp(args{:}, ForceNew = true), kernel);
+            for name = diagnostics
+                t.verifyFalse(ulmo.nc.hasVariables(path, name));
+            end
+            t.verifyEqual(ncread(path, 'localisation_kernel'), kernel);
+            t.verifyEqual([ncread(path, 'lon'), ncread(path, 'lat')], outline);
+            t.verifyEqual([ncread(path, 'rotation_z'), ncread(path, 'rotation_y')], [37 28]);
         end
 
         function constructorPrecedenceAndCacheLookup(t)
@@ -292,9 +301,9 @@ classdef slepianRegionTest < matlab.unittest.TestCase
             XY = [7 8];
             writeKernelFixture(fullfile(t.Folder, 'KERNELC'), region.Id, Klmlmp, XY);
             spec = {name, 'Buffer', 2, 'Upscale', 4};
-            [actual, outline, first, last] = ulmo.slepian.kernelcp(spec, 1, Upscale = 3, ...
+            actual = ulmo.slepian.kernelcp(spec, 1, Upscale = 3, ...
                 RotateBack = false, SaveData = false, BeQuiet = true);
-            t.verifyEqual({actual, outline, first, last}, {Klmlmp, XY, 0, 0});
+            t.verifyEqual(actual, Klmlmp);
             actual = ulmo.slepian.kernelcp(region, 1, SaveData = false, BeQuiet = true);
             t.verifyEqual(actual, Klmlmp);
             mkdir(fullfile(t.Folder, 'GLMALPHA'));

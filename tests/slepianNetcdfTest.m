@@ -4,7 +4,7 @@
 %   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianNetcdfTest < matlab.unittest.TestCase
     properties
@@ -34,8 +34,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
     methods (Test)
         function coordinatesAndComplement(t)
             % Match modes by (degree, order) independently of the solver permutation.
-            [kernel, XY] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
-            t.verifySize(XY, [size(t.Region.Lonlat, 1), 2]);
+            kernel = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
             path = fullfile(t.Folder, 'KERNELC', "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             info = ncinfo(path, 'localisation_kernel');
             t.verifyEmpty(info.ChunkSize);
@@ -47,8 +46,9 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                 t.verifyEqual(ncread(path, "sh_order" + suffix), int32(orders));
                 t.verifyEqual(ncread(path, "sh_degree" + suffix), int32(degrees));
             end
-            [cached, outline, K1, K] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
-            t.verifyEqual({cached, outline, K1, K}, {kernel, XY, 0, 0});
+            t.verifyEqual(ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true), kernel);
+            outline = [ncread(path, 'lon'), ncread(path, 'lat')];
+            t.verifyEqual(outline, t.Region.Lonlat);
             t.verifyTrue(any(isnan(outline), 'all'));
 
             args = {t.Region, [0 2], 'Complement', true, 'BeQuiet', true};
@@ -245,14 +245,17 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
         function patchNamesAndDegreeZero(t)
             % Circular angles use degrees. Rectangular angles retain the input radians.
             folder = fullfile(t.Folder, 'KERNELC');
-            for angles = {[90 75 30], [102.5 -75.25 30.125]}
-                args = {'patch', 0, 'PatchParameters', deg2rad(angles{1}), 'BeQuiet', true};
-                [kernel, XY] = ulmo.slepian.kernelcp(args{:});
-                [cached, outline] = ulmo.slepian.kernelcp(args{:});
-                t.verifyEqual({cached, outline}, {kernel, XY});
+            angles = [90 75 30; 102.5 -75.25 30.125];
+            files = ["KERNELC-Cap30X75Y0-L0-G101.nc", "KERNELC-Cap30p125Xn75p25Yn12p5-L0-G101.nc"];
+            for iPatch = 1:size(angles, 1)
+                params = angles(iPatch, :);
+                args = {'patch', 0, 'PatchParameters', deg2rad(params), 'BeQuiet', true};
+                kernel = ulmo.slepian.kernelcp(args{:});
+                t.verifyEqual(ulmo.slepian.kernelcp(args{:}), kernel);
+                path = fullfile(folder, files(iPatch));
+                [lon, lat] = caploc([params(2), 90 - params(1)], params(3), 100, 1);
+                t.verifyEqual([ncread(path, 'lon'), ncread(path, 'lat')], [lon, lat], AbsTol = 1e-12);
             end
-            t.verifyTrue(isfile(fullfile(folder, 'KERNELC-Cap30X75Y0-L0-G101.nc')));
-            t.verifyTrue(isfile(fullfile(folder, 'KERNELC-Cap30p125Xn75p25Yn12p5-L0-G101.nc')));
             kernel = ulmo.slepian.kernelcp('sqpatch', 0, PatchParameters = [0.5 1.5 -0.25 1], BeQuiet = true);
             path = fullfile(folder, 'KERNELC-SqPatch0p5_1p5_n0p25_1-L0-G101.nc');
             t.verifyEqual(ncread(path, 'localisation_kernel'), kernel);
