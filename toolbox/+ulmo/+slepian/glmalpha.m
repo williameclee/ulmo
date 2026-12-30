@@ -87,7 +87,7 @@
 %       Size: (1, nModes).
 %   N - Shannon number.
 %       The sum includes all modes in the degree range.
-%       Size: scalar.
+%       Size: scalar when available.
 %   J - Number of retained modes after resolving Truncation.
 %       Size: scalar when available.
 %   basisHash - Identifier of the full basis before mode selection.

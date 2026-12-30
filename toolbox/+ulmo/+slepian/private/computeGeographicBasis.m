@@ -11,6 +11,17 @@
 %   saveData (optional) - Whether to save kernel, quadrature and rotation cache files.
 %       Default flag: true.
 %
+% Output arguments
+%   G - Spherical harmonic coefficients of the Slepian modes.
+%       Size: ((Lmax+1)^2, ldim).
+%   V - Concentration eigenvalues in descending order.
+%       Size: (ldim, 1).
+%   N - Shannon number.
+%       Size: scalar.
+%   kernelHash - Identifier of the full source localisation kernel before
+%       taking a complement or selecting a degree range.
+%       Size: scalar string when saveData is true, empty otherwise.
+%
 % See also
 %   ulmo.slepian.glmalpha, ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
