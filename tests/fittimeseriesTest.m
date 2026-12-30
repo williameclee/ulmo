@@ -43,6 +43,114 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function recoversHarmonicsFromFixedOrigin(testCase, timeType, format)
+            % The record starts years after the reference, with a missing first time.
+            elapsed = (2000:17:4000).';
+            t = days([NaN; elapsed]);
+            if strcmp(timeType, 'datetime')
+                t = datetime(2000, 1, 1) + t;
+            end
+            periods = [years(1), years(0.5), days(161)];
+            periodDays = days(periods);
+            amplitude = [2, 0.7, 1.5];
+            lag = [310, 12, 40];
+            omega = 2 * pi ./ periodDays;
+            angle = (elapsed - lag) .* omega;
+            signal = cos(angle) * amplitude.';
+
+            % Use derivatives with respect to the requested outputs for an
+            % independent covariance calculation, including lags in days.
+            basis = [cos(elapsed .* omega), sin(elapsed .* omega)];
+            expected = [amplitude .* cos(lag .* omega); amplitude .* sin(lag .* omega)].';
+            if strcmp(format, 'sin-cos')
+                basis = [sin(elapsed .* omega), cos(elapsed .* omega)];
+                expected = fliplr(expected);
+            elseif strcmp(format, 'amp-phase')
+                basis = [cos(angle), sin(angle) .* (amplitude .* omega)];
+                expected = [amplitude.', lag.'];
+            end
+            design = [ones(size(elapsed)), basis];
+            [Q, R] = qr(design, 0);
+            % Orthogonal noise leaves the known coefficients unchanged.
+            noise = 0.05 * sin(elapsed / 13);
+            noise = noise - Q * (Q.' * noise);
+            residualStd = norm(noise) / sqrt(size(design, 1) - size(design, 2));
+            errors = residualStd * vecnorm(R \ eye(size(R)), 2, 2);
+
+            [~, actual, fitted, ~, actualStd] = fittimeseries(t, [NaN; signal + noise], ...
+                [], 0, periods, PeriodicFormat = format);
+            if strcmp(format, 'amp-phase')
+                testCase.verifyGreaterThanOrEqual(actual(:, 2), 0);
+                testCase.verifyLessThan(actual(:, 2), periodDays.');
+                % Compare lags circularly across the period boundary.
+                actual(:, 2) = actual(:, 2) - periodDays.' .* ...
+                    round((actual(:, 2) - lag.') ./ periodDays.');
+            end
+            testCase.verifyEqual(actual, expected, AbsTol = 1e-9);
+            testCase.verifyEqual(actualStd, reshape(errors(2:end), [], 2), AbsTol = 1e-10);
+            testCase.verifyTrue(isnan(fitted(1)));
+            testCase.verifyEqual(fitted(2:end), signal, AbsTol = 1e-10);
+        end
+
+        function usesSameInstantAcrossTimeZones(testCase)
+            % The first observation falls in different calendar years in the two zones.
+            t = datetime(2010, 1, 1, 2, 0, 0, 'TimeZone', 'UTC') + days((0:13:800).');
+            elapsed = days(t - datetime(2000, 1, 1, 'TimeZone', 'UTC'));
+            x = cos(2 * pi * (elapsed - 40) / 161);
+            for zone = ["UTC", "America/Los_Angeles"]
+                t.TimeZone = zone;
+                [~, harmon] = fittimeseries(t, x, [], 0, days(161), PeriodicFormat = "amp-phase");
+                testCase.verifyEqual(harmon, [1, 40], AbsTol = 1e-9);
+            end
+        end
+
+        function preservesJointFitAcrossHarmonicOrigins(testCase)
+            % Durations from the polynomial origin reproduce the former basis.
+            origin = datetime(2007, 1, 1);
+            t = days((100:17:2500).');
+            bounds = t + days([-5, 5]);
+            onset = t(60);
+            fitRange = t([23, 132]).';
+            averageRange = t([40, 125]).';
+            x = 2 + years(t) + cospi(2 * days(t) / 161) + 3 * (t >= onset) ...
+                + 0.05 * sin(days(t) / 11);
+            for polyFormat = ["coefficients", "average-derivatives"]
+                args = {[], 2, days(161), 'PeriodicFormat', 'amp-phase', ...
+                    'PolynomialFormat', polyFormat, 'RelaxationTimescales', days(100)};
+                expected = cell(1, 11);
+                actual = cell(1, 11);
+                [expected{:}] = fittimeseries(t, x, args{:}, FitRange = fitRange, ...
+                    AverageRange = averageRange, StepTimes = onset, ...
+                    RelaxationTimes = onset, TimeBounds = bounds);
+                [actual{:}] = fittimeseries(origin + t, x, args{:}, FitRange = origin + fitRange, ...
+                    AverageRange = origin + averageRange, StepTimes = origin + onset, ...
+                    RelaxationTimes = origin + onset, TimeBounds = origin + bounds);
+                % Only the lag changes when the harmonic origin moves.
+                testCase.verifyEqual(actual{2}(1), expected{2}(1), AbsTol = 1e-9);
+                for iOutput = [1, 3:11]
+                    testCase.verifyEqual(actual{iOutput}, expected{iOutput}, AbsTol = 1e-9);
+                end
+            end
+        end
+
+        function rejectsHalfPeriodSampling(testCase)
+            % Only two distinct phases are observed, both offset from the reference.
+            t = datetime(2011, 3, 1) + days((0:15).' * 161 / 2);
+            testCase.verifyError(@() fittimeseries(t, (1:16).', [], 0, days(161)), ...
+                'ULMO:fittimeseries:RankDeficient');
+        end
+
+        function zeroAmplitudeHasUndefinedLag(testCase, timeType)
+            t = days((0:13:800).');
+            if strcmp(timeType, 'datetime')
+                t = datetime(2005, 1, 1) + t;
+            end
+            [~, harmon, ~, ~, errors] = fittimeseries(t, zeros(size(t)), [], 0, ...
+                days(161), PeriodicFormat = "amp-phase");
+            testCase.verifyEqual(harmon, [0, NaN]);
+            testCase.verifyTrue(all(isnan(errors)));
+        end
+
         function averageRangeDefaultsToFitRange(testCase, timeType)
             u = testCase.T;
             x = 2 + 3 * u + 0.2 * u .^ 2;

@@ -117,8 +117,10 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
                 amplitude = hypot(cosine, sine);
                 jacobian = [cosine / amplitude, sine / amplitude; ...
                     -sine / amplitude ^ 2, cosine / amplitude ^ 2];
+                daysPerRadian = days(years(1)) / (2 * pi);
+                jacobian(2, :) = daysPerRadian * jacobian(2, :);
                 testCase.verifyEqual(amplitudePhase(:, :, iSeries), ...
-                    [amplitude, mod(atan2(sine, cosine), 2 * pi)], AbsTol = 1e-9);
+                    [amplitude, mod(atan2(sine, cosine), 2 * pi) * daysPerRadian], AbsTol = 1e-9);
                 testCase.verifyEqual(amplitudePhaseErrors(:, :, iSeries), ...
                     sqrt(diag(jacobian * covariance(4:5, 4:5) * jacobian.')).', AbsTol = 1e-10);
             end
@@ -178,7 +180,9 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             testCase.verifyEqual(stepAmp, 4, AbsTol = 1e-9);
             expectedHarmon = [1, 2];
             if strcmp(format, 'sin-cos'), expectedHarmon = [2, 1]; end
-            if strcmp(format, 'amp-phase'), expectedHarmon = [sqrt(5), atan2(2, 1)]; end
+            if strcmp(format, 'amp-phase')
+                expectedHarmon = [sqrt(5), atan2(2, 1) * days(years(1)) / (2 * pi)];
+            end
             testCase.verifyEqual(harmon, expectedHarmon, AbsTol = 1e-9);
         end
 
