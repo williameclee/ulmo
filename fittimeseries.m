@@ -34,7 +34,6 @@
 %   p (optional) - Polynomial degree.
 %       Default degree: 2.
 %   periods (optional) - Periods of the fitted background harmonics.
-%       Unit: years for datetime or duration t, otherwise the units of t.
 %       Default periods: none.
 %   StepTimes (name-value) - Onsets of permanent steps.
 %       Default step times: none.
@@ -80,8 +79,7 @@
 %       kth derivative of the fitted polynomial divided by interval length.
 %       For q(t) = b0+b1*t+b2*t^2 over [a,b], the average trend is
 %       b1+b2*(a+b), and the average acceleration is 2*b2.
-%       Unit: units of x / (time unit)^k; the time unit is years for
-%           datetime/duration input and the units of t for numeric input
+%       Unit: units of x / year^k
 %       Size: (p + 1, nSeries)
 %   harmon - Harmonic coefficients or amplitude/phase pairs.
 %       The two columns follow PeriodicFormat. For datetime input,
@@ -141,18 +139,18 @@
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/24, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [poly, harmon, xFit, polyStd, harmonStd, polyCov, ...
     step, stepStd, relax, relaxStd, eventCov] = fittimeseries( ...
     t, x, sigma, p, periods, options)
 
 arguments (Input)
-    t (:, 1) {mustBeA(t, {'numeric', 'datetime', 'duration'}), mustBeNonempty}
+    t (:, 1) {mustBeA(t, {'datetime', 'duration'}), mustBeNonempty}
     x (:, :) {mustBeNumeric, mustBeReal, mustBeNonempty}
     sigma (:, :) {mustBeNumeric, mustBeReal} = []
     p (1, 1) double {mustBeInteger, mustBeNonnegative} = 2
-    periods (1, :) {mustBeA(periods, {'numeric', 'duration'})} = []
+    periods (1, :) = days(zeros(1, 0))
     options.StepTimes {mustBeCompatibleStepTimes(options.StepTimes, t)} = []
     options.RelaxationTimes (1, :) {mustBeRelaxationTimes(options.RelaxationTimes, t)} = []
     options.RelaxationTimescales (1, :) = []
@@ -190,7 +188,7 @@ if ~isfield(options, 'AverageRange')
     options.AverageRange = options.FitRange;
 end
 
-validateRelaxationTimescales(options.RelaxationTimescales, options.RelaxationTimes, t);
+mustBeRelaxationTimescales(options.RelaxationTimescales, options.RelaxationTimes);
 nTime = numel(t);
 [x, isTransposed] = normaliseData(double(x), nTime, 'x');
 nSeries = size(x, 2);
@@ -211,7 +209,7 @@ end
 
 fitRange = options.FitRange(:);
 averageRange = options.AverageRange(:);
-observationTime = t;
+origTime = t;
 isDatetime = isdatetime(t);
 
 if isDatetime
@@ -221,26 +219,20 @@ if isDatetime
         'At least one valid time is required.');
 
     tRef = dateshift(t(firstValid), 'start', 'year');
-    t = years(t - tRef);
-    fitRange = years(fitRange - tRef);
-    averageRange = years(averageRange - tRef);
-elseif isduration(t)
-    t = years(t);
-    fitRange = years(fitRange);
-    averageRange = years(averageRange);
-else
-    assert(isreal(t), 'fittimeseries:InvalidTime', 'Times must be real.');
-    t = double(t);
-    fitRange = double(fitRange);
-    averageRange = double(averageRange);
+    t = t - tRef;
+    fitRange = fitRange - tRef;
+    averageRange = averageRange - tRef;
 end
 
-if isduration(periods)
+t = years(t);
+fitRange = years(fitRange);
+averageRange = years(averageRange);
+
+if ~isempty(periods)
+    assert(isduration(periods) && all(isfinite(periods) & periods > seconds(0)), ...
+        'fittimeseries:InvalidPeriods', 'Periods must be finite, positive durations.');
     periods = years(periods);
 end
-periods = double(periods);
-assert(isreal(periods) && all(isfinite(periods) & periods > 0, 'all'), ...
-    'fittimeseries:InvalidPeriods', 'Periods must be finite, real and positive.');
 
 polyTransform = [];
 if options.PolynomialFormat == "average-derivatives"
@@ -281,7 +273,9 @@ for iPeriod = 1:numel(periods)
 end
 
 if nEvents > 0
-    [design(:, stepIdxs), design(:, relaxIdxs)] = seismicFitFunctions(observationTime, options);
+    [design(:, stepIdxs), design(:, relaxIdxs)] = ulmo.seismic.evaluateFitFunctions( ...
+        origTime, StepTimes = options.StepTimes, RelaxationTimes = options.RelaxationTimes, ...
+        RelaxationTimescales = options.RelaxationTimescales, TimeBounds = options.TimeBounds);
 end
 
 switch options.Reconstruction
@@ -369,32 +363,6 @@ else
 end
 end
 
-function [step, relax] = seismicFitFunctions(t, options)
-stepTimes = options.StepTimes;
-relaxTimes = options.RelaxationTimes;
-scales = options.RelaxationTimescales;
-bounds = options.TimeBounds;
-
-% Numeric axes have arbitrary units. Represent one unit as one second
-% throughout so the evaluator preserves elapsed time divided by timescale.
-if isnumeric(t)
-    t = seconds(double(t));
-    if ~isempty(stepTimes)
-        stepTimes = seconds(double(stepTimes));
-    end
-    if ~isempty(relaxTimes)
-        relaxTimes = seconds(double(relaxTimes));
-        scales = seconds(double(scales));
-    end
-    if ~isempty(bounds)
-        bounds = seconds(double(bounds));
-    end
-end
-
-[step, relax] = ulmo.seismic.evaluateFitFunctions(t, StepTimes = stepTimes, ...
-    RelaxationTimes = relaxTimes, RelaxationTimescales = scales, TimeBounds = bounds);
-end
-
 function [coeffs, covMtx] = fitOneSeries(X, x, sigma, iSeries)
 if ~isempty(sigma)
     X = X ./ sigma;
@@ -473,68 +441,41 @@ end
 end
 
 function mustBeCompatibleStepTimes(value, t)
-if isempty(value) && ((isnumeric(value) && isreal(value)) || isdatetime(value) || isduration(value))
-    return
-end
-assert(matchesTimeType(value, t) && isvector(value), 'ULMO:fittimeseries:InvalidStepTimes', ...
-    'StepTimes must be a real vector of the same time type as t, or empty.');
+if isempty(value), return; end
+assert(isa(value, class(t)) && isvector(value), 'ULMO:fittimeseries:InvalidStepTimes', ...
+    'StepTimes must be a vector of the same time type as t, or empty.');
 assert(all(isfinite(value), 'all') && numel(unique(value)) == numel(value), ...
     'ULMO:fittimeseries:InvalidStepTimes', 'StepTimes must contain finite, distinct event times.');
 end
 
-function valid = matchesTimeType(value, t)
-valid = (isnumeric(t) && isnumeric(value) && isreal(value)) ...
-    || (isdatetime(t) && isdatetime(value)) ...
-    || (isduration(t) && isduration(value));
-end
-
 function mustBeRelaxationTimes(onsets, t)
-if isempty(onsets) && (isnumeric(onsets) || isdatetime(onsets) || isduration(onsets))
-    return
-end
+if isempty(onsets), return; end
 
-assert(matchesTimeType(onsets, t) && isvector(onsets) && all(isfinite(onsets)), ...
+assert(isa(onsets, class(t)) && isvector(onsets) && all(isfinite(onsets)), ...
     'ULMO:fittimeseries:InvalidRelaxationTimes', ...
     'RelaxationTimes must be a vector of finite onsets of the same time type as t.');
 end
 
-function validateRelaxationTimescales(scales, onsets, t)
-if isempty(onsets) && isempty(scales) && (isnumeric(scales) || isduration(scales))
-    return
-end
+function mustBeRelaxationTimescales(scales, onsets)
+if isempty(onsets) && isempty(scales), return; end
 
-if ~isvector(scales) || isempty(onsets) || ...
-        ~(isscalar(scales) || numel(scales) == numel(onsets))
-    error('ULMO:fittimeseries:InvalidRelaxationTimescales', ...
-        'Supply one shared timescale or one per relaxation onset.');
-end
+assert(isduration(scales) && isvector(scales) && ~isempty(onsets) && ...
+    (isscalar(scales) || numel(scales) == numel(onsets)) && ...
+    all(isfinite(scales) & scales > seconds(0)), ...
+    'ULMO:fittimeseries:InvalidRelaxationTimescales', ...
+    'Supply one shared finite positive duration or one per relaxation onset.');
 
-if ~isnumeric(t) && isduration(scales)
-    scales = seconds(scales);
-elseif ~isnumeric(t) || ~isnumeric(scales) || ~isreal(scales)
-    error('ULMO:fittimeseries:InvalidRelaxationTimescales', ...
-        'Use real numeric timescales for numeric t and durations for datetime or duration t.');
-end
+if numel(unique(onsets)) == numel(onsets), return; end
 
-if any(~isfinite(scales) | scales <= 0)
-    error('ULMO:fittimeseries:InvalidRelaxationTimescales', ...
-        'Relaxation timescales must be finite and positive.');
-end
-
-if numel(unique(onsets)) == numel(onsets)
-    return
-end
-
-if isscalar(scales) || height(unique(table(onsets(:), scales(:)))) < numel(onsets)
-    error('ULMO:fittimeseries:DuplicateRelaxation', ...
-        'Each relaxation onset and timescale pair must be distinct.');
-end
+assert(~isscalar(scales) && height(unique(table(onsets(:), scales(:)))) == numel(onsets), ...
+    'ULMO:fittimeseries:DuplicateRelaxation', ...
+    'Each relaxation onset and timescale pair must be distinct.');
 end
 
 function mustBeCompatibleRange(value, t)
-assert(matchesTimeType(value, t) && ~any(ismissing(value)), ...
+assert(isa(value, class(t)) && ~any(ismissing(value)), ...
     'ULMO:fittimeseries:InvalidRange', ...
-    'Ranges must contain real, nonmissing endpoints of the same time type as t.');
+    'Ranges must contain nonmissing endpoints of the same time type as t.');
 assert(value(1) <= value(2), 'ULMO:fittimeseries:InvalidRange', ...
     'Range endpoints must be in ascending order.');
 end
