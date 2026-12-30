@@ -8,18 +8,15 @@ classdef periodicAverageDerivativesTest < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-
         function addUlmoPath(testCase)
             ulmoPath = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(ulmoPath));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(ulmoPath, 'aux')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(ulmoPath, 'toolbox')));
         end
-
     end
 
     methods (Test)
-
         function quadraticExample(testCase)
             t = linspace(0, 4, 101)';
             y = 1 + 2 * t + 3 * t .^ 2;
@@ -149,13 +146,11 @@ classdef periodicAverageDerivativesTest < matlab.unittest.TestCase
             t = linspace(0, 4, 101)';
             testCase.verifyError(@() fittimeseries(years(t), t, [], 1, [], ...
                 PolynomialFormat = "average-derivatives", AverageRange = years(invalidRange)), ...
-            'ULMO:fittimeseries:InvalidAverageRange');
+                'ULMO:fittimeseries:InvalidAverageRange');
         end
-
     end
 
     methods (Static, Access = private)
-
         function A = integralTransform(p, range)
             A = zeros(p + 1);
 
@@ -166,11 +161,7 @@ classdef periodicAverageDerivativesTest < matlab.unittest.TestCase
                     A(k + 1, j + 1) = integral(@(t) polyval(c, t), range(1), range(2)) / (range(2) - range(1));
                     c = polyder(c);
                 end
-
             end
-
         end
-
     end
-
 end
