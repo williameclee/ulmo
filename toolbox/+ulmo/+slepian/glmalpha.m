@@ -1,7 +1,8 @@
-%% GLMALPHA - Computes a Slepian basis for a polar cap or geographical region.
+%% GLMALPHA - Computes a Slepian basis for a circular cap or geographical region.
 %
 % Syntax
 %   G = ulmo.slepian.glmalpha()
+%   G = ulmo.slepian.glmalpha(radius, L, CapCentre=[lon, lat])
 %   [G, V, N] = ulmo.slepian.glmalpha(region, L)
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
 %   [G, V, N] = ...
@@ -21,6 +22,13 @@
 %   Upscale (name-value) - Default boundary upscaling for a named region.
 %       An explicit constructor setting takes precedence.
 %       Default upscaling: set by the region constructor.
+%   CapCentre (name-value) - Centre [longitude, latitude] of a circular cap.
+%       Supply a radius with Method="Simons", NumberOfCaps=1 and
+%       BlockOrdering=false. Continuation and rescaling remain available
+%       for scalar L. Latitude must lie between -90 and 90 inclusive.
+%       Size: (1, 2).
+%       Unit: degrees.
+%       Default centre: north pole [0, 90].
 %   NumberOfCaps (name-value) - One or two polar caps.
 %       Double caps require a scalar L.
 %       Default count: 1.
@@ -36,8 +44,7 @@
 %       Requires a nonzero continuation distance when true.
 %       Default flag: false.
 %   Truncation (name-value) - Number of leading modes to return.
-%       Specify a positive integer, "all" or "Shannon". The latter rounds
-%       the full Shannon number.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
 %       Default selection: "all".
 %   SortByConcentration (name-value) - Whether to rank polar-cap modes
 %       by decreasing concentration. Ties retain their original order.
@@ -80,8 +87,10 @@
 %       Use Lmax or Lmin_Lmax for degrees. All truncations share this file.
 %   GLMALPHA/GLMALPHA-<capId>-L<degrees>.nc
 %   GLMALPHAPTO/GLMALPHA-<capId>-L<degrees>.nc
-%       Cap or DoubleCap precedes the radius in degrees. Append _blocks
-%       for block ordering. Continued caps use GLMALPHAPTO and append
+%       Use Cap<radius> or DoubleCap<radius> for polar caps. Append
+%       _blocks for block ordering. For a rotated cap, use
+%       Cap<radius>X<longitude>Y<latitude>.
+%       Continued caps use GLMALPHAPTO and append
 %       _up<distance> or _down<distance>, then _rescaled if requested.
 %   sh_mode, sh_degree, sh_order - Row indices, degrees and signed orders.
 %       netCDF size: (sh_mode).
@@ -132,6 +141,7 @@ function [G, V, N] = glmalpha(region, L, options)
         options.SortByConcentration (1, 1) logical = true
         options.Complement (1, 1) logical = false
         options.RotateBack (1, 1) logical
+        options.CapCentre (1, :) {mustBeNumeric, mustBeReal, mustBeFinite}
         options.NumberOfCaps (1, 1) {mustBeNumeric, mustBeMember(options.NumberOfCaps, [1 2])}
         options.BlockOrdering (1, 1) logical
         options.ContinuationDistance (1, 1) {mustBeNumeric, mustBeReal, mustBeFinite}
@@ -155,13 +165,15 @@ function [G, V, N] = glmalpha(region, L, options)
     maxL = L(end);
     minDegree = bp * L(1);
     ldim = (maxL + 1) ^ 2 - minDegree ^ 2;
-    request = options.Truncation;
+    truncation = options.Truncation;
+    inclTruncationTies = strcmpi(truncation, "Shannon+ties");
     callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
 
     if isCap
         options = resolveCapOptions(options, L);
     else
-        assert(~any(isfield(options, {'NumberOfCaps', 'BlockOrdering', 'ContinuationDistance', 'Rescale'})), ...
+        capOptions = {'CapCentre', 'NumberOfCaps', 'BlockOrdering', 'ContinuationDistance', 'Rescale'};
+        assert(~any(isfield(options, capOptions)), ...
             'ULMO:glmalpha:UnexpectedCapOptions', 'Specify polar-cap options only for a cap radius.');
         if isfield(options, 'Upscale')
             region = ulmo.region.resolveRegionSpec(region, DefaultUpscale=options.Upscale);
@@ -179,8 +191,16 @@ function [G, V, N] = glmalpha(region, L, options)
         if ~isfield(options, 'RotateBack')
             options.RotateBack = true;
         end
-        [G, V, N] = glmalpha_eff(region, L, request, options.RotateBack, ...
+        % The efficient solver needs to return the full spectrum to resolve ties.
+        effTruncation = truncation;
+        if inclTruncationTies, effTruncation = "all"; end
+        [G, V, N] = glmalpha_eff(region, L, effTruncation, options.RotateBack, ...
             ForceNew=options.ForceNew, SaveData=options.SaveData, BeQuiet=options.BeQuiet);
+        if inclTruncationTies
+            [~, idxs] = ulmo.slepian.resolveSlepianModeCount(truncation, numel(V), N, Eigenvalues = V);
+            G = G(:, idxs);
+            V = V(idxs);
+        end
         if nargout == 0
             plotvweightmap(G, V, region, options.BeQuiet, callChain)
         end
@@ -190,9 +210,9 @@ function [G, V, N] = glmalpha(region, L, options)
         'Specify RotateBack only with the efficient method.');
 
     % Reject invalid counts before reading or computing a basis
-    useShannon = strcmpi(request, "Shannon");
+    useShannon = inclTruncationTies || strcmpi(truncation, "Shannon");
     if ~useShannon
-        J = ulmo.slepian.resolveSlepianModeCount(request, ldim);
+        J = ulmo.slepian.resolveSlepianModeCount(truncation, ldim);
     end
     if isCap
         assert(options.SortByConcentration || (~useShannon && J == ldim), ...
@@ -200,10 +220,10 @@ function [G, V, N] = glmalpha(region, L, options)
             'With SortByConcentration=false, request all %d cap modes.', ldim);
     end
 
-    %% Reuse a complete basis, even if its kernel has been removed.
+    %% Reuse a complete basis, even if its kernel has been removed
     [dataPath, regionId] = locateBasisFile(region, L, options);
-
     [fileId, closeFile] = openBasis(dataPath, options.ForceNew); %#ok<ASGLU>
+
     cacheHit = ~isempty(fileId);
     if cacheHit
         N = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'shannon_number'));
@@ -217,6 +237,10 @@ function [G, V, N] = glmalpha(region, L, options)
             [G, V, shDegree, shOrder, N] = computeAxisymmetricBasis( ...
                 region, options.NumberOfCaps, L, lp, bp, shOrder, shDegree, blkm, options.BlockOrdering, ...
                 options.ContinuationDistance, false, options.Rescale, edges);
+            if isfield(options, 'CapCentre')
+                centre = double(options.CapCentre);
+                G = ulmo.slepian.rotateGp(G, [0, centre(2) - 90, -centre(1)], SaveData = options.SaveData);
+            end
         else
             [G, V, N] = computeGeographicBasis( ...
                 L, region, options.Complement, ldim, bp, shDegree, shOrder, ...
@@ -234,9 +258,10 @@ function [G, V, N] = glmalpha(region, L, options)
 
     %% Select modes only after saving the complete eigensystem
     if useShannon
-        J = ulmo.slepian.resolveSlepianModeCount(request, ldim, N);
+        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(truncation, ldim, N, Eigenvalues = V);
+    else
+        idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && options.SortByConcentration);
     end
-    idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && options.SortByConcentration);
     V = reshape(V(idxs), 1, []);
 
     if cacheHit
@@ -277,6 +302,17 @@ function options = resolveCapOptions(options, L)
     if ~isfield(options, 'Rescale')
         options.Rescale = false;
     end
+    if isfield(options, 'CapCentre')
+        assert(numel(options.CapCentre) == 2 && abs(double(options.CapCentre(2))) <= 90, ...
+            'ULMO:glmalpha:InvalidCapCentre', ...
+            'Specify [longitude, latitude] in degrees with latitude in [-90, 90].');
+        assert(options.Method == "Simons" && options.NumberOfCaps == 1 && ~options.BlockOrdering, ...
+            'ULMO:glmalpha:UnsupportedCapCentre', ...
+            'CapCentre requires Method="Simons", NumberOfCaps=1 and BlockOrdering=false.');
+        if isequal(options.CapCentre, [0, 90])
+            options = rmfield(options, 'CapCentre');
+        end
+    end
     assert(isscalar(L) || (options.NumberOfCaps == 1 && options.ContinuationDistance == 0), ...
         'ULMO:glmalpha:InvalidCapDegreeRange', ...
         'Double caps and continuation require a scalar degree.');
@@ -290,9 +326,12 @@ function [path, regionId] = locateBasisFile(region, L, options)
     degrees = join(string(L(:)), "_");
     suffix = "";
     if isnumeric(region) && isscalar(region)
-        regionId = "Cap" + num2filename(region);
-        if options.NumberOfCaps == 2
-            regionId = "Double" + regionId;
+        if isfield(options, 'CapCentre')
+            regionId = formatCapId(region, options.CapCentre);
+        elseif options.NumberOfCaps == 2
+            regionId = "DoubleCap" + num2filename(region);
+        else
+            regionId = "Cap" + num2filename(region);
         end
         if options.BlockOrdering
             regionId = regionId + "_blocks";

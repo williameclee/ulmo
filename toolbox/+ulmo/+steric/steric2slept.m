@@ -39,8 +39,7 @@
 %   Unit (name-value) - Output heights in m or mm.
 %       Default unit: m.
 %   truncation (name-value) - Number of leading modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter uses
-%       the rounded full Shannon number even for a supplied subset.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
 %       Default selection: "Shannon".
 %   GVN (name-value) - Supplied basis {G, V, N} with (L+1)^2 harmonic rows.
 %       Retained columns must be orthonormal and keep their order and signs.
@@ -125,7 +124,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -175,7 +174,13 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
     isCustomGVN = ~isempty(options.GVN);
 
     dataPath = '';
-    if ~isCustomGVN && ~strcmpi(options.truncation, "Shannon")
+    % A cached Shannon number alone cannot determine the count including ties.
+    GVN = {};
+    if ~isCustomGVN && strcmpi(options.truncation, "Shannon+ties")
+        GVN = prepareslepianbasis(domain, L, options.truncation, {}, ...
+            RequireOrthonormal = true, SaveData = options.SaveData);
+        options.truncation = size(GVN{1}, 2);
+    elseif ~isCustomGVN && ~strcmpi(options.truncation, "Shannon")
         options.truncation = ulmo.slepian.resolveSlepianModeCount(options.truncation, (L + 1) ^ 2);
     end
     if ~options.ForceNew && ~isCustomGVN
@@ -191,13 +196,13 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
             fprintf('[ULMO>%s] Loaded %s.\n', mfilename, dataPath);
         end
 
-        if nargout >= 3
+        if nargout >= 3 && isempty(GVN)
             GVN = prepareslepianbasis(domain, L, size(stericSlept, 1), {}, ...
                 RequireOrthonormal = true, SaveData = options.SaveData);
         end
     else
         [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
-            product, domain, L, timestep, timelim, options, schema, field, haloName, nargout >= 4);
+            product, domain, L, timestep, timelim, options, schema, field, haloName, nargout >= 4, GVN);
     end
 
     if options.Unit == "mm"
@@ -212,7 +217,7 @@ end
 % Returns the requested coefficients and GMSL in metres, with one column per epoch.
 % needHaloGmsl records whether the caller requested the halosteric output.
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ...
-        product, domain, L, timestep, timeRange, options, schema, field, haloName, needHaloGmsl)
+        product, domain, L, timestep, timeRange, options, schema, field, haloName, needHaloGmsl, GVN)
 
     if options.BeQuiet < 1
         fprintf('[ULMO>%s] Fitting all fields for %s.\n', mfilename, char(product));
@@ -232,8 +237,10 @@ function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept_core( ..
     end
 
     % A supplied basis bypasses projection storage.
-    GVN = prepareslepianbasis(domain, L, options.truncation, options.GVN, ...
-        RequireOrthonormal = true, SaveData = options.SaveData);
+    if isempty(GVN)
+        GVN = prepareslepianbasis(domain, L, options.truncation, options.GVN, ...
+            RequireOrthonormal = true, SaveData = options.SaveData);
+    end
     constSlept = GVN{1}(1, :).';
 
     % Fit every supported field before selecting the requested output.

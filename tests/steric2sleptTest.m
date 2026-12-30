@@ -7,7 +7,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef steric2sleptTest < matlab.unittest.TestCase
 
@@ -68,6 +68,22 @@ classdef steric2sleptTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function usesExpandedCountForTiedModes(t)
+            folder = fullfile(getenv('IFILES'), 'GLMALPHA');
+            id = "Outline" + hash(t.Polygon, 'sha1');
+            writeBasisFixture(folder, id, eye(4), [0.9; 0.5; 0.5; 0.1], 2);
+            args = {'EN4c14', t.Polygon, 1, 'TimeStep', 'midmonth'};
+            ordinary = ulmo.steric.steric2slept(args{:});
+            [expanded, ~, basis] = ulmo.steric.steric2slept(args{:}, truncation = "Shannon+ties");
+            t.verifyEqual(size(ordinary, 1), 2);
+            t.verifyEqual(size(expanded, 1), 3);
+            t.verifySize(basis{1}, [4 3]);
+            delete(t.NativePath);
+            t.verifyEqual(ulmo.steric.steric2slept(args{:}, truncation = 3), expanded);
+            t.verifyEqual(ulmo.steric.steric2slept(args{:}, truncation = "Shannon+ties"), expanded);
+            t.verifyEqual(ulmo.steric.steric2slept(args{:}), ordinary);
+        end
+
         function decimalDomainCacheReadsWithoutNativeInput(t)
             % Decimal IDs must remain intact during automatic cache discovery.
             domain = ulmo.GeoRegion('satlantic', Buffer = .5, DefaultParams = true, Latlim = [-60, 60]);

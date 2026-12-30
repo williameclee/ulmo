@@ -50,6 +50,20 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function projectsTiedSuppliedModesInInputOrder(t)
+            G = t.Basis(:, [3 4 1 2]);
+            G(:, 1) = -G(:, 1);
+            V = [0.4; 0.05; 0.9; 0.4];
+            x = (1:16).' / 16;
+            [c, v, n, g] = plm2slep_new(t.toPlm(x), t.Polygon, 3, ...
+                GVN = {G, V, sum(V)}, J = "Shannon+ties", Format = "traditional");
+            t.verifyEqual({g, v, n}, {G(:, [1 3 4]), V([1 3 4]), sum(V)});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            [~, values, shannon, ~, design] = xyzs2slep(cosd(t.Lat), t.Lon, t.Lat, ...
+                t.Polygon, 3, GVN = {G, V, sum(V)}, truncation = "Shannon+ties");
+            t.verifyEqual({design.GVN{1}, values, shannon}, {g, v, n});
+        end
+
         function synthesisRecovery(testCase)
             J = 6;
             c = (1:J)' / 7;
@@ -136,7 +150,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
                 t.verifyEqual({v, n}, {V, N});
                 t.verifyEqual(recovered, t.toPlm(g * c), AbsTol = 1e-13);
             end
-            for request = {1, "Shannon"}
+            for request = {1, "Shannon", "Shannon+ties"}
                 t.verifyError(@() plm2slep_new(plm, [60 84 73 12], 3, ...
                     NoSort = true, J = request{1}), 'ULMO:plm2slep:UnsortedCapTruncation');
             end
@@ -180,6 +194,9 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             [c, v, n, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon", BeQuiet = true);
             t.verifyEqual({v, n, g}, {V(1:numel(ids)), N, G(:, ids)});
             t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            keep = V >= V(round(N));
+            [~, v, n, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon+ties", BeQuiet = true);
+            t.verifyEqual({v, n, g}, {V(keep), N, G(:, idxs(keep))});
         end
 
         function cachedBandPassCapProjection(t)

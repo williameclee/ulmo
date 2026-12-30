@@ -6,7 +6,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef grace2seismicTest < matlab.unittest.TestCase
     properties (TestParameter)
@@ -366,9 +366,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyWarningFree(fit); % Reusing cached amplitudes does not repeat the warning.
 
             % Fit only the observations with GLDAS, then reconstruct every GRACE window.
-            testCase.prepareCapReference();
-            basis = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
-            G = basis{1};
+            G = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], CapCentre = [95.982, 3.295], ...
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             gsm = 0.75 * ulmo.sh.shlmcs2shmode(ULMO_SEISMIC_FIXTURE.plmt(keep, :, :));
             [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
                 gsm.' * G, testCase.Time(keep), origin, [], TimeBounds = testCase.TimeBound(keep, :), ...
@@ -442,11 +441,40 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(reversedSteps, flip(steps, 1));
         end
 
+        function onlyShannonWithTiesUsesFitCache(testCase)
+            % The fourth and fifth modes of this cap have equal concentration.
+            args = {'Sumatra', 50, testCase.Origins(1), 'Quantity', "GRAV"};
+            [~, V, N] = ulmo.slepian.glmalpha(50, [2, 4], SaveData = false, BeQuiet = true);
+            testCase.assertEqual(round(N), 4);
+            testCase.assertEqual(V(4), V(5));
+            testCase.assertGreaterThan(V(5), V(6));
+
+            tied = testCase.call(args{:});
+            path = testCase.cache('Sumatra-R50-L4');
+            contents = readbytes(path);
+            testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(5));
+            testCase.verifyEqual(ncread(path, 'shannon_number'), N);
+
+            % Either flag alone would permit reading or overwriting the default fit.
+            for flags = {{'ForceNew', true}, {'SaveData', false}}
+                testCase.verifyError(@() testCase.call(args{:}, flags{1}{:}, Truncation = "Shannon"), ...
+                    'ULMO:grace2seismic:NondefaultCache');
+            end
+            uncached = {'ForceNew', true, 'SaveData', false};
+            original = testCase.call(args{:}, uncached{:}, Truncation = "sHaNnOn");
+            testCase.verifyEqual(original, testCase.call(args{:}, uncached{:}, Truncation = 4));
+            testCase.verifyNotEqual(tied, original);
+            testCase.verifyEqual(testCase.call(args{:}, Truncation = "Shannon+ties"), tied);
+            testCase.verifyEqual(readbytes(path), contents);
+            testCase.verifyNumElements(dir(fullfile(testCase.CacheFolder, '*.nc')), 1);
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 3);
+        end
+
         function defaultFitMatchesDirectBasisCalculation(testCase)
             [~, ~, ~, step] = testCase.call('Sumatra', 60, testCase.Origins(1), Quantity = "GRAV");
-            testCase.prepareCapReference();
-            GVN = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
-            G = GVN{1};
+            [G, ~, N] = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], CapCentre = [95.982, 3.295], ...
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(testCase.Time), []);
@@ -458,7 +486,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(ncread(path, 'seismic_step_stokes'), actual(mapping));
             testCase.verifyEqual(ncread(path, 'seismic_step_stokes_std'), sqrt((G .^ 2) * stepStdSlep.' .^ 2), AbsTol = 1e-23);
             testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(size(G, 2)));
-            testCase.verifyEqual(ncread(path, 'shannon_number'), GVN{3});
+            testCase.verifyEqual(ncread(path, 'shannon_number'), N);
             testCase.verifyEmpty(ncinfo(path, 'max_slep_mode').Dimensions);
             testCase.verifyEmpty(ncinfo(path, 'shannon_number').Dimensions);
             testCase.verifyEqual(ncreadatt(path, 'max_slep_mode', 'long_name'), 'maximum retained Slepian mode index');
@@ -493,9 +521,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             [seis, seisStd, time, steps, relaxs] = testCase.call('Sumatra', 60, origin, ...
                 Quantity = quantity, DimensionOrder = dimOrder, RelaxationTimescales = timescale);
             testCase.verifyEqual(time, testCase.Time);
-            testCase.prepareCapReference();
-            basis = seismiccapbasis([95.982, 3.295], 60, testCase.Lmax, SaveData = false);
-            G = basis{1};
+            G = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], CapCentre = [95.982, 3.295], ...
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(time), []);
             [stepSlep, stepStdSlep, relaxSlep, relaxStdSlep, stepRelaxCovSlep] = ulmo.seismic.slept2seismic( ...
@@ -673,7 +700,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             calls = ULMO_SEISMIC_FIXTURE.calls;
             selected = [20, 30];
             [part, partStd, time, steps] = testCase.call('Sumatra', 60, testCase.Origins(1), ...
-                Truncation = "sHaNnOn", TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
+                Truncation = "sHaNnOn+TiEs", TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
             testCase.verifyEqual(part, permute(all(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(partStd, permute(allStd(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(steps, permute(allSteps, [2, 3, 1]));
@@ -940,9 +967,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 ForceNew = true, SaveData = false);
             testCase.verifyEqual(time, testCase.Time);
 
-            testCase.prepareCapReference();
-            basis = seismiccapbasis([0, 90], 60, testCase.Lmax, Truncation = 2, SaveData = false);
-            G = basis{1};
+            G = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], ...
+                Truncation = 2, SaveData = false, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(selected, :, 3:4), numel(selected), []);
             stepSlep = ulmo.seismic.slept2seismic(values(:, mapping) * G, ...
@@ -977,7 +1003,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'PolynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
-                {'Truncation', "all"}, {'Deg1Correction', false}, {'C2030Correction', "TN11e"}};
+                {'Truncation', "all"}, {'Truncation', "Shannon"}, ...
+                {'Deg1Correction', false}, {'C2030Correction', "TN11e"}};
 
             for iOption = 1:numel(alternatives)
                 args = alternatives{iOption};
@@ -1125,12 +1152,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             values = reshape(gldas(:, :, 3:4), size(timeBound, 1), []);
             ulmo.nc.writeShmodeVariable(path, 'gldas_load', values(:, mapping).', ...
                 LongName = 'water mass per unit area over land from GLDAS', Units = 'kg m-2');
-        end
-
-        function prepareCapReference(testCase)
-            % Make the cap calculation available for the independent reference.
-            copyfile(fullfile(testCase.Root, 'toolbox', '+ulmo', '+seismic', ...
-                'private', 'seismiccapbasis.m'), testCase.Scratch);
         end
 
         function path = cache(testCase, stem)
