@@ -460,9 +460,9 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             expectedSteps = zeros(size(gsm, 1), numel(eqs));
             expectedRelaxs = zeros(size(expectedSteps));
             for iEq = 1:numel(eqs)
-                basis = ulmo.seismic.processing.prepareCapBasis(coords(iEq, :), radii(iEq), ...
-                    testCase.Lmax, SaveData = false);
-                G = basis{1};
+                G = ulmo.slepian.glmalpha(radii(iEq), [2, testCase.Lmax], ...
+                    CapCentre = coords(iEq, :), Truncation = "Shannon+ties", ...
+                    SaveData = false, BeQuiet = true);
                 timescale = timescales(iEq);
                 if ismissing(timescale), timescale = []; end
                 [step, ~, relax] = ulmo.seismic.slept2seismic(gsm.' * G, time, origins(iEq), [], ...
@@ -501,12 +501,6 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.assertEqual(V(4), V(5));
             testCase.assertGreaterThan(V(5), V(6));
 
-            % The public basis must select the same tied modes as the cached fit.
-            centre = ulmo.seismic.processing.resolveEarthquakeSpecs('Sumatra');
-            basis = ulmo.seismic.processing.prepareCapBasis(centre, 50, 4, SaveData = false);
-            testCase.verifySize(basis{1}, [25, 5]);
-            testCase.verifyEqual(basis{2}, V(1:5).');
-            testCase.verifyEqual(basis{3}, N);
             tied = testCase.call(args{:});
             path = testCase.cache('Sumatra-R50-L4');
             contents = readbytes(path);

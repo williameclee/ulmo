@@ -76,7 +76,6 @@ Many functions have been modified from their original versions in the dependent 
 | `grace2slept_new` | Projects GRACE fields onto a Slepian basis for the specified concentration region. | slepian_alpha | GRACE | Returns the resolved region as its fourth output. |
 | `ulmo.grace.aod1b2plmt` | Reads GRACE GAC or GAD spherical harmonic coefficients. | slepian_alpha, slepian_delta | GAC or GAD files | |
 | `ulmo.seismic.processing.resolveEarthquakeSpecs` | Resolves earthquake names or coordinates to epicentres, identifiers, origin times and relaxation timescales. | none | `earthquake_catalogue.csv` | |
-| `ulmo.seismic.processing.prepareCapBasis` | Constructs the retained Slepian modes for an epicentral cap using degrees 2 through L. | Slepian packages | none | |
 | `ulmo.seismic.processing.loadCorrectedGraceData` | Aligns dimensionless Stokes coefficients with actual GRACE epochs and flags available observations for seismic fitting. | Slepian packages | GRACE, optional GLDAS Noah 2.1 | |
 | `ulmo.seismic.evaluateFitFunctions` | Evaluates unit steps and exponential relaxation at observation times or as epoch means. | none | none | |
 | `ulmo.seismic.slept2seismic` | Fits co-seismic steps and post-seismic relaxation to Slepian coefficient time series. | none | none | |

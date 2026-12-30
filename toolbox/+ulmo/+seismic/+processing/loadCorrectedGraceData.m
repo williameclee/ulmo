@@ -49,7 +49,7 @@
 %   fields and unmatched epochs raise an error.
 %
 % See also
-%   ulmo.seismic.grace2seismic, ulmo.seismic.processing.prepareCapBasis,
+%   ulmo.seismic.grace2seismic, ulmo.slepian.glmalpha,
 %   ulmo.grace.graceepochs, ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt
 %
 % Created by

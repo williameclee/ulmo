@@ -130,8 +130,8 @@
 %   is conditional on the prescribed timescales.
 %
 % See also
-%   ulmo.seismic.processing.resolveEarthquakeSpecs, ulmo.seismic.processing.prepareCapBasis,
-%   ulmo.seismic.processing.loadCorrectedGraceData, ulmo.seismic.slept2seismic
+%   ulmo.seismic.processing.resolveEarthquakeSpecs, ulmo.seismic.processing.loadCorrectedGraceData,
+%   ulmo.slepian.glmalpha, ulmo.seismic.slept2seismic
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -261,18 +261,19 @@ for iEq = 1:nEqs
                 'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
         end
     end
-    GVN = ulmo.seismic.processing.prepareCapBasis(eqCoords(iEq, :), radius(iEq), L, ...
-        Truncation = options.Truncation, SaveData = options.SaveData);
+    [G, ~, N] = ulmo.slepian.glmalpha(radius(iEq), [2, L], ...
+        CapCentre = eqCoords(iEq, :), Truncation = options.Truncation, ...
+        SaveData = options.SaveData, BeQuiet = true);
 
     [steps(:, iEq), stepStds(:, iEq), relaxs(:, iEq), ...
         relaxStds(:, iEq), stepRelaxCov(:, iEq)] = fitOneEarthquake( ...
-        gsm, GVN{1}, time, origins(iEq), timescales(iEq), fitArgs);
+        gsm, G, time, origins(iEq), timescales(iEq), fitArgs);
 
     if options.SaveData
         saveCache(outPath, steps(:, iEq), stepStds(:, iEq), ...
             relaxs(:, iEq), relaxStds(:, iEq), stepRelaxCov(:, iEq), ...
             origins(iEq), timescales(iEq), eqCoords(iEq, :), radius(iEq), ...
-            L, size(GVN{1}, 2), GVN{3}, fitTime, options);
+            L, size(G, 2), N, fitTime, options);
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqId)));
