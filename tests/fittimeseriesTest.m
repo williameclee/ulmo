@@ -1,7 +1,7 @@
 %% fittimeseriesTest
 %
 % Last modified by
-%   2026/09/28, En-Chi Lee (williameclee@arizona.edu)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef fittimeseriesTest < matlab.unittest.TestCase
     % Run with runtests('fittimeseriesTest').
@@ -11,10 +11,10 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
         transposeData = {false, true}
         transposeSigma = {false, true}
         uncertaintyMode = {'none', 'column', 'row'}
-        timeType = {'numeric', 'duration', 'datetime'}
+        timeType = {'duration', 'datetime'}
         harmonicPeriods = struct('two', [1, 2], 'three', [1, 2, 0.7])
         invalidInput = {'dataSize', 'sigmaSize', 'zeroSigma', 'infiniteSigma', ...
-                            'zeroPeriod', 'missingData', 'differentTimeAxes', 'repeatedTimeAxis'}
+            'zeroPeriod', 'missingData', 'differentTimeAxes', 'repeatedTimeAxis'}
     end
 
     properties
@@ -24,38 +24,30 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-
         function addUlmoPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
         end
-
     end
 
     methods (TestMethodSetup)
-
         function createSeries(testCase)
             t = linspace(0, 6, 73)';
             testCase.T = t;
             testCase.X = [2 + 3 * t + 0.2 * t .^ 2 + cos(2 * pi * t), ...
-                              -1 + 0.5 * t - 0.1 * t .^ 2 + 2 * sin(2 * pi * t)] + [0.02 * sin(5 * t), 0.03 * cos(3 * t)];
+                -1 + 0.5 * t - 0.1 * t .^ 2 + 2 * sin(2 * pi * t)] + [0.02 * sin(5 * t), 0.03 * cos(3 * t)];
             testCase.Sigma = [0.1 + 0.01 * t, 0.3 - 0.01 * t];
         end
-
     end
 
     methods (Test)
-
         function averageRangeDefaultsToFitRange(testCase, timeType)
             u = testCase.T;
             x = 2 + 3 * u + 0.2 * u .^ 2;
-            convert = @(v) v;
-
-            if strcmp(timeType, 'duration')
-                convert = @(v) years(v);
-            elseif strcmp(timeType, 'datetime')
+            convert = @years;
+            if strcmp(timeType, 'datetime')
                 convert = @(v) datetime(2005, 1, 1) + years(v);
             end
 
@@ -80,19 +72,19 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
         function onlyHarmonics(testCase, format, transposeData, uncertaintyMode)
             t = testCase.T;
             periodic = [cos(2 * pi * t) + 2 * sin(pi * t), ...
-                            3 * sin(2 * pi * t) - cos(pi * t)];
+                3 * sin(2 * pi * t) - cos(pi * t)];
             x = [2 + 3 * t + 0.2 * t .^ 2, -1 + 0.5 * t] + periodic;
             sigma = [];
             if strcmp(uncertaintyMode, 'column'), sigma = testCase.Sigma(:, 1); end
             if strcmp(uncertaintyMode, 'row'), sigma = testCase.Sigma(:, 1).'; end
             x(20, 1) = NaN;
             if transposeData, x = x.'; periodic = periodic.'; end
-            args = {sigma, 2, [1, 2], 'PeriodicFormat', format, ...
-                        'PolynomialFormat', 'average-derivatives', 'FitRange', [1, 5]};
-            [a, b, full, d, e] = fittimeseries(t, x, args{:});
-            [aa, bb, fitted, dd, ee] = fittimeseries(t, x, args{:}, ...
+            args = {sigma, 2, years([1, 2]), 'PeriodicFormat', format, ...
+                'PolynomialFormat', 'average-derivatives', 'FitRange', years([1, 5])};
+            [a, b, full, d, e] = fittimeseries(years(t), x, args{:});
+            [aa, bb, fitted, dd, ee] = fittimeseries(years(t), x, args{:}, ...
                 Reconstruction = 'onlyharmonics');
-            [~, ~, polynomial] = fittimeseries(t, x, args{:}, ...
+            [~, ~, polynomial] = fittimeseries(years(t), x, args{:}, ...
                 Reconstruction = 'omitharmonics');
             testCase.verifyEqual(fitted, periodic, AbsTol = 1e-9);
             testCase.verifyEqual(full, polynomial + fitted, AbsTol = 1e-9);
@@ -106,8 +98,8 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             t = testCase.T;
             t([8, 12, 15]) = [NaN, Inf, -Inf];
 
-            for periods = {[], 1}
-                [~, ~, fitted] = fittimeseries(t, testCase.X, [], 2, periods{1}, ...
+            for periods = {[], years(1)}
+                [~, ~, fitted] = fittimeseries(years(t), testCase.X, [], 2, periods{1}, ...
                     Reconstruction = "onlyharmonics");
                 testCase.verifyTrue(all(isnan(fitted(~isfinite(t), :)), 'all'));
                 testCase.verifyTrue(all(isfinite(fitted(isfinite(t), :)), 'all'));
@@ -115,9 +107,7 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                 if isempty(periods{1})
                     testCase.verifyEqual(fitted(isfinite(t), :), zeros(nnz(isfinite(t)), 2));
                 end
-
             end
-
         end
 
         function multiplePeriodSinCos(testCase, harmonicPeriods, uncertaintyMode)
@@ -135,7 +125,7 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             if strcmp(uncertaintyMode, 'column'), sigma = testCase.Sigma(:, 1); end
             if strcmp(uncertaintyMode, 'row'), sigma = testCase.Sigma(:, 1).'; end
             [~, harmonics, fitted, ~, errors] = fittimeseries( ...
-                t, x, sigma, 1, harmonicPeriods, PeriodicFormat = 'sin-cos');
+                years(t), x, sigma, 1, years(harmonicPeriods), PeriodicFormat = 'sin-cos');
 
             % Independent QR reference checks period order and error pairing.
             for j = 1:size(x, 2)
@@ -159,7 +149,6 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                     reshape(se(3:end), 2, []).', AbsTol = 1e-9);
                 testCase.verifyEqual(fitted(:, j), G * expected, AbsTol = 1e-9);
             end
-
         end
 
         function matrixOrientations(testCase, format, transposeTime, transposeData, transposeSigma)
@@ -168,22 +157,21 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             if transposeData, x = x.'; end
             if transposeSigma, sigma = sigma.'; end
             [poly, periodic, fitted, polySigma, periodicSigma] = ...
-                fittimeseries(t, x, sigma, 2, 1, PeriodicFormat = format);
+                fittimeseries(years(t), x, sigma, 2, years(1), PeriodicFormat = format);
             testCase.verifySize(fitted, size(x));
             testCase.verifySize(periodic, [1, 2, 2]);
             testCase.verifySize(periodicSigma, [1, 2, 2]);
             if transposeData, fitted = fitted.'; end
 
             for j = 1:2
-                [a, b, c, d, e] = fittimeseries(testCase.T, testCase.X(:, j), ...
-                    testCase.Sigma(:, j), 2, 1, PeriodicFormat = format);
+                [a, b, c, d, e] = fittimeseries(years(testCase.T), testCase.X(:, j), ...
+                    testCase.Sigma(:, j), 2, years(1), PeriodicFormat = format);
                 testCase.verifyEqual(poly(:, j), a, AbsTol = 1e-9, RelTol = 1e-9);
                 testCase.verifyEqual(periodic(:, :, j), b, AbsTol = 1e-9, RelTol = 1e-9);
                 testCase.verifyEqual(fitted(:, j), c, AbsTol = 1e-9, RelTol = 1e-9);
                 testCase.verifyEqual(polySigma(:, j), d, AbsTol = 1e-9, RelTol = 1e-9);
                 testCase.verifyEqual(periodicSigma(:, :, j), e, AbsTol = 1e-9, RelTol = 1e-9);
             end
-
         end
 
         function sharedUncertainties(testCase, uncertaintyMode)
@@ -191,8 +179,8 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             sigma = [];
             if strcmp(uncertaintyMode, 'column'), sigma = testCase.Sigma(:, 1); end
             if strcmp(uncertaintyMode, 'row'), sigma = testCase.Sigma(:, 1).'; end
-            [a, b, c, d, e] = fittimeseries(t, x, sigma, 2, 1);
-            [aa, bb, cc, dd, ee] = fittimeseries(t.', x.', sigma, 2, 1);
+            [a, b, c, d, e] = fittimeseries(years(t), x, sigma, 2, years(1));
+            [aa, bb, cc, dd, ee] = fittimeseries(years(t.'), x.', sigma, 2, years(1));
             testCase.verifyEqual(a, aa, AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(b, bb, AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(c, cc.', AbsTol = 1e-9, RelTol = 1e-9);
@@ -200,15 +188,14 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             testCase.verifyEqual(e, ee, AbsTol = 1e-9, RelTol = 1e-9);
             % Shared weights must also agree with independent scalar fits.
             for j = 1:2
-                expected = fittimeseries(t, x(:, j), sigma, 2, 1);
+                expected = fittimeseries(years(t), x(:, j), sigma, 2, years(1));
                 testCase.verifyEqual(a(:, j), expected, AbsTol = 1e-9, RelTol = 1e-9);
             end
-
         end
 
         function singleRowSeries(testCase)
-            [a, ~, c] = fittimeseries(testCase.T.', testCase.X(:, 1).', [], 2, 1);
-            [b, ~, d] = fittimeseries(testCase.T, testCase.X(:, 1), [], 2, 1);
+            [a, ~, c] = fittimeseries(years(testCase.T.'), testCase.X(:, 1).', [], 2, years(1));
+            [b, ~, d] = fittimeseries(years(testCase.T), testCase.X(:, 1), [], 2, years(1));
             testCase.verifySize(c, [1, numel(testCase.T)]);
             testCase.verifyEqual(a, b, AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(c, d.', AbsTol = 1e-9, RelTol = 1e-9);
@@ -218,7 +205,7 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             t = testCase.T; x = testCase.X; sigma = testCase.Sigma;
             t(8) = NaN; t(12) = Inf;
             x(3, 1) = NaN; x(5, 2) = Inf; sigma(10, 2) = NaN;
-            [a, h, fitted, d] = fittimeseries(t, x, sigma, 2, 1);
+            [a, h, fitted, d] = fittimeseries(years(t), x, sigma, 2, years(1));
             valid = isfinite(t) & isfinite(x) & isfinite(sigma);
             % Missing observations/weights are excluded from fitting, but
             % predictions remain defined wherever the original time is finite.
@@ -226,7 +213,7 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
 
             for j = 1:2
                 keep = valid(:, j);
-                [aa, ~, cc, dd] = fittimeseries(t(keep), x(keep, j), sigma(keep, j), 2, 1);
+                [aa, ~, cc, dd] = fittimeseries(years(t(keep)), x(keep, j), sigma(keep, j), 2, years(1));
                 testCase.verifyEqual(a(:, j), aa, AbsTol = 1e-9, RelTol = 1e-9);
                 testCase.verifyEqual(fitted(keep, j), cc, AbsTol = 1e-9, RelTol = 1e-9);
                 testCase.verifyEqual(d(:, j), dd, AbsTol = 1e-9, RelTol = 1e-9);
@@ -235,22 +222,20 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                 testCase.verifyEqual(fitted(isfinite(t), j), expected, AbsTol = 1e-9, RelTol = 1e-9);
             end
 
-            [~, ~, transposed] = fittimeseries(t.', x.', sigma.', 2, 1);
+            [~, ~, transposed] = fittimeseries(years(t.'), x.', sigma.', 2, years(1));
             testCase.verifyEqual(fitted, transposed.', AbsTol = 1e-9, RelTol = 1e-9);
         end
 
         function timeTypesAndOrientation(testCase, timeType)
-            t = testCase.T; periods = 1;
-
-            if strcmp(timeType, 'duration')
-                t = years(t); periods = years(1);
-            elseif strcmp(timeType, 'datetime')
-                t = datetime(2005, 1, 1) + years(t); periods = years(1);
+            t = years(testCase.T);
+            periods = years(1);
+            if strcmp(timeType, 'datetime')
+                t = datetime(2005, 1, 1) + t;
             end
 
             [a, ~, c] = fittimeseries(t, testCase.X, [], 2, periods);
             [b, ~, d] = fittimeseries(t.', testCase.X.', [], 2, periods);
-            [expected, ~, expectedFit] = fittimeseries(testCase.T, testCase.X, [], 2, 1);
+            [expected, ~, expectedFit] = fittimeseries(years(testCase.T), testCase.X, [], 2, periods);
             testCase.verifyEqual(a, b, AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(c, d.', AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(a, expected, AbsTol = 1e-9, RelTol = 1e-9);
@@ -266,7 +251,7 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
 
         function emptyHarmonicsAndExactPolynomial(testCase, format)
             t = testCase.T; exact = [1 + 2 * t, 3 - 4 * t];
-            [a, b, c, d, e] = fittimeseries(t, exact, [], 1, [], PeriodicFormat = format);
+            [a, b, c, d, e] = fittimeseries(years(t), exact, [], 1, [], PeriodicFormat = format);
             testCase.verifyEqual(a, [1 3; 2 -4], AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(c, exact, AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifySize(b, [0 2 2]); testCase.verifySize(e, [0 2 2]);
@@ -275,20 +260,34 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
 
         function descendingTimes(testCase)
             t = flipud(testCase.T); exact = [1 + 2 * t, 3 - 4 * t];
-            [a, ~, c] = fittimeseries(t, exact, [], 1);
+            [a, ~, c] = fittimeseries(years(t), exact, [], 1);
             testCase.verifyEqual(a, [1 3; 2 -4], AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(c, exact, AbsTol = 1e-9, RelTol = 1e-9);
         end
 
         function squareDataUsesRowsAsObservations(testCase)
             t = (1:4)'; x = t * (1:4);
-            [a, ~, c] = fittimeseries(t, x, [], 1);
+            [a, ~, c] = fittimeseries(years(t), x, [], 1);
             testCase.verifyEqual(a, [zeros(1, 4); 1:4], AbsTol = 1e-9, RelTol = 1e-9);
             testCase.verifyEqual(c, x, AbsTol = 1e-9, RelTol = 1e-9);
         end
 
+        function rejectsNumericTimes(testCase)
+            % Numeric times have no explicit unit, even when the periods are durations.
+            t = years(testCase.T);
+            x = testCase.X;
+            testCase.verifyError(@() fittimeseries(testCase.T, x, [], 2, years(1)), ...
+                'MATLAB:validators:mustBeA');
+            testCase.verifyError(@() fittimeseries(t, x, [], 2, [1, 0.5]), ...
+                'fittimeseries:InvalidPeriods');
+            testCase.verifyError(@() fittimeseries(t, x, FitRange = [0, 5]), ...
+                'ULMO:fittimeseries:InvalidRange');
+            testCase.verifyError(@() fittimeseries(t, x, AverageRange = [0, 5]), ...
+                'ULMO:fittimeseries:InvalidRange');
+        end
+
         function invalidInputs(testCase, invalidInput)
-            t = testCase.T; x = testCase.X;
+            t = years(testCase.T); x = testCase.X;
 
             switch invalidInput
                 case 'dataSize'
@@ -304,13 +303,13 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                     callback = @() fittimeseries(t, x, inf(numel(t), 1));
                     id = 'ULMO:fittimeseries:InvalidSigma';
                 case 'zeroPeriod'
-                    callback = @() fittimeseries(t, x, [], 2, 0);
+                    callback = @() fittimeseries(t, x, [], 2, days(0));
                     id = 'fittimeseries:InvalidPeriods';
                 case 'missingData'
                     callback = @() fittimeseries(t, nan(size(x)));
                     id = 'ULMO:fittimeseries:InsufficientData';
                 case 'differentTimeAxes'
-                    callback = @() fittimeseries([t, t + 1], x);
+                    callback = @() fittimeseries([t, t + years(1)], x);
                     id = 'MATLAB:validation:IncompatibleSize';
                 case 'repeatedTimeAxis'
                     callback = @() fittimeseries(repmat(t, 1, 3), x);
@@ -319,7 +318,5 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
 
             testCase.verifyError(callback, id);
         end
-
     end
-
 end

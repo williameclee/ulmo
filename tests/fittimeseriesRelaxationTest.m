@@ -5,7 +5,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
         startYear = {0, 2002}
         useBounds = {false, true}
         reconstruction = {"includeharmonics", "omitharmonics", "onlyharmonics"}
-        timeType = {"numeric", "duration", "datetime"}
+        timeType = {"duration", "datetime"}
     end
 
     methods (TestClassSetup)
@@ -43,10 +43,10 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             end
 
             [poly, harmon, fitted, ~, ~, ~, step, stepStd, relax, relaxStd, eventCov] = ...
-                fittimeseries(t.', x.', sigma.', 1, 2, ...
-                StepTimes = stepTimes.', RelaxationTimes = onsets.', ...
-                RelaxationTimescales = timescales.', TimeBounds = bounds, ...
-                FitRange = [0.5, 11], Reconstruction = reconstruction);
+                fittimeseries(years(t.'), x.', sigma.', 1, years(2), ...
+                StepTimes = years(stepTimes.'), RelaxationTimes = years(onsets.'), ...
+                RelaxationTimescales = years(timescales.'), TimeBounds = years(bounds), ...
+                FitRange = years([0.5, 11]), Reconstruction = reconstruction);
 
             testCase.verifySize(fitted, size(x.'));
             testCase.verifySize(relax, [3, 2]);
@@ -93,7 +93,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
         end
 
         function recoversRelaxationsWithoutSteps(testCase, timeType, useBounds)
-            % A shared timescale spans two days on all three time axes.
+            % A shared timescale spans two days on both time axes.
             u = (0:0.25:12).';
             onsets = [6, 2];
             bounds = [];
@@ -103,26 +103,19 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             growth = referenceEvents(u, bounds, [], onsets, 2);
             amplitudes = [3, -2, 1; -1, 4, 0.5];
             x = 2 + growth * amplitudes;
-            timescale = 2;
-            switch timeType
-                case "numeric"
-                    t = u;
-                case "duration"
-                    t = days(u);
-                    onsets = days(onsets);
-                    bounds = days(bounds);
-                    timescale = days(2);
-                case "datetime"
-                    origin = datetime(2020, 2, 25, 'TimeZone', 'UTC');
-                    t = origin + days(u);
-                    onsets = origin + days(onsets);
-                    bounds = origin + days(bounds);
-                    timescale = days(2);
+            t = days(u);
+            onsets = days(onsets);
+            bounds = days(bounds);
+            if timeType == "datetime"
+                origin = datetime(2020, 2, 25, 'TimeZone', 'UTC');
+                t = origin + t;
+                onsets = origin + onsets;
+                bounds = origin + bounds;
             end
 
             [~, ~, fitted, ~, ~, ~, step, stepStd, relax, relaxStd, eventCov] = ...
                 fittimeseries(t, x, [], 0, [], ...
-                RelaxationTimes = onsets, RelaxationTimescales = timescale, TimeBounds = bounds);
+                RelaxationTimes = onsets, RelaxationTimescales = days(2), TimeBounds = bounds);
             testCase.verifySize(step, [0, 3]);
             testCase.verifySize(stepStd, [0, 3]);
             testCase.verifySize(eventCov, [2, 2, 3]);
@@ -136,7 +129,7 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             t = (10:-1:0).';
             x = 1 + 4 * double(t > 4) + 2 * double(t == 4);
             [~, ~, fitted, ~, ~, ~, step, ~, relax, relaxStd, eventCov] = ...
-                fittimeseries(t, x, [], 0, [], StepTimes = 4, TimeBounds = [t - 0.5, t + 0.5]);
+                fittimeseries(days(t), x, [], 0, [], StepTimes = days(4), TimeBounds = days([t - 0.5, t + 0.5]));
             testCase.verifyEqual(step, 4, AbsTol = 1e-12);
             testCase.verifyEqual(fitted, x, AbsTol = 1e-12);
             testCase.verifySize(relax, [0, 1]);
@@ -148,12 +141,12 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             % Empty bounds give the same point samples as omitted bounds.
             t = (0:10).';
             x = 1 + double(t >= 4) + sin(t);
-            args = {'StepTimes', 4, 'RelaxationTimes', 2, 'RelaxationTimescales', 3};
+            args = {'StepTimes', days(4), 'RelaxationTimes', days(2), 'RelaxationTimescales', days(3)};
             expected = cell(1, 11);
             actual = cell(1, 11);
-            [expected{:}] = fittimeseries(t, x, [], 0, [], args{:});
+            [expected{:}] = fittimeseries(days(t), x, [], 0, [], args{:});
             for bounds = {[], NaT(0, 2), days(zeros(0, 2))}
-                [actual{:}] = fittimeseries(t, x, [], 0, [], args{:}, TimeBounds = bounds{1});
+                [actual{:}] = fittimeseries(days(t), x, [], 0, [], args{:}, TimeBounds = bounds{1});
                 testCase.verifyEqual(actual, expected);
             end
         end
@@ -164,8 +157,8 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             x = [t, 2 - t];
             original = cell(1, 8);
             actual = cell(1, 11);
-            [original{:}] = fittimeseries(t, x, [], 1);
-            [actual{:}] = fittimeseries(t, x, [], 1, [], ...
+            [original{:}] = fittimeseries(days(t), x, [], 1);
+            [actual{:}] = fittimeseries(days(t), x, [], 1, [], ...
                 RelaxationTimes = [], RelaxationTimescales = [], TimeBounds = []);
             testCase.verifyEqual(actual(1:8), original);
             testCase.verifySize(actual{9}, [0, 2]);
@@ -178,18 +171,18 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             t = (0:5).';
             x = [t, t];
             x(end, 2) = NaN;
-            testCase.verifyError(@() fittimeseries(t, x, [], 1, [], StepTimes = 2, ...
-                RelaxationTimes = [1, 2], RelaxationTimescales = [1, 2]), ...
+            testCase.verifyError(@() fittimeseries(days(t), x, [], 1, [], StepTimes = days(2), ...
+                RelaxationTimes = days([1, 2]), RelaxationTimescales = days([1, 2])), ...
                 'ULMO:fittimeseries:InsufficientData');
         end
 
         function rejectsAliasedHarmonics(testCase, weighted, startYear)
             % Only the second series is sampled quarterly. Its semiannual
-            % sine must vanish for both elapsed years and decimal years.
+            % sine must vanish for both small and large elapsed times.
             month = (0:240).';
             elapsed = month / 12;
-            t = startYear + elapsed;
-            onset = startYear + 8;
+            t = years(startYear + elapsed);
+            onset = years(startYear + 8);
             x = [sin(elapsed), cos(elapsed)];
             missing = mod(month, 3) ~= 0;
             sigma = [];
@@ -201,11 +194,11 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             end
 
             id = 'ULMO:fittimeseries:RankDeficient';
-            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5]), id);
-            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, years([1, 0.5])), id);
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, years([1, 0.5]), ...
                 StepTimes = onset), id);
-            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [1, 0.5], ...
-                StepTimes = onset, RelaxationTimes = onset, RelaxationTimescales = 2), id);
+            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, years([1, 0.5]), ...
+                StepTimes = onset, RelaxationTimes = onset, RelaxationTimescales = years(2)), id);
         end
 
         function rejectsRankLossAfterSelection(testCase)
@@ -215,52 +208,48 @@ classdef fittimeseriesRelaxationTest < matlab.unittest.TestCase
             sigma = ones(size(x));
             sigma(t > 5, 2) = NaN;
             id = 'ULMO:fittimeseries:RankDeficient';
-            testCase.verifyError(@() fittimeseries(t, x, sigma, 1, [], ...
-                RelaxationTimes = 5, RelaxationTimescales = 2), id);
-            testCase.verifyError(@() fittimeseries(t, x, [], 1, [], FitRange = [0, 5], ...
-                RelaxationTimes = 5, RelaxationTimescales = 2), id);
+            testCase.verifyError(@() fittimeseries(days(t), x, sigma, 1, [], ...
+                RelaxationTimes = days(5), RelaxationTimescales = days(2)), id);
+            testCase.verifyError(@() fittimeseries(days(t), x, [], 1, [], FitRange = days([0, 5]), ...
+                RelaxationTimes = days(5), RelaxationTimescales = days(2)), id);
             % After both onsets the two exponential responses differ only
             % by a scale and a constant, so the intercept makes them dependent.
             x(t < 4, 2) = NaN;
-            testCase.verifyError(@() fittimeseries(t, x, [], 0, [], ...
-                RelaxationTimes = [1, 3], RelaxationTimescales = 2), id);
+            testCase.verifyError(@() fittimeseries(days(t), x, [], 0, [], ...
+                RelaxationTimes = days([1, 3]), RelaxationTimescales = days(2)), id);
         end
 
         function rejectsInvalidRelaxations(testCase)
             % Distinguish duplicate pairs from repeated onsets with different scales.
             t = (0:10).';
-            fit = @(onsets, timescales) fittimeseries(t, t, [], 0, [], ...
+            fit = @(onsets, timescales) fittimeseries(days(t), t, [], 0, [], ...
                 RelaxationTimes = onsets, RelaxationTimescales = timescales);
             duplicate = 'ULMO:fittimeseries:DuplicateRelaxation';
-            testCase.verifyError(@() fit([2, 2], 1), duplicate);
-            testCase.verifyError(@() fit([2, 3, 2], [1, 4, 1]), duplicate);
+            testCase.verifyError(@() fit(days([2, 2]), days(1)), duplicate);
+            testCase.verifyError(@() fit(days([2, 3, 2]), days([1, 4, 1])), duplicate);
 
-            for onset = {NaN, Inf, 2 + 1i, days(2)}
-                testCase.verifyError(@() fit(onset{1}, 1), 'ULMO:fittimeseries:InvalidRelaxationTimes');
+            for onset = {days(NaN), days(Inf), 2 + 1i, 2, datetime(2000, 1, 1)}
+                testCase.verifyError(@() fit(onset{1}, days(1)), 'ULMO:fittimeseries:InvalidRelaxationTimes');
             end
             invalidScale = 'ULMO:fittimeseries:InvalidRelaxationTimescales';
-            for timescale = {[], 0, -1, Inf, NaN, 1i, days(1), [1, 2, 3], [1, -1]}
-                testCase.verifyError(@() fit([2, 3], timescale{1}), invalidScale);
+            for timescale = {[], days(0), days(-1), days(Inf), days(NaN), 1i, 1, days([1, 2, 3]), days([1, -1])}
+                testCase.verifyError(@() fit(days([2, 3]), timescale{1}), invalidScale);
             end
-            testCase.verifyError(@() fit([], 2), invalidScale);
-            testCase.verifyError(@() fittimeseries(days(t), t, [], 0, [], ...
-                RelaxationTimes = days(2), RelaxationTimescales = 1), invalidScale);
-            testCase.verifyError(@() fittimeseries(days(t), t, [], 0, [], ...
-                RelaxationTimes = days(2), RelaxationTimescales = days(NaN)), invalidScale);
+            testCase.verifyError(@() fit([], days(2)), invalidScale);
         end
 
         function rejectsInvalidBounds(testCase)
             % Every observation needs two compatible bounds and a positive width.
             t = (0:10).';
-            valid = [t, t + 1];
+            valid = days([t, t + 1]);
             invalid = 'ULMO:mustBeTimeBounds:InvalidTimeBounds';
-            for bounds = {valid.', valid(2:end, :), days(valid), [t, t], [t, t - 1], ...
-                    [t, t + NaN], [t, t + Inf], valid + 1i}
-                testCase.verifyError(@() fittimeseries(t, t, [], 0, [], ...
-                    StepTimes = 2, TimeBounds = bounds{1}), invalid);
+            for bounds = {valid.', valid(2:end, :), days(valid), days([t, t]), days([t, t - 1]), ...
+                    days([t, t + NaN]), days([t, t + Inf]), days(valid) + 1i}
+                testCase.verifyError(@() fittimeseries(days(t), t, [], 0, [], ...
+                    StepTimes = days(2), TimeBounds = bounds{1}), invalid);
             end
             % Validate bounds even when the fit does not evaluate any events.
-            testCase.verifyError(@() fittimeseries(t, t, TimeBounds = valid(2:end, :)), invalid);
+            testCase.verifyError(@() fittimeseries(days(t), t, TimeBounds = valid(2:end, :)), invalid);
         end
     end
 end
