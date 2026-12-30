@@ -32,6 +32,19 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function readsThroughLastTie(t)
+            folder = fullfile(t.Folder, 'GLMALPHA');
+            mkdir(folder);
+            V = [0.9; 0.5; 0.5; 0.1];
+            G = eye(4);
+            writeBasisFixture(folder, t.Region.Id, G, V, sum(V));
+            reads = recordNcReads(t, "netcdf.getVar");
+            [basis, values, N] = ulmo.slepian.glmalpha(t.Region, 1, ...
+                Truncation = "Shannon+ties", BeQuiet = true);
+            t.verifyEqual({basis, values, N}, {G(:, 1:3), V(1:3).', sum(V)});
+            reads.verifySlab('slep_basis', [1 1], [4 3]);
+        end
+
         function coordinatesAndComplement(t)
             % Match modes by (degree, order) independently of the solver permutation.
             kernel = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);

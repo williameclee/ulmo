@@ -32,6 +32,20 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function keepsTiedPairOnComputationAndRead(t)
+            isolateWorkerIfiles(t, t.Folder);
+            args = {50, [2 4], 'CapCentre', [141 38], 'BeQuiet', true};
+            [basis, values, shannon] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon+ties");
+            [G, V, N] = ulmo.slepian.glmalpha(args{:});
+            t.assertEqual(round(N), 4);
+            t.assertEqual(V(4), V(5));
+            t.assertGreaterThan(V(5), V(6));
+            t.verifyEqual({basis, values, shannon}, {G(:, 1:5), V(1:5), N});
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon+ties"), basis);
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon"), G(:, 1:4));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 4), G(:, 1:4));
+        end
+
         function lowpassDispatchUsesScalarRadius(testCase)
             [G, V, N] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
             testCase.verifySize(G, [25, 25]);
@@ -331,7 +345,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             G = ulmo.slepian.glmalpha(60, 3, BeQuiet = true);
             reads = recordNcReads(t, "netcdf.getVar");
-            for request = {1, "Shannon"}
+            for request = {1, "Shannon", "Shannon+ties"}
                 t.verifyError(@() ulmo.slepian.glmalpha(60, 3, Truncation = request{1}, ...
                     SortByConcentration = false), 'ULMO:glmalpha:UnsortedCapTruncation');
             end

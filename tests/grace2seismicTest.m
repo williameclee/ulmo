@@ -367,7 +367,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
 
             % Fit only the observations with GLDAS, then reconstruct every GRACE window.
             G = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], CapCentre = [95.982, 3.295], ...
-                Truncation = "Shannon", SaveData = false, BeQuiet = true);
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             gsm = 0.75 * ulmo.sh.shlmcs2shmode(ULMO_SEISMIC_FIXTURE.plmt(keep, :, :));
             [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
                 gsm.' * G, testCase.Time(keep), origin, [], TimeBounds = testCase.TimeBound(keep, :), ...
@@ -441,10 +441,32 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(reversedSteps, flip(steps, 1));
         end
 
+        function defaultKeepsTiedModesAndSeparatesFits(testCase)
+            % The fourth and fifth modes of this cap have equal concentration.
+            args = {'Sumatra', 50, testCase.Origins(1), 'Quantity', "GRAV"};
+            [~, V, N] = ulmo.slepian.glmalpha(50, [2, 4], SaveData = false, BeQuiet = true);
+            testCase.assertEqual(round(N), 4);
+            testCase.assertEqual(V(4), V(5));
+            testCase.assertGreaterThan(V(5), V(6));
+
+            original = testCase.call(args{:}, Truncation = "Shannon");
+            tied = testCase.call(args{:});
+            originalPath = testCase.cache('Sumatra-R50-L4-Shannon');
+            tiedPath = testCase.cache('Sumatra-R50-L4');
+            testCase.verifyEqual(ncread(originalPath, 'max_slep_mode'), int32(4));
+            testCase.verifyEqual(ncread(tiedPath, 'max_slep_mode'), int32(5));
+            testCase.verifyEqual(ncread(tiedPath, 'shannon_number'), N);
+            testCase.verifyNotEqual(tied, original);
+            testCase.verifyEqual(testCase.call(args{:}, Truncation = "sHaNnOn"), original);
+            testCase.verifyEqual(testCase.call(args{:}, Truncation = "Shannon+ties"), tied);
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
+        end
+
         function defaultFitMatchesDirectBasisCalculation(testCase)
             [~, ~, ~, step] = testCase.call('Sumatra', 60, testCase.Origins(1), Quantity = "GRAV");
             [G, ~, N] = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], CapCentre = [95.982, 3.295], ...
-                Truncation = "Shannon", SaveData = false, BeQuiet = true);
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(testCase.Time), []);
@@ -492,7 +514,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
                 Quantity = quantity, DimensionOrder = dimOrder, RelaxationTimescales = timescale);
             testCase.verifyEqual(time, testCase.Time);
             G = ulmo.slepian.glmalpha(60, [2, testCase.Lmax], CapCentre = [95.982, 3.295], ...
-                Truncation = "Shannon", SaveData = false, BeQuiet = true);
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, ~, mapping] = addmon(testCase.Lmax);
             values = reshape(ULMO_SEISMIC_FIXTURE.plmt(:, :, 3:4), numel(time), []);
             [stepSlep, stepStdSlep, relaxSlep, relaxStdSlep, stepRelaxCovSlep] = ulmo.seismic.slept2seismic( ...
@@ -670,7 +692,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             calls = ULMO_SEISMIC_FIXTURE.calls;
             selected = [20, 30];
             [part, partStd, time, steps] = testCase.call('Sumatra', 60, testCase.Origins(1), ...
-                Truncation = "sHaNnOn", TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
+                Truncation = "sHaNnOn+TiEs", TimeRange = testCase.Time(selected).', DimensionOrder = 'timelast');
             testCase.verifyEqual(part, permute(all(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(partStd, permute(allStd(20:30, :, :), [2, 3, 1]));
             testCase.verifyEqual(steps, permute(allSteps, [2, 3, 1]));
