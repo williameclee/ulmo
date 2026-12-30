@@ -74,7 +74,7 @@
 %   ulmo.grace.grace2plmt, PLM2SLEP
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, FJ Simons (fjsimons@alum.mit.edu)
 
@@ -281,7 +281,7 @@ function [G, CC, V, N, ronmW] = ...
     lowPassCap = isnumeric(region) && isscalar(region) && isscalar(L);
     rotated = phi ~= 0 || theta ~= 0 || omega ~= 0;
     if ~rotated || (lowPassCap && truncation < (maxL + 1) ^ 2)
-        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, Truncation = truncation, BeQuiet = beQuiet);
+        [G, V, N] = ulmo.slepian.glmalpha(region, L, Truncation = truncation, BeQuiet = beQuiet);
         if rotated
             G = ulmo.slepian.rotateGp(G, [omega, -theta, -phi]);
         end

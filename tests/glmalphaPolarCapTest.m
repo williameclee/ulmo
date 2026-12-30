@@ -4,7 +4,7 @@
 %   2026/11/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef glmalphaPolarCapTest < matlab.unittest.TestCase
     properties
@@ -32,13 +32,134 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function keepsTiedPairOnComputationAndRead(t)
+            isolateWorkerIfiles(t, t.Folder);
+            args = {50, [2 4], 'CapCentre', [141 38], 'BeQuiet', true};
+            [basis, values, shannon] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon+ties");
+            [G, V, N] = ulmo.slepian.glmalpha(args{:});
+            t.assertEqual(round(N), 4);
+            t.assertEqual(V(4), V(5));
+            t.assertGreaterThan(V(5), V(6));
+            t.verifyEqual({basis, values, shannon}, {G(:, 1:5), V(1:5), N});
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon+ties"), basis);
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon"), G(:, 1:4));
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 4), G(:, 1:4));
+        end
+
         function lowpassDispatchUsesScalarRadius(testCase)
-            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
+            [G, V, N] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
             testCase.verifySize(G, [25, 25]);
             testCase.verifyEqual(G.' * G, eye(25), AbsTol = 1e-12);
             testCase.verifyNumElements(V, 25);
             testCase.verifyEqual(N, 25 * (1 - cosd(60)) / 2, AbsTol = 1e-12);
             testCase.verifyFalse(isfolder(fullfile(testCase.Folder, 'GLMALPHA')));
+        end
+
+        function centresRetainedModes(t)
+            % Compare columns directly, including a cutoff inside an equal pair.
+            isolateWorkerIfiles(t, t.Folder);
+            for degree = {4, [2 4]}
+                args = {60, degree{1}, 'BeQuiet', true, 'SaveData', false};
+                [polar, V, N] = ulmo.slepian.glmalpha(args{:});
+                if ~isscalar(degree{1})
+                    t.assertEqual(V(4), V(5));
+                end
+                north = ulmo.slepian.glmalpha(args{:}, CapCentre = [0 90]);
+                t.verifyEqual(north, polar);
+                for request = {4, "Shannon", "all"}
+                    [G, values, shannon] = ulmo.slepian.glmalpha(args{:}, ...
+                        CapCentre = [-72.5 -46], Truncation = request{1});
+                    count = ulmo.slepian.resolveSlepianModeCount(request{1}, numel(V), N);
+                    expected = ulmo.slepian.rotateGp(polar(:, 1:count), [0 -136 72.5], SaveData = false);
+                    t.verifyEqual(G, expected, AbsTol = 1e-13);
+                    t.verifyEqual(values, V(1:count));
+                    t.verifyEqual(shannon, N);
+                end
+            end
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'GLMALPHA')));
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'DLMB')));
+        end
+
+        function reusesCentredBasisAcrossTruncations(t)
+            % A cutoff inside a tied pair must still save every rotated mode.
+            isolateWorkerIfiles(t, t.Folder);
+            args = {60, [2 4], 'BeQuiet', true};
+            centred = [args, {'CapCentre', [141 38]}];
+            [first, values, shannon] = ulmo.slepian.glmalpha(centred{:}, Truncation = 4);
+            folder = fullfile(t.Folder, 'GLMALPHA');
+            polarPath = fullfile(folder, 'GLMALPHA-Cap60-L2_4.nc');
+            path = fullfile(folder, 'GLMALPHA-Cap60X141Y38-L2_4.nc');
+            created = ulmo.nc.readCreationTime(path);
+            t.verifyEqual(string(ncreadatt(path, '/', 'region_id')), "Cap60X141Y38");
+            t.verifyFalse(isfile(polarPath));
+            [polar, V, N] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false, SaveData = false);
+            expected = ulmo.slepian.rotateGp(polar, [0 -52 -141], SaveData = false);
+            t.verifyEqual(ncread(path, 'slep_basis'), expected, AbsTol = 1e-13);
+            t.verifyEqual(ncread(path, 'slep_eigval'), V.');
+            [ranked, idxs] = sort(V, 'descend');
+            t.assertEqual(ranked(4), ranked(5));
+            t.verifyEqual(first, expected(:, idxs(1:4)), AbsTol = 1e-13);
+            t.verifyEqual({values, shannon}, {ranked(1:4), N});
+
+            % A hit needs neither a polar file nor a second rotation.
+            delete(fullfile(t.Folder, 'DLMB', 'dlmb-004.mat'));
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}, Truncation = 4), first);
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}, Truncation = "Shannon"), ...
+                expected(:, idxs(1:round(N))), AbsTol = 1e-13);
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}, SortByConcentration = false), expected, AbsTol = 1e-13);
+            t.verifyEqual(ulmo.nc.readCreationTime(path), created);
+            t.verifyFalse(isfile(fullfile(t.Folder, 'DLMB', 'dlmb-004.mat')));
+            t.verifyNumElements(dir(fullfile(folder, '*.nc')), 1);
+        end
+
+        function centredMissIgnoresPolarCache(t)
+            % A miss or refresh must leave an existing polar file untouched.
+            isolateWorkerIfiles(t, t.Folder);
+            args = {60, [2 4], 'BeQuiet', true, 'Truncation', 4};
+            polar = ulmo.slepian.glmalpha(args{:});
+            folder = fullfile(t.Folder, 'GLMALPHA');
+            polarPath = fullfile(folder, 'GLMALPHA-Cap60-L2_4.nc');
+            ncwrite(polarPath, 'slep_basis', zeros(25, 21));
+            created = ulmo.nc.readCreationTime(polarPath);
+
+            centred = [args, {'CapCentre', [141 38]}];
+            first = ulmo.slepian.glmalpha(centred{:});
+            t.verifyEqual(first, ulmo.slepian.rotateGp(polar, [0 -52 -141]), AbsTol = 1e-13);
+            second = ulmo.slepian.glmalpha(args{:}, CapCentre = [275 -20]);
+            t.verifyEqual(second, ulmo.slepian.rotateGp(polar, [0 -110 -275]), AbsTol = 1e-13);
+            t.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap60X275Yn20-L2_4.nc')));
+
+            % Distinguish a direct read from a forced recomputation.
+            path = fullfile(folder, 'GLMALPHA-Cap60X141Y38-L2_4.nc');
+            ncwrite(path, 'slep_basis', ones(25, 21));
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}, SaveData = false), ones(25, 4));
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}, ForceNew = true, SaveData = false), first);
+            t.verifyEqual(ncread(path, 'slep_basis'), ones(25, 21));
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}, ForceNew = true), first);
+            t.verifyEqual(ulmo.slepian.glmalpha(centred{:}), first);
+            t.verifyEqual(ulmo.slepian.glmalpha(args{:}, CapCentre = [275 -20]), second);
+            t.verifyEqual(ncread(polarPath, 'slep_basis'), zeros(25, 21));
+            t.verifyEqual(ulmo.nc.readCreationTime(polarPath), created);
+        end
+
+        function centresContinuedModes(t)
+            % Continuation and rescaling apply before rotation.
+            isolateWorkerIfiles(t, t.Folder);
+            args = {45, 4, 'ContinuationDistance', 0.01, 'Rescale', true, ...
+                'Truncation', 3, 'SaveData', false, 'BeQuiet', true};
+            [polar, V, N] = ulmo.slepian.glmalpha(args{:});
+            [G, values, shannon] = ulmo.slepian.glmalpha(args{:}, CapCentre = [14 37]);
+            t.verifyEqual(G, ulmo.slepian.rotateGp(polar, [0 -53 -14], SaveData = false), AbsTol = 1e-13);
+            t.verifyEqual({values, shannon}, {V, N});
+            t.verifyFalse(isfolder(fullfile(t.Folder, 'GLMALPHAPTO')));
+
+            % Only the filename rounds the angles to six decimal places.
+            centre = [-75.2500001 -12.4999999];
+            saved = ulmo.slepian.glmalpha(45, 4, ContinuationDistance = 0.01, Rescale = true, ...
+                Truncation = 3, CapCentre = centre, BeQuiet = true);
+            t.verifyEqual(saved, ulmo.slepian.rotateGp(polar, [0 centre(2)-90 -centre(1)]), AbsTol = 1e-13);
+            path = fullfile(t.Folder, 'GLMALPHAPTO', 'GLMALPHA-Cap45Xn75p25Yn12p5_up0p01_rescaled-L4.nc');
+            t.verifySize(ncread(path, 'slep_basis'), [25 25]);
         end
 
         function continuationUsesItsOwnCache(testCase)
@@ -51,8 +172,8 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
         end
 
         function fractionalRadiiHaveDistinctCaches(testCase)
-            [~, ~, ~, ~, first] = ulmo.slepian.glmalpha(20.1, 4, BeQuiet = true);
-            [~, ~, ~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, BeQuiet = true);
+            [~, ~, first] = ulmo.slepian.glmalpha(20.1, 4, BeQuiet = true);
+            [~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, BeQuiet = true);
             testCase.verifyNotEqual(first, second);
             folder = fullfile(testCase.Folder, 'GLMALPHA');
             testCase.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap20p1-L4.nc')));
@@ -82,34 +203,35 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             % Blocked harmonic rows and native cap mode groups survive a cache hit.
             args = {20.5, 4, 'NumberOfCaps', 2, 'BlockOrdering', true, 'ContinuationDistance', 0.01, ...
                 'Rescale', true, 'SortByConcentration', false, 'BeQuiet', true};
-            [G, V, EL, EM, N, power, orders, ranks] = ulmo.slepian.glmalpha(args{:});
-            testCase.verifySize(power, [25 5]);
-            testCase.verifyEqual(orders, repelem([0 -1 1 -2 2 -3 3 -4 4], [5 4 4 3 3 2 2 1 1]));
-            testCase.verifyEqual(ranks, [1:5 1:4 1:4 1:3 1:3 1:2 1:2 1 1]);
+            [G, V, N] = ulmo.slepian.glmalpha(args{:});
+            [orders, degrees, ~, blocks] = addmout(4);
+            [~, rows] = max(abs(G), [], 1);
+            expected = repelem([0 -1 1 -2 2 -3 3 -4 4], [5 4 4 3 3 2 2 1 1]);
+            testCase.verifyEqual(reshape(orders(blocks(rows)), 1, []), expected);
             path = fullfile(testCase.Folder, 'GLMALPHAPTO', ...
                 'GLMALPHA-DoubleCap20p5_blocks_up0p01_rescaled-L4.nc');
-            testCase.verifyEqual(ncread(path, 'sh_degree'), int32(EL));
-            testCase.verifyEqual(ncread(path, 'sh_order'), int32(EM));
+            testCase.verifyEqual(ncread(path, 'sh_degree'), int32(degrees(blocks)));
+            testCase.verifyEqual(ncread(path, 'sh_order'), int32(orders(blocks)));
             testCase.verifyEqual(ncread(path, 'slep_mode'), int32((1:25)'));
             info = ncinfo(path, 'slep_basis');
             testCase.verifyEqual(info.DeflateLevel, 4);
             testCase.verifyFalse(info.Shuffle);
             testCase.verifyEqual(string({info.Dimensions.Name}), ["sh_mode", "slep_mode"]);
-            cached = cell(1, 8);
+            cached = cell(1, 3);
             [cached{:}] = ulmo.slepian.glmalpha(args{:}, SaveData = false);
-            testCase.verifyEqual(cached, {G, V, EL, EM, N, power, orders, ranks});
+            testCase.verifyEqual(cached, {G, V, N});
         end
 
-        function selectedCapDiagnostics(t, cap, blockOrdering)
+        function selectedCapModes(t, cap, blockOrdering)
             % A partial first call must save all modes in signed-order groups.
             args = [cap, {'BlockOrdering', blockOrdering, 'BeQuiet', true}];
-            fresh = cell(1, 8);
+            fresh = cell(1, 3);
             [fresh{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
             files = dir(fullfile(t.Folder, '**', 'GLMALPHA-*.nc'));
             t.assertNumElements(files, 1);
             path = fullfile(files.folder, files.name);
             created = ulmo.nc.readCreationTime(path);
-            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
+            [G, V, N] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
             width = 25;
             if ~isscalar(cap{2})
                 width = width - cap{2}(1) ^ 2;
@@ -122,26 +244,23 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = width, SortByConcentration = false), G);
             t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon"), fresh{1});
 
-            % Infer the signed order from each mode's nonzero harmonic rows.
-            [~, rows] = max(abs(G), [], 1);
-            orders = reshape(EM(rows), 1, []);
-            ranks = zeros(1, width);
-            for order = unique(orders)
-                ranks(orders == order) = 1:nnz(orders == order);
+            [orders, degrees, ~, blocks] = addmout(4);
+            if blockOrdering
+                orders = orders(blocks);
+                degrees = degrees(blocks);
             end
-            power = zeros(width, 5);
-            for iMode = 1:width
-                power(iMode, :) = accumarray(EL + 1, G(:, iMode) .^ 2, [5 1]).';
-            end
+            t.verifyEqual(ncread(path, 'sh_order'), int32(orders));
+            t.verifyEqual(ncread(path, 'sh_degree'), int32(degrees));
+            t.verifyEqual(G(orders ~= 0, 1), zeros(nnz(orders), 1));
 
             [~, idxs] = sort(V, 'descend');
             J = max(1, round(N));
-            cached = cell(1, 8);
+            cached = cell(1, 3);
             [cached{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
             t.verifyEqual(cached, fresh);
             for nModes = unique([1, 2, J, width - 1, width])
                 ids = idxs(1:nModes);
-                expected = {G(:, ids), V(ids), EL, EM, N, power(ids, :), orders(ids), ranks(ids)};
+                expected = {G(:, ids), V(ids), N};
                 [cached{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = nModes);
                 t.verifyEqual(cached, expected);
                 t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = nModes), expected{1});
@@ -167,13 +286,13 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             reads = recordNcReads(t, "netcdf.getVar");
             t.verifyEqual(ulmo.slepian.glmalpha(args{:}, Truncation = 1), G(:, 313));
             ids = [313 312 625 2 3];
-            [basis, values, ~, ~, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
+            [basis, values, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
             t.verifyEqual({basis, values, N}, {G(:, ids), V(ids).', sum(V)});
             t.verifyEqual(ulmo.slepian.glmalpha(args{:}, SortByConcentration = false), G);
 
             metadata = ["shannon_number", "slep_eigval"];
             t.verifyEqual(reads.names(), [metadata, "slep_basis", ...
-                metadata, "slep_basis", "slep_basis", "slep_basis", "sh_degree", "sh_order", ...
+                metadata, "slep_basis", "slep_basis", "slep_basis", ...
                 metadata, "slep_basis"]);
             t.verifyEqual(reads.slabs('slep_basis'), {{[1 313], [625 1]}, ...
                 {[1 2], [625 2]}, {[1 312], [625 2]}, {[1 625], [625 1]}, ...
@@ -226,7 +345,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
                 fullfile(fileparts(mfilename('fullpath')), 'fixtures')));
             G = ulmo.slepian.glmalpha(60, 3, BeQuiet = true);
             reads = recordNcReads(t, "netcdf.getVar");
-            for request = {1, "Shannon"}
+            for request = {1, "Shannon", "Shannon+ties"}
                 t.verifyError(@() ulmo.slepian.glmalpha(60, 3, Truncation = request{1}, ...
                     SortByConcentration = false), 'ULMO:glmalpha:UnsortedCapTruncation');
             end
@@ -271,8 +390,8 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
         end
 
         function bandpassWithZeroMinimumMatchesLowpass(testCase)
-            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(60, [0, 4], SaveData = false, BeQuiet = true);
-            [lowpass, lowpassV, ~, ~, lowpassN] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
+            [G, V, N] = ulmo.slepian.glmalpha(60, [0, 4], SaveData = false, BeQuiet = true);
+            [lowpass, lowpassV, lowpassN] = ulmo.slepian.glmalpha(60, 4, SaveData = false, BeQuiet = true);
             testCase.verifyEqual(G.' * G, eye(25), AbsTol = 1e-12);
             testCase.verifyEqual(sort(V), sort(lowpassV), AbsTol = 1e-12);
             testCase.verifyEqual(N, lowpassN, AbsTol = 1e-12);
@@ -285,7 +404,7 @@ classdef glmalphaPolarCapTest < matlab.unittest.TestCase
             minDegree = 2;
             maxDegree = 4;
             radius = 60;
-            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(radius, [minDegree, maxDegree], BeQuiet = true);
+            [G, V, N] = ulmo.slepian.glmalpha(radius, [minDegree, maxDegree], BeQuiet = true);
             firstRetainedRow = minDegree ^ 2 + 1;
             nModes = (maxDegree + 1) ^ 2 - minDegree ^ 2;
             testCase.verifySize(G, [25, nModes]);

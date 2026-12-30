@@ -46,9 +46,10 @@
 %       Partially missing fields and unmatched epochs raise an error.
 %       Default flag: false.
 %   Truncation (name-value) - Number of leading Slepian modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter rounds
-%       the Shannon number for degrees 2 to L and retains at least one mode.
-%       Default selection: "Shannon".
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
+%       Only "Shannon+ties" supports cached fits. Other selections require
+%       ForceNew=true and SaveData=false.
+%       Default selection: "Shannon+ties".
 %   PolynomialDegree (name-value) - Polynomial degree for the background in the fit.
 %       Default degree: 2.
 %   Periods (name-value) - Harmonic periods for the background in the fit.
@@ -135,7 +136,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, origins, L, options)
@@ -152,7 +153,7 @@ arguments (Input)
         {mustBeMember(options.DimensionOrder, ["timefirst", "timelast"])} = "timefirst"
     options.TimeRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
     options.RemoveGLDAS (1, 1) logical = false
-    options.Truncation {ulmo.slepian.mustBeTruncation} = "Shannon"
+    options.Truncation {ulmo.slepian.mustBeTruncation} = "Shannon+ties"
     options.PolynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
     options.Periods (1, :) duration {mustBeReal, mustBeFinite, mustBePositive} = years([1, 0.5])
     options.FitRange (1, 2) datetime {mustBeNonempty, mustBeTimeRange}
@@ -184,13 +185,12 @@ if isscalar(radius)
     radius = repmat(radius, nEqs, 1);
 end
 
-% Cache only fits with the default truncation, background model and GRACE corrections
-nondefaultCount = ~strcmpi(options.Truncation, "Shannon");
-if nondefaultCount
+% Resolve fixed counts before checking whether the fit can use the cache
+if isnumeric(options.Truncation) || strcmpi(options.Truncation, "all")
     options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (L + 1) ^ 2 - 4);
 end
 hasFitRange = isfield(options, 'FitRange');
-nondefault = nondefaultCount || options.PolynomialDegree ~= 2 || ...
+nondefault = ~strcmpi(options.Truncation, "Shannon+ties") || options.PolynomialDegree ~= 2 || ...
     ~isequal(options.Periods, years([1, 0.5])) || ...
     ~isequal(corrs, dfltCorrs) || ...
     ~isequal(options.RecomputeDegree1, false);
@@ -257,18 +257,19 @@ for iEq = 1:nEqs
                 'Missing GLDAS data reduced the number of GRACE epochs in the fit by %d.', nMissing);
         end
     end
-    GVN = seismiccapbasis(eqCoords(iEq, :), radius(iEq), L, ...
-        Truncation = options.Truncation, SaveData = options.SaveData);
+    [G, ~, N] = ulmo.slepian.glmalpha(radius(iEq), [2, L], ...
+        CapCentre = eqCoords(iEq, :), Truncation = options.Truncation, ...
+        SaveData = options.SaveData, BeQuiet = true);
 
     [steps(:, iEq), stepStds(:, iEq), relaxs(:, iEq), ...
         relaxStds(:, iEq), stepRelaxCov(:, iEq)] = fitOneEarthquake( ...
-        gsm, GVN{1}, time, origins(iEq), timescales(iEq), fitArgs);
+        gsm, G, time, origins(iEq), timescales(iEq), fitArgs);
 
     if options.SaveData
         saveCache(outPath, steps(:, iEq), stepStds(:, iEq), ...
             relaxs(:, iEq), relaxStds(:, iEq), stepRelaxCov(:, iEq), ...
             origins(iEq), timescales(iEq), eqCoords(iEq, :), radius(iEq), ...
-            L, size(GVN{1}, 2), GVN{3}, fitTime, options);
+            L, size(G, 2), N, fitTime, options);
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
                 filehref(outPath, sprintf('%s correction', eqId)));

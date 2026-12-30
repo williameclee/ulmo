@@ -37,7 +37,8 @@ Encode the final hash in big-endian hexadecimal order, retaining leading zeros.
 `ulmo.slepian.kernelcp` saves the hash of its first output as the global
 netCDF attribute `kernel_hash`. A new geographical basis records the same
 attribute for the full source kernel at the maximum degree, before taking
-the complement or selecting a degree range. Polar caps have no source kernel.
+the complement or selecting a degree range. Circular caps have no source kernel.
+For a centred cap, the hash identifies the full basis after rotation.
 
 `ulmo.slepian.glmalpha` saves `slep_basis_hash` for the full basis in file
 order. Read `G` from `slep_basis` and the column vector `V` from `slep_eigval`
@@ -56,6 +57,8 @@ loading matrices or writing files, use
 [~, slepBasisHash, truncation] = prepareslepianbasis(region, L, "Shannon", ReadMetadataOnly=true);
 ```
 
+For `"Shannon+ties"`, the reader also reads the eigenvalues to count modes
+tied at the cutoff. The basis hash is independent of the retained count.
 If the file is missing, incomplete or lacks the hash, all outputs are empty.
 An ordinary read with saving enabled adds a missing hash once, reading the
 full array even for a subset request. This preserves `date_created` and

@@ -1,7 +1,7 @@
 %% SLEPIANHASHTEST - Checks basis identity, source kernels and metadata reads.
 %
 % Created by
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianHashTest < matlab.unittest.TestCase
     properties
@@ -41,12 +41,11 @@ classdef slepianHashTest < matlab.unittest.TestCase
                     ulmo.nc.writeVariable(kernel, 'localisation_kernel', eye(4), Dimensions={'row', 'col'});
                     ncwriteatt(kernel, '/', 'kernel_hash', char(ulmo.util.hashArray(eye(4))));
                 end
-                outputs = cell(1, 9);
+                outputs = cell(1, 5);
                 [outputs{:}] = ulmo.slepian.glmalpha(t.Region, 1, ReadMetadataOnly=true);
                 t.verifyTrue(all(cellfun(@isempty, outputs)));
-                [outputs{1:5}] = ulmo.slepian.kernelcp(t.Region, 1, ReadMetadataOnly=true);
+                [outputs{1:2}] = ulmo.slepian.kernelcp(t.Region, 1, ReadMetadataOnly=true);
                 t.verifyTrue(all(cellfun(@isempty, outputs)));
-                t.verifySize(outputs{2}, [0 2]);
                 [basis, digest, count] = prepareslepianbasis(t.Region, 1, ReadMetadataOnly=true);
                 t.verifyTrue(isempty(basis) && isempty(digest) && isempty(count));
                 t.verifyNumElements(dir(fullfile(t.Folder, '**', '*.nc')), 2 * incomplete);
@@ -58,7 +57,7 @@ classdef slepianHashTest < matlab.unittest.TestCase
         function sourcePrecedesComplementAndBandSelection(t)
             % The source hash uses every degree, even for a truncated complement.
             args = {t.Region, [1 2], 'Complement', true, 'BeQuiet', true};
-            [G, V, ~, ~, N, ~, ~, ~, digest] = ulmo.slepian.glmalpha(args{:}, Truncation=2);
+            [G, V, N, digest] = ulmo.slepian.glmalpha(args{:}, Truncation=2);
             basis = fullfile(t.BasisFolder, "GLMALPHA-" + t.Region.Id + "-L1_2-anti.nc");
             kernel = fullfile(t.KernelFolder, "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             source = ulmo.util.hashArray(ncread(kernel, 'localisation_kernel'));
@@ -72,23 +71,22 @@ classdef slepianHashTest < matlab.unittest.TestCase
             t.verifyEqual(string(ncreadatt(basis, '/', 'slep_basis_hash')), digest);
 
             reads = recordNcReads(t, "netcdf.getVar");
-            outputs = cell(1, 9);
+            outputs = cell(1, 4);
             [outputs{:}] = ulmo.slepian.glmalpha(args{:}, ReadMetadataOnly=true);
-            for iOutput = [1:4, 6:8]
-                t.verifyEmpty(outputs{iOutput});
-            end
-            t.verifyEqual(outputs{5}, N);
-            t.verifyEqual(outputs{9}, digest);
-            [K, XY, K1, check, actual] = ulmo.slepian.kernelcp(t.Region, 2, ReadMetadataOnly=true);
-            t.verifySize(XY, [0 2]);
-            t.verifyEqual({K, K1, check, actual}, {[], [], [], source});
+            t.verifyEmpty(outputs{1});
+            t.verifyEmpty(outputs{2});
+            t.verifyEqual(outputs{3}, N);
+            t.verifyEqual(outputs{4}, digest);
+            [K, actual] = ulmo.slepian.kernelcp(t.Region, 2, ReadMetadataOnly=true);
+            t.verifyEmpty(K);
+            t.verifyEqual(actual, source);
             t.verifyEqual(reads.names(), "shannon_number");
         end
 
         function missingAndReplacedKernel(t)
             % Neither a missing kernel nor a different saved hash replaces the basis.
             args = {t.Region, 1, 'BeQuiet', true};
-            [G, ~, ~, ~, ~, ~, ~, ~, digest] = ulmo.slepian.glmalpha(args{:});
+            [G, ~, ~, digest] = ulmo.slepian.glmalpha(args{:});
             basis = fullfile(t.BasisFolder, "GLMALPHA-" + t.Region.Id + "-L1.nc");
             kernel = fullfile(t.KernelFolder, "KERNELC-" + t.Region.Id + "-L1-G101.nc");
             before = readBytes(basis);
@@ -134,9 +132,9 @@ classdef slepianHashTest < matlab.unittest.TestCase
             before = {readBytes(basis), readBytes(kernel)};
             [empty, digest, count] = prepareslepianbasis(t.Region, 1, ReadMetadataOnly=true);
             t.verifyTrue(isempty(empty) && isempty(digest) && isempty(count));
-            [~, ~, ~, ~, source] = ulmo.slepian.kernelcp(t.Region, 1, ReadMetadataOnly=true);
+            [~, source] = ulmo.slepian.kernelcp(t.Region, 1, ReadMetadataOnly=true);
             t.verifyEmpty(source);
-            [K, ~, ~, ~, source] = ulmo.slepian.kernelcp(t.Region, 1, SaveData=false, BeQuiet=true);
+            [K, source] = ulmo.slepian.kernelcp(t.Region, 1, SaveData=false, BeQuiet=true);
             t.verifyEqual({K, source}, {Klmlmp, ulmo.util.hashArray(Klmlmp)});
             [selected, digest, count] = prepareslepianbasis(t.Region, 1, 1, SaveData=false);
             t.verifyEqual(digest, expectedHash(G, V(:)));
@@ -183,9 +181,9 @@ classdef slepianHashTest < matlab.unittest.TestCase
         function freshHashesWithoutSaving(t)
             % Unsaved results have the same identifiers as the full arrays in memory.
             args = {t.Region, 1, 'SaveData', false, 'BeQuiet', true};
-            [K, ~, ~, ~, source] = ulmo.slepian.kernelcp(args{:});
+            [K, source] = ulmo.slepian.kernelcp(args{:});
             t.verifyEqual(source, ulmo.util.hashArray(K));
-            [G, V, ~, ~, ~, ~, ~, ~, digest] = ulmo.slepian.glmalpha(args{:});
+            [G, V, ~, digest] = ulmo.slepian.glmalpha(args{:});
             t.verifyEqual(digest, expectedHash(G, V(:)));
             t.verifyEmpty(dir(fullfile(t.Folder, '**', '*.nc')));
             t.verifyFalse(isfile(fullfile(t.Folder, 'gausslegendrecof.mat')));
@@ -193,7 +191,7 @@ classdef slepianHashTest < matlab.unittest.TestCase
 
         function capHashUsesStoredOrder(t)
             % The stored signed-order groups precede concentration sorting.
-            [G, V, ~, ~, N, ~, ~, ~, digest] = ulmo.slepian.glmalpha(60, 3, ...
+            [G, V, N, digest] = ulmo.slepian.glmalpha(60, 3, ...
                 SortByConcentration=false, BeQuiet=true);
             file = fullfile(t.BasisFolder, 'GLMALPHA-Cap60-L3.nc');
             t.verifyEqual(digest, expectedHash(G, V(:)));
@@ -205,6 +203,37 @@ classdef slepianHashTest < matlab.unittest.TestCase
             [~, actual, count] = prepareslepianbasis(60, 3, "all", ReadMetadataOnly=true);
             t.verifyEqual({actual, count}, {digest, 16});
             t.verifyEmpty(dir(fullfile(t.KernelFolder, '*.nc')));
+        end
+
+        function centredCapHashPrecedesTiedSelection(t)
+            % The hash must identify all rotated columns, including omitted modes.
+            isolateWorkerIfiles(t, t.Folder);
+            args = {50, [2 4], 'CapCentre', [141 38], 'BeQuiet', true};
+            [G, ~, N, digest, count] = ulmo.slepian.glmalpha(args{:}, Truncation="Shannon+ties");
+            file = fullfile(t.BasisFolder, 'GLMALPHA-Cap50X141Y38-L2_4.nc');
+            t.verifyEqual(digest, expectedHash(ncread(file, 'slep_basis'), ncread(file, 'slep_eigval')));
+            t.verifyFalse(hasAttribute(file, "kernel_hash"));
+            t.verifyEqual([round(N), count, size(G, 2)], [4 5 5]);
+
+            reads = recordNcReads(t, "netcdf.getVar");
+            [~, ~, ~, actual, count] = ulmo.slepian.glmalpha(args{:}, ...
+                Truncation="Shannon+ties", ReadMetadataOnly=true);
+            t.verifyEqual({actual, count}, {digest, 5});
+            t.verifyEqual(reads.names(), ["shannon_number", "slep_eigval"]);
+        end
+
+        function metadataCountsIncludeTiesOnlyWhenRequested(t)
+            % Resolve a tie without reading any coefficient columns.
+            writeBasisFixture(t.BasisFolder, "Cap30", eye(4), [0.9; 0.5; 0.5; 0.1], 2);
+            [selected, digest, count] = prepareslepianbasis(30, 1, "Shannon+ties");
+            t.verifyEqual([count, size(selected{1}, 2)], [3 3]);
+            reads = recordNcReads(t, "netcdf.getVar");
+            [~, plainHash, plainCount] = prepareslepianbasis(30, 1, "Shannon", ReadMetadataOnly=true);
+            t.verifyEqual({plainHash, plainCount}, {digest, 2});
+            t.verifyEqual(reads.names(), "shannon_number");
+            [empty, tiedHash, tiedCount] = prepareslepianbasis(30, 1, "Shannon+ties", ReadMetadataOnly=true);
+            t.verifyEqual({empty, tiedHash, tiedCount}, {{}, digest, count});
+            t.verifyEqual(reads.names(), ["shannon_number", "shannon_number", "slep_eigval"]);
         end
 
         function suppliedBasisBypassesFiles(t)

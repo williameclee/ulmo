@@ -15,7 +15,7 @@
 %   ulmo.slepian.glmalpha, ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, N, kernelHash] = computeGeographicBasis( ...
         L, region, isComplement, ldim, isBp, EL, EM, ...
@@ -28,7 +28,7 @@ function [G, V, N, kernelHash] = computeGeographicBasis( ...
     % Record the source matrix before taking a complement or selecting degrees.
     args = {'ForceNew', forceNew, 'SaveData', saveData, 'BeQuiet', beQuiet, 'CallChain', callChain};
     if saveData
-        [Kernel, ~, ~, ~, kernelHash] = ulmo.slepian.kernelcp(region, maxL, args{:});
+        [Kernel, kernelHash] = ulmo.slepian.kernelcp(region, maxL, args{:});
     else
         Kernel = ulmo.slepian.kernelcp(region, maxL, args{:});
         kernelHash = strings(0, 0);

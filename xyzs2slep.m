@@ -50,8 +50,7 @@
 %       Unit: dimensionless.
 %       Default basis: {}, computed from region and L.
 %   truncation (name-value) - Number J of leading modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter uses
-%       the rounded full Shannon number even for a supplied subset.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
 %       Omit this option when reusing a design.
 %       Default selection: "Shannon".
 %   missingPolicy (name-value) - Treatment of NaN observations/coordinates.
@@ -137,7 +136,7 @@
 %   2026/10/06, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [coeffs, V, N, fit, design] = xyzs2slep(vals, lon, lat, region, L, options)
 

@@ -1,7 +1,7 @@
 %% KERNELCP_DEMO2
 %
 % Last modified by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function kernelcp_demo2
     L = 18;
@@ -9,7 +9,7 @@ function kernelcp_demo2
     K0 = ulmo.slepian.kernelcp("antarctica", L, Upscale=10);
 
     % Construct the kernel for Antarctica in physical space
-    [K2, ~, ~] = ulmo.slepian.kernelcp("antarctica", L, Upscale=10, RotateBack=true);
+    K2 = ulmo.slepian.kernelcp("antarctica", L, Upscale=10, RotateBack=true);
 
     % Now check the diagonalization of the first kernel
     [C0, V0] = eig(K0);

@@ -2,8 +2,8 @@
 %
 % Syntax
 %   Kernel = ulmo.slepian.kernelcp(region)
-%   [Kernel, XY] = ulmo.slepian.kernelcp(region, L)
-%   [Kernel, XY, K1, K, kernelHash] = ulmo.slepian.kernelcp(region, L, Name=value)
+%   Kernel = ulmo.slepian.kernelcp(region, L)
+%   [Kernel, kernelHash] = ulmo.slepian.kernelcp(region, L, Name=value)
 %
 % Input arguments
 %   region - Concentration region.
@@ -53,16 +53,6 @@
 %       for m = 1 to l.
 %       The first diagonal entry is the fractional area of the region.
 %       Size: ((L+1)^2, (L+1)^2).
-%   XY - Boundary vertices.
-%       Columns give longitude and latitude, respectively.
-%       Size: (nVtx, 2).
-%       Unit: degrees.
-%       Vertices remain in the integration orientation even when the
-%       returned kernel has been rotated back to geographical coordinates.
-%   K1 - Kernel after rotating the row index back to geographical position.
-%   K - Rotation check obtained by applying (0, latc, -lonc) to rows of K1.
-%       Request four outputs when computing the rotated kernel.
-%       Each diagnostic has the size of Kernel, or is scalar zero if absent.
 %   kernelHash - Identifier of the complete returned kernel, after any rotation.
 %       Size: scalar string when available.
 %
@@ -79,8 +69,6 @@
 %   max_sh_degree - Maximum spherical harmonic degree.
 %       netCDF size: scalar.
 %   localisation_kernel - Returned kernel.
-%   localisation_kernel_rows_rotated_back, localisation_kernel_rotation_check
-%       Optional K1 and K. All three matrices use the same coordinates.
 %       netCDF size: (sh_mode_2, sh_mode_1).
 %   lon, lat - Boundary in the integration orientation.
 %       netCDF size: (vertex).
@@ -93,7 +81,7 @@
 %   gausslegendrecof.mat
 %
 % Examples
-%   [Kernel, XY] = ulmo.slepian.kernelcp("greenland", 8, SaveData=false);
+%   Kernel = ulmo.slepian.kernelcp("greenland", 8, SaveData=false);
 %   angles = deg2rad([30, 90, 10, 90]);
 %   K = ulmo.slepian.kernelcp("sqpatch", 4, PatchParameters=angles, SaveData=false);
 %   kernelcp_demo5
@@ -102,12 +90,12 @@
 %   ulmo.slepian.glmalpha
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, FJ Simons (fjsimons@alum.mit.edu)
 %   2017/05/26, Alain Plattner (plattner@alumni.ethz.ch)
 %   2016/09/23, Chris Harig (charig@princeton.edu)
 
-function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
+function [Kernel, kernelHash] = kernelcp(region, L, options)
 
     arguments (Input)
         region {mustBeNonempty}
@@ -127,18 +115,14 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
 
     arguments (Output)
         Kernel (:, :)
-        XY (:, 2)
-        K1 (:, :)
-        K (:, :)
         kernelHash string
     end
 
-    [Kernel, K1, K] = deal([]);
-    XY = zeros(0, 2);
+    Kernel = [];
     kernelHash = strings(0, 0);
 
     useGrid = options.IntegrationMethod == "Grid";
-    needHash = (~useGrid && options.SaveData) || nargout >= 5;
+    needHash = (~useGrid && options.SaveData) || nargout >= 2;
     assert(~useGrid || ~isfield(options, 'QuadratureDegree'), ...
         'ULMO:kernelcp:GridQuadratureDegree', ...
         'Specify QuadratureDegree only for Gauss-Legendre integration.');
@@ -161,7 +145,7 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
             [cacheHit, kernelHash] = inspectKernel(outputPath, needHash || options.ReadMetadataOnly);
         end
         if cacheHit && ~options.ReadMetadataOnly
-            [Kernel, XY, K1, K] = readKernel(outputPath, nargout);
+            Kernel = ncread(outputPath, 'localisation_kernel');
             if needHash && isempty(kernelHash)
                 kernelHash = ulmo.util.hashArray(Kernel);
                 if options.SaveData
@@ -281,11 +265,7 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
             end
         end
 
-        % NOTE : THIS PIECE OF THE CODE IS REPEATED VERBATIM BELOW
-        % By whichever way you obtained the kernel, now check if you might want
-        % to rotate it back so its eigenvectors are "right", right away,
-        % e.g. for Antarctica or ContShelves without needing to rotate as
-        % part of LOCALIZATION
+        % Preserve the grid integration rotation before the common rotation step.
         if options.RotateBack
             disp(' ')
             disp('The input coordinates were rotated. Kernel will be unrotated,')
@@ -293,20 +273,12 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
             disp(' ')
             % Get the rotation parameters for this particular region
             if isa(region, 'ulmo.region.GeoRegion')
-                [XY, lonc, latc] = region.Lonlat;
+                [~, lonc, latc] = region.Lonlat;
             else
-                [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region), patchParameters);
+                [~, lonc, latc] = feval(ulmo.region.regionFuncName(region), patchParameters);
             end
 
-            if nargout < 4
-                % Rotate the kernel, properly
-                [Kernel, ~] = klmlmp2rot(Kernel, lonc, latc);
-            else
-                % Some extra verification in here
-                [Kernel, ~, ~] = klmlmp2rot(Kernel, lonc, latc);
-            end
-            % else
-            %     [lonc, latc, K1, K] = deal(0);
+            Kernel = klmlmp2rot(Kernel, lonc, latc);
         end
     else
         % Gauss-Legendre integration
@@ -437,7 +409,6 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
         % To make this exactly equivalent to Tony's \ylm, i.e. undo what we
         % did above here, taking the output of YLM and multiplying
         Kernel = Kernel / (4 * pi);
-
         % This then makes Kernel(1) the fractional area on the sphere
     end
 
@@ -446,25 +417,14 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
         fprintf('took %.1f seconds.\n', toc(t));
     end
 
-    % NOTE : THIS PIECE OF THE CODE IS REPEATED VERBATIM ABOVE
-    % By whichever way you obtained the kernel, now check if you might want
-    % to rotate it back so its eigenvectors are "right", right away,
-    % e.g. for Antarctica or ContShelves without needing to rotate as
-    % part of LOCALIZATION
+    % Restore the geographical orientation for the requested polar regions
     if rotatedBack
         [XY, lonc, latc] = feval(ulmo.region.regionFuncName(region.Name), ...
             "Upscale", region.Upscale, "Buffer", region.Buffer);
 
-        if nargout < 4
-            % Rotate the kernel, properly
-            [Kernel, K1] = klmlmp2rot(Kernel, lonc, latc);
-            K = 0;
-        else
-            % Some extra verification in here
-            [Kernel, K1, K] = klmlmp2rot(Kernel, lonc, latc);
-        end
+        Kernel = klmlmp2rot(Kernel, lonc, latc);
     else
-        [lonc, latc, K1, K] = deal(0);
+        [lonc, latc] = deal(0);
     end
 
     %% Save the kernel
@@ -472,7 +432,7 @@ function [Kernel, XY, K1, K, kernelHash] = kernelcp(region, L, options)
     if useGrid || ~options.SaveData, return; end
 
     writeKernel(outputPath, regionId, nGL, N, bigl, bigm, XY, Kernel, kernelHash, ...
-        rotatedBack, -lonc, latc, K1, K, nargout >= 4);
+        rotatedBack, -lonc, latc);
 
     if beQuiet <= 1
         fprintf('[ULMO>%s] Saved %s.\n', ...
@@ -525,10 +485,7 @@ elseif strcmp(region, 'sqpatch')
     regionId = "SqPatch" + strjoin(angles, '_');
 else
     angles = rad2deg(patchParameters);
-    angles(1) = 90 - angles(1);
-    angles = round(angles, 6);
-    regionId = "Cap" + num2filename(angles(3)) + "X" + num2filename(angles(2)) + ...
-        "Y" + num2filename(angles(1));
+    regionId = formatCapId(angles(3), [angles(2), 90 - angles(1)]);
 end
 
 name = "KERNELC-" + regionId + "-L" + L + "-G" + nNodes;
@@ -555,24 +512,8 @@ if complete && needHash
 end
 end
 
-function [kernel, XY, K1, K] = readKernel(path, nOutputs)
-kernel = ncread(path, 'localisation_kernel');
-XY = zeros(0, 2);
-K1 = 0;
-K = 0;
-if nOutputs >= 2
-    XY = [ncread(path, 'lon'), ncread(path, 'lat')];
-end
-if nOutputs >= 3 && ulmo.nc.hasVariables(path, "localisation_kernel_rows_rotated_back")
-    K1 = ncread(path, 'localisation_kernel_rows_rotated_back');
-end
-if nOutputs >= 4 && ulmo.nc.hasVariables(path, "localisation_kernel_rotation_check")
-    K = ncread(path, 'localisation_kernel_rotation_check');
-end
-end
-
 function writeKernel(path, regionId, nGL, nNodes, degrees, orders, XY, kernel, kernelHash, ...
-        rotatedBack, rotationZ, rotationY, K1, K, checked)
+        rotatedBack, rotationZ, rotationY)
 folder = fileparts(path);
 if ~isfolder(folder), mkdir(folder); end
 tmp = string(tempname(folder)) + ".nc";
@@ -584,16 +525,10 @@ ulmo.nc.writeVariable(tmp, 'lon', XY(:, 1), Dimensions = {'vertex'}, ...
     Attributes = {'long_name', 'boundary longitude in integration orientation', 'units', 'degrees_east'});
 ulmo.nc.writeVariable(tmp, 'lat', XY(:, 2), Dimensions = {'vertex'}, ...
     Attributes = {'long_name', 'boundary latitude in integration orientation', 'units', 'degrees_north'});
-writeKernelMatrix(tmp, 'localisation_kernel', kernel, 'localisation kernel');
+ulmo.nc.writeVariable(tmp, 'localisation_kernel', kernel, Dimensions = {'sh_mode_1', 'sh_mode_2'}, ...
+    Attributes = {'long_name', 'localisation kernel', 'coordinates', 'sh_degree_1 sh_order_1 sh_degree_2 sh_order_2'});
 
 if rotatedBack
-    % Track which rotations ran
-    writeKernelMatrix(tmp, 'localisation_kernel_rows_rotated_back', K1, ...
-        'localisation kernel with row index rotated back to geographical position');
-    if checked
-        writeKernelMatrix(tmp, 'localisation_kernel_rotation_check', K, ...
-            'rotation check after applying (0, latc, -lonc) to rows of the intermediate kernel');
-    end
     comment = ['Active rotation from integration to geographical position following plm2rot. ', ...
         'First rotate about fixed z (positive from +y towards +x), ', ...
         'then about fixed y (positive from +x towards +z).'];
@@ -613,9 +548,4 @@ ulmo.nc.writeCreationTime(tmp);
 assert(~isfolder(path), 'ULMO:kernelcp:InvalidDestination', ...
     'Cannot replace the directory %s with a kernel file.', path);
 movefile(tmp, path, 'f');
-end
-
-function writeKernelMatrix(path, name, values, longName)
-ulmo.nc.writeVariable(path, name, values, Dimensions = {'sh_mode_1', 'sh_mode_2'}, ...
-    Attributes = {'long_name', longName, 'coordinates', 'sh_degree_1 sh_order_1 sh_degree_2 sh_order_2'});
 end

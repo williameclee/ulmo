@@ -6,7 +6,7 @@
 %   2026/11/05, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianCacheWritesTest < matlab.unittest.TestCase
 
@@ -66,18 +66,18 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
             t.verifyEqual(snapshot(t.Folder), before);
 
             % A forced calculation bypasses both files. Mode signs are arbitrary.
-            [basis, values, degrees, orders, shannonNumber] = ulmo.slepian.glmalpha( ...
+            [basis, values, shannonNumber] = ulmo.slepian.glmalpha( ...
                 name, 1, ForceNew = true, SaveData = saveData, BeQuiet = true);
             [~, ~, ~, ~, ~, ~, ~, ~, toBasis] = addmon(1);
             t.verifyEqual(basis * diag(values) * basis', expected(toBasis, toBasis), AbsTol = 1e-12);
-            t.verifyEqual(degrees, EL);
-            t.verifyEqual(orders, EM);
             t.verifyEqual(shannonNumber, trace(expected), AbsTol = 1e-12);
 
             if saveData
                 t.verifyEqual(ncread(kernelFile, 'localisation_kernel'), expected, AbsTol = 1e-12);
                 t.verifyEqual(string(ncreadatt(kernelFile, '/', 'region_id')), string(region.Id));
                 t.verifyEqual([ncread(kernelFile, 'lon'), ncread(kernelFile, 'lat')], XY);
+                t.verifyEqual(ncread(basisFile, 'sh_degree'), int32(EL));
+                t.verifyEqual(ncread(basisFile, 'sh_order'), int32(EM));
                 t.verifyEqual(ncread(basisFile, 'slep_basis'), basis);
                 t.verifyEqual(ncread(basisFile, 'slep_eigval'), values.');
                 t.verifyEqual(ncread(basisFile, 'shannon_number'), shannonNumber);

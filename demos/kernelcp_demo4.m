@@ -1,11 +1,11 @@
 %% KERNELCP_DEMO4
 %
 % Last modified by
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function kernelcp_demo4
     L = 18;
-    [Klmlmp, ~, ~, ~] = ulmo.slepian.kernelcp("antarctica", L, Upscale=10, RotateBack=true);
+    Klmlmp = ulmo.slepian.kernelcp("antarctica", L, Upscale=10, RotateBack=true);
     % Diagonalize
     [C, ~] = eig(Klmlmp);
     % What's up with the eigenvalues? They have small imaginary parts when

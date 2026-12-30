@@ -2,9 +2,31 @@
 %
 % Created by
 %   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianModeSelectionTest < matlab.unittest.TestCase
     methods (Test)
+        function extendsOnlyExactTies(t)
+            resolve = @ulmo.slepian.resolveSlepianModeCount;
+            V = [0.3 0.05 0.3-eps(0.3) 0.8 0.3 0.3];
+            [J, idxs] = resolve("sHaNnOn+TiEs", 6, sum(V), Eigenvalues = V);
+            t.verifyEqual(J, 4);
+            t.verifyEqual(idxs, [4 1 5 6]);
+            t.verifyEqual(resolve("Shannon", 6, sum(V)), 2);
+            t.verifyEqual(resolve("Shannon+ties", 3, 0, Eigenvalues = zeros(3, 1)), 3);
+            t.verifyEqual(resolve("Shannon+ties", 2, 1, Eigenvalues = [0.7; 0.3]), 1);
+            t.verifyError(@() resolve("Shannon+ties", 6, sum(V)), ...
+                'ULMO:resolveSlepianModeCount:Eigenvalues');
+
+            % Keep the original order and signs of the selected supplied columns.
+            G = eye(9, 6);
+            G(:, 1) = -G(:, 1);
+            basis = prepareslepianbasis(30, 2, "Shannon+ties", {G, V.', sum(V)});
+            t.verifyEqual(basis, {G(:, [1 4 5 6]), V([1 4 5 6]).', sum(V)});
+        end
+
         function resolvesCountsAndBounds(t)
             resolve = @ulmo.slepian.resolveSlepianModeCount;
             t.verifyEqual(resolve(uint8(3), 8), 3);
