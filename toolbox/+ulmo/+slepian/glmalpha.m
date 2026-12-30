@@ -166,8 +166,8 @@ function [G, V, N] = glmalpha(region, L, options)
     maxL = L(end);
     minDegree = bp * L(1);
     ldim = (maxL + 1) ^ 2 - minDegree ^ 2;
-    request = options.Truncation;
-    includeTies = strcmpi(request, "Shannon+ties");
+    truncation = options.Truncation;
+    inclTruncationTies = strcmpi(truncation, "Shannon+ties");
     callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
 
     if isCap
@@ -193,14 +193,12 @@ function [G, V, N] = glmalpha(region, L, options)
             options.RotateBack = true;
         end
         % The efficient solver needs to return the full spectrum to resolve ties.
-        solverRequest = request;
-        if includeTies
-            solverRequest = "all";
-        end
-        [G, V, N] = glmalpha_eff(region, L, solverRequest, options.RotateBack, ...
+        effTruncation = truncation;
+        if inclTruncationTies, effTruncation = "all"; end
+        [G, V, N] = glmalpha_eff(region, L, effTruncation, options.RotateBack, ...
             ForceNew=options.ForceNew, SaveData=options.SaveData, BeQuiet=options.BeQuiet);
-        if includeTies
-            [~, idxs] = ulmo.slepian.resolveSlepianModeCount(request, numel(V), N, Eigenvalues = V);
+        if inclTruncationTies
+            [~, idxs] = ulmo.slepian.resolveSlepianModeCount(truncation, numel(V), N, Eigenvalues = V);
             G = G(:, idxs);
             V = V(idxs);
         end
@@ -213,9 +211,9 @@ function [G, V, N] = glmalpha(region, L, options)
         'Specify RotateBack only with the efficient method.');
 
     % Reject invalid counts before reading or computing a basis
-    useShannon = includeTies || strcmpi(request, "Shannon");
+    useShannon = inclTruncationTies || strcmpi(truncation, "Shannon");
     if ~useShannon
-        J = ulmo.slepian.resolveSlepianModeCount(request, ldim);
+        J = ulmo.slepian.resolveSlepianModeCount(truncation, ldim);
     end
     if isCap
         assert(options.SortByConcentration || (~useShannon && J == ldim), ...
@@ -261,7 +259,7 @@ function [G, V, N] = glmalpha(region, L, options)
 
     %% Select modes only after saving the complete eigensystem
     if useShannon
-        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(request, ldim, N, Eigenvalues = V);
+        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(truncation, ldim, N, Eigenvalues = V);
     else
         idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && options.SortByConcentration);
     end

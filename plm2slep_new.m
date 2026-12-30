@@ -39,25 +39,15 @@
 %       Default flag: false.
 %   J - Number of leading modes to retain.
 %       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
-%       "Shannon" rounds the full Shannon number and retains at least one mode.
-%       "Shannon+ties" also retains all modes tied exactly at the cutoff.
 %       Default selection: "all".
-%   GVN (name-value) - Supplied basis {G, V, N}. "Shannon+ties" selects by
-%       concentration. Other requests take the leading columns. Both keep
-%       input order and signs.
+%   GVN (name-value) - Supplied basis {G, V, N}.
 %
 % Output arguments
 %   falpha - Expansion coefficients of the function into the Slepian
-%       basis
-%   V - Eigenvalues of the Slepian functions in question
-%   N - Shannon number of the full basis
-%   G - Matrix with the spherical harmonic expansion
-%            coefficients of the Slepian functions used
-%
-% Examples
-%   Project a degree-one field onto a basis concentrated in the Gulf.
-%   >>  plm = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
-%   >>  c = plm2slep_new(plm, region="gulf", L=1);
+%       basis.
+%   V - Eigenvalues of the Slepian functions in question.
+%   N - Shannon number of the full basis.
+%   G - Matrix with the spherical harmonic expansion coefficients of the Slepian functions used.
 %
 % See also
 %   ulmo.slepian.glmalpha, SLEP2PLM_NEW

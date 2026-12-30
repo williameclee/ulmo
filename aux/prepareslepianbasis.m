@@ -9,16 +9,13 @@
 %   L - Maximum harmonic degree.
 %   J (optional) - Number of leading modes to retain.
 %       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
-%       "Shannon" rounds the full Shannon number and retains at least one mode.
-%       "Shannon+ties" also retains all modes tied exactly at the cutoff.
 %       If the requested count exceeds a supplied subset, retain the
 %       entire subset and issue a warning.
 %       Default selection: "Shannon".
-%   GVN (optional) - Supplied basis {G, V, N}, or {} to compute the basis.
+%   GVN (optional) - Supplied basis {G, V, N}.
 %       G is the harmonic coefficient matrix, V contains one concentration
-%       per column, and N is the full Shannon number. "Shannon+ties" selects
-%       by concentration. Other requests take the leading columns.
-%       Default basis: {}.
+%       per column, and N is the full Shannon number.
+%       Default basis: {} (loaded by this function).
 %   SaveData (name-value) - Whether to save computed basis and kernel caches.
 %       Default flag: true.
 %   RequireOrthonormal (name-value) - Whether to check the retained
