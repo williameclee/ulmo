@@ -65,22 +65,22 @@
 %   2026/11/12, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [step, stepStd, relax, relaxStd, stepRelaxCov] = slept2seismic( ...
     slept, time, origins, stdSlept, options)
 
 arguments (Input)
     slept (:, :) {mustBeNumeric, mustBeReal, mustBeNonempty}
-    time (:, 1) {mustBeA(time, {'numeric', 'datetime'}), mustBeNonempty}
-    origins (1, :) {mustBeA(origins, {'numeric', 'datetime'}), mustBeNonempty}
+    time (:, 1) datetime {mustBeNonempty}
+    origins (1, :) datetime {mustBeNonempty}
     stdSlept (:, :) {mustBeNumeric, mustBeReal} = []
     options.PolynomialDegree (1, 1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 2
-    options.Periods (1, :) {mustBeA(options.Periods, {'numeric', 'duration'})} = years([1, 0.5])
-    options.FitRange (1, 2) {mustBeTimeRange} = ...
+    options.Periods (1, :) = years([1, 0.5])
+    options.FitRange (1, 2) datetime {mustBeTimeRange} = ...
         [min(time, [], 'omitmissing'), max(time, [], 'omitmissing')]
     options.RelaxationTimescales (1, :) = []
-    options.TimeBounds {mustBeA(options.TimeBounds, {'numeric', 'datetime'})} = []
+    options.TimeBounds = []
 end
 
 assert(size(slept, 1) == numel(time), 'ULMO:slept2seismic:SizeMismatch', ...
@@ -88,11 +88,6 @@ assert(size(slept, 1) == numel(time), 'ULMO:slept2seismic:SizeMismatch', ...
 assert(isempty(stdSlept) || isequal(size(stdSlept), size(time)) || isequal(size(stdSlept), size(slept)), ...
     'ULMO:slept2seismic:SizeMismatch', ...
     'stdSlept must be empty, a column shared by all modes, or the same size as slept.');
-
-time = convertTime(time);
-origins = convertTime(origins);
-fitRange = convertTime(options.FitRange);
-timeBound = convertTime(options.TimeBounds);
 
 relaxOrigins = [];
 if ~isempty(options.RelaxationTimescales)
@@ -103,7 +98,7 @@ end
     time, slept, stdSlept, options.PolynomialDegree, options.Periods, ...
     StepTimes = origins, RelaxationTimes = relaxOrigins, ...
     RelaxationTimescales = options.RelaxationTimescales, ...
-    TimeBounds = timeBound, FitRange = fitRange);
+    TimeBounds = options.TimeBounds, FitRange = options.FitRange);
 
 stepRelaxCov = zeros(size(step));
 if isempty(relaxOrigins)
@@ -116,12 +111,5 @@ end
 nEqs = numel(origins);
 for iMode = 1:size(step, 2)
     stepRelaxCov(:, iMode) = diag(amplitudeCov(:, :, iMode), nEqs);
-end
-end
-
-function time = convertTime(time)
-if isnumeric(time)
-    mustBeReal(time);
-    time = datetime(double(time), 'ConvertFrom', 'datenum');
 end
 end
