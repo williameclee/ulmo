@@ -215,7 +215,7 @@ isDatetime = isdatetime(t);
 if isDatetime
     firstValid = find(~isnat(t), 1);
 
-    assert(~isempty(firstValid), 'fittimeseries:InvalidTime', ...
+    assert(~isempty(firstValid), 'ULMO:fittimeseries:InvalidTime', ...
         'At least one valid time is required.');
 
     tRef = dateshift(t(firstValid), 'start', 'year');
@@ -230,7 +230,7 @@ averageRange = years(averageRange);
 
 if ~isempty(periods)
     assert(isduration(periods) && all(isfinite(periods) & periods > seconds(0)), ...
-        'fittimeseries:InvalidPeriods', 'Periods must be finite, positive durations.');
+        'ULMO:fittimeseries:InvalidPeriods', 'Periods must be finite, positive durations.');
     periods = years(periods);
 end
 

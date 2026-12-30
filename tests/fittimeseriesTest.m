@@ -290,7 +290,7 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                     id = 'ULMO:fittimeseries:InvalidSigma';
                 case 'zeroPeriod'
                     callback = @() fittimeseries(t, x, [], 2, days(0));
-                    id = 'fittimeseries:InvalidPeriods';
+                    id = 'ULMO:fittimeseries:InvalidPeriods';
                 case 'missingData'
                     callback = @() fittimeseries(t, nan(size(x)));
                     id = 'ULMO:fittimeseries:InsufficientData';
