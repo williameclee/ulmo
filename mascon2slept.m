@@ -30,7 +30,6 @@
 %
 % Last modified by
 %   2026/12/30, En-Chi Lee (williameclee@gmail.com)
-%   2024/08/20, williameclee@arizona.edu (@williameclee)
 
 function varargout = mascon2slept(varargin)
     %% Initialisation
