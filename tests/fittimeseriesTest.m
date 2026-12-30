@@ -140,6 +140,21 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
                 'ULMO:fittimeseries:RankDeficient');
         end
 
+        function wrapsWholePeriodLagToZero(testCase, timeType)
+            % Roundoff can put the fitted lag just below zero.
+            elapsed = (-2000:17:4000).';
+            t = days(elapsed);
+            if strcmp(timeType, 'datetime')
+                t = datetime(2000, 1, 1) + t;
+            end
+            x = cospi(2 * (elapsed - 161) / 161);
+            [~, harmon] = fittimeseries(t, x, [], 0, days(161), PeriodicFormat = "amp-phase");
+            lag = harmon(2);
+            testCase.verifyGreaterThanOrEqual(lag, 0);
+            testCase.verifyLessThan(lag, 161);
+            testCase.verifyLessThan(min(lag, 161 - lag), 1e-9);
+        end
+
         function zeroAmplitudeHasUndefinedLag(testCase, timeType)
             t = days((0:13:800).');
             if strcmp(timeType, 'datetime')
