@@ -166,8 +166,10 @@ arguments (Input)
     options.BeQuiet (1, 1) logical = false
 end
 
-% Resolve GRACE corrections at the requested bandwidth.
-assert(L <= product.Degree, 'ULMO:grace2seismic:Bandwidth', 'L must not exceed the GRACE product degree.');
+% Resolve GRACE corrections at the requested bandwidth
+assert(L <= product.Degree, ...
+    'ULMO:grace2seismic:InvalidBandwidth', ...
+    'L must not exceed the GRACE product degree.');
 corrs = gracecorrections(product.Release, options);
 dfltCorrs = gracecorrections(product.Release, struct());
 

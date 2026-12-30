@@ -148,6 +148,14 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyNumElements(dir(fullfile(folder, '*.nc')), 1);
         end
 
+        function rejectsBandwidthAboveProductDegree(testCase)
+            % Reject the request in grace2seismic before calling the loader.
+            L = testCase.Product{3} + 1;
+            testCase.verifyError(@() ulmo.seismic.grace2seismic( ...
+                testCase.Product, 'Sumatra', 60, testCase.Origins(1), L), ...
+                'ULMO:grace2seismic:InvalidBandwidth');
+        end
+
         function sourceDegreeSetsDefaultBandwidth(testCase)
             % JPL RL05 requires source degree 90 even for an analysis at degree 60.
             raw = fullfile(getenv('ORIGINALGRACEDATA'), 'RL05', 'JPL');
@@ -308,7 +316,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             testCase.writeGldasCache(testCase.TimeBound(2:end, :), ULMO_SEISMIC_FIXTURE.plmt(2:end, :, :));
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
-                'ULMO:grace2seismic:GldasCoverage');
+                'ULMO:loadCorrectedGraceData:InvalidGldasCoverage');
             testCase.verifyFalse(isfile(fullfile(testCase.CacheFolder, ...
                 'GRACE2SEISMIC-CSR0660_NOAH21-Sumatra-R60-L4.nc')));
         end
@@ -322,7 +330,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             writelines(lines, path);
             ULMO_SEISMIC_FIXTURE.time(2) = testCase.Time(1) + days(4);
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
-                'ULMO:grace2seismic:GldasCoverage');
+                'ULMO:loadCorrectedGraceData:InvalidGldasCoverage');
         end
 
         function invalidGraceRejectsFitBeforeGldasRemoval(testCase, invalidCoefficient)
@@ -334,7 +342,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             ULMO_SEISMIC_FIXTURE.plmt(2, 4, 3) = invalidCoefficient;
             for removeGLDAS = [false, true]
                 testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), ...
-                    RemoveGLDAS = removeGLDAS), 'ULMO:grace2seismic:MissingCoefficients');
+                    RemoveGLDAS = removeGLDAS), 'ULMO:loadCorrectedGraceData:MissingCoefficients');
             end
         end
 
@@ -345,7 +353,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             gldas(2, 4, 3) = invalidCoefficient;
             testCase.writeGldasCache(testCase.TimeBound, gldas);
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1), RemoveGLDAS = true), ...
-                'ULMO:grace2seismic:GldasCoverage');
+                'ULMO:loadCorrectedGraceData:InvalidGldasCoverage');
         end
 
         function missingGldasFieldsExcludeObservationsOnlyFromFit(testCase)
@@ -1156,7 +1164,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             ULMO_SEISMIC_FIXTURE.time(1) = ULMO_SEISMIC_FIXTURE.time(1) + days(1);
             testCase.verifyError(@() testCase.call('Sumatra', 60, testCase.Origins(1)), ...
-                'ULMO:grace2seismic:Dates');
+                'ULMO:loadCorrectedGraceData:InvalidTime');
         end
 
         function missingGldasCannotReuseUncorrectedCache(testCase)

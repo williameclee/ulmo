@@ -6,4 +6,8 @@ function [gldas, time] = gldas2plmt(product, L, varargin)
     ULMO_SEISMIC_FIXTURE.gldasArguments = varargin;
     gldas = ULMO_SEISMIC_FIXTURE.gldas;
     time = ULMO_SEISMIC_FIXTURE.time;
+    options = cell2struct(varargin(2:2:end), cellstr(string(varargin(1:2:end))), 2);
+    if isfield(options, 'OutputFormat') && options.OutputFormat == "traditional"
+        gldas = permute(gldas, [2, 3, 1]);
+    end
 end

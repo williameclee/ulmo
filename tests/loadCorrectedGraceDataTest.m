@@ -34,6 +34,23 @@ classdef loadCorrectedGraceDataTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function rejectsBandwidthAboveProductDegree(testCase)
+            % Reject an excessive degree before reading any coefficients.
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            L = testCase.Product{3} + 1;
+            testCase.verifyError(@() ulmo.seismic.processing.loadCorrectedGraceData( ...
+                testCase.Product, L, testCase.Time, testCase.TimeBound, testCase.EarthRadius), ...
+                'ULMO:loadCorrectedGraceData:InvalidBandwidth');
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 0);
+        end
+
+        function rejectsBandwidthAboveLoadedDegree(testCase)
+            % The product supports degree 4, but the fixture ends at degree 3.
+            testCase.verifyError(@() ulmo.seismic.processing.loadCorrectedGraceData( ...
+                testCase.Product, 4, testCase.Time, testCase.TimeBound, testCase.EarthRadius), ...
+                'ULMO:loadCorrectedGraceData:InvalidBandwidth');
+        end
+
         function alignsDatesAndReturnsSignedOrders(testCase)
             % The source order differs from the order of the supplied midpoints.
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
@@ -80,6 +97,7 @@ classdef loadCorrectedGraceDataTest < matlab.unittest.TestCase
             testCase.verifyEqual(opts.Component, "total");
             testCase.verifyEqual(opts.EquatorRadius, testCase.EarthRadius);
             testCase.verifyEqual(opts.LoveNumSource, "ISSM");
+            testCase.verifyEqual(opts.OutputFormat, "traditional");
             testCase.verifyFalse(opts.ForceNew);
             testCase.verifyFalse(opts.SaveData);
             testCase.verifyTrue(opts.BeQuiet);
