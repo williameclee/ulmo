@@ -479,8 +479,8 @@ storedHash = ulmo.nc.readTextAttribute(fileId, 'kernel_hash', AttributeMustExist
 % Relaxed check: if the cache does not store its source kernel's hash, assume it is valid
 % although it is probably not
 if isempty(storedHash)
-    warning('ULMO:glmalpha:KernelHashMismatch', ...
-        'The saved freshness of the cached Slepian basis can not be checked because "kernel_hash" attribute is missing.');
+    warning('ULMO:glmalpha:MissingKernelHash', ...
+        'The saved freshness of the cached Slepian basis cannot be checked because the "kernel_hash" attribute is missing.');
     return
 end
 [~, currentHash] = ulmo.slepian.kernelcp(region, maxL, ReadMetadataOnly=true);

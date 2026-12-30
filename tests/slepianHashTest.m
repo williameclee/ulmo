@@ -137,7 +137,9 @@ classdef slepianHashTest < matlab.unittest.TestCase
             t.verifyEmpty(source);
             [K, source] = ulmo.slepian.kernelcp(t.Region, 1, SaveData=false, BeQuiet=true);
             t.verifyEqual({K, source}, {Klmlmp, ulmo.util.hashArray(Klmlmp)});
-            [selected, count, digest] = prepareslepianbasis(t.Region, 1, 1, SaveData=false);
+            missingKernelWarning = 'ULMO:glmalpha:MissingKernelHash';
+            [selected, count, digest] = t.verifyWarning( ...
+                @() prepareslepianbasis(t.Region, 1, 1, SaveData=false), missingKernelWarning);
             t.verifyEqual(digest, expectedHash(G, V(:)));
             t.verifyEqual(count, 1);
             t.verifyEqual(selected, {double(G(:, 1)), V(1), 2.5});
@@ -146,15 +148,19 @@ classdef slepianHashTest < matlab.unittest.TestCase
             % Ordinary reads without hash outputs add just the missing attributes.
             t.verifyEqual(ulmo.slepian.kernelcp(t.Region, 1, BeQuiet=true), Klmlmp);
             reads = recordNcReads(t, "netcdf.getVar");
-            t.verifyEqual(ulmo.slepian.glmalpha(t.Region, 1, Truncation=2, BeQuiet=true), G(:, 1:2));
+            t.verifyEqual(t.verifyWarning( ...
+                @() ulmo.slepian.glmalpha(t.Region, 1, Truncation=2, BeQuiet=true), ...
+                missingKernelWarning), G(:, 1:2));
             reads.verifySlab('slep_basis');
             t.verifyEqual(string(ncreadatt(kernel, '/', 'kernel_hash')), source);
             t.verifyEqual(string(ncreadatt(basis, '/', 'slep_basis_hash')), digest);
             t.verifyFalse(hasAttribute(basis, "kernel_hash"));
             t.verifyEqual([ulmo.nc.readCreationTime(basis), ulmo.nc.readCreationTime(kernel)], created);
-            [empty, count, savedHash] = prepareslepianbasis(t.Region, 1, ReadMetadataOnly=true);
+            [empty, count, savedHash] = t.verifyWarning( ...
+                @() prepareslepianbasis(t.Region, 1, ReadMetadataOnly=true), missingKernelWarning);
             t.verifyEqual({empty, savedHash, count}, {{}, digest, 3});
-            [~, count, savedHash] = prepareslepianbasis(t.Region, 1, 2, ReadMetadataOnly=true);
+            [~, count, savedHash] = t.verifyWarning( ...
+                @() prepareslepianbasis(t.Region, 1, 2, ReadMetadataOnly=true), missingKernelWarning);
             t.verifyEqual({savedHash, count}, {digest, 2});
         end
 
@@ -175,15 +181,19 @@ classdef slepianHashTest < matlab.unittest.TestCase
             V = [1; 0.75; 0.5; 0.25];
             file = writeBasisFixture(t.BasisFolder, t.Region.Id, G, V, 2.5);
             args = {t.Region, 1, 1, {}, 'SaveData', false};
-            [initial, ~, original] = prepareslepianbasis(args{:});
+            missingKernelWarning = 'ULMO:glmalpha:MissingKernelHash';
+            [initial, ~, original] = t.verifyWarning( ...
+                @() prepareslepianbasis(args{:}), missingKernelWarning);
             G(:, 4) = -G(:, 4);
             ncwrite(file, 'slep_basis', G);
-            [selected, ~, changedG] = prepareslepianbasis(args{:});
+            [selected, ~, changedG] = t.verifyWarning( ...
+                @() prepareslepianbasis(args{:}), missingKernelWarning);
             t.verifyEqual(selected, initial);
             t.verifyNotEqual(changedG, original);
             V(4) = 0.1;
             ncwrite(file, 'slep_eigval', V);
-            [selected, ~, changedV] = prepareslepianbasis(args{:});
+            [selected, ~, changedV] = t.verifyWarning( ...
+                @() prepareslepianbasis(args{:}), missingKernelWarning);
             t.verifyEqual(selected, initial);
             t.verifyNotEqual(changedV, changedG);
             t.verifyEqual(changedV, expectedHash(G, V));

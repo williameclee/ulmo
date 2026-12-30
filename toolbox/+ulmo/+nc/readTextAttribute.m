@@ -56,5 +56,5 @@ end
 
 assert(~options.AttributeMustExist, ...
     'ULMO:readTextAttribute:InvalidAttributeName', ...
-    'Cannot find non-empty global attribute %s in the file.', name);
+    'Cannot find global attribute %s in the file.', name);
 end
