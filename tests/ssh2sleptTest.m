@@ -4,7 +4,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef ssh2sleptTest < matlab.unittest.TestCase
     properties
@@ -66,6 +66,22 @@ classdef ssh2sleptTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function usesExpandedCountForTiedModes(t)
+            folder = fullfile(getenv('IFILES'), 'GLMALPHA');
+            id = "Outline" + hash(t.Polygon, 'sha1');
+            writeBasisFixture(folder, id, eye(4), [0.9; 0.5; 0.5; 0.1], 2);
+            args = {'NASASSH', t.Polygon, 1, 'TimeStep', 'midmonth'};
+            ordinary = ulmo.ssh.ssh2slept(args{:});
+            [expanded, ~, basis] = ulmo.ssh.ssh2slept(args{:}, Truncation = "Shannon+ties");
+            t.verifyEqual(size(ordinary, 1), 2);
+            t.verifyEqual(size(expanded, 1), 3);
+            t.verifySize(basis{1}, [4 3]);
+            delete(fullfile(t.Folder, 'NASASSH*.nc'));
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, Truncation = 3), expanded);
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}, Truncation = "Shannon+ties"), expanded);
+            t.verifyEqual(ulmo.ssh.ssh2slept(args{:}), ordinary);
+        end
+
         function descendingNonuniformCyclicSource(t)
             % The source is lon-by-lat even when both coordinate vectors are in descending order.
             lon = (360:-30:0).'; lat = [50; 15; -10; -40];

@@ -1,16 +1,17 @@
-%% NCREADERSTEST - Checks netCDF time and harmonic reads with only the ULMO toolbox.
+%% NCREADERSTEST - Checks netCDF attribute, time and harmonic reads with only the ULMO toolbox.
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 classdef ncReadersTest < matlab.unittest.TestCase
-
     properties
         File
     end
 
     methods (TestMethodSetup)
-
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
@@ -18,10 +19,53 @@ classdef ncReadersTest < matlab.unittest.TestCase
             tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             testCase.File = fullfile(tmp.Folder, 'time.nc');
         end
-
     end
 
     methods (Test)
+        function readsTextAttributeByPathOrFileId(testCase)
+            % Missing files and variable-only attributes have no global value.
+            path = testCase.File;
+            testCase.verifyError(@() ulmo.nc.readTextAttribute(path, "title"), ...
+                'ULMO:readTextAttribute:InvalidFileName');
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(path, "title", AttributeMustExist=false), strings(0, 0));
+            testCase.verifyFalse(isfile(path));
+            nccreate(path, 'time');
+            ncwriteatt(path, '/', 'title', 'Example data');
+            ncwriteatt(path, 'time', 'units', 'days');
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(path, "title"), "Example data");
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(path, "title", AttributeMustExist=false), "Example data");
+
+            % A path read releases the file for writing. A caller-owned ID stays open.
+            fileId = netcdf.open(path, 'WRITE');
+            closeFile = onCleanup(@() netcdf.close(fileId));
+            testCase.verifyError(@() ulmo.nc.readTextAttribute(fileId, "units"), ...
+                'ULMO:readTextAttribute:InvalidAttributeName');
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(fileId, "title", AttributeMustExist=false), "Example data");
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(fileId, "units", AttributeMustExist=false), strings(0, 0));
+            testCase.verifyTrue(ulmo.nc.hasVariables(fileId, "time"));
+            clear closeFile
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(string(path), "units", AttributeMustExist=false), strings(0, 0));
+        end
+
+        function acceptsEmptyTextAttribute(testCase)
+            % An empty global attribute satisfies the existence check.
+            path = testCase.File;
+            nccreate(path, 'time');
+            ncwriteatt(path, '/', 'title', '');
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(path, "title"), strings(0, 0));
+            testCase.verifyEqual(ulmo.nc.readTextAttribute(path, "title", AttributeMustExist=false), strings(0, 0));
+        end
+
+        function rejectsNumericTextAttribute(testCase)
+            % Optional reads still require text when the attribute exists.
+            path = testCase.File;
+            nccreate(path, 'time');
+            ncwriteatt(path, '/', 'quadrature_degree', int32(200));
+            errorId = 'ULMO:readTextAttribute:InvalidAttributeType';
+            testCase.verifyError(@() ulmo.nc.readTextAttribute(path, "quadrature_degree"), errorId);
+            testCase.verifyError(@() ulmo.nc.readTextAttribute(path, "quadrature_degree", ...
+                AttributeMustExist=false), errorId);
+        end
 
         function readsDateCreatedInUTC(testCase)
             path = testCase.File;
@@ -182,7 +226,5 @@ classdef ncReadersTest < matlab.unittest.TestCase
             ncwriteatt(testCase.File, 'time', 'units', 'days since 2000-01-01 00:00:00');
             testCase.verifyError(read, 'ULMO:readTimeCoordinate:InvalidTime');
         end
-
     end
-
 end

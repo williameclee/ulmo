@@ -12,7 +12,7 @@
 %   [falpha, V, N] = plm2slep_new(__, nosort, J)
 %       Finds the expansion with the specified sorting and the number of
 %       eigenfunctions to use.
-%   [__, MTAP, G] = plm2slep_new(__)
+%   [__, G] = plm2slep_new(__)
 %
 % Input arguments
 %   Plm - Standard-type real spherical harmonic expansion coefficients
@@ -38,32 +38,22 @@
 %       Geographical and supplied bases keep their original order.
 %       Default flag: false.
 %   J - Number of leading modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter rounds
-%       the full Shannon number and retains at least one mode.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
 %       Default selection: "all".
-%   GVN (name-value) - Supplied basis {G, V, N}. Retain the first requested
-%       columns in their supplied order and preserve their signs. An excessive
-%       count issues a warning and retains all supplied columns.
+%   GVN (name-value) - Supplied basis {G, V, N}.
 %
 % Output arguments
 %   falpha - Expansion coefficients of the function into the Slepian
-%       basis
-%   V - Eigenvalues of the Slepian functions in question
-%   N - Shannon number of the full basis
-%   MTAP - Orders of the Slepian functions in question, if preserved
-%   G - Matrix with the spherical harmonic expansion
-%            coefficients of the Slepian functions used
-%
-% Examples
-%   Project a degree-one field onto a basis concentrated in the Gulf.
-%   >>  plm = [0 0 1 0; 1 0 0.3 0; 1 1 0.1 -0.2];
-%   >>  c = plm2slep_new(plm, region="gulf", L=1);
+%       basis.
+%   V - Eigenvalues of the Slepian functions in question.
+%   N - Shannon number of the full basis.
+%   G - Matrix with the spherical harmonic expansion coefficients of the Slepian functions used.
 %
 % See also
 %   ulmo.slepian.glmalpha, SLEP2PLM_NEW
 %
 % Last modified by
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2023/09/26, FJ Simons (fjsimons@alum.mit.edu)
 %   2013/04/24, Chris Harig (charig@princeton.edu)
 
@@ -94,20 +84,21 @@ function varargout = plm2slep_new(varargin)
     maxL = max(L);
     lowPassCap = isnumeric(region) && isscalar(region) && isscalar(L);
     rotated = phi ~= 0 || theta ~= 0 || omega ~= 0;
-    partial = strcmpi(J, "Shannon") || (isnumeric(J) && J < (maxL + 1) ^ 2);
+    useShannon = strcmpi(J, "Shannon") || strcmpi(J, "Shannon+ties");
+    partial = useShannon || (isnumeric(J) && J < (maxL + 1) ^ 2);
 
     %% Select the projection basis
     if ~isempty(GVN)
         mustBeGVN(GVN, maxL);
         [G, V, N] = GVN{:};
-        J = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, SuppliedBasis = true);
+        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, ...
+            Eigenvalues = V, SuppliedBasis = true);
         if J < size(G, 2)
-            G = G(:, 1:J);
-            V = V(1:J);
+            G = G(:, idxs);
+            V = V(idxs);
         end
-        MTAP = NaN;
     elseif ~rotated || (lowPassCap && partial && ~nosort)
-        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
+        [G, V, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
             SortByConcentration = ~nosort, BeQuiet = beQuiet, CallChain = callChain);
         if rotated
             % PTOSLEP applies these angles to each low-pass mode independently
@@ -119,22 +110,21 @@ function varargout = plm2slep_new(varargin)
         if ~isscalar(L)
             available = available - L(1) ^ 2;
         end
-        useShannon = strcmpi(J, "Shannon");
         if ~useShannon
             J = ulmo.slepian.resolveSlepianModeCount(J, available);
         end
         assert(~nosort || (~useShannon && J == available), ...
             'ULMO:plm2slep:UnsortedCapTruncation', ...
             'With NoSort=true, request all %d cap modes.', available);
-        [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);
+        [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
         if useShannon
-            J = ulmo.slepian.resolveSlepianModeCount(J, available, N);
+            [~, idxs] = ulmo.slepian.resolveSlepianModeCount(J, available, N, Eigenvalues = V);
+        elseif ~nosort
+            idxs = ulmo.slepian.selectSlepianModes(V, J);
         end
         if ~nosort
-            idxs = ulmo.slepian.selectSlepianModes(V, J);
             G = G(:, idxs);
             V = V(idxs);
-            MTAP = MTAP(idxs);
         end
     end
 
@@ -193,7 +183,7 @@ function varargout = plm2slep_new(varargin)
     end
 
     %% Returning requested outputs
-    varargout = {falpha, V, N, MTAP, G};
+    varargout = {falpha, V, N, G};
 
 end
 

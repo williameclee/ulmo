@@ -4,11 +4,14 @@
 %
 % Created by
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef fittimeseriesStepTest < matlab.unittest.TestCase
     properties (TestParameter)
         weighted = {false, true}
-        timeType = {'numeric', 'datetime', 'duration'}
+        timeType = {'datetime', 'duration'}
         transposeData = {false, true}
         eventTimes = struct('single', 2.5, 'multiple', [4, 2])
         format = {'cos-sin', 'sin-cos', 'amp-phase'}
@@ -16,18 +19,15 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-
         function addUlmoPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
         end
-
     end
 
     methods (Test)
-
         function recoversJointSignal(testCase, eventTimes, weighted)
             t = (0:0.05:6)';
             polynomial = [2 + 3 * t + 0.2 * t .^ 2, -1 + 0.5 * t - 0.1 * t .^ 2];
@@ -38,7 +38,7 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             sigma = [];
             if weighted, sigma = 1 + t / 10; end
             [poly, harmon, fitted, ~, ~, ~, step, stepStd] = ...
-                fittimeseries(t, x, sigma, 2, [1, 0.5], StepTimes = eventTimes);
+                fittimeseries(years(t), x, sigma, 2, years([1, 0.5]), StepTimes = years(eventTimes));
             testCase.verifyEqual(poly, [2, -1; 3, 0.5; 0.2, -0.1], AbsTol = 1e-9);
             testCase.verifyEqual(harmon, cat(3, [1, 0; 0, 2], [0, 3; -1, 0]), AbsTol = 1e-9);
             testCase.verifyEqual(step, amplitudes, AbsTol = 1e-9);
@@ -67,13 +67,13 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             inputSigma = sigma;
             if transposeData, inputX = x.'; inputSigma = sigma.'; end
             [poly, harmon, fitted, polyErrors, harmonErrors, polyCov, step, stepStd] = ...
-                fittimeseries(t, inputX, inputSigma, 2, 1, ...
-                StepTimes = events, FitRange = [0.5, 5.5]);
+                fittimeseries(years(t), inputX, inputSigma, 2, years(1), ...
+                StepTimes = years(events), FitRange = years([0.5, 5.5]));
             [averages, amplitudePhase, ~, averageErrors, amplitudePhaseErrors, ~, ...
                 transformedStep, transformedStepStd] = ...
-                fittimeseries(t, inputX, inputSigma, 2, 1, ...
-                StepTimes = events, FitRange = [0.5, 5.5], ...
-                PolynomialFormat = 'average-derivatives', AverageRange = [1, 3], ...
+                fittimeseries(years(t), inputX, inputSigma, 2, years(1), ...
+                StepTimes = years(events), FitRange = years([0.5, 5.5]), ...
+                PolynomialFormat = 'average-derivatives', AverageRange = years([1, 3]), ...
                 PeriodicFormat = 'amp-phase');
             testCase.verifyEqual(transformedStep, step);
             testCase.verifyEqual(transformedStepStd, stepStd);
@@ -125,8 +125,8 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
 
             if weighted
                 [~, ~, ~, ~, ~, ~, scaledStep, scaledStepStd] = ...
-                    fittimeseries(t, inputX, 5 * inputSigma, 2, 1, ...
-                    StepTimes = events, FitRange = [0.5, 5.5]);
+                    fittimeseries(years(t), inputX, 5 * inputSigma, 2, years(1), ...
+                    StepTimes = years(events), FitRange = years([0.5, 5.5]));
                 testCase.verifyEqual(scaledStep, step, AbsTol = 1e-9);
                 testCase.verifyEqual(scaledStepStd, stepStd, AbsTol = 1e-10);
             end
@@ -137,11 +137,8 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             u = (12:0.125:18)';
 
             events = [16, 14];
-            convert = @(value) value;
-
-            if strcmp(timeType, 'duration')
-                convert = @(value) days(value * 365.2425);
-            elseif strcmp(timeType, 'datetime')
+            convert = @years;
+            if strcmp(timeType, 'datetime')
                 convert = @(value) datetime(2005, 7, 1, 'TimeZone', 'UTC') + years(value - 12);
             end
 
@@ -173,9 +170,9 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             if strcmp(reconstruction, 'omitharmonics'), expected = polynomial + stepSignal; end
             if strcmp(reconstruction, 'onlyharmonics'), expected = harmonic; end
             [poly, harmon, fitted, ~, ~, ~, stepAmp] = ...
-                fittimeseries(t, polynomial + harmonic + stepSignal, [], 2, 1, ...
-                StepTimes = 2, PeriodicFormat = format, Reconstruction = reconstruction, ...
-                PolynomialFormat = 'average-derivatives', AverageRange = [1, 3]);
+                fittimeseries(years(t), polynomial + harmonic + stepSignal, [], 2, years(1), ...
+                StepTimes = years(2), PeriodicFormat = format, Reconstruction = reconstruction, ...
+                PolynomialFormat = 'average-derivatives', AverageRange = years([1, 3]));
             testCase.verifyEqual(fitted, expected, AbsTol = 1e-9);
             testCase.verifyEqual(poly, [2 + 6 + 0.2 * 13/3; 3.8; 0.4], AbsTol = 1e-9);
             testCase.verifyEqual(stepAmp, 4, AbsTol = 1e-9);
@@ -189,7 +186,7 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             t = (0:8)';
             x = 2 + 4 * double(t >= 4);
             [~, harmon, fitted, ~, harmonErrors, ~, step] = ...
-                fittimeseries(t, x, [], 0, [], StepTimes = 4, Reconstruction = reconstruction);
+                fittimeseries(years(t), x, [], 0, [], StepTimes = years(4), Reconstruction = reconstruction);
             testCase.verifyEmpty(harmon);
             testCase.verifyEmpty(harmonErrors);
             testCase.verifyEqual(step, 4, AbsTol = 1e-12);
@@ -200,13 +197,11 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
                 testCase.verifyEqual(fitted, x, AbsTol = 1e-12);
                 testCase.verifyEqual(fitted(t == 4), 6, AbsTol = 1e-12);
             end
-
         end
 
         function noEventsReturnZeroRows(testCase, timeType, transposeData)
             t = (0:0.25:4)';
-            convert = @(value) value;
-            if strcmp(timeType, 'duration'), convert = @(value) years(value); end
+            convert = @years;
             if strcmp(timeType, 'datetime'), convert = @(value) datetime(2005, 1, 1) + years(value); end
             x = [1 + t, 2 - t, 3 + 2 * t];
             if transposeData, x = x.'; end
@@ -221,8 +216,7 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
 
         function rejectsInvalidEvents(testCase, timeType)
             t = (0:8)';
-            convert = @(value) value;
-            if strcmp(timeType, 'duration'), convert = @(value) years(value); end
+            convert = @years;
             if strcmp(timeType, 'datetime'), convert = @(value) datetime(2005, 1, 1) + years(value); end
 
             for events = {[2, 2], NaN, Inf, -Inf}
@@ -239,27 +233,26 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
         function rejectsShapeAndComplexEvents(testCase)
             t = (0:8)';
 
-            for events = {[1, 2; 3, 4], 2 + 1i, 'event'}
-                testCase.verifyError(@() fittimeseries(t, t, [], 1, [], StepTimes = events{1}), ...
+            for events = {years([1, 2; 3, 4]), 2 + 1i, 'event'}
+                testCase.verifyError(@() fittimeseries(years(t), t, [], 1, [], StepTimes = events{1}), ...
                     'ULMO:fittimeseries:InvalidStepTimes');
             end
-
         end
 
         function rejectsUnidentifiableDesigns(testCase)
             t = (0:8)';
             % Constant/zero steps, distinct events with identical sampled steps,
             % and an event removed by the fitting interval.
-            for events = {0, -1, 9, [2.2, 2.8]}
-                testCase.verifyError(@() fittimeseries(t, t, [], 1, [], StepTimes = events{1}), ...
+            for events = {years(0), years(-1), years(9), years([2.2, 2.8])}
+                testCase.verifyError(@() fittimeseries(years(t), t, [], 1, [], StepTimes = events{1}), ...
                     'ULMO:fittimeseries:RankDeficient');
             end
 
-            testCase.verifyError(@() fittimeseries(t, t, [], 1, [], ...
-                StepTimes = 3, FitRange = [4, 8]), 'ULMO:fittimeseries:RankDeficient');
+            testCase.verifyError(@() fittimeseries(years(t), t, [], 1, [], ...
+                StepTimes = years(3), FitRange = years([4, 8])), 'ULMO:fittimeseries:RankDeficient');
             % Both sides are sampled, but a harmonic duplicates a step column.
             t = repmat([0; 1], 10, 1);
-            testCase.verifyError(@() fittimeseries(t, t, [], 0, 2, StepTimes = 0.5), ...
+            testCase.verifyError(@() fittimeseries(years(t), t, [], 0, years(2), StepTimes = years(0.5)), ...
                 'ULMO:fittimeseries:RankDeficient');
         end
 
@@ -267,18 +260,18 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             t = (0:10)';
             x = [t, t];
             x(t < 4, 2) = NaN;
-            testCase.verifyError(@() fittimeseries(t, x, [], 1, [], StepTimes = 4), ...
+            testCase.verifyError(@() fittimeseries(years(t), x, [], 1, [], StepTimes = years(4)), ...
                 'ULMO:fittimeseries:RankDeficient');
             x = [t, t];
             sigma = ones(size(x));
             sigma(t >= 4, 2) = NaN;
-            testCase.verifyError(@() fittimeseries(t, x, sigma, 0, [], StepTimes = 4), ...
+            testCase.verifyError(@() fittimeseries(years(t), x, sigma, 0, [], StepTimes = years(4)), ...
                 'ULMO:fittimeseries:RankDeficient');
         end
 
         function countsStepParameters(testCase)
             t = (0:3)';
-            testCase.verifyError(@() fittimeseries(t, t, [], 1, [], StepTimes = [1, 2]), ...
+            testCase.verifyError(@() fittimeseries(years(t), t, [], 1, [], StepTimes = years([1, 2])), ...
                 'ULMO:fittimeseries:InsufficientData');
         end
 
@@ -286,13 +279,11 @@ classdef fittimeseriesStepTest < matlab.unittest.TestCase
             t = (0:8)';
             x = 2 + 4 * double(t >= 4);
             t([2, 3, 8]) = [NaN, Inf, -Inf];
-            [~, ~, fitted, ~, ~, ~, step] = fittimeseries(t, x, [], 0, [], ...
-                StepTimes = 4, Reconstruction = 'onlyharmonics');
+            [~, ~, fitted, ~, ~, ~, step] = fittimeseries(years(t), x, [], 0, [], ...
+                StepTimes = years(4), Reconstruction = 'onlyharmonics');
             testCase.verifyEqual(step, 4, AbsTol = 1e-12);
             testCase.verifyTrue(all(isnan(fitted(~isfinite(t)))));
             testCase.verifyEqual(fitted(isfinite(t)), zeros(nnz(isfinite(t)), 1));
         end
-
     end
-
 end

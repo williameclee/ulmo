@@ -1,25 +1,40 @@
-%% KERNELCP_DEMO1
+%% KERNELCP_DEMO1 - Displays the two stages of the Antarctic kernel rotation.
+%
+% Syntax
+%   kernelcp_demo1()
+%   kernelcp_demo1(CheckRotation=true)
+%
+% Input arguments
+%   CheckRotation (name-value) - Whether to run the optional rotation check in klmlmp2rot.
+%       Default flag: false.
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
-function kernelcp_demo1
+function kernelcp_demo1(options)
+    arguments (Input)
+        options.CheckRotation (1, 1) logical = false
+    end
+
     L = 12;
-    % Construct the kernel for Antarctica rotated to the equator and not
-    % rotated back
-    K0 = ulmo.slepian.kernelcp("antarctica", L, Upscale=10);
-    % Excessive verification
-    xver = 0;
-    % Construct the kernel for Antarctica in physical space which means
-    % the kernel has been rotated back
-    if xver == 1
-        % With extra steps
-        [K2, ~, K1, K] = ulmo.slepian.kernelcp("antarctica", L, Upscale=10, RotateBack=true);
-        % This intermediate result better be very nearly the same:
-        difer(K - K0)
+    region = ulmo.GeoRegion("antarctica", Upscale = 10);
+    K0 = ulmo.slepian.kernelcp(region, L);
+    [~, lonc, latc] = region.Lonlat;
+
+    % Rotate the rows and then the columns. The optional third rotation
+    % checks whether the intermediate kernel recovers the original one.
+    if options.CheckRotation
+        [K2, K1, K] = klmlmp2rot(K0, lonc, latc);
+        fprintf('Relative rotation check error: %.3g\n', norm(K - K0, 'fro') / norm(K0, 'fro'));
     else
-        % Without the extra steps
-        [K2, ~, K1] = ulmo.slepian.kernelcp("antarctica", L, Upscale=10, RotateBack=true);
+        [K2, K1] = klmlmp2rot(K0, lonc, latc);
+    end
+
+    % Some installations store the imagefnan colour table with the coastlines.
+    coasts = getenv('COASTS');
+    if isempty(which('kelim.mat')) && isfile(fullfile(coasts, 'kelim.mat'))
+        originalPath = addpath(coasts, '-end');
+        restorePath = onCleanup(@() path(originalPath));
     end
 
     % Compare the kernels visually

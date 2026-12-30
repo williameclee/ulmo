@@ -2,6 +2,9 @@
 %
 % Created by
 %   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianArgumentsTest < matlab.unittest.TestCase
     properties
@@ -99,6 +102,20 @@ classdef slepianArgumentsTest < matlab.unittest.TestCase
             t.verifyNoCaches();
         end
 
+        function validatesCapCentre(t)
+            % Reject malformed centres and incompatible bases before cache access.
+            for centre = {0, [], [1 2 3], [0 -91], [0 91]}
+                t.verifyError(@() ulmo.slepian.glmalpha(30, 2, CapCentre = centre{1}), ...
+                    'ULMO:glmalpha:InvalidCapCentre');
+            end
+            for option = {{'NumberOfCaps', 2}, {'BlockOrdering', true}, {'Method', "efficient"}}
+                args = option{1};
+                t.verifyError(@() ulmo.slepian.glmalpha(30, 2, args{:}, CapCentre = [20 30]), ...
+                    'ULMO:glmalpha:UnsupportedCapCentre');
+            end
+            t.verifyNoCaches();
+        end
+
         function rejectsOptionsBeforeReadingCompleteCaches(t)
             % Even explicit defaults are invalid when they belong to another method or region.
             kernelFolder = fullfile(t.Folder, 'KERNELC');
@@ -113,7 +130,7 @@ classdef slepianArgumentsTest < matlab.unittest.TestCase
                 IntegrationMethod = "Grid", QuadratureDegree = 200), 'ULMO:kernelcp:GridQuadratureDegree');
             t.verifyError(@() ulmo.slepian.glmalpha(t.Region, 1, RotateBack = true), ...
                 'ULMO:glmalpha:UnexpectedRotateBack');
-            for option = {{'NumberOfCaps', 1}, {'BlockOrdering', false}, ...
+            for option = {{'CapCentre', [0 90]}, {'NumberOfCaps', 1}, {'BlockOrdering', false}, ...
                     {'ContinuationDistance', 0}, {'Rescale', false}}
                 args = option{1};
                 t.verifyError(@() ulmo.slepian.glmalpha(t.Region, 1, args{:}), ...

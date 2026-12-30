@@ -36,9 +36,9 @@ function testPolynomialOutputsAgainstQR(tc)
         if weighted
             errors = sigma;
         end
-        [raw, ~, ~, rawSigmas, ~, rawCov] = fittimeseries(t, x, errors, 2, 1);
-        [avg, ~, ~, avgSigmas, ~, avgCov] = fittimeseries(t, x, errors, 2, 1, ...
-            PolynomialFormat = 'average-derivatives', AverageRange = [1, 4]);
+        [raw, ~, ~, rawSigmas, ~, rawCov] = fittimeseries(years(t), x, errors, 2, years(1));
+        [avg, ~, ~, avgSigmas, ~, avgCov] = fittimeseries(years(t), x, errors, 2, years(1), ...
+            PolynomialFormat = 'average-derivatives', AverageRange = years([1, 4]));
 
         for iSeries = 1:size(x, 2)
             X = G;

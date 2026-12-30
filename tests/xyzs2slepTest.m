@@ -1,7 +1,7 @@
 %% XYZS2SLEPTEST - Verifies harmonic conventions, masked fits, design reuse and propagated errors.
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef xyzs2slepTest < matlab.unittest.TestCase
     properties
@@ -42,7 +42,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             k = (1:80)';
             testCase.Lon = mod(round(k * 137.507764), 360);
             testCase.Lat = round(asind(-0.95 + 1.9 * (k - 0.5) / 80));
-            [testCase.Basis, V, ~, ~, testCase.ShannonNumber] = ...
+            [testCase.Basis, V, testCase.ShannonNumber] = ...
                 ulmo.slepian.glmalpha(testCase.Polygon, 3, 'BeQuiet', true);
             % The gridded fit returns one eigenvalue per row of coefficients.
             testCase.Eigenvalues = V.';
@@ -50,6 +50,20 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function projectsTiedSuppliedModesInInputOrder(t)
+            G = t.Basis(:, [3 4 1 2]);
+            G(:, 1) = -G(:, 1);
+            V = [0.4; 0.05; 0.9; 0.4];
+            x = (1:16).' / 16;
+            [c, v, n, g] = plm2slep_new(t.toPlm(x), t.Polygon, 3, ...
+                GVN = {G, V, sum(V)}, J = "Shannon+ties", Format = "traditional");
+            t.verifyEqual({g, v, n}, {G(:, [1 3 4]), V([1 3 4]), sum(V)});
+            t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            [~, values, shannon, ~, design] = xyzs2slep(cosd(t.Lat), t.Lon, t.Lat, ...
+                t.Polygon, 3, GVN = {G, V, sum(V)}, truncation = "Shannon+ties");
+            t.verifyEqual({design.GVN{1}, values, shannon}, {g, v, n});
+        end
+
         function synthesisRecovery(testCase)
             J = 6;
             c = (1:J)' / 7;
@@ -121,22 +135,22 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             plm = t.toPlm(x);
             for angles = {[0 0 0], [84 73 12]}
                 args = [{60, 3}, num2cell(angles{1})];
-                [full, V, N, orders, G] = plm2slep_new(plm, args{:}, BeQuiet = true);
-                [native, values, ~, nativeOrders] = plm2slep_new(plm, args{:}, ...
+                [full, V, N, G] = plm2slep_new(plm, args{:}, BeQuiet = true);
+                [native, values] = plm2slep_new(plm, args{:}, ...
                     NoSort = true, J = 16, BeQuiet = true);
                 [sorted, idxs] = sort(values, 'descend');
-                t.verifyEqual({V, orders}, {sorted, nativeOrders(idxs)});
+                t.verifyEqual(V, sorted);
                 t.verifyEqual(full, native(idxs), AbsTol = 1e-13);
 
                 J = round(N);
-                [c, v, n, m, g] = plm2slep_new(plm, args{:}, J = "Shannon", BeQuiet = true);
-                t.verifyEqual({v, n, m, g}, {V(1:J), N, orders(1:J), G(:, 1:J)});
+                [c, v, n, g] = plm2slep_new(plm, args{:}, J = "Shannon", BeQuiet = true);
+                t.verifyEqual({v, n, g}, {V(1:J), N, G(:, 1:J)});
                 t.verifyEqual(c, full(1:J), AbsTol = 1e-13);
-                [recovered, v, n, m] = slep2plm_new(c, args{:}, Truncation = J);
-                t.verifyEqual({v, n, m}, {V, N, orders});
+                [recovered, v, n] = slep2plm_new(c, args{:}, Truncation = J);
+                t.verifyEqual({v, n}, {V, N});
                 t.verifyEqual(recovered, t.toPlm(g * c), AbsTol = 1e-13);
             end
-            for request = {1, "Shannon"}
+            for request = {1, "Shannon", "Shannon+ties"}
                 t.verifyError(@() plm2slep_new(plm, [60 84 73 12], 3, ...
                     NoSort = true, J = request{1}), 'ULMO:plm2slep:UnsortedCapTruncation');
             end
@@ -145,17 +159,16 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         function selectsBeforeLowPassRotation(t)
             % Compare both transforms with upstream modes, including their signs.
             args = {60, 3, -72.5, 136, -31};
-            [G, V, ~, ~, N, ~, orders] = glmalphapto(args{:});
+            [G, V, ~, ~, N] = glmalphapto(args{:});
             [V, idxs] = sort(V, 'descend');
             G = G(:, idxs);
-            orders = orders(idxs);
             x = (1:16).' / 16;
             plm = t.toPlm(x);
             polar = ulmo.slepian.glmalpha(60, 3, BeQuiet = true, Truncation = 1);
             t.assertSize(polar, [16 1]);
             reads = recordNcReads(t, "netcdf.getVar");
-            [c, v, n, m, g] = plm2slep_new(plm, args{:}, J = 2, BeQuiet = true);
-            t.verifyEqual({v, n, m, g}, {V(1:2), N, orders(1:2), G(:, 1:2)});
+            [c, v, n, g] = plm2slep_new(plm, args{:}, J = 2, BeQuiet = true);
+            t.verifyEqual({v, n, g}, {V(1:2), N, G(:, 1:2)});
             t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
             expected = t.toPlm(g * c);
             t.verifyEqual(slep2plm_new(c, args{:}, Truncation = 2), expected, AbsTol = 1e-13);
@@ -165,8 +178,8 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
 
             J = round(N);
             c = G(:, 1:J).' * x;
-            [field, v, n, m, count] = slep2plm_new(c, args{:});
-            t.verifyEqual({v, n, m, count}, {V, N, orders, J});
+            [field, v, n, count] = slep2plm_new(c, args{:});
+            t.verifyEqual({v, n, count}, {V, N, J});
             t.verifyEqual(field, t.toPlm(G(:, 1:J) * c), AbsTol = 1e-13);
             t.verifyEqual(slep2plm_new(c, args{:}), field);
         end
@@ -174,27 +187,30 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
         function preservesRotatedBandPassModes(t)
             % SDWCAP and direct quadrature can give different signs and ranks.
             args = {60, [2 3], 84, 73, 12};
-            [G, V, ~, ~, N, ~, orders] = glmalphapto(args{:});
+            [G, V, ~, ~, N] = glmalphapto(args{:});
             [V, idxs] = sort(V, 'descend');
             ids = idxs(1:round(N));
             x = (1:16).' / 16;
-            [c, v, n, m, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon", BeQuiet = true);
-            t.verifyEqual({v, n, m, g}, {V(1:numel(ids)), N, orders(ids), G(:, ids)});
+            [c, v, n, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon", BeQuiet = true);
+            t.verifyEqual({v, n, g}, {V(1:numel(ids)), N, G(:, ids)});
             t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
+            keep = V >= V(round(N));
+            [~, v, n, g] = plm2slep_new(t.toPlm(x), args{:}, J = "Shannon+ties", BeQuiet = true);
+            t.verifyEqual({v, n, g}, {V(keep), N, G(:, idxs(keep))});
         end
 
         function cachedBandPassCapProjection(t)
             % Compute fields and propagated uncertainties from the full native basis.
             args = {60, [2 3], 'BeQuiet', true};
-            [G, V, ~, ~, N, ~, orders] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
+            [G, V, N] = ulmo.slepian.glmalpha(args{:}, SortByConcentration = false);
             [~, idxs] = sort(V, 'descend');
             ids = idxs(1:round(N));
             x = reshape(1:32, 16, 2) / 32;
             fields = cat(3, t.toPlm(x(:, 1)), t.toPlm(x(:, 2)));
             args = [args, {'J', 'Shannon', 'Format', 'traditional'}];
-            [c, v, n, m, g] = plm2slep_new(fields, args{:});
+            [c, v, n, g] = plm2slep_new(fields, args{:});
             sigma = plm2slep_new(fields, args{:}, IsError = true);
-            t.verifyEqual({g, v, n, m}, {G(:, ids), V(ids), N, orders(ids)});
+            t.verifyEqual({g, v, n}, {G(:, ids), V(ids), N});
             t.verifyEqual(c, G(:, ids).' * x, AbsTol = 1e-13);
             t.verifyEqual(sigma, sqrt((G(:, ids) .^ 2).' * x .^ 2), AbsTol = 1e-13);
         end
@@ -207,7 +223,7 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             args = {t.Polygon, 3, 'GVN', {G, V, 1.8}, 'Format', 'traditional'};
             x = reshape(1:32, 16, 2) / 32;
             fields = cat(3, t.toPlm(x(:, 1)), t.toPlm(x(:, 2)));
-            [c, v, n, ~, g] = plm2slep_new(fields, args{:}, J = "Shannon");
+            [c, v, n, g] = plm2slep_new(fields, args{:}, J = "Shannon");
             t.verifyEqual({g, v, n}, {G(:, 1:2), V(1:2), 1.8});
             t.verifyEqual(c, g.' * x, AbsTol = 1e-13);
             sigma = plm2slep_new(fields, args{:}, J = 2, IsError = true);
@@ -337,10 +353,10 @@ classdef xyzs2slepTest < matlab.unittest.TestCase
             testCase.verifyEqual(byCell, actual, 'AbsTol', 2e-11);
             % Verify that the actual kernel excludes the island and includes
             % the disconnected component, rather than only a bounding box.
-            [~, ~, ~, ~, actualN] = ulmo.slepian.glmalpha(region, 3, 'BeQuiet', true);
-            [~, ~, ~, ~, outerN] = ulmo.slepian.glmalpha(xy(1:5, :), 3, 'BeQuiet', true);
-            [~, ~, ~, ~, holeN] = ulmo.slepian.glmalpha(xy(7:11, :), 3, 'BeQuiet', true);
-            [~, ~, ~, ~, islandN] = ulmo.slepian.glmalpha(xy(13:17, :), 3, 'BeQuiet', true);
+            [~, ~, actualN] = ulmo.slepian.glmalpha(region, 3, 'BeQuiet', true);
+            [~, ~, outerN] = ulmo.slepian.glmalpha(xy(1:5, :), 3, 'BeQuiet', true);
+            [~, ~, holeN] = ulmo.slepian.glmalpha(xy(7:11, :), 3, 'BeQuiet', true);
+            [~, ~, islandN] = ulmo.slepian.glmalpha(xy(13:17, :), 3, 'BeQuiet', true);
             testCase.verifyEqual(actualN, outerN - holeN + islandN, 'AbsTol', 2e-3);
         end
 

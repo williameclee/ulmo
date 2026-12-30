@@ -49,7 +49,7 @@ Many functions have been modified from their original versions in the dependent 
 | :--- | :--- | :--- | :--- | :--- |
 | `ulmo.sh.shlmcs2shmode` | Converts degree-major `[l, m, C, S]` rows to one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.sh.shmode2shlmcs` | Restores `[l, m, C, S]` rows from one column of signed-order modes per epoch. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
-| [`ulmo.slepian.glmalpha`](../toolbox/+ulmo/+slepian/glmalpha.m) | Computes a Slepian basis for a polar cap or geographical region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | |
+| [`ulmo.slepian.glmalpha`](../toolbox/+ulmo/+slepian/glmalpha.m) | Computes a Slepian basis for a circular cap or geographical region. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git), [EfficientSlepian](https://github.com/williameclee/EfficientSlepian.git) (optional) | none | |
 | [`ulmo.slepian.kernelcp`](../toolbox/+ulmo/+slepian/kernelcp.m) | Computes the localisation kernel for a patch, named concentration region or longitude–latitude outline. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
 | `ulmo.slepian.resolveSlepianModeCount` | Resolves the number of Slepian modes to retain. | none | none | |
 | `ulmo.slepian.rotateGp` | Rotates the spherical harmonic coefficients of each Slepian mode. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) | none | |
@@ -170,6 +170,7 @@ Many functions have been modified from their original versions in the dependent 
 | `ulmo.nc.writeShmodeVariable` | Defines and writes a complete signed-order array with one column per timestamp. | None | None |
 | `ulmo.nc.readShmodeVariable` | Reads a SH coefficient variable. | [slepian_alpha](https://github.com/csdms-contrib/slepian_alpha.git) for `"lmcs"` | None |
 | `ulmo.nc.hasVariables` | Checks whether a file contains the required netCDF variables. | None | None |
+| `ulmo.nc.readTextAttribute` | Reads a global text attribute using a netCDF file path or open file ID. | None | None |
 | `ulmo.nc.writeCreationTime` | Records the UTC cache creation time in the ISO 8601 global attribute `date_created`. | None | None |
 | `ulmo.nc.readCreationTime` | Reads the UTC creation time from the required global attribute `date_created`. | None | None |
 
@@ -210,4 +211,4 @@ Many functions have been modified from their original versions in the dependent 
 
 ---
 
-Last modified: 2026/12/28, [@williameclee](mailto:williameclee@gmail.com)
+Last modified: 2026/12/30, [@williameclee](mailto:williameclee@gmail.com)

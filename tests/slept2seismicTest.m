@@ -6,16 +6,12 @@
 %   2026/11/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slept2seismicTest < matlab.unittest.TestCase
-
     properties (TestParameter)
         weightMode = {'none', 'shared', 'perMode'}
         background = struct('default', 2, 'linear', 1, 'constant', 0)
-        numericTime = {false, true}
-        numericOrigins = {false, true}
-        numericRange = {false, true}
         nEqs = {1, 2}
         nModes = {1, 3}
         useBounds = {false, true}
@@ -24,18 +20,15 @@ classdef slept2seismicTest < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-
         function addUlmoPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux', 'validation')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
         end
-
     end
 
     methods (Test)
-
         function matchesDirectFitter(testCase, weightMode, background)
             [time, origins, slept, stdSlept] = syntheticSeries();
             slept(17, 1) = NaN;
@@ -51,7 +44,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             end
 
             periods = years([1, 0.5]);
-            if background == 1, periods = 1.7; end
+            if background == 1, periods = years(1.7); end
             if background == 0, periods = []; end
             fitRange = time([8, end - 8]).';
             [~, ~, ~, ~, ~, ~, expectedStep, expectedStepStd] = fittimeseries( ...
@@ -81,7 +74,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             end
 
             [~, ~, ~, ~, ~, ~, expectedStep, expectedStepStd, expectedRelax, expectedRelaxStd, amplitudeCov] = ...
-                fittimeseries(time, slept, stdSlept, 1, 1, StepTimes = origins, ...
+                fittimeseries(time, slept, stdSlept, 1, years(1), StepTimes = origins, ...
                 RelaxationTimes = origins, RelaxationTimescales = eqTimescales, ...
                 FitRange = fitRange, TimeBounds = timeBound);
             expectedStepRelaxCov = zeros(nEqs, nModes);
@@ -92,11 +85,8 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             end
             testCase.verifyGreaterThan(abs(expectedStepRelaxCov), zeros(size(expectedStepRelaxCov)));
 
-            % Convert the bounds independently of the observation times.
-            if useBounds, timeBound = datenum(timeBound); end %#ok<DATNM>
-            origins = datenum(origins.'); %#ok<DATNM>
             [step, stepStd, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
-                slept, time, origins, stdSlept, PolynomialDegree = 1, Periods = 1, ...
+                slept, time, origins, stdSlept, PolynomialDegree = 1, Periods = years(1), ...
                 RelaxationTimescales = eqTimescales.', FitRange = fitRange, TimeBounds = timeBound);
             testCase.verifyEqual(step, expectedStep);
             testCase.verifyEqual(stepStd, expectedStepStd);
@@ -137,13 +127,10 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(newStepRelaxCov, scale^2 * flipud(stepRelaxCov), RelTol = 1e-9);
         end
 
-        function convertsDateInputs(testCase, numericTime, numericOrigins, numericRange)
+        function preservesDateOrientation(testCase)
             [time, origins, slept, stdSlept] = syntheticSeries();
             fitRange = time([9, end - 7]).';
             [expectedStep, expectedStepStd] = ulmo.seismic.slept2seismic(slept, time, origins, stdSlept, FitRange = fitRange);
-            if numericTime, time = datenum(time); end %#ok<DATNM>
-            if numericOrigins, origins = datenum(origins); end %#ok<DATNM>
-            if numericRange, fitRange = datenum(fitRange); end %#ok<DATNM>
             % Date orientation must not change earthquake or mode ordering.
             [step, stepStd] = ulmo.seismic.slept2seismic(slept, time.', origins.', stdSlept, FitRange = fitRange);
             testCase.verifyEqual(step, expectedStep, AbsTol = 1e-10);
@@ -174,9 +161,6 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(relax, zeros(size(expectedStep)));
             testCase.verifyEqual(relaxStd, zeros(size(expectedStep)));
             testCase.verifyEqual(stepRelaxCov, zeros(size(expectedStep)));
-            [serialStep, serialStepStd] = ulmo.seismic.slept2seismic(slept, datenum(time), datenum(origins)); %#ok<DATNM>
-            testCase.verifyEqual(serialStep, expectedStep, AbsTol = 1e-10);
-            testCase.verifyEqual(serialStepStd, expectedStepStd, AbsTol = 1e-10);
             [unweightedStep, unweightedStepStd] = ulmo.seismic.slept2seismic(slept, time, origins, []);
             testCase.verifyEqual(unweightedStep, step);
             testCase.verifyEqual(unweightedStepStd, stepStd);
@@ -189,7 +173,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             stepFun = double(time > origins) + 0.5 * (time == origins);
             slept = backgroundSignal + stepFun * stepAmp;
             [step, ~, relax, relaxStd, stepRelaxCov] = ulmo.seismic.slept2seismic( ...
-                slept, datenum(time), origins, TimeBounds = timeBound, RelaxationTimescales = []); %#ok<DATNM>
+                slept, time, origins, TimeBounds = timeBound, RelaxationTimescales = []);
             testCase.verifyEqual(step, stepAmp, AbsTol = 1e-10);
             testCase.verifyEqual(relax, zeros(size(stepAmp)));
             testCase.verifyEqual(relaxStd, zeros(size(stepAmp)));
@@ -260,13 +244,10 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, time, origins, stdSlept), ...
                 'ULMO:fittimeseries:InvalidSigma');
         end
-
     end
-
 end
 
 function [time, origins, slept, stdSlept, background, amplitudes] = syntheticSeries()
-% Whole-day dates round-trip exactly through MATLAB serial date numbers.
 time = datetime(2003, 1, 1) + days((0:15:2190)');
 t = years(time - time(1));
 

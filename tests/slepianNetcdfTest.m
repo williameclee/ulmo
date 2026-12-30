@@ -4,7 +4,7 @@
 %   2026/12/27, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianNetcdfTest < matlab.unittest.TestCase
     properties
@@ -32,10 +32,22 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function readsThroughLastTie(t)
+            folder = fullfile(t.Folder, 'GLMALPHA');
+            mkdir(folder);
+            V = [0.9; 0.5; 0.5; 0.1];
+            G = eye(4);
+            writeBasisFixture(folder, t.Region.Id, G, V, sum(V));
+            reads = recordNcReads(t, "netcdf.getVar");
+            [basis, values, N] = ulmo.slepian.glmalpha(t.Region, 1, ...
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
+            t.verifyEqual({basis, values, N}, {G(:, 1:3), V(1:3).', sum(V)});
+            reads.verifySlab('slep_basis', [1 1], [4 3]);
+        end
+
         function coordinatesAndComplement(t)
             % Match modes by (degree, order) independently of the solver permutation.
-            [kernel, XY] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
-            t.verifySize(XY, [size(t.Region.Lonlat, 1), 2]);
+            kernel = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
             path = fullfile(t.Folder, 'KERNELC', "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             info = ncinfo(path, 'localisation_kernel');
             t.verifyEmpty(info.ChunkSize);
@@ -47,12 +59,14 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                 t.verifyEqual(ncread(path, "sh_order" + suffix), int32(orders));
                 t.verifyEqual(ncread(path, "sh_degree" + suffix), int32(degrees));
             end
-            [cached, outline, K1, K] = ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true);
-            t.verifyEqual({cached, outline, K1, K}, {kernel, XY, 0, 0});
+            t.verifyEqual(ulmo.slepian.kernelcp(t.Region, 2, BeQuiet = true), kernel);
+            outline = [ncread(path, 'lon'), ncread(path, 'lat')];
+            t.verifyEqual(outline, t.Region.Lonlat);
             t.verifyTrue(any(isnan(outline), 'all'));
 
             args = {t.Region, [0 2], 'Complement', true, 'BeQuiet', true};
-            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:});
+            [G, V, N] = ulmo.slepian.glmalpha(args{:});
+            [EM, EL] = addmout(2);
             [~, indices] = ismember([EL EM], [degrees orders], 'rows');
             complement = eye(9) - kernel(indices, indices);
             t.verifyEqual(G * diag(V) * G', complement, AbsTol = 1e-12);
@@ -61,14 +75,16 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             field = sin((1:9)');
             t.verifyEqual((G .* V) * (G' * field), complement * field, AbsTol = 1e-12);
             basis = fullfile(t.Folder, 'GLMALPHA', "GLMALPHA-" + t.Region.Id + "-L0_2-anti.nc");
+            t.verifyEqual(ncread(basis, 'sh_degree'), int32(EL));
+            t.verifyEqual(ncread(basis, 'sh_order'), int32(EM));
             t.verifyEqual(ncread(basis, 'max_slep_mode'), int32(9));
             t.verifyEqual(ncread(basis, 'min_sh_degree'), int32(0));
             t.verifyEqual(ncread(basis, 'max_sh_degree'), int32(2));
             t.verifyEmpty(ncinfo(basis, 'slep_basis').ChunkSize);
             t.verifyEqual(string(ncreadatt(basis, 'slep_basis', 'coordinates')), "sh_degree sh_order");
-            cachedBasis = cell(1, 5);
+            cachedBasis = cell(1, 3);
             [cachedBasis{:}] = ulmo.slepian.glmalpha(args{:});
-            t.verifyEqual(cachedBasis, {G, V, EL, EM, N});
+            t.verifyEqual(cachedBasis, {G, V, N});
         end
 
         function basisOnlySkipsHarmonicCoordinates(t)
@@ -85,36 +101,17 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             % Every output count must retain the same order and diagnostic shapes.
             for region = {t.Region, 60}
                 args = {region{1}, 2, 'Truncation', 2, 'BeQuiet', true};
-                expected = cell(1, 8);
+                expected = cell(1, 3);
                 [expected{:}] = ulmo.slepian.glmalpha(args{:});
                 t.verifySize(expected{1}, [9 2]);
                 t.verifySize(expected{2}, [1 2]);
-                t.verifySize(expected{3}, [9 1]);
-                t.verifySize(expected{4}, [9 1]);
-                t.verifySize(expected{5}, [1 1]);
-                if isnumeric(region{1})
-                    t.verifySize(expected{6}, [2 3]);
-                    t.verifySize(expected{7}, [1 2]);
-                    t.verifySize(expected{8}, [1 2]);
-                else
-                    t.verifyEqual(expected(6:8), {[], [], []});
-                end
-                for nOutputs = 1:8
+                t.verifySize(expected{3}, [1 1]);
+                for nOutputs = 1:3
                     actual = cell(1, nOutputs);
                     [actual{:}] = ulmo.slepian.glmalpha(args{:});
                     t.verifyEqual(actual, expected(1:nOutputs));
                 end
             end
-        end
-
-        function readsDegreesWithoutOrders(t)
-            % A three-output call reads the degree coordinate but stops before order.
-            [G, V, degrees] = ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true);
-            reads = recordNcReads(t, "netcdf.getVar");
-            [basis, values, actual] = ulmo.slepian.glmalpha(t.Region, 2, ...
-                Truncation = 2, BeQuiet = true);
-            t.verifyEqual({basis, values, actual}, {G(:, 1:2), V(1:2), degrees});
-            t.verifyEqual(reads.names(), ["shannon_number", "slep_eigval", "slep_basis", "sh_degree"]);
         end
 
         function readsOnlyLeadingGeographicalModes(t)
@@ -141,6 +138,9 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             V = [0.98; 0.95; 0.91; zeros(622, 1)];
             N = sum(V);
             writeBasisFixture(folder, t.Region.Id, G, V, N);
+            % Add the identifier once before measuring selective reads.
+            prepared = ulmo.slepian.glmalpha(t.Region, 24, Truncation = 1, BeQuiet = true);
+            t.verifyEqual(prepared, G(:, 1));
             reads = recordNcReads(t, "netcdf.getVar");
             switch reader
                 case "basisOnly"
@@ -152,7 +152,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
                     t.verifyEqual(values, V(1:3));
                 case "project"
                     plm = zeros(addmup(24), 4);
-                    [~, values, shannon, ~, basis] = plm2slep_new(plm, t.Region, 24, ...
+                    [~, values, shannon, basis] = plm2slep_new(plm, t.Region, 24, ...
                         J = "Shannon", NoSort = true, BeQuiet = true);
                     t.verifyEqual(values, V(1:3).');
             end
@@ -162,7 +162,6 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             reads.verifySlab('slep_eigval');
             if reader ~= "basisOnly"
                 t.verifyEqual(shannon, N);
-                expected = [expected, "sh_degree", "sh_order"];
             end
             t.verifyEqual(reads.names(), expected);
         end
@@ -179,16 +178,16 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
 
             reads = recordNcReads(t, "netcdf.getVar");
             args = {t.Region, [1 4], 'Complement', true, 'BeQuiet', true};
-            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
+            [G, V, N] = ulmo.slepian.glmalpha(args{:}, Truncation = "Shannon");
             t.verifyEqual(reads.names(), "localisation_kernel");
             t.verifyEqual(N, 24 - trace(kernel(2:end, 2:end)), AbsTol = 1e-12);
             t.assertSize(G, [25 round(N)]);
             t.verifyLessThan(round(N), 24);
             created = ulmo.nc.readCreationTime(file);
-            [fullG, fullV, degrees, orders, fullN] = ulmo.slepian.glmalpha(args{:}, Truncation = "all");
+            [fullG, fullV, fullN] = ulmo.slepian.glmalpha(args{:}, Truncation = "all");
             t.verifySize(fullG, [25 24]);
-            t.verifyEqual({G, V, EL, EM, N}, ...
-                {fullG(:, 1:round(N)), fullV(1:round(N)), degrees, orders, fullN});
+            t.verifyEqual({G, V, N}, ...
+                {fullG(:, 1:round(N)), fullV(1:round(N)), fullN});
             t.verifyEqual(ulmo.nc.readCreationTime(file), created);
             t.verifyEqual(nnz(reads.names() == "localisation_kernel"), 1);
         end
@@ -196,15 +195,15 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
         function refreshWithOneModeStoresFullComplement(t)
             % A forced calculation returns one mode but replaces all stored modes.
             args = {t.Region, 2, 'Complement', true, 'BeQuiet', true};
-            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(args{:});
+            [G, V, N] = ulmo.slepian.glmalpha(args{:});
             path = fullfile(t.Folder, 'GLMALPHA', "GLMALPHA-" + t.Region.Id + "-L2-anti.nc");
             ncwrite(path, 'slep_basis', zeros(9));
-            one = cell(1, 5);
+            one = cell(1, 3);
             [one{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = 1, ForceNew = true, SaveData = false);
-            t.verifyEqual(one, {G(:, 1), V(1), EL, EM, N});
+            t.verifyEqual(one, {G(:, 1), V(1), N});
             t.verifyEqual(ncread(path, 'slep_basis'), zeros(9));
             [one{:}] = ulmo.slepian.glmalpha(args{:}, Truncation = 1, ForceNew = true);
-            t.verifyEqual(one, {G(:, 1), V(1), EL, EM, N});
+            t.verifyEqual(one, {G(:, 1), V(1), N});
             t.verifyEqual(ncread(path, 'slep_basis'), G);
             t.verifyEqual(ncread(path, 'slep_eigval'), V.');
             t.verifyEqual(ncread(path, 'max_slep_mode'), int32(9));
@@ -245,21 +244,24 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
         function patchNamesAndDegreeZero(t)
             % Circular angles use degrees. Rectangular angles retain the input radians.
             folder = fullfile(t.Folder, 'KERNELC');
-            for angles = {[90 75 30], [102.5 -75.25 30.125]}
-                args = {'patch', 0, 'PatchParameters', deg2rad(angles{1}), 'BeQuiet', true};
-                [kernel, XY] = ulmo.slepian.kernelcp(args{:});
-                [cached, outline] = ulmo.slepian.kernelcp(args{:});
-                t.verifyEqual({cached, outline}, {kernel, XY});
+            angles = [90 75 30; 102.5 -75.25 30.125];
+            files = ["KERNELC-Cap30X75Y0-L0-G101.nc", "KERNELC-Cap30p125Xn75p25Yn12p5-L0-G101.nc"];
+            for iPatch = 1:size(angles, 1)
+                params = angles(iPatch, :);
+                args = {'patch', 0, 'PatchParameters', deg2rad(params), 'BeQuiet', true};
+                kernel = ulmo.slepian.kernelcp(args{:});
+                t.verifyEqual(ulmo.slepian.kernelcp(args{:}), kernel);
+                path = fullfile(folder, files(iPatch));
+                [lon, lat] = caploc([params(2), 90 - params(1)], params(3), 100, 1);
+                t.verifyEqual([ncread(path, 'lon'), ncread(path, 'lat')], [lon, lat], AbsTol = 1e-12);
             end
-            t.verifyTrue(isfile(fullfile(folder, 'KERNELC-Cap30X75Y0-L0-G101.nc')));
-            t.verifyTrue(isfile(fullfile(folder, 'KERNELC-Cap30p125Xn75p25Yn12p5-L0-G101.nc')));
             kernel = ulmo.slepian.kernelcp('sqpatch', 0, PatchParameters = [0.5 1.5 -0.25 1], BeQuiet = true);
             path = fullfile(folder, 'KERNELC-SqPatch0p5_1p5_n0p25_1-L0-G101.nc');
             t.verifyEqual(ncread(path, 'localisation_kernel'), kernel);
-            [G, V, EL, EM, N] = ulmo.slepian.glmalpha(t.Region, 0, BeQuiet = true);
-            cached = cell(1, 5);
+            [G, V, N] = ulmo.slepian.glmalpha(t.Region, 0, BeQuiet = true);
+            cached = cell(1, 3);
             [cached{:}] = ulmo.slepian.glmalpha(t.Region, 0, BeQuiet = true);
-            t.verifyEqual(cached, {G, V, EL, EM, N});
+            t.verifyEqual(cached, {G, V, N});
         end
 
         function ignoresMatAndReplacesIncompleteKernel(t)
@@ -299,7 +301,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             kernelPath = fullfile(t.Folder, 'KERNELC', "KERNELC-" + t.Region.Id + "-L2-G101.nc");
             created = ulmo.nc.readCreationTime(kernelPath);
             ncwrite(kernelPath, 'localisation_kernel', 0.5 * kernel);
-            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true);
+            [G, V, N] = ulmo.slepian.glmalpha(t.Region, 2, BeQuiet = true);
             t.verifyEqual(N, trace(kernel) / 2, AbsTol = 1e-12);
             t.verifyEqual(ncread(path, 'shannon_number'), N);
             t.verifyEqual(ulmo.nc.readCreationTime(kernelPath), created);
