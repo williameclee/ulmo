@@ -12,7 +12,7 @@
 %   [plm, V, N] = slep2plm_new(__, 'Truncation', truncation)
 %       Finds the expansion with the specified number of Slepian functions
 %       to use.
-%   [__, MTAP, truncation] = slep2plm_new(__)
+%   [__, truncation] = slep2plm_new(__)
 %
 % Input arguments
 %   falpha - Slepian expansion coefficients
@@ -37,7 +37,6 @@
 %   plm - Standard-type real spherical harmonic expansion coefficients
 %   V - All concentration eigenvalues in decreasing order.
 %   N - Shannon number of the full basis.
-%   MTAP - Original signed order of each cap mode, empty for geographical regions.
 %   truncation - The number of Slepian functions used in the expansion
 %       The default value is round(N).
 %
@@ -49,7 +48,7 @@
 %   ulmo.slepian.glmalpha, PLM2SLEP_NEW, SLEP2XYZ
 %
 % Last modified by
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2023/10/21, FJ Simons (fjsimons@alum.mit.edu)
 
 function varargout = slep2plm_new(varargin)
@@ -83,14 +82,13 @@ function varargout = slep2plm_new(varargin)
         if rotateSelected && nargout <= 1 && (isempty(truncation) || truncation > 0)
             J = conddefval(truncation, "Shannon");
         end
-        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, Truncation = J, BeQuiet = beQuiet);
+        [G, V, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, BeQuiet = beQuiet);
     else
         % Reuse full rotations and preserve the band-pass SDWCAP modes
-        [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);
+        [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
         idxs = ulmo.slepian.selectSlepianModes(V, numel(V));
         G = G(:, idxs);
         V = V(idxs);
-        MTAP = MTAP(idxs);
     end
 
     truncation = conddefval(truncation, round(N));
@@ -121,7 +119,7 @@ function varargout = slep2plm_new(varargin)
     % plm = coef2lmcosi(G(:, 1:truncation) * falpha(1:truncation));
 
     %% Collecting output
-    varargout = {plm, V, N, MTAP, truncation};
+    varargout = {plm, V, N, truncation};
 
     if nargout > 0
         return

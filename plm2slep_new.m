@@ -12,7 +12,7 @@
 %   [falpha, V, N] = plm2slep_new(__, nosort, J)
 %       Finds the expansion with the specified sorting and the number of
 %       eigenfunctions to use.
-%   [__, MTAP, G] = plm2slep_new(__)
+%   [__, G] = plm2slep_new(__)
 %
 % Input arguments
 %   Plm - Standard-type real spherical harmonic expansion coefficients
@@ -50,7 +50,6 @@
 %       basis
 %   V - Eigenvalues of the Slepian functions in question
 %   N - Shannon number of the full basis
-%   MTAP - Orders of the Slepian functions in question, if preserved
 %   G - Matrix with the spherical harmonic expansion
 %            coefficients of the Slepian functions used
 %
@@ -63,7 +62,7 @@
 %   ulmo.slepian.glmalpha, SLEP2PLM_NEW
 %
 % Last modified by
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2023/09/26, FJ Simons (fjsimons@alum.mit.edu)
 %   2013/04/24, Chris Harig (charig@princeton.edu)
 
@@ -105,9 +104,8 @@ function varargout = plm2slep_new(varargin)
             G = G(:, 1:J);
             V = V(1:J);
         end
-        MTAP = NaN;
     elseif ~rotated || (lowPassCap && partial && ~nosort)
-        [G, V, ~, ~, N, ~, MTAP] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
+        [G, V, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
             SortByConcentration = ~nosort, BeQuiet = beQuiet, CallChain = callChain);
         if rotated
             % PTOSLEP applies these angles to each low-pass mode independently
@@ -126,7 +124,7 @@ function varargout = plm2slep_new(varargin)
         assert(~nosort || (~useShannon && J == available), ...
             'ULMO:plm2slep:UnsortedCapTruncation', ...
             'With NoSort=true, request all %d cap modes.', available);
-        [G, V, ~, ~, N, ~, MTAP] = glmalphapto(region, L, phi, theta, omega);
+        [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
         if useShannon
             J = ulmo.slepian.resolveSlepianModeCount(J, available, N);
         end
@@ -134,7 +132,6 @@ function varargout = plm2slep_new(varargin)
             idxs = ulmo.slepian.selectSlepianModes(V, J);
             G = G(:, idxs);
             V = V(idxs);
-            MTAP = MTAP(idxs);
         end
     end
 
@@ -193,7 +190,7 @@ function varargout = plm2slep_new(varargin)
     end
 
     %% Returning requested outputs
-    varargout = {falpha, V, N, MTAP, G};
+    varargout = {falpha, V, N, G};
 
 end
 

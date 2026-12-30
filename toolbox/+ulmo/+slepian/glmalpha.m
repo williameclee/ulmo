@@ -2,11 +2,11 @@
 %
 % Syntax
 %   G = ulmo.slepian.glmalpha()
-%   [G, V, shDegree, shOrder, N] = ulmo.slepian.glmalpha(region, L)
+%   [G, V, N] = ulmo.slepian.glmalpha(region, L)
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
-%   [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = ...
+%   [G, V, N] = ...
 %       ulmo.slepian.glmalpha(radius, L, NumberOfCaps=2, BlockOrdering=true)
-%   [G, V, shDegree, shOrder, N] = ulmo.slepian.glmalpha(__, Name=value)
+%   [G, V, N] = ulmo.slepian.glmalpha(__, Name=value)
 %
 % Input arguments
 %   region (optional) - Concentration region.
@@ -70,20 +70,9 @@
 %   V - Concentration eigenvalues.
 %       The entries follow the column order of G.
 %       Size: (1, nModes).
-%   shDegree - Spherical harmonic degree of each row of G.
-%       Size: ((Lmax+1)^2, 1).
-%   shOrder - Signed spherical harmonic order of each row of G.
-%       Size: ((Lmax+1)^2, 1).
 %   N - Shannon number.
 %       The sum includes all modes in the degree range.
 %       Size: scalar.
-%   GM2AL - Power of each cap mode at each degree.
-%       Each entry sums the squared coefficients over all orders.
-%       Size: (nModes, Lmax+1) for polar caps.
-%   MTAP - Signed order of each cap mode.
-%       Size: (1, nModes) for polar caps.
-%   IMTAP - Original rank of each cap mode within its signed order.
-%       Size: (1, nModes) for polar caps.
 %
 % Output files
 %   GLMALPHA/GLMALPHA-<regionId>-L<degrees>[-anti].nc
@@ -107,7 +96,7 @@
 %
 % Examples
 %   outline = [0 -60; 120 -60; 120 60; 0 60; 0 -60];
-%   [G, V, ~, ~, N] = ulmo.slepian.glmalpha(outline, 6, ...
+%   [G, V, N] = ulmo.slepian.glmalpha(outline, 6, ...
 %       Truncation="Shannon", SaveData=false);
 %   Gcap = ulmo.slepian.glmalpha(30, 6, NumberOfCaps=2, ...
 %       BlockOrdering=true, ContinuationDistance=0.01, Rescale=true, SaveData=false);
@@ -118,18 +107,19 @@
 %   The Simons method saves the full basis before selection.
 %   Cap caches retain signed-order groups.
 %   BlockOrdering controls only the harmonic rows.
-%   Outputs 6 to 8 are empty for geographical regions.
+%   For standard row ordering, [shOrder, shDegree] = addmout(L(end)).
+%   For block ordering, apply the fourth output of addmout to both vectors.
 %
 % See also
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, FJ Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
 
-function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, options)
+function [G, V, N] = glmalpha(region, L, options)
 
     arguments (Input)
         region {mustBeNonempty, ...
@@ -155,12 +145,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     arguments (Output)
         G (:, :)
         V (1, :)
-        shDegree (:, 1)
-        shOrder (:, 1)
         N (1, 1)
-        GM2AL (:, :)
-        MTAP (1, :)
-        IMTAP (1, :)
     end
 
     isCap = isnumeric(region) && isscalar(region);
@@ -172,7 +157,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     ldim = (maxL + 1) ^ 2 - minDegree ^ 2;
     request = options.Truncation;
     callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
-    [GM2AL, MTAP, IMTAP] = deal([]);
 
     if isCap
         options = resolveCapOptions(options, L);
@@ -195,7 +179,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         if ~isfield(options, 'RotateBack')
             options.RotateBack = true;
         end
-        [shOrder, shDegree] = addmout(maxL);
         [G, V, N] = glmalpha_eff(region, L, request, options.RotateBack, ...
             ForceNew=options.ForceNew, SaveData=options.SaveData, BeQuiet=options.BeQuiet);
         if nargout == 0
@@ -215,10 +198,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         assert(options.SortByConcentration || (~useShannon && J == ldim), ...
             'ULMO:glmalpha:UnsortedCapTruncation', ...
             'With SortByConcentration=false, request all %d cap modes.', ldim);
-        % Each signed order has one mode per supported degree.
-        capOrders = [0, reshape([-1; 1] * (1:maxL), 1, [])];
-        widths = maxL - max(minDegree, abs(capOrders)) + 1;
-        edges = [1, 1 + cumsum(widths)];
     end
 
     %% Reuse a complete basis, even if its kernel has been removed.
@@ -232,6 +211,9 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
     else
         [shOrder, shDegree, ~, blkm] = addmout(maxL);
         if isCap
+            % Each signed order has one mode per supported degree.
+            widths = maxL - max(minDegree, [0, repelem(1:maxL, 2)]) + 1;
+            edges = [1, 1 + cumsum(widths)];
             [G, V, shDegree, shOrder, N] = computeAxisymmetricBasis( ...
                 region, options.NumberOfCaps, L, lp, bp, shOrder, shDegree, blkm, options.BlockOrdering, ...
                 options.ContinuationDistance, false, options.Rescale, edges);
@@ -250,7 +232,7 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         end
     end
 
-    %% Select modes only after saving the complete eigensystem.
+    %% Select modes only after saving the complete eigensystem
     if useShannon
         J = ulmo.slepian.resolveSlepianModeCount(request, ldim, N);
     end
@@ -259,13 +241,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
 
     if cacheHit
         G = readBasisColumns(fileId, idxs, (maxL + 1) ^ 2, ldim);
-        [shDegree, shOrder] = deal([]);
-        if nargout >= 3
-            shDegree = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'sh_degree'), 'double');
-        end
-        if nargout >= 4
-            shOrder = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'sh_order'), 'double');
-        end
         clear closeFile
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
@@ -273,23 +248,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         end
     elseif J < ldim || ~issorted(idxs)
         G = G(:, idxs);
-    end
-
-    if isCap
-        if nargout >= 6
-            GM2AL = zeros(J, maxL + 1);
-            for degree = minDegree:maxL
-                GM2AL(:, degree + 1) = sum(G(shDegree == degree, :) .^ 2, 1).';
-            end
-            if options.ContinuationDistance == 0
-                difer(sum(GM2AL, 2) - 1, [], [], NaN)
-            end
-        end
-        if nargout >= 7
-            groups = discretize(idxs, edges);
-            MTAP = capOrders(groups);
-            IMTAP = idxs - edges(groups) + 1;
-        end
     end
 
     if nargout == 0

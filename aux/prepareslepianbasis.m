@@ -36,7 +36,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function GVN = prepareslepianbasis(region, L, J, GVN, options)
     arguments (Input)
@@ -49,7 +49,7 @@ function GVN = prepareslepianbasis(region, L, J, GVN, options)
     end
 
     if isempty(GVN)
-        [G, V, ~, ~, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
+        [G, V, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
             SaveData = options.SaveData, BeQuiet = true);
     else
         mustBeGVN(GVN, L);
