@@ -38,12 +38,13 @@
 %       Geographical and supplied bases keep their original order.
 %       Default flag: false.
 %   J - Number of leading modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter rounds
-%       the full Shannon number and retains at least one mode.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
+%       "Shannon" rounds the full Shannon number and retains at least one mode.
+%       "Shannon+ties" also retains all modes tied exactly at the cutoff.
 %       Default selection: "all".
-%   GVN (name-value) - Supplied basis {G, V, N}. Retain the first requested
-%       columns in their supplied order and preserve their signs. An excessive
-%       count issues a warning and retains all supplied columns.
+%   GVN (name-value) - Supplied basis {G, V, N}. "Shannon+ties" selects by
+%       concentration. Other requests take the leading columns. Both keep
+%       input order and signs.
 %
 % Output arguments
 %   falpha - Expansion coefficients of the function into the Slepian
@@ -93,16 +94,18 @@ function varargout = plm2slep_new(varargin)
     maxL = max(L);
     lowPassCap = isnumeric(region) && isscalar(region) && isscalar(L);
     rotated = phi ~= 0 || theta ~= 0 || omega ~= 0;
-    partial = strcmpi(J, "Shannon") || (isnumeric(J) && J < (maxL + 1) ^ 2);
+    useShannon = strcmpi(J, "Shannon") || strcmpi(J, "Shannon+ties");
+    partial = useShannon || (isnumeric(J) && J < (maxL + 1) ^ 2);
 
     %% Select the projection basis
     if ~isempty(GVN)
         mustBeGVN(GVN, maxL);
         [G, V, N] = GVN{:};
-        J = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, SuppliedBasis = true);
+        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, ...
+            Eigenvalues = V, SuppliedBasis = true);
         if J < size(G, 2)
-            G = G(:, 1:J);
-            V = V(1:J);
+            G = G(:, idxs);
+            V = V(idxs);
         end
     elseif ~rotated || (lowPassCap && partial && ~nosort)
         [G, V, N] = ulmo.slepian.glmalpha(region, L, Truncation = J, ...
@@ -117,7 +120,6 @@ function varargout = plm2slep_new(varargin)
         if ~isscalar(L)
             available = available - L(1) ^ 2;
         end
-        useShannon = strcmpi(J, "Shannon");
         if ~useShannon
             J = ulmo.slepian.resolveSlepianModeCount(J, available);
         end
@@ -126,10 +128,11 @@ function varargout = plm2slep_new(varargin)
             'With NoSort=true, request all %d cap modes.', available);
         [G, V, ~, ~, N] = glmalphapto(region, L, phi, theta, omega);
         if useShannon
-            J = ulmo.slepian.resolveSlepianModeCount(J, available, N);
+            [~, idxs] = ulmo.slepian.resolveSlepianModeCount(J, available, N, Eigenvalues = V);
+        elseif ~nosort
+            idxs = ulmo.slepian.selectSlepianModes(V, J);
         end
         if ~nosort
-            idxs = ulmo.slepian.selectSlepianModes(V, J);
             G = G(:, idxs);
             V = V(idxs);
         end

@@ -8,14 +8,16 @@
 %   region - Concentration region accepted by ulmo.slepian.glmalpha.
 %   L - Maximum harmonic degree.
 %   J (optional) - Number of leading modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter uses
-%       the rounded full Shannon number, with a minimum of one mode.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
+%       "Shannon" rounds the full Shannon number and retains at least one mode.
+%       "Shannon+ties" also retains all modes tied exactly at the cutoff.
 %       If the requested count exceeds a supplied subset, retain the
 %       entire subset and issue a warning.
 %       Default selection: "Shannon".
 %   GVN (optional) - Supplied basis {G, V, N}, or {} to compute the basis.
 %       G is the harmonic coefficient matrix, V contains one concentration
-%       per column, and N is the full Shannon number.
+%       per column, and N is the full Shannon number. "Shannon+ties" selects
+%       by concentration. Other requests take the leading columns.
 %       Default basis: {}.
 %   SaveData (name-value) - Whether to save computed basis and kernel caches.
 %       Default flag: true.
@@ -54,10 +56,11 @@ function GVN = prepareslepianbasis(region, L, J, GVN, options)
     else
         mustBeGVN(GVN, L);
         [G, V, N] = GVN{:};
-        J = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, SuppliedBasis = true);
+        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(J, size(G, 2), N, ...
+            Eigenvalues = V, SuppliedBasis = true);
         if J < size(G, 2)
-            G = G(:, 1:J);
-            V = V(1:J);
+            G = G(:, idxs);
+            V = V(idxs);
         end
     end
 

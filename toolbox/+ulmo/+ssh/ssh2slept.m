@@ -28,8 +28,7 @@
 %   Unit (name-value) - Height unit for coefficients, "mm" or "m".
 %       Default unit: "mm".
 %   Truncation (name-value) - Number of leading modes to retain.
-%       Specify a positive integer, "all" or "Shannon". The latter uses
-%       the rounded full Shannon number even for a supplied subset.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
 %       Default selection: "Shannon".
 %   GVN (name-value) - Supplied basis {G, V, N}, as in prepareslepianbasis.
 %       A supplied basis bypasses projection cache reads and writes.
@@ -92,7 +91,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, options)
 
@@ -125,7 +124,13 @@ function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, opti
     % Only the standard basis has a corresponding projection cache.
     standardBasis = isempty(options.GVN);
     path = "";
-    if standardBasis && ~strcmpi(options.Truncation, "Shannon")
+    % A cached Shannon number alone cannot determine the count including ties.
+    GVN = {};
+    if standardBasis && strcmpi(options.Truncation, "Shannon+ties")
+        GVN = prepareslepianbasis(region, Lmax, options.Truncation, {}, ...
+            SaveData = options.SaveData);
+        options.Truncation = size(GVN{1}, 2);
+    elseif standardBasis && ~strcmpi(options.Truncation, "Shannon")
         options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (Lmax + 1) ^ 2);
     end
     if standardBasis && ~options.ForceNew
@@ -134,12 +139,12 @@ function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, opti
 
     if path ~= "" && isCompleteProjection(path)
         [sshSlep, time] = readCache(path, timeRange);
-        if nargout >= 3
+        if nargout >= 3 && isempty(GVN)
             GVN = prepareslepianbasis(region, Lmax, size(sshSlep, 1), {}, SaveData = options.SaveData);
         end
     else
         saveProjection = standardBasis && options.SaveData;
-        [sshSlep, time, fit, GVN, obsBuf, timeInfo] = fitRecord(product, region, Lmax, options, saveProjection);
+        [sshSlep, time, fit, GVN, obsBuf, timeInfo] = fitRecord(product, region, Lmax, options, saveProjection, GVN);
         if saveProjection
             path = locateProjectionFile(product, timeConfig, region, Lmax, size(sshSlep, 1));
             writeCache(path, product, Lmax, GVN{3}, obsBuf, sshSlep, time, fit, timeInfo);
@@ -199,7 +204,7 @@ function complete = isCompleteProjection(path)
 end
 
 function [sshSlep, time, fit, basis, obsBuf, timeInfo] = fitRecord(...
-        product, region, Lmax, options, saveProjection)
+        product, region, Lmax, options, saveProjection, basis)
     gridArgs = {product, 'TimeStep', options.TimeStep, 'Interpolation', options.Interpolation, ...
         'OutputFormat', 'ndgrid', 'Unit', 'm', 'BeQuiet', true, 'SaveData', options.SaveData};
     if saveProjection
@@ -218,8 +223,10 @@ function [sshSlep, time, fit, basis, obsBuf, timeInfo] = fitRecord(...
         'ULMO:ssh2slept:SourceGrid', 'Expected a longitude-by-latitude-by-time source grid.');
 
     try
-        basis = prepareslepianbasis(region, Lmax, options.Truncation, options.GVN, ...
-            SaveData = options.SaveData);
+        if isempty(basis)
+            basis = prepareslepianbasis(region, Lmax, options.Truncation, options.GVN, ...
+                SaveData = options.SaveData);
+        end
         [coeffs, fits, obsBuf] = fitgriddedslepian(struct('ssh', sshLonlat), time, lon, lat, ...
             region, Lmax, basis, SkipUnderdeterminedEpochs = true, ...
             SaveData = saveProjection);

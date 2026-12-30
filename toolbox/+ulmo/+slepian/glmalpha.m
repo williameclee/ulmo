@@ -44,8 +44,7 @@
 %       Requires a nonzero continuation distance when true.
 %       Default flag: false.
 %   Truncation (name-value) - Number of leading modes to return.
-%       Specify a positive integer, "all" or "Shannon". The latter rounds
-%       the full Shannon number.
+%       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
 %       Default selection: "all".
 %   SortByConcentration (name-value) - Whether to rank polar-cap modes
 %       by decreasing concentration. Ties retain their original order.
@@ -168,6 +167,7 @@ function [G, V, N] = glmalpha(region, L, options)
     minDegree = bp * L(1);
     ldim = (maxL + 1) ^ 2 - minDegree ^ 2;
     request = options.Truncation;
+    includeTies = strcmpi(request, "Shannon+ties");
     callChain = [options.CallChain, {['ulmo.slepian.', mfilename]}];
 
     if isCap
@@ -192,8 +192,18 @@ function [G, V, N] = glmalpha(region, L, options)
         if ~isfield(options, 'RotateBack')
             options.RotateBack = true;
         end
-        [G, V, N] = glmalpha_eff(region, L, request, options.RotateBack, ...
+        % The efficient solver needs to return the full spectrum to resolve ties.
+        solverRequest = request;
+        if includeTies
+            solverRequest = "all";
+        end
+        [G, V, N] = glmalpha_eff(region, L, solverRequest, options.RotateBack, ...
             ForceNew=options.ForceNew, SaveData=options.SaveData, BeQuiet=options.BeQuiet);
+        if includeTies
+            [~, idxs] = ulmo.slepian.resolveSlepianModeCount(request, numel(V), N, Eigenvalues = V);
+            G = G(:, idxs);
+            V = V(idxs);
+        end
         if nargout == 0
             plotvweightmap(G, V, region, options.BeQuiet, callChain)
         end
@@ -203,7 +213,7 @@ function [G, V, N] = glmalpha(region, L, options)
         'Specify RotateBack only with the efficient method.');
 
     % Reject invalid counts before reading or computing a basis
-    useShannon = strcmpi(request, "Shannon");
+    useShannon = includeTies || strcmpi(request, "Shannon");
     if ~useShannon
         J = ulmo.slepian.resolveSlepianModeCount(request, ldim);
     end
@@ -251,9 +261,10 @@ function [G, V, N] = glmalpha(region, L, options)
 
     %% Select modes only after saving the complete eigensystem
     if useShannon
-        J = ulmo.slepian.resolveSlepianModeCount(request, ldim, N);
+        [J, idxs] = ulmo.slepian.resolveSlepianModeCount(request, ldim, N, Eigenvalues = V);
+    else
+        idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && options.SortByConcentration);
     end
-    idxs = ulmo.slepian.selectSlepianModes(V, J, SortByConcentration = isCap && options.SortByConcentration);
     V = reshape(V(idxs), 1, []);
 
     if cacheHit
