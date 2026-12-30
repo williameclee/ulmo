@@ -441,7 +441,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(reversedSteps, flip(steps, 1));
         end
 
-        function defaultKeepsTiedModesAndSeparatesFits(testCase)
+        function onlyShannonWithTiesUsesFitCache(testCase)
             % The fourth and fifth modes of this cap have equal concentration.
             args = {'Sumatra', 50, testCase.Origins(1), 'Quantity', "GRAV"};
             [~, V, N] = ulmo.slepian.glmalpha(50, [2, 4], SaveData = false, BeQuiet = true);
@@ -449,18 +449,26 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.assertEqual(V(4), V(5));
             testCase.assertGreaterThan(V(5), V(6));
 
-            original = testCase.call(args{:}, Truncation = "Shannon");
             tied = testCase.call(args{:});
-            originalPath = testCase.cache('Sumatra-R50-L4-Shannon');
-            tiedPath = testCase.cache('Sumatra-R50-L4');
-            testCase.verifyEqual(ncread(originalPath, 'max_slep_mode'), int32(4));
-            testCase.verifyEqual(ncread(tiedPath, 'max_slep_mode'), int32(5));
-            testCase.verifyEqual(ncread(tiedPath, 'shannon_number'), N);
+            path = testCase.cache('Sumatra-R50-L4');
+            contents = readbytes(path);
+            testCase.verifyEqual(ncread(path, 'max_slep_mode'), int32(5));
+            testCase.verifyEqual(ncread(path, 'shannon_number'), N);
+
+            % Either flag alone would permit reading or overwriting the default fit.
+            for flags = {{'ForceNew', true}, {'SaveData', false}}
+                testCase.verifyError(@() testCase.call(args{:}, flags{1}{:}, Truncation = "Shannon"), ...
+                    'ULMO:grace2seismic:NondefaultCache');
+            end
+            uncached = {'ForceNew', true, 'SaveData', false};
+            original = testCase.call(args{:}, uncached{:}, Truncation = "sHaNnOn");
+            testCase.verifyEqual(original, testCase.call(args{:}, uncached{:}, Truncation = 4));
             testCase.verifyNotEqual(tied, original);
-            testCase.verifyEqual(testCase.call(args{:}, Truncation = "sHaNnOn"), original);
             testCase.verifyEqual(testCase.call(args{:}, Truncation = "Shannon+ties"), tied);
+            testCase.verifyEqual(readbytes(path), contents);
+            testCase.verifyNumElements(dir(fullfile(testCase.CacheFolder, '*.nc')), 1);
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
-            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 3);
         end
 
         function defaultFitMatchesDirectBasisCalculation(testCase)
@@ -995,7 +1003,8 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         function nondefaultSettingsRequireUncachedMode(testCase)
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             alternatives = {{'PolynomialDegree', 1}, {'Periods', years([])}, {'Truncation', 3}, ...
-                {'Truncation', "all"}, {'Deg1Correction', false}, {'C2030Correction', "TN11e"}};
+                {'Truncation', "all"}, {'Truncation', "Shannon"}, ...
+                {'Deg1Correction', false}, {'C2030Correction', "TN11e"}};
 
             for iOption = 1:numel(alternatives)
                 args = alternatives{iOption};
