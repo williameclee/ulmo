@@ -441,6 +441,58 @@ classdef grace2seismicTest < matlab.unittest.TestCase
             testCase.verifyEqual(reversedSteps, flip(steps, 1));
         end
 
+        function publicInputsMatchBothCaps(testCase)
+            % Recover a step alone for Sumatra and a step and relaxation for Chile.
+            testCase.useTwoEarthquakeCatalogue();
+            global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
+            eqs = ["Sumatra", "Chile"];
+            radii = [50, 70]; % The Sumatra cap has tied modes at the Shannon cutoff.
+            fitRange = [datetime(2003, 1, 1), datetime(2012, 12, 31)];
+            [coords, ~, origins, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs);
+            testCase.assertEqual(timescales, years([NaN; 1.5]));
+            [timeBound, ~, earthRadius] = ulmo.grace.graceepochs(testCase.Product, FillGaps = false);
+            time = mean(timeBound, 2);
+            [gsm, isAvailable] = ulmo.seismic.processing.loadCorrectedGraceData( ...
+                testCase.Product, testCase.Lmax, time, timeBound, earthRadius, SaveData = false);
+            testCase.verifyTrue(all(isAvailable));
+
+            % Fit each cap independently before production can cache either basis.
+            expectedSteps = zeros(size(gsm, 1), numel(eqs));
+            expectedRelaxs = zeros(size(expectedSteps));
+            for iEq = 1:numel(eqs)
+                basis = ulmo.seismic.processing.prepareCapBasis(coords(iEq, :), radii(iEq), ...
+                    testCase.Lmax, SaveData = false);
+                G = basis{1};
+                timescale = timescales(iEq);
+                if ismissing(timescale), timescale = []; end
+                [step, ~, relax] = ulmo.seismic.slept2seismic(gsm.' * G, time, origins(iEq), [], ...
+                    TimeBounds = timeBound, FitRange = fitRange, RelaxationTimescales = timescale);
+                expectedSteps(:, iEq) = G * step.';
+                expectedRelaxs(:, iEq) = G * relax.';
+            end
+
+            % Cache Sumatra alone, then request both caps outside the fitting interval.
+            outputTime = time(end-2:end-1);
+            args = {'FitRange', fitRange, 'Quantity', "GRAV", 'TimeRange', outputTime.'};
+            testCase.call(eqs(1), radii(1), NaT, args{:});
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 2);
+            firstCache = testCase.cache('Sumatra-R50-L4-F20030101_20121231');
+            firstFit = readbytes(firstCache);
+            [~, ~, returnedTime, steps, relaxs] = testCase.call(eqs, radii, NaT(0, 1), args{:});
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 3);
+            testCase.verifyEqual(readbytes(firstCache), firstFit);
+            testCase.verifyEqual(returnedTime, outputTime);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(steps), expectedSteps, AbsTol = 1e-23);
+            testCase.verifyEqual(ulmo.sh.shlmcs2shmode(relaxs), expectedRelaxs, AbsTol = 1e-23);
+
+            % With both fits cached, reconstruction must not reload the observations.
+            [~, ~, cachedTime, cachedSteps, cachedRelaxs] = testCase.call(eqs, radii, NaT(0, 1), args{:});
+            testCase.verifyEqual(ULMO_SEISMIC_FIXTURE.calls, 3);
+            testCase.verifyEqual(cachedTime, outputTime);
+            testCase.verifyEqual(cachedSteps, steps);
+            testCase.verifyEqual(cachedRelaxs, relaxs);
+        end
+
         function onlyShannonWithTiesUsesFitCache(testCase)
             % The fourth and fifth modes of this cap have equal concentration.
             args = {'Sumatra', 50, testCase.Origins(1), 'Quantity', "GRAV"};
@@ -595,17 +647,7 @@ classdef grace2seismicTest < matlab.unittest.TestCase
         end
 
         function catalogueAndExplicitTimescalesShareCache(testCase)
-            % Use a temporary package so the production catalogue stays unchanged.
-            root = fullfile(testCase.Scratch, 'catalogue');
-            package = fullfile(root, '+ulmo', '+seismic');
-            mkdir(package);
-            copyfile(fullfile(testCase.Root, 'toolbox', '+ulmo', '+seismic'), package);
-            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "Sumatra,2004-12-26,95.982,3.295,Indian Ocean,"; ...
-                "Chile,2010-02-27,-72.733,-35.909,Maule,1.5"], fullfile(package, 'earthquake_catalogue.csv'));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
-            testCase.assertEqual(which('ulmo.seismic.grace2seismic'), fullfile(package, 'grace2seismic.m'));
-
+            testCase.useTwoEarthquakeCatalogue();
             global ULMO_SEISMIC_FIXTURE %#ok<GVMIS>
             [seis, seisStd, time, steps, relaxs] = testCase.call(["Sumatra", "Maule"], [60, 70], NaT(0, 1));
             testCase.verifyTrue(isfile(testCase.cache('Sumatra-R60-L4')));
@@ -1131,6 +1173,19 @@ classdef grace2seismicTest < matlab.unittest.TestCase
     end
 
     methods
+        function useTwoEarthquakeCatalogue(testCase)
+            % Use a temporary package so the production catalogue stays unchanged.
+            root = fullfile(testCase.Scratch, 'catalogue');
+            package = fullfile(root, '+ulmo', '+seismic');
+            mkdir(package);
+            copyfile(fullfile(testCase.Root, 'toolbox', '+ulmo', '+seismic'), package);
+            writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
+                "Sumatra,2004-12-26,95.982,3.295,Indian Ocean,"; ...
+                "Chile,2010-02-27,-72.733,-35.909,Maule,1.5"], fullfile(package, 'earthquake_catalogue.csv'));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+            testCase.assertEqual(which('ulmo.seismic.grace2seismic'), fullfile(package, 'grace2seismic.m'));
+        end
+
         function varargout = call(testCase, eqs, radius, origins, varargin)
             [varargout{1:nargout}] = ulmo.seismic.grace2seismic(testCase.Product, eqs, radius, origins, ...
                 testCase.Lmax, 'BeQuiet', true, varargin{:});
