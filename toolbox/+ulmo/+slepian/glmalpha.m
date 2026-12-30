@@ -208,9 +208,7 @@ function [G, V, N, J, basisHash] = glmalpha(region, L, options)
     if options.Method == "efficient"
         assert(~options.Complement && lp, 'ULMO:glmalpha:UnsupportedComputationMethod', ...
             'The efficient method requires a scalar degree and Complement=false.');
-        if options.ReadMetadataOnly
-            return
-        end
+        if options.ReadMetadataOnly, return; end
         assert(exist('glmalpha_eff', 'file') ~= 0, 'ULMO:glmalpha:MissingEfficientSlepian', ...
             'Add EfficientSlepian to the MATLAB path to use the efficient method.');
         if ~isfield(options, 'RotateBack')
@@ -501,7 +499,7 @@ if ~isfolder(folder), mkdir(folder); end
 tmp = string(tempname(folder)) + ".nc";
 cleanup = onCleanup(@() deletefileifpresent(tmp));
 
-ulmo.nc.writeShCoordinate(tmp, shDegree, shOrder);
+ulmo.nc.writeShCoordinate(tmp, shDegree, shOrder); % this also handles max_sh_degree
 nModes = size(G, 2);
 ulmo.nc.writeCoordinate(tmp, 'slep_mode', int32(1:nModes), 'real Slepian basis mode index');
 ulmo.nc.writeVariable(tmp, 'slep_eigval', V, Dimensions = {'slep_mode'}, ...

@@ -160,9 +160,7 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
         end
     end
 
-    if options.ReadMetadataOnly
-        return
-    end
+    if options.ReadMetadataOnly, return; end
 
     %% Computing the kernel matrix
     if beQuiet == 0
