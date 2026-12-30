@@ -54,7 +54,7 @@ To obtain the saved identifier and the number of modes to retain without
 loading matrices or writing files, use
 
 ```matlab
-[~, slepBasisHash, truncation] = prepareslepianbasis(region, L, "Shannon", ReadMetadataOnly=true);
+[~, truncation, slepBasisHash] = prepareslepianbasis(region, L, "Shannon", ReadMetadataOnly=true);
 ```
 
 For `"Shannon+ties"`, the reader also reads the eigenvalues to count modes

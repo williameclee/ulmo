@@ -7,9 +7,9 @@
 %   [G, V] = ulmo.slepian.glmalpha(region, L, Truncation="Shannon")
 %   [G, V, N] = ...
 %       ulmo.slepian.glmalpha(radius, L, NumberOfCaps=2, BlockOrdering=true)
-%   [G, V, N, basisHash, J] = ...
+%   [G, V, N, J, basisHash] = ...
 %       ulmo.slepian.glmalpha(__, Name=value)
-%   [~, ~, N, basisHash] = ...
+%   [~, ~, N, J, basisHash] = ...
 %       ulmo.slepian.glmalpha(region, L, ReadMetadataOnly=true)
 %
 % Input arguments
@@ -70,7 +70,7 @@
 %       Default flag: false.
 %   SaveData (name-value) - Whether to save computed results.
 %       Default flag: true.
-%   ReadMetadataOnly (name-value) - Whether to return N, the saved hash and J without G or V.
+%   ReadMetadataOnly (name-value) - Whether to return N, J and the saved hash without G or V.
 %       Requesting J with "Shannon+ties" also reads the eigenvalues.
 %       A missing or incomplete cache, missing hash or efficient method gives
 %       empty outputs.
@@ -88,10 +88,10 @@
 %   N - Shannon number.
 %       The sum includes all modes in the degree range.
 %       Size: scalar.
-%   basisHash - Identifier of the full basis before mode selection.
-%       Size: scalar string when available. Empty for the efficient method.
 %   J - Number of retained modes after resolving Truncation.
 %       Size: scalar when available.
+%   basisHash - Identifier of the full basis before mode selection.
+%       Size: scalar string when available. Empty for the efficient method.
 %
 % Output files
 %   GLMALPHA/GLMALPHA-<regionId>-L<degrees>[-anti].nc
@@ -144,7 +144,7 @@
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
 
-function [G, V, N, basisHash, J] = glmalpha(region, L, options)
+function [G, V, N, J, basisHash] = glmalpha(region, L, options)
 
     arguments (Input)
         region {mustBeNonempty, ...
@@ -173,8 +173,8 @@ function [G, V, N, basisHash, J] = glmalpha(region, L, options)
         G (:, :)
         V (1, :)
         N {mustBeScalarOrEmpty}
-        basisHash string
         J {mustBeScalarOrEmpty}
+        basisHash string
     end
 
     isCap = isnumeric(region) && isscalar(region);
@@ -252,7 +252,7 @@ function [G, V, N, basisHash, J] = glmalpha(region, L, options)
     [fileId, closeFile] = openBasis(dataPath, options.ForceNew); %#ok<ASGLU>
 
     cacheHit = ~isempty(fileId);
-    needHash = options.SaveData || nargout >= 4;
+    needHash = options.SaveData || nargout >= 5;
     if cacheHit
         if options.ReadMetadataOnly || needHash
             basisHash = ulmo.nc.readTextAttribute(fileId, 'slep_basis_hash', AttributeMustExist=false);
@@ -266,7 +266,7 @@ function [G, V, N, basisHash, J] = glmalpha(region, L, options)
         end
         N = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'shannon_number'));
         if options.ReadMetadataOnly
-            if nargout >= 5 && useShannon
+            if nargout >= 4 && useShannon
                 values = [];
                 if inclTruncationTies
                     values = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'slep_eigval'));
