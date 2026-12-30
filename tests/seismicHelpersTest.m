@@ -25,7 +25,6 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.CatalogueFile = fullfile(fixture.Folder, 'earthquake_catalogue.csv');
             copyfile(fullfile(fileparts(source), 'earthquake_catalogue.csv'), testCase.CatalogueFile);
             copyfile(fullfile(source, 'resolveEarthquakeSpecs.m'), helpers);
-            copyfile(fullfile(source, 'seismiccapbasis.m'), helpers);
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(helpers));
             old = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', old));
@@ -248,13 +247,14 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function polarBasisHasExpectedConcentrationAndOrthonormality(testCase)
-            basis = seismiccapbasis([0, 90], 60, 4, SaveData=false);
-            N = 21 * (1 - cosd(60)) / 2;
-            testCase.verifyEqual(basis{3}, N, AbsTol=1e-12);
-            testCase.verifySize(basis{1}, [25, round(N)]);
-            testCase.verifyEqual(basis{1}.' * basis{1}, eye(round(N)), AbsTol=1e-12);
-            testCase.verifyEqual(basis{1}(1:4, :), zeros(4, round(N)));
-            testCase.verifyGreaterThanOrEqual(-diff(basis{2}), zeros(round(N)-1, 1));
+            [G, V, N] = ulmo.slepian.glmalpha(60, [2, 4], CapCentre = [0, 90], ...
+                Truncation = "Shannon", SaveData = false, BeQuiet = true);
+            expectedN = 21 * (1 - cosd(60)) / 2;
+            testCase.verifyEqual(N, expectedN, AbsTol=1e-12);
+            testCase.verifySize(G, [25, round(expectedN)]);
+            testCase.verifyEqual(G.' * G, eye(round(expectedN)), AbsTol=1e-12);
+            testCase.verifyEqual(G(1:4, :), zeros(4, round(expectedN)));
+            testCase.verifyGreaterThanOrEqual(-diff(V), zeros(1, round(expectedN)-1));
             % Integrate independently to verify the restricted concentration eigenproblem.
             [weights, nodes] = gausslegendrecof(20);
             z = (1 + cosd(60))/2 + (1 - cosd(60))/2 * nodes(:);
@@ -265,19 +265,21 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             Y = ylm([0, 4], [], theta(:), phi(:), [], [], 0, 1);
             Y = Y .* ((-1).^orders(:));
             D = (Y .* repmat(weights, 20, 1).') * Y.' * 2*pi/20;
-            G = basis{1}(5:end, :);
-            testCase.verifyEqual(D(5:end, 5:end) * G, G .* basis{2}.', AbsTol=1e-11);
+            G = G(5:end, :);
+            testCase.verifyEqual(D(5:end, 5:end) * G, G .* V, AbsTol=1e-11);
         end
 
         function capRotatesToEpicentreAndPreservesModeSpectrum(testCase)
             Lmax = 4;
             centre = [121.48, -30.72];
-            polar = seismiccapbasis([0, 90], 60, Lmax, Truncation=4, SaveData=false);
-            rotated = seismiccapbasis(centre, 60, Lmax, Truncation=4, SaveData=false);
+            isolateWorkerIfiles(testCase, getenv('IFILES'));
+            args = {60, [2, Lmax], 'Truncation', 4, 'BeQuiet', true};
+            [~, polarV] = ulmo.slepian.glmalpha(args{:}, SaveData = false);
+            [G, V] = ulmo.slepian.glmalpha(args{:}, CapCentre = centre, SaveData = false);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'DLMB')));
-            testCase.verifyEqual(rotated{1}.' * rotated{1}, eye(4), AbsTol=1e-12);
-            testCase.verifyEqual(rotated{2}, polar{2}, AbsTol=1e-12);
-            testCase.verifyEqual(rotated{1}(1:4, :), zeros(4, 4));
+            testCase.verifyEqual(G.' * G, eye(4), AbsTol=1e-12);
+            testCase.verifyEqual(V, polarV, AbsTol=1e-12);
+            testCase.verifyEqual(G(1:4, :), zeros(4, 4));
             % Integrate the rotated modes over the actual epicentral cap.
             [weights, z] = gausslegendrecof(2*Lmax, [], [cosd(60), 1]);
             azimuth = (0:19) * 2*pi/20;
@@ -292,14 +294,14 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             Y = ylm([0, Lmax], [], acos(points(3, :)), atan2(points(2, :), points(1, :)), ...
                 [], [], 0, 1);
             orders = addmout(Lmax);
-            values = (Y .* ((-1).^orders(:))).' * rotated{1};
+            values = (Y .* ((-1).^orders(:))).' * G;
             concentration = values.' * (values .* repmat(weights(:), 20, 1)) * 2*pi/20;
-            testCase.verifyEqual(concentration, diag(rotated{2}), AbsTol=1e-11);
+            testCase.verifyEqual(concentration, diag(V), AbsTol=1e-11);
 
             % Saving the rotation matrix must preserve the retained modes.
-            saved = seismiccapbasis(centre, 60, Lmax, Truncation=4, SaveData=true);
+            saved = ulmo.slepian.glmalpha(args{:}, CapCentre = centre, SaveData = true);
             testCase.verifyTrue(isfile(fullfile(getenv('IFILES'), 'DLMB', 'dlmb-004.mat')));
-            testCase.verifyEqual(saved{1}, rotated{1}, AbsTol=1e-12);
+            testCase.verifyEqual(saved, G, AbsTol=1e-12);
         end
 
         function fractionalRadiiDoNotSharePolarCache(testCase)
@@ -323,33 +325,35 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function bandpassCacheReusesRestrictedBasis(testCase)
-            first = seismiccapbasis([0, 90], 60, 4, SaveData=true);
-            second = seismiccapbasis([0, 90], 60, 4, SaveData=false);
-            testCase.verifyEqual(second, first);
+            args = {60, [2, 4], 'CapCentre', [0, 90], 'Truncation', "Shannon", 'BeQuiet', true};
+            [G, V, N] = ulmo.slepian.glmalpha(args{:});
+            [cachedG, cachedV, cachedN] = ulmo.slepian.glmalpha(args{:}, SaveData = false);
+            testCase.verifyEqual(cachedG, G);
+            testCase.verifyEqual(cachedV, V);
+            testCase.verifyEqual(cachedN, N);
             testCase.verifyNumElements(dir(fullfile(getenv('IFILES'), 'GLMALPHA', '*.nc')), 1);
             testCase.verifyFalse(isfolder(fullfile(getenv('IFILES'), 'SDWCAP')));
         end
 
         function emptyTruncationIsRejected(testCase)
-            % Omit Truncation to select the default mode count.
-            testCase.verifyError(@() seismiccapbasis([0, 90], 60, 4, Truncation = [], SaveData = false), ...
+            testCase.verifyError(@() ulmo.slepian.glmalpha(60, [2, 4], Truncation = [], SaveData = false), ...
                 'ULMO:resolveSlepianModeCount:InvalidTruncation');
         end
 
         function minimumDegreeAndMaximumTruncation(testCase)
-            basis = seismiccapbasis([10, -20], 60, 2, Truncation=5, SaveData=false);
-            allModes = seismiccapbasis([10, -20], 60, 2, Truncation="all", SaveData=false);
-            testCase.verifyEqual(allModes, basis);
-            testCase.verifySize(basis{1}, [9, 5]);
-            testCase.verifyEqual(basis{1}(1:4, :), zeros(4, 5));
-            testCase.verifyEqual(basis{1}.' * basis{1}, eye(5), AbsTol=1e-12);
-            testCase.verifyEqual(basis{3}, 1.25, AbsTol=1e-12);
-            testCase.verifyError(@() seismiccapbasis([0, 90], 60, 2, Truncation=6, SaveData=false), ...
+            isolateWorkerIfiles(testCase, getenv('IFILES'));
+            args = {60, [2, 2], 'CapCentre', [10, -20], 'SaveData', false, 'BeQuiet', true};
+            [G, V, N] = ulmo.slepian.glmalpha(args{:}, Truncation = 5);
+            [allG, allV, allN] = ulmo.slepian.glmalpha(args{:}, Truncation = "all");
+            testCase.verifyEqual(allG, G);
+            testCase.verifyEqual(allV, V);
+            testCase.verifyEqual(allN, N);
+            testCase.verifySize(G, [9, 5]);
+            testCase.verifyEqual(G(1:4, :), zeros(4, 5));
+            testCase.verifyEqual(G.' * G, eye(5), AbsTol=1e-12);
+            testCase.verifyEqual(N, 1.25, AbsTol=1e-12);
+            testCase.verifyError(@() ulmo.slepian.glmalpha(args{:}, Truncation = 6), ...
                 'ULMO:resolveSlepianModeCount:TooManyModes');
-            for Lmax = [0, 1]
-                testCase.verifyError(@() seismiccapbasis([0, 90], 60, Lmax, SaveData=false), ...
-                    'MATLAB:validators:mustBeGreaterThanOrEqual');
-            end
         end
     end
 end
