@@ -47,7 +47,8 @@
 %       Default flag: false.
 %   Truncation (name-value) - Number of leading Slepian modes to retain.
 %       Specify a positive integer, "all", "Shannon" or "Shannon+ties".
-%       A positive integer or "all" requires ForceNew=true and SaveData=false.
+%       Only "Shannon+ties" supports cached fits. Other selections require
+%       ForceNew=true and SaveData=false.
 %       Default selection: "Shannon+ties".
 %   PolynomialDegree (name-value) - Polynomial degree for the background in the fit.
 %       Default degree: 2.
@@ -89,15 +90,14 @@
 %       The optional values in relaxation_timescale_yr are in years.
 %
 % Output files
-%   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<earthquake>[_T<years>]-R<radius>[-L<L>][-F<start>_<end>][-Shannon].nc
+%   GRACE2SEISMIC-<GRACE>[_<GLDAS>]-<earthquake>[_T<years>]-R<radius>[-L<L>][-F<start>_<end>].nc
 %       Save one file per earthquake and fit in the Seismic folder under IFILES.
 %       Use the catalogue name and append yyyyMMdd for a different UTC day.
 %       For an unmatched epicentre use X<lon>Y<lat>O<yyyyMMdd>.
 %       Omit _T<years> for a step alone and -L<L> at the product degree.
 %       The radius is in degrees. The -F suffix gives the requested FitRange
 %       dates as yyyyMMdd. Omit it when FitRange is unspecified.
-%       Append -Shannon only for Truncation="Shannon". The default
-%       "Shannon+ties" has no suffix. Changing TimeRange reuses the same fit.
+%       Changing TimeRange reuses the same fit.
 %   seismic_step_stokes, seismic_step_stokes_std - Co-seismic step amplitudes
 %       and their standard deviations.
 %       netCDF size: (origin_time, sh_mode).
@@ -185,13 +185,12 @@ if isscalar(radius)
     radius = repmat(radius, nEqs, 1);
 end
 
-% Both Shannon selections have distinct cache filenames
-fixedCount = isnumeric(options.Truncation) || strcmpi(options.Truncation, "all");
-if fixedCount
+% Resolve fixed counts before checking whether the fit can use the cache
+if isnumeric(options.Truncation) || strcmpi(options.Truncation, "all")
     options.Truncation = ulmo.slepian.resolveSlepianModeCount(options.Truncation, (L + 1) ^ 2 - 4);
 end
 hasFitRange = isfield(options, 'FitRange');
-nondefault = fixedCount || options.PolynomialDegree ~= 2 || ...
+nondefault = ~strcmpi(options.Truncation, "Shannon+ties") || options.PolynomialDegree ~= 2 || ...
     ~isequal(options.Periods, years([1, 0.5])) || ...
     ~isequal(corrs, dfltCorrs) || ...
     ~isequal(options.RecomputeDegree1, false);
@@ -417,9 +416,6 @@ if isfield(options, "FitRange")
     stem = stem + "-F" + erase(join(string(options.FitRange, "yyyyMMdd"), "_"), "-");
 end
 
-if strcmpi(options.Truncation, "Shannon")
-    stem = stem + "-Shannon";
-end
 path = fullfile(dataFolder, stem + ".nc");
 end
 
