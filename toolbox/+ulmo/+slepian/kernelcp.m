@@ -3,7 +3,7 @@
 % Syntax
 %   Kernel = ulmo.slepian.kernelcp(region)
 %   Kernel = ulmo.slepian.kernelcp(region, L)
-%   Kernel = ulmo.slepian.kernelcp(region, L, Name=value)
+%   [Kernel, kernelHash] = ulmo.slepian.kernelcp(region, L, Name=value)
 %
 % Input arguments
 %   region - Concentration region.
@@ -40,6 +40,9 @@
 %   SaveData (name-value) - Whether to save kernel and quadrature files.
 %       Setting SaveData=false still permits cache reads.
 %       Default flag: true.
+%   ReadMetadataOnly (name-value) - Whether to return only the saved kernel hash.
+%       All outputs are empty on a miss. Never compute or write in this mode.
+%       Default flag: false.
 %   BeQuiet (name-value) - Whether to suppress progress and cache messages.
 %       Use 0.5 to report cache reads and writes only.
 %       Default message level: 0.5.
@@ -50,6 +53,8 @@
 %       for m = 1 to l.
 %       The first diagonal entry is the fractional area of the region.
 %       Size: ((L+1)^2, (L+1)^2).
+%   kernelHash - Identifier of the complete returned kernel, after any rotation.
+%       Size: scalar string when available.
 %
 % Output files
 %   KERNELC/KERNELC-<regionId>-L<L>-G<N>[-rotb].nc
@@ -71,8 +76,8 @@
 %   rotation_z, rotation_y - Optional applied angles -lonc and latc.
 %       netCDF size: scalar.
 %       Unit: degrees.
-%   Global attributes: region_id, quadrature_degree, quadrature_node_count, rotated_back
-%   and date_created.
+%   Global attributes: region_id, quadrature_degree, quadrature_node_count, rotated_back,
+%   kernel_hash and date_created.
 %   gausslegendrecof.mat
 %
 % Examples
@@ -90,7 +95,7 @@
 %   2017/05/26, Alain Plattner (plattner@alumni.ethz.ch)
 %   2016/09/23, Chris Harig (charig@princeton.edu)
 
-function Kernel = kernelcp(region, L, options)
+function [Kernel, kernelHash] = kernelcp(region, L, options)
 
     arguments (Input)
         region {mustBeNonempty}
@@ -103,15 +108,21 @@ function Kernel = kernelcp(region, L, options)
         options.RotateBack (1, 1) logical = false
         options.ForceNew (1, 1) logical = false
         options.SaveData (1, 1) logical = true
+        options.ReadMetadataOnly (1, 1) logical = false
         options.BeQuiet (1, 1) {mustBeNumericOrLogical} = 0.5
         options.CallChain {mustBeA(options.CallChain, 'cell')} = {}
     end
 
     arguments (Output)
         Kernel (:, :)
+        kernelHash string
     end
 
+    Kernel = [];
+    kernelHash = strings(0, 0);
+
     useGrid = options.IntegrationMethod == "Grid";
+    needHash = (~useGrid && options.SaveData) || nargout >= 2;
     assert(~useGrid || ~isfield(options, 'QuadratureDegree'), ...
         'ULMO:kernelcp:GridQuadratureDegree', ...
         'Specify QuadratureDegree only for Gauss-Legendre integration.');
@@ -129,11 +140,18 @@ function Kernel = kernelcp(region, L, options)
         nGL = max(double(options.QuadratureDegree), 2 * L);
         nNodes = ceil((nGL + 1) / 2);
         [outputPath, regionId] = locateKernelFile(L, region, patchParameters, nNodes, rotatedBack);
-        reqVars = ["sh_mode_1", "sh_degree_1", "sh_order_1", ...
-            "sh_mode_2", "sh_degree_2", "sh_order_2", "max_sh_degree", ...
-            "localisation_kernel", "lon", "lat"];
-        if ~options.ForceNew && ulmo.nc.hasVariables(outputPath, reqVars)
+        cacheHit = false;
+        if ~options.ForceNew
+            [cacheHit, kernelHash] = inspectKernel(outputPath, needHash || options.ReadMetadataOnly);
+        end
+        if cacheHit && ~options.ReadMetadataOnly
             Kernel = ncread(outputPath, 'localisation_kernel');
+            if needHash && isempty(kernelHash)
+                kernelHash = ulmo.util.hashArray(Kernel);
+                if options.SaveData
+                    ncwriteatt(outputPath, '/', 'kernel_hash', char(kernelHash));
+                end
+            end
             if beQuiet <= 1
                 fprintf('[ULMO>%s] Loaded %s.\n', ...
                     callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
@@ -141,6 +159,8 @@ function Kernel = kernelcp(region, L, options)
             return
         end
     end
+
+    if options.ReadMetadataOnly, return; end
 
     %% Computing the kernel matrix
     if beQuiet == 0
@@ -406,11 +426,10 @@ function Kernel = kernelcp(region, L, options)
     end
 
     %% Save the kernel
-    if useGrid || ~options.SaveData
-        return
-    end
+    if needHash, kernelHash = ulmo.util.hashArray(Kernel); end
+    if useGrid || ~options.SaveData, return; end
 
-    writeKernel(outputPath, regionId, nGL, N, bigl, bigm, XY, Kernel, ...
+    writeKernel(outputPath, regionId, nGL, N, bigl, bigm, XY, Kernel, kernelHash, ...
         rotatedBack, -lonc, latc);
 
     if beQuiet <= 1
@@ -475,7 +494,23 @@ end
 path = fullfile(getenv('IFILES'), "KERNELC", name + ".nc");
 end
 
-function writeKernel(path, regionId, nGL, nNodes, degrees, orders, XY, kernel, ...
+function [complete, kernelHash] = inspectKernel(path, needHash)
+complete = false;
+kernelHash = strings(0, 0);
+if ~isfile(path), return; end
+
+fileId = netcdf.open(path, 'NOWRITE');
+closeFile = onCleanup(@() netcdf.close(fileId));
+reqVars = ["sh_mode_1", "sh_degree_1", "sh_order_1", ...
+    "sh_mode_2", "sh_degree_2", "sh_order_2", "max_sh_degree", ...
+    "localisation_kernel", "lon", "lat"];
+complete = ulmo.nc.hasVariables(fileId, reqVars);
+if complete && needHash
+    kernelHash = ulmo.nc.readTextAttribute(fileId, 'kernel_hash', AttributeMustExist=false);
+end
+end
+
+function writeKernel(path, regionId, nGL, nNodes, degrees, orders, XY, kernel, kernelHash, ...
         rotatedBack, rotationZ, rotationY)
 folder = fileparts(path);
 if ~isfolder(folder), mkdir(folder); end
@@ -502,6 +537,7 @@ if rotatedBack
 end
 
 ncwriteatt(tmp, '/', 'region_id', char(regionId));
+ncwriteatt(tmp, '/', 'kernel_hash', char(kernelHash));
 ncwriteatt(tmp, '/', 'quadrature_degree', int32(nGL));
 ncwriteatt(tmp, '/', 'quadrature_node_count', int32(nNodes));
 ncwriteatt(tmp, '/', 'rotated_back', uint8(rotatedBack));

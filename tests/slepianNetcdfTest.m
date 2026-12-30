@@ -40,7 +40,7 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             writeBasisFixture(folder, t.Region.Id, G, V, sum(V));
             reads = recordNcReads(t, "netcdf.getVar");
             [basis, values, N] = ulmo.slepian.glmalpha(t.Region, 1, ...
-                Truncation = "Shannon+ties", BeQuiet = true);
+                Truncation = "Shannon+ties", SaveData = false, BeQuiet = true);
             t.verifyEqual({basis, values, N}, {G(:, 1:3), V(1:3).', sum(V)});
             reads.verifySlab('slep_basis', [1 1], [4 3]);
         end
@@ -138,6 +138,9 @@ classdef slepianNetcdfTest < matlab.unittest.TestCase
             V = [0.98; 0.95; 0.91; zeros(622, 1)];
             N = sum(V);
             writeBasisFixture(folder, t.Region.Id, G, V, N);
+            % Add the identifier once before measuring selective reads.
+            prepared = ulmo.slepian.glmalpha(t.Region, 24, Truncation = 1, BeQuiet = true);
+            t.verifyEqual(prepared, G(:, 1));
             reads = recordNcReads(t, "netcdf.getVar");
             switch reader
                 case "basisOnly"

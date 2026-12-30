@@ -58,6 +58,8 @@ classdef slepianCacheWritesTest < matlab.unittest.TestCase
 
             % A complete basis takes precedence over the kernel.
             ulmo.nc.writeVariable(basisFile, 'shannon_number', sum(V));
+            % Add the missing hash before checking that subsequent hits leave the files intact.
+            t.verifyEqual(ulmo.slepian.glmalpha(name, 1, BeQuiet = true), eye(4));
             before = snapshot(t.Folder);
             [~, values] = ulmo.slepian.glmalpha(name, 1, BeQuiet = true);
             t.verifyEqual(values, V);

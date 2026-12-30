@@ -17,7 +17,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
 
 function complete = hasVariables(source, names)
 arguments (Input)
@@ -25,18 +25,9 @@ arguments (Input)
     names (1, :) string {mustBeNonempty, mustBeNonmissing, mustBeNonzeroLengthText}
 end
 
-if isnumeric(source)
-    validateattributes(source, {'numeric'}, {'scalar', 'real', 'finite', 'integer'});
-    fileId = source;
-else
-    mustBeTextScalar(source);
-    if ~isfile(source)
-        complete = false; return
-    end
+[fileId, closeFile] = resolveFileId(source); %#ok<ASGLU>
 
-    fileId = netcdf.open(source, 'NOWRITE');
-    closeFile = onCleanup(@() netcdf.close(fileId));
-end
+if isempty(fileId), complete = false; return; end
 
 varIds = netcdf.inqVarIDs(fileId);
 available = strings(size(varIds));
