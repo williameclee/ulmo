@@ -10,4 +10,9 @@ function [plmt, sigma, time] = grace2plmt(product, unit, varargin)
     plmt = ULMO_SEISMIC_FIXTURE.plmt;
     sigma = ULMO_SEISMIC_FIXTURE.sigma;
     time = ULMO_SEISMIC_FIXTURE.time;
+    options = cell2struct(varargin(2:2:end), varargin(1:2:end), 2);
+    if options.OutputFormat == "traditional"
+        plmt = permute(plmt, [2, 3, 1]);
+        sigma = permute(sigma, [2, 3, 1]);
+    end
 end

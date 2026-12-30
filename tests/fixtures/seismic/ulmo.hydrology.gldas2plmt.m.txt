@@ -1,6 +1,8 @@
-function [gldas, time] = gldas2plmt(~, ~, varargin)
-% Record the refresh and save options passed to the GLDAS reader.
+function [gldas, time] = gldas2plmt(product, L, varargin)
+% Record the product, degree and options passed to the GLDAS reader.
     global ULMO_SEISMIC_FIXTURE
+    ULMO_SEISMIC_FIXTURE.gldasProduct = product;
+    ULMO_SEISMIC_FIXTURE.gldasDegree = L;
     ULMO_SEISMIC_FIXTURE.gldasArguments = varargin;
     gldas = ULMO_SEISMIC_FIXTURE.gldas;
     time = ULMO_SEISMIC_FIXTURE.time;

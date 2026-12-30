@@ -130,7 +130,7 @@
 %
 % See also
 %   ulmo.seismic.processing.resolveEarthquakeSpecs, ulmo.seismic.processing.prepareCapBasis,
-%   ulmo.seismic.slept2seismic, ulmo.grace.grace2plmt, ulmo.hydrology.gldas2plmt
+%   ulmo.seismic.processing.loadCorrectedGraceData, ulmo.seismic.slept2seismic
 %
 % Created by
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
@@ -244,8 +244,11 @@ for iEq = 1:nEqs
 
     % All earthquakes share the same GRACE observations, so load them once
     if isempty(gsm)
-        [gsm, isAvailable] = loadGraceData(product, gldasProduct, corrs, ...
-            time, timeBound, earthRadius, L, options);
+        [gsm, isAvailable] = ulmo.seismic.processing.loadCorrectedGraceData( ...
+            product, L, time, timeBound, earthRadius, RemoveGLDAS = options.RemoveGLDAS, ...
+            Deg1Correction = corrs.Deg1Correction, C2030Correction = corrs.C2030Correction, ...
+            RecomputeDegree1 = options.RecomputeDegree1, SaveData = options.SaveData, ...
+            BeQuiet = options.BeQuiet, CallChain = options.CallChain);
         if hasFitRange
             inFitRange = time >= options.FitRange(1) & time <= options.FitRange(2);
         else
@@ -331,54 +334,6 @@ else
     relaxStd = sqrt(G2 * (relaxStdSlep.' .^ 2));
     cov = G2 * covSlep.';
 end
-end
-
-function [gsm, isAvailable] = loadGraceData(product, gldasProduct, corrs, time, timeBound, earthRadius, Lmax, options)
-[gsmShlmcs, ~, expTimes] = ulmo.grace.grace2plmt(product, "GRAV", ...
-    OutputFormat = "timefirst", TimeFormat = "datetime", ...
-    Deg1Correction = corrs.Deg1Correction, ...
-    C2030Correction = corrs.C2030Correction, ...
-    RecomputeDegree1 = options.RecomputeDegree1, ...
-    ForceNew = false, SaveData = options.SaveData, ...
-    BeQuiet = options.BeQuiet, CallChain = options.CallChain);
-[matched, locs] = ismember(time, expTimes);
-assert(all(matched) && numel(expTimes) == numel(time), ...
-    'ULMO:grace2seismic:Dates', 'GRACE coefficients must match every actual solution window.');
-nRows = addmup(Lmax);
-assert(size(gsmShlmcs, 2) >= nRows, ...
-    'ULMO:grace2seismic:Bandwidth', 'The loaded GRACE record does not cover Lmax.');
-
-gsm = ulmo.sh.shlmcs2shmode(gsmShlmcs(locs, 1:nRows, :), DimensionOrder = "timefirst");
-
-[~, shDegree] = addmout(Lmax);
-fittedModes = shDegree >= 2;
-assert(all(isfinite(gsm(fittedModes, :)), 'all'), ...
-    'ULMO:grace2seismic:MissingCoefficients', ...
-    'GRACE degrees 2:Lmax must be finite at every observation.');
-
-if gldasProduct ~= ""
-    [gldasShlmcs, gldasTime] = ulmo.hydrology.gldas2plmt(gldasProduct, Lmax, ...
-        TimeStep = "GRACE", Component = "total", Quantity = "GRAV", ...
-        EquatorRadius = earthRadius, LoveNumSource = "ISSM", ...
-        ForceNew = false, SaveData = options.SaveData, ...
-        BeQuiet = options.BeQuiet, CallChain = options.CallChain);
-    % Each actual GRACE epoch must use a distinct CSR midpoint in time order.
-    idx = ulmo.time.matchEpochs(timeBound, gldasTime);
-    assert(all(idx > 0) && all(diff(idx) > 0), ...
-        'ULMO:grace2seismic:GldasCoverage', 'Each GRACE window needs a distinct GLDAS midpoint.');
-    gldas = ulmo.sh.shlmcs2shmode(gldasShlmcs(idx, :, :), DimensionOrder = "timefirst");
-    % Keep missing fields as NaN so fittimeseries skips them in every Slepian mode.
-    isAvailable = ~all(isnan(gldas(fittedModes, :)), 1).';
-    assert(all(isfinite(gldas(fittedModes, isAvailable)), 'all'), ...
-        'ULMO:grace2seismic:GldasCoverage', ...
-        'GLDAS degrees 2:Lmax must be all finite or all NaN at each observation.');
-
-    gsm = gsm - gldas;
-else
-    isAvailable = true(size(time));
-end
-
-gsm(~fittedModes, :) = 0;
 end
 
 %% Subfunctions
