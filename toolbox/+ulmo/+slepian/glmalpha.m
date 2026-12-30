@@ -99,8 +99,11 @@
 %       Use Lmax or Lmin_Lmax for degrees. All truncations share this file.
 %   GLMALPHA/GLMALPHA-<capId>-L<degrees>.nc
 %   GLMALPHAPTO/GLMALPHA-<capId>-L<degrees>.nc
-%       Cap or DoubleCap precedes the radius in degrees. Append _blocks
-%       for block ordering. Continued caps use GLMALPHAPTO and append
+%       Use Cap<radius> or DoubleCap<radius> for polar caps. Append
+%       _blocks for block ordering. For a rotated cap, use
+%       Cap<radius>X<longitude>Y<latitude> with angles rounded to six
+%       decimal places in degrees. All truncations share the same file.
+%       Continued caps use GLMALPHAPTO and append
 %       _up<distance> or _down<distance>, then _rescaled if requested.
 %   sh_mode, sh_degree, sh_order - Row indices, degrees and signed orders.
 %       netCDF size: (sh_mode).
@@ -124,10 +127,6 @@
 %   For geographical regions the Simons method uses ulmo.slepian.kernelcp
 %   on the client and with a parallel pool.
 %   The Simons method saves the full basis before selection.
-%   Cap caches retain the polar basis in signed-order groups for all centres.
-%   CapCentre rotates only the selected columns using [0, lat - 90, -lon].
-%   This preserves the polar mode convention when a cutoff splits a pair
-%   of equally concentrated modes.
 %   MTAP and IMTAP describe the polar modes before rotation.
 %   BlockOrdering controls only the harmonic rows.
 %   Outputs 6 to 8 are empty for geographical regions.
@@ -235,10 +234,10 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         edges = [1, 1 + cumsum(widths)];
     end
 
-    %% Reuse a complete basis, even if its kernel has been removed.
+    %% Reuse a complete basis, even if its kernel has been removed
     [dataPath, regionId] = locateBasisFile(region, L, options);
-
     [fileId, closeFile] = openBasis(dataPath, options.ForceNew); %#ok<ASGLU>
+
     cacheHit = ~isempty(fileId);
     if cacheHit
         N = netcdf.getVar(fileId, netcdf.inqVarID(fileId, 'shannon_number'));
@@ -249,6 +248,10 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
             [G, V, shDegree, shOrder, N] = computeAxisymmetricBasis( ...
                 region, options.NumberOfCaps, L, lp, bp, shOrder, shDegree, blkm, options.BlockOrdering, ...
                 options.ContinuationDistance, false, options.Rescale, edges);
+            if isfield(options, 'CapCentre')
+                centre = double(options.CapCentre);
+                G = ulmo.slepian.rotateGp(G, [0, centre(2) - 90, -centre(1)], SaveData = options.SaveData);
+            end
         else
             [G, V, N] = computeGeographicBasis( ...
                 L, region, options.Complement, ldim, bp, shDegree, shOrder, ...
@@ -306,11 +309,6 @@ function [G, V, shDegree, shOrder, N, GM2AL, MTAP, IMTAP] = glmalpha(region, L, 
         end
     end
 
-    if isfield(options, 'CapCentre')
-        centre = double(options.CapCentre);
-        G = ulmo.slepian.rotateGp(G, [0, centre(2) - 90, -centre(1)], SaveData = options.SaveData);
-    end
-
     if nargout == 0
         plotvweightmap(G, V, region, options.BeQuiet, callChain)
     end
@@ -345,6 +343,9 @@ function options = resolveCapOptions(options, L)
         assert(options.Method == "Simons" && options.NumberOfCaps == 1 && ~options.BlockOrdering, ...
             'ULMO:glmalpha:UnsupportedCapCentre', ...
             'CapCentre requires Method="Simons", NumberOfCaps=1 and BlockOrdering=false.');
+        if isequal(options.CapCentre, [0, 90])
+            options = rmfield(options, 'CapCentre');
+        end
     end
     assert(isscalar(L) || (options.NumberOfCaps == 1 && options.ContinuationDistance == 0), ...
         'ULMO:glmalpha:InvalidCapDegreeRange', ...
@@ -359,9 +360,12 @@ function [path, regionId] = locateBasisFile(region, L, options)
     degrees = join(string(L(:)), "_");
     suffix = "";
     if isnumeric(region) && isscalar(region)
-        regionId = "Cap" + num2filename(region);
-        if options.NumberOfCaps == 2
-            regionId = "Double" + regionId;
+        if isfield(options, 'CapCentre')
+            regionId = formatCapId(region, options.CapCentre);
+        elseif options.NumberOfCaps == 2
+            regionId = "DoubleCap" + num2filename(region);
+        else
+            regionId = "Cap" + num2filename(region);
         end
         if options.BlockOrdering
             regionId = regionId + "_blocks";

@@ -97,7 +97,7 @@
 %   ulmo.slepian.glmalpha
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, FJ Simons (fjsimons@alum.mit.edu)
 %   2017/05/26, Alain Plattner (plattner@alumni.ethz.ch)
 %   2016/09/23, Chris Harig (charig@princeton.edu)
@@ -516,10 +516,7 @@ elseif strcmp(region, 'sqpatch')
     regionId = "SqPatch" + strjoin(angles, '_');
 else
     angles = rad2deg(patchParameters);
-    angles(1) = 90 - angles(1);
-    angles = round(angles, 6);
-    regionId = "Cap" + num2filename(angles(3)) + "X" + num2filename(angles(2)) + ...
-        "Y" + num2filename(angles(1));
+    regionId = formatCapId(angles(3), [angles(2), 90 - angles(1)]);
 end
 
 name = "KERNELC-" + regionId + "-L" + L + "-G" + nNodes;

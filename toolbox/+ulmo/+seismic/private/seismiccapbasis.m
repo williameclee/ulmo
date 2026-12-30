@@ -12,12 +12,12 @@
 %       Specify a positive integer, "all" or "Shannon". The latter rounds
 %       the Shannon number for degrees 2 to L and retains at least one mode.
 %       Default selection: "Shannon".
-%   SaveData (name-value) - Whether to save the polar basis and rotation matrices.
+%   SaveData (name-value) - Whether to save the epicentral basis and rotation matrices.
 %       Default flag: true.
 %
 % Output arguments
 %   GVN - {G, V, N}, with G in ADDMOUT order and descending concentrations.
-%       Only retained columns are rotated; their order and signs are kept.
+%       Rotation preserves the order and signs of the polar modes.
 %
 % See also
 %   ulmo.slepian.glmalpha
