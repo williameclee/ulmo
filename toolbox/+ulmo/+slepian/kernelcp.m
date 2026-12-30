@@ -170,19 +170,15 @@ function Kernel = kernelcp(region, L, options)
             [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
              phE, pi / 2 - thN; phW, pi / 2 - thN]);
     else
-
         if isnumeric(region)
             % This case when coordinates in degrees are input as matrix
             XY = region;
-
         else
-
             try
                 XY = region.Lonlat;
             catch
                 XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
             end
-
         end
 
         thN = deg2rad(90 - max(XY(:, 2)));
@@ -213,7 +209,6 @@ function Kernel = kernelcp(region, L, options)
         % advantage of this method. See Mark Wieczorek's Fortran code which
         % presumably works better for this case.
         for l = 0:L
-
             % Stop if cancelled by user
             if getappdata(wbar, 'canceling')
                 error('ULMO:ProcessCancelledByUser', 'Kernel computation cancelled');
@@ -245,9 +240,7 @@ function Kernel = kernelcp(region, L, options)
                     % Also do the negatives which come right before the positives
                     Kernel(posm - 1, :) = lmcosimins(2 * size(lmcosimins, 1) + mzo)';
                 end
-
             end
-
         end
 
         % Preserve the grid integration rotation before the common rotation step.
@@ -351,7 +344,6 @@ function Kernel = kernelcp(region, L, options)
                 elseif m1 <= 0 && m2 > 0
                     I(:, ondex) = sincos(acos(x), m2, m1, phint);
                 end
-
             end
 
             % Do the calculation and set as a temp variable
@@ -375,22 +367,18 @@ function Kernel = kernelcp(region, L, options)
             % fprintf( ...
             %     'Area of the patch approximated to within %5.2f %s\n', ...
             %     apo * 100, '%')
-
             if apo * 100 > 1
                 error('Something wrong with the area element: radians/degrees ?')
             end
-
         elseif strcmp(region, 'sqpatch')
             parea = (cos(thN) - cos(thS)) * (phE - phW);
             apo = abs(parea - Kernel(1)) / parea;
             % fprintf( ...
             %     'Area of the patch approximated to within %5.2f %s\n', ...
             %     apo * 100, '%')
-
             if apo * 100 > 1
                 error('Something wrong with the area element: radians/degrees ?')
             end
-
         else
             % fprintf('Area of the region approximated as %8.3e\n', ...
             %     Kernel(1))
@@ -399,7 +387,6 @@ function Kernel = kernelcp(region, L, options)
         % To make this exactly equivalent to Tony's \ylm, i.e. undo what we
         % did above here, taking the output of YLM and multiplying
         Kernel = Kernel / (4 * pi);
-
         % This then makes Kernel(1) the fractional area on the sphere
     end
 
