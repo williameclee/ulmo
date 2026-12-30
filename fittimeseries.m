@@ -19,123 +19,146 @@
 %
 % Input arguments
 %   t - Observation times.
-%       Size: (nTime, 1) or (1, nTime).
+%       Class: datetime or duration.
+%       Size: (nTime, 1).
 %   x - Observations.
-%       Nonfinite observations are excluded from fitting separately for each series.
-%       For square inputs, rows correspond to observation times.
-%       Size: (nTime, nSeries) or (nSeries, nTime).
+%       Each column contains one time series.
+%       Size: (nTime, nSeries).
 %   sigma (optional) - Observation standard deviations used for weighting.
-%       Supply one vector shared by all series or one value per observation.
-%       Either orientation is accepted independently of x.
-%       Weights are 1./sigma.^2. NaN excludes an observation.
-%       Size: (nTime, 1) or (nTime, nSeries), or their transposes.
+%       Supply one column for all series or one column per series.
+%       Specify finite, positive values. Use NaN to exclude an observation.
+%       Size: (nTime, 1) or (nTime, nSeries).
 %       Unit: same as x.
-%       Default value: [] for ordinary least squares.
+%       Default weighting: [] for ordinary least squares.
 %   p (optional) - Polynomial degree.
+%       Specify a non-negative integer.
+%       Size: scalar.
 %       Default degree: 2.
-%   periods (optional) - Periods of the fitted background harmonics.
-%       Default periods: none.
-%   StepTimes (name-value) - Onsets of permanent steps.
-%       Default step times: none.
-%   RelaxationTimes (name-value) - Onsets of exponential relaxations.
-%       Each term is zero through its onset and grows as
-%       1 - exp(-(t - onset)/tau) afterwards.
-%       Default relaxations: none.
+%   periods (optional) - Periods of the fitted harmonics.
+%       Each period must be finite and positive.
+%       Class: duration.
+%       Size: (1, nPeriod).
+%       Default periods: [] for no harmonics.
+%   StepTimes (name-value) - Times of permanent steps.
+%       Specify distinct, finite times.
+%       Class: same as t.
+%       Size: (1, nSteps).
+%       Default step times: [] for no steps.
+%   RelaxationTimes (name-value) - Start times of exponential relaxations.
+%       Specify a finite time for each relaxation.
+%       Class: same as t.
+%       Size: (1, nRelaxs).
+%       Default start times: [] for no relaxations.
 %   RelaxationTimescales (name-value) - Prescribed relaxation timescales.
-%       Supply one timescale for all onsets or one per onset.
-%       Default timescales: none.
-%   TimeBounds (name-value) - Start and exclusive end of each observation epoch.
-%       When provided, fitting and reconstruction use epoch means for steps and relaxations.
+%       Supply one timescale for all relaxations or one per relaxation.
+%       Each timescale must be finite and positive.
+%       Use distinct timescales for repeated start times.
+%       Class: duration.
+%       Size: scalar or (1, nRelaxs).
+%       Default timescales: [] when RelaxationTimes is empty.
+%   TimeBounds (name-value) - Bounds of the observation epochs.
+%       Each row gives the inclusive start and exclusive end of an epoch.
+%       The fit and reconstruction use epoch means for steps and relaxations.
+%       Class: same as t.
 %       Size: (nTime, 2).
-%       Default value: [] for point samples.
+%       Default bounds: [] for point samples.
 %   PeriodicFormat (name-value) - Representation of the harmonic outputs.
-%       - "cos-sin": cosine and sine coefficients (default).
+%       - "cos-sin": cosine and sine coefficients.
 %       - "sin-cos": sine and cosine coefficients.
-%       - "amp-phase": amplitude and phase lag, using A*cos(omega*t-phi).
+%       - "amp-phase": amplitude and phase lag relative to a cosine.
+%       Size: scalar.
+%       Default format: "cos-sin".
 %   PolynomialFormat (name-value) - Representation of the polynomial outputs.
 %       Applies to poly, polyStd and polyCov.
-%       - "coefficients": coefficients in ascending power order (default).
-%       - "average-derivatives": interval averages of derivatives of orders
-%           0 through p over AverageRange. Order 0 is the mean level,
-%           order 1 the mean trend, and order 2 the mean acceleration.
+%       - "coefficients": coefficients in ascending power order.
+%       - "average-derivatives": averages of derivatives of orders 0
+%           through p over AverageRange. The first three orders give
+%           the mean level, mean trend and mean acceleration.
+%       Size: scalar.
+%       Default format: "coefficients".
 %   Reconstruction (name-value) - Components included in xFit.
-%       - "includeharmonics": all fitted terms (default).
+%       - "includeharmonics": all fitted terms.
 %       - "omitharmonics": polynomial, step and relaxation terms.
-%       - "onlyharmonics": periodic terms only; zero at valid times when
-%           periods is empty, and NaN at nonfinite times.
-%   FitRange (name-value) - Inclusive time interval selecting observations for fitting.
+%       - "onlyharmonics": harmonics only. If periods is empty, xFit
+%           is zero at valid times.
+%       Size: scalar.
+%       Default reconstruction: "includeharmonics".
+%   FitRange (name-value) - Inclusive interval for fitting.
+%       Class: same as t.
+%       Size: (1, 2).
 %       Default interval: earliest to latest nonmissing observation time.
-%   AverageRange (name-value) - Interval used for average-derivative outputs.
-%       In "average-derivatives" mode, endpoints must be finite and the
-%       interval must have positive length.
-%       The interval may extend beyond FitRange, implying extrapolation.
-%       Default interval: same as FitRange.
-%       This option has no effect in "coefficients" mode.
+%   AverageRange (name-value) - Interval for averaging polynomial derivatives.
+%       In "average-derivatives" mode, specify finite endpoints in strictly
+%       increasing order. Extending the interval beyond FitRange requires
+%       extrapolation. This option has no effect in "coefficients" mode.
+%       Class: same as t.
+%       Size: (1, 2).
+%       Default interval: FitRange.
 %
 % Output arguments
-%   poly - Polynomial coefficients or average derivatives.
-%       Row k+1 corresponds to power/derivative order k, for k = 0:p.
-%       In "average-derivatives" mode, each entry is the integral of the
-%       kth derivative of the fitted polynomial divided by interval length.
+%   poly, polyStd - Polynomial coefficients or average derivatives and their standard errors.
+%       Row k+1 corresponds to power or derivative order k, for k = 0:p.
 %       For q(t) = b0+b1*t+b2*t^2 over [a,b], the average trend is
 %       b1+b2*(a+b), and the average acceleration is 2*b2.
-%       Unit: units of x / year^k
-%       Size: (p + 1, nSeries)
-%   harmon - Harmonic coefficients or amplitude/phase pairs.
-%       The two columns follow PeriodicFormat. For datetime input,
-%       amplitude/phase output expresses the phase lag in days; otherwise
-%       it is in radians. Phase is referenced to the converted time origin.
-%       At exactly zero amplitude, phase is NaN.
-%       Unit: same as x for coefficients/amplitudes; days or radians for phase
-%       Size: (nPeriod, 2, nSeries)
-%   xFit - Reconstructed values at the original input times.
-%       Unit: same as x
-%       Size: same as x
-%   polyStd - Standard errors of the polynomial outputs.
-%       Average-derivative errors propagate the full fitted polynomial
-%       coefficient covariance, including off-diagonal terms.
-%       The units and dimensions are the same as poly.
-%   harmonStd - Standard errors of the harmonic outputs.
-%       Amplitude/phase errors use first-order covariance propagation.
-%       At exactly zero amplitude, both transformed errors are NaN.
-%       The units and dimensions are the same as harmon.
+%       Size: (p + 1, nSeries).
+%       Unit: units of x / year^k.
+%   harmon, harmonStd - Harmonic coefficients or amplitudes and phase lags, and their standard errors.
+%       Rows follow the order of periods. PeriodicFormat determines the
+%       column order. The lag is measured from the harmonic origin and
+%       wrapped to one period. At zero amplitude, the lag and standard errors are NaN.
+%       Size: (nPeriod, 2, nSeries).
+%       Unit of coefficients and amplitudes: same as x.
+%       Unit of phase lag and its standard error: numeric days.
+%   xFit - Reconstructed values at the original observation times.
+%       Values at nonfinite times are NaN.
+%       Size: same as x.
+%       Unit: same as x.
 %   polyCov - Covariance matrix of the polynomial outputs for each series.
 %       In "coefficients" mode, this is the coefficient covariance C.
-%       In "average-derivatives" mode, this is A*C*A.', where A maps
+%       In "average-derivatives" mode, this is A*C*A.', where A converts
 %       coefficients to average derivatives over AverageRange.
 %       The diagonal gives the squared standard errors in polyStd.
+%       Size: (p + 1, p + 1, nSeries).
 %       Unit: product of the units of the corresponding entries in poly.
-%       Size: (p+1, p+1, nSeries)
-%   step - Signed permanent step amplitudes.
-%       Unit: same as x
-%       Size: (nSteps, nSeries)
-%   stepStd - Standard errors of the step amplitudes from the joint coefficient covariance.
-%       The units and dimensions are the same as step.
-%   relax - Signed asymptotic amplitudes of the relaxation terms.
-%       Unit: same as x
-%       Size: (nRelaxs, nSeries)
-%   relaxStd - Standard errors of the relaxation amplitudes for the prescribed timescales.
-%       The units and dimensions are the same as relax.
-%   eventCov - Covariance of the event amplitudes scaled by residual variance.
+%   step, stepStd - Signed amplitudes of permanent steps and their standard errors.
+%       Size: (nSteps, nSeries).
+%       Unit: same as x.
+%   relax, relaxStd - Signed asymptotic amplitudes of the relaxations and their standard errors.
+%       Size: (nRelaxs, nSeries).
+%       Unit: same as x.
+%   eventCov - Covariance matrix of the event amplitudes for each series.
 %       Both axes list steps first, then relaxations, each in input order.
-%       Unit: squared units of x
-%       Size: ((nSteps + nRelaxs), (nSteps + nRelaxs), nSeries)
+%       Size: (nSteps + nRelaxs, nSteps + nRelaxs, nSeries).
+%       Unit: squared units of x.
 %
 % Notes
-%   Specify StepTimes, RelaxationTimes, TimeBounds, FitRange and AverageRange
-%   in the same time type as t. Each fit excludes invalid times and nonfinite
-%   observations.
+%   For datetime inputs, the polynomial origin is midnight on 1 January
+%   of the year containing the first non-NaT timestamp in its time zone.
+%   The harmonic origin is 1 January 2000 at 00:00 UTC, or midnight
+%   on that date for unzoned timestamps.
+%   For duration inputs, both origins are zero.
+%   FitRange and AverageRange do not change either origin.
+%   For a period P and elapsed time u from the harmonic origin, a
+%   harmonic with amplitude A and lag L is A*cos(2*pi*(u-L)/P).
+%   Express u, L and P in days, with 0 <= L < P.
+%
+%   Each relaxation is zero through its start time. At elapsed time u
+%   after the start, its amplitude is multiplied by 1 - exp(-u/tau),
+%   where tau is the prescribed timescale.
+%
+%   Each fit excludes invalid times and nonfinite observations.
 %   Each series must retain more valid observations than fitted parameters.
-%   Coefficient covariance is scaled by residual variance, using the
-%   residual degrees of freedom. Weighted fits use weighted residual
-%   variance, so supplied sigma values act as relative uncertainty weights.
-%   Reported uncertainties are standard errors. The fit assumes no temporal
-%   correlation in the residuals.
+%   The design matrix must have full column rank after data selection.
+%   Weighted fits use weights of 1./sigma.^2. The coefficient covariance
+%   is scaled by the residual variance using the residual degrees of
+%   freedom. Weighted fits use the weighted residual variance, so sigma
+%   specifies relative weights. The fit assumes no temporal correlation
+%   in the residuals.
 %
 % See also
 %   ulmo.seismic.evaluateFitFunctions
 %
-% Author
+% Created by
 %   2025/06/03, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
@@ -218,10 +241,10 @@ if isDatetime
     assert(~isempty(firstValid), 'ULMO:fittimeseries:InvalidTime', ...
         'At least one valid time is required.');
 
-    tRef = dateshift(t(firstValid), 'start', 'year');
-    t = t - tRef;
-    fitRange = fitRange - tRef;
-    averageRange = averageRange - tRef;
+    tOrigin = dateshift(t(firstValid), 'start', 'year');
+    t = t - tOrigin;
+    fitRange = fitRange - tOrigin;
+    averageRange = averageRange - tOrigin;
 end
 
 t = years(t);
@@ -229,9 +252,17 @@ fitRange = years(fitRange);
 averageRange = years(averageRange);
 
 if ~isempty(periods)
-    assert(isduration(periods) && all(isfinite(periods) & periods > seconds(0)), ...
+    assert(isduration(periods) && all(isfinite(periods) & periods > days(0)), ...
         'ULMO:fittimeseries:InvalidPeriods', 'Periods must be finite, positive durations.');
-    periods = years(periods);
+    if isDatetime
+        harmonOrigin = datetime(2000, 1, 1);
+        if ~isempty(origTime.TimeZone)
+            harmonOrigin.TimeZone = 'UTC';
+        end
+        tHarmon = origTime - harmonOrigin;
+    else
+        tHarmon = origTime;
+    end
 end
 
 polyTransform = [];
@@ -267,8 +298,9 @@ if any(inRange)
 end
 
 for iPeriod = 1:numel(periods)
-    % Preserve exact zeros at half cycles so roundoff cannot mask rank loss.
-    halfCycles = 2 * t / periods(iPeriod);
+    % Remove whole cycles before division to avoid precision issues
+    period = periods(iPeriod);
+    halfCycles = 2 * rem(tHarmon, period) / period;
     design(:, harmonIdxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
 end
 
@@ -332,7 +364,7 @@ for iSeries = 1:nSeries
     polyStd(:, iSeries) = sqrt(max(diag(seriesPolyCov), 0));
 
     [harmon(:, :, iSeries), harmonStd(:, :, iSeries)] = formatHarmonics( ...
-        coeffs, coeffStd, covMtx, harmonIdxs, periods, options.PeriodicFormat, isDatetime);
+        coeffs, coeffStd, covMtx, harmonIdxs, periods, options.PeriodicFormat);
 
     step(:, iSeries) = coeffs(stepIdxs);
     stepStd(:, iSeries) = coeffStd(stepIdxs);
@@ -384,7 +416,7 @@ covMtx = residVar * (inverseR * inverseR.');
 end
 
 function [harmon, harmonStd] = formatHarmonics(coeffs, coeffStd, covMtx, ...
-    harmonIdxs, periods, periodicFormat, isDatetime)
+    harmonIdxs, periods, periodicFormat)
 harmon = coeffs(harmonIdxs);
 harmonStd = coeffStd(harmonIdxs);
 
@@ -401,41 +433,34 @@ elseif strcmp(periodicFormat, "amp-phase")
     harmonStd = nan(nPeriods, 2);
 
     for iPeriod = 1:nPeriods
-        % Indices in the original coefficient vector and full covariance.
+        % Indices in the original coefficient vector and full covariance
         idx = harmonIdxs(2 * (iPeriod - 1) + [1, 2]);
         c = coeffs(idx(1));
         s = coeffs(idx(2));
         Ccs = covMtx(idx, idx);
 
-        A = hypot(c, s);
-        harmon(iPeriod, 1) = A;
+        amp = hypot(c, s);
+        harmon(iPeriod, 1) = amp;
 
-        % At zero amplitude, phase and this linearisation are undefined.
-        if A == 0
-            continue
-        end
+        % At zero amplitude, phase is undefined
+        if amp == 0, continue; end
 
-        phi = mod(atan2(s, c), 2 * pi);
+        timePerRadian = periods(iPeriod) / (2 * pi);
+        lag = mod(atan2(s, c), 2 * pi) * timePerRadian;
+        % A tiny negative phase can round to a full period after wrapping
+        if lag >= periods(iPeriod), lag = days(0); end
 
-        J = [c / A, s / A;
-            -s / A ^ 2, c / A ^ 2];
+        % Propagate the covariance to amplitude and phase in radians
+        J = [c / amp, s / amp; -s / amp ^ 2, c / amp ^ 2];
 
         Cap = J * Ccs * J.';
         Cap = (Cap + Cap.') / 2; % Remove roundoff asymmetry
 
-        % Phase in days for datetime input, otherwise in radians.
-        if isDatetime
-            phaseScale = days(years(periods(iPeriod))) / (2 * pi);
-            phi = phi * phaseScale;
-
-            D = diag([1, phaseScale]);
-            Cap = D * Cap * D.';
-        end
-
-        harmon(iPeriod, :) = [A, phi];
-
-        % Clamp tiny negative variances caused by roundoff.
-        harmonStd(iPeriod, :) = sqrt(max(diag(Cap), 0)).';
+        % Clamp tiny negative variances caused by roundoff
+        stdErrors = sqrt(max(diag(Cap), 0));
+        harmon(iPeriod, 2) = days(lag);
+        harmonStd(iPeriod, 1) = stdErrors(1);
+        harmonStd(iPeriod, 2) = days(stdErrors(2) * timePerRadian);
     end
 end
 end
