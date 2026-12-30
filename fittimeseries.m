@@ -218,10 +218,10 @@ if isDatetime
     assert(~isempty(firstValid), 'ULMO:fittimeseries:InvalidTime', ...
         'At least one valid time is required.');
 
-    tRef = dateshift(t(firstValid), 'start', 'year');
-    t = t - tRef;
-    fitRange = fitRange - tRef;
-    averageRange = averageRange - tRef;
+    tOrigin = dateshift(t(firstValid), 'start', 'year');
+    t = t - tOrigin;
+    fitRange = fitRange - tOrigin;
+    averageRange = averageRange - tOrigin;
 end
 
 t = years(t);
@@ -229,9 +229,17 @@ fitRange = years(fitRange);
 averageRange = years(averageRange);
 
 if ~isempty(periods)
-    assert(isduration(periods) && all(isfinite(periods) & periods > seconds(0)), ...
+    assert(isduration(periods) && all(isfinite(periods) & periods > days(0)), ...
         'ULMO:fittimeseries:InvalidPeriods', 'Periods must be finite, positive durations.');
-    periods = years(periods);
+    if isDatetime
+        harmonOrigin = datetime(2000, 1, 1);
+        if ~isempty(origTime.TimeZone)
+            harmonOrigin.TimeZone = 'UTC';
+        end
+        tHarmon = origTime - harmonOrigin;
+    else
+        tHarmon = origTime;
+    end
 end
 
 polyTransform = [];
@@ -267,8 +275,9 @@ if any(inRange)
 end
 
 for iPeriod = 1:numel(periods)
-    % Preserve exact zeros at half cycles so roundoff cannot mask rank loss.
-    halfCycles = 2 * t / periods(iPeriod);
+    % Remove whole cycles before division to avoid precision issues
+    period = periods(iPeriod);
+    halfCycles = 2 * rem(tHarmon, period) / period;
     design(:, harmonIdxs(2 * iPeriod + (-1:0))) = [cospi(halfCycles), sinpi(halfCycles)];
 end
 
@@ -425,7 +434,7 @@ elseif strcmp(periodicFormat, "amp-phase")
 
         % Phase in days for datetime input, otherwise in radians.
         if isDatetime
-            phaseScale = days(years(periods(iPeriod))) / (2 * pi);
+            phaseScale = days(periods(iPeriod)) / (2 * pi);
             phi = phi * phaseScale;
 
             D = diag([1, phaseScale]);
