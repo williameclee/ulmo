@@ -1,9 +1,9 @@
 %% RESOLVEEARTHQUAKESPECS - Resolves earthquake names, epicentres, origin times, and relaxation timescales.
 %
 % Syntax
-%   [coords, ids, origins, timescales] = resolveEarthquakeSpecs(eqs)
-%   [__] = resolveEarthquakeSpecs(eqs, Origins = origins)
-%   [__] = resolveEarthquakeSpecs(eqs, Origins = origins, ...
+%   [coords, ids, origins, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs)
+%   [__] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = origins)
+%   [__] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = origins, ...
 %       RelaxationTimescales = years([2, NaN]))
 %
 % Input arguments
@@ -22,14 +22,27 @@
 %       Default timescales: matched catalogue values.
 %
 % Output arguments
-%   coords - Epicentre coordinates.
+%   coords - Epicentre coordinates in [longitude, latitude] order.
+%       Size: (nEqs, 2).
+%       Unit: degree.
 %   ids - Earthquake identifiers.
 %       Catalogue names with yyyyMMdd appended for a different
 %       origin day, or X<lon>Y<lat>O<yyyyMMdd> for unmatched epicentres.
+%       Size: (nEqs, 1).
 %   origins - Origin times rounded to the nearest UTC day.
+%       Size: (nEqs, 1).
 %   timescales - Resolved post-seismic relaxation timescales.
 %       A blank catalogue value or unmatched epicentre without an override
 %       gives years(NaN), which selects a co-seismic step alone.
+%       Size: (nEqs, 1).
+%
+% Input files
+%   earthquake_catalogue.csv
+%       Earthquake names, aliases, epicentres, origin times and optional
+%       relaxation timescales in years.
+%
+% See also
+%   ulmo.seismic.grace2seismic
 %
 % Created by
 %   2026/12/16, En-Chi Lee (williameclee@gmail.com)

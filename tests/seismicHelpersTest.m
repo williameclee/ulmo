@@ -9,26 +9,31 @@
 %   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
-    properties (Access = private)
-        CatalogueFile
-    end
-
     methods (TestMethodSetup)
         function setup(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root, IncludingSubfolders=true));
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
-            % Test isolated copies without exposing the private folder on the path.
-            source = fullfile(root, 'toolbox', '+ulmo', '+seismic', 'private');
-            helpers = fullfile(fixture.Folder, 'helpers');
-            mkdir(helpers);
-            testCase.CatalogueFile = fullfile(fixture.Folder, 'earthquake_catalogue.csv');
-            copyfile(fullfile(fileparts(source), 'earthquake_catalogue.csv'), testCase.CatalogueFile);
-            copyfile(fullfile(source, 'resolveEarthquakeSpecs.m'), helpers);
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(helpers));
             old = getenv('IFILES');
             testCase.addTeardown(@() setenv('IFILES', old));
             setenv('IFILES', fixture.Folder);
+        end
+    end
+
+    methods (Access = private)
+        function path = useTemporaryCatalogue(testCase)
+            % Only tests that edit the catalogue need a temporary resolver.
+            source = which('ulmo.seismic.processing.resolveEarthquakeSpecs');
+            fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            package = fullfile(fixture.Folder, '+ulmo', '+seismic');
+            processing = fullfile(package, '+processing');
+            mkdir(processing);
+            copyfile(source, processing);
+            path = fullfile(package, 'earthquake_catalogue.csv');
+            copyfile(fullfile(fileparts(fileparts(source)), 'earthquake_catalogue.csv'), path);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fixture.Folder));
+            testCase.assertEqual(which('ulmo.seismic.processing.resolveEarthquakeSpecs'), ...
+                fullfile(processing, 'resolveEarthquakeSpecs.m'));
         end
     end
 
@@ -51,7 +56,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             % distinguishes an override from a canonical origin time.
             eqs = {"Japan", [142.373, 38.297], "Tohoku", "Maule"};
             noon = datetime(2011, 3, 11, 12, 0, 0);
-            [~, eqIds] = resolveEarthquakeSpecs(eqs, ...
+            [~, eqIds] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, ...
                 Origins = [noon - seconds(1), NaT, noon, NaT]);
             testCase.verifyEqual(eqIds, ["Tohoku"; "Tohoku"; "Tohoku20110312"; "Chile"]);
         end
@@ -60,34 +65,36 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             % At the poles the longitude is zero. The antimeridian uses -180.
             eqs = [121.48, -30.72; 180, 0; 77, 90];
             origin = datetime(2009, 10, 27, 12, 0, 0);
-            [~, eqIds] = resolveEarthquakeSpecs(eqs, Origins = repmat(origin, 3, 1));
+            [~, eqIds] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = repmat(origin, 3, 1));
             testCase.verifyEqual(eqIds, ["X121p48Yn30p72O20091028"; "Xn180Y0O20091028"; "X0Y90O20091028"]);
         end
 
         function catalogueNamesCannotContainUnderscores(testCase)
+            catalogueFile = testCase.useTemporaryCatalogue();
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "Test_Earthquake,2020-04-05,12,-34,First,2.5"], testCase.CatalogueFile);
-            testCase.verifyError(@() resolveEarthquakeSpecs("First"), ...
+                "Test_Earthquake,2020-04-05,12,-34,First,2.5"], catalogueFile);
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs("First"), ...
                 'ULMO:resolveEarthquakeSpecs:InvalidCatalogueName');
         end
 
         function aliasesAndMixedCellsResolveInOrder(testCase)
-            [coords, eqIds, origins] = resolveEarthquakeSpecs({'Maule', [142.373, 38.297], 'Indian Ocean'});
+            [coords, eqIds, origins] = ulmo.seismic.processing.resolveEarthquakeSpecs( ...
+                {'Maule', [142.373, 38.297], 'Indian Ocean'});
             testCase.verifyEqual(coords, [-72.733, -35.909; 142.373, 38.297; 95.982, 3.295]);
             testCase.verifyEqual(eqIds, ["Chile"; "Tohoku"; "Sumatra"]);
             testCase.verifyEqual(origins, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2004, 12, 26)]);
-            [~, eqIds] = resolveEarthquakeSpecs(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
+            [~, eqIds] = ulmo.seismic.processing.resolveEarthquakeSpecs(["TŌhOku", "SUMATRA-2004", "cHiLe", "JaPaN"]);
             testCase.verifyEqual(eqIds, ["Tohoku"; "Sumatra"; "Chile"; "Tohoku"]);
         end
 
         function everyEarthquakeRequiresAnOrigin(testCase)
             eqs = {'Maule', [142.373, 38.297], [121, 20]};
-            testCase.verifyError(@() resolveEarthquakeSpecs(eqs), ...
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(eqs), ...
                 'ULMO:resolveEarthquakeSpecs:MissingOriginTime');
-            testCase.verifyError(@() resolveEarthquakeSpecs(eqs, Origins = NaT(3, 1)), ...
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = NaT(3, 1)), ...
                 'ULMO:resolveEarthquakeSpecs:MissingOriginTime');
 
-            [~, eqIds, origins] = resolveEarthquakeSpecs( ...
+            [~, eqIds, origins] = ulmo.seismic.processing.resolveEarthquakeSpecs( ...
                 eqs, Origins = [NaT, NaT, datetime(2010, 2, 27)]);
             testCase.verifyEqual(origins, [datetime(2010, 2, 27); datetime(2011, 3, 11); datetime(2010, 2, 27)]);
             testCase.verifyEqual(eqIds, ["Chile"; "Tohoku"; "X121Y20O20100227"]);
@@ -98,14 +105,14 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             noon = datetime(2004, 12, 26, 12, 0, 0);
             userOrigins = [noon - seconds(1), noon, NaT];
             eqs = ["Sumatra", "Indian Ocean", "Chile"];
-            [~, eqIds, origins] = resolveEarthquakeSpecs(eqs, Origins = userOrigins);
+            [~, eqIds, origins] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = userOrigins);
             testCase.verifyEqual(origins, [datetime(2004, 12, 26); datetime(2004, 12, 27); datetime(2010, 2, 27)]);
             testCase.verifyEqual(eqIds, ["Sumatra"; "Sumatra20041227"; "Chile"]);
         end
 
         function zonedOriginsRoundAtUtcNoon(testCase)
             noon = datetime(2011, 3, 11, 21, 0, 0, TimeZone = 'Asia/Tokyo');
-            [~, eqIds, origins] = resolveEarthquakeSpecs(["Japan", "Japan"], ...
+            [~, eqIds, origins] = ulmo.seismic.processing.resolveEarthquakeSpecs(["Japan", "Japan"], ...
                 Origins = [noon - seconds(1), noon]);
             testCase.verifyEqual(origins, [datetime(2011, 3, 11); datetime(2011, 3, 12)]);
             testCase.verifyEqual(eqIds, ["Tohoku"; "Tohoku20110312"]);
@@ -114,28 +121,30 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function serialOriginsAreRejected(testCase)
             % The resolver accepts only datetime values for supplied origins.
             serialDate = datenum(datetime(2010, 2, 27)); %#ok<DATNM>
-            testCase.verifyError(@() resolveEarthquakeSpecs("Chile", Origins = serialDate), ...
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs("Chile", Origins = serialDate), ...
                 'MATLAB:validation:UnableToConvert');
         end
 
         function characterVectorsAndStringsResolveIdentically(testCase)
-            [coord, eqId, origin] = resolveEarthquakeSpecs('mAuLe');
-            [coords, eqIds, origins] = resolveEarthquakeSpecs({"Maule", 'CHILE', coord});
+            [coord, eqId, origin] = ulmo.seismic.processing.resolveEarthquakeSpecs('mAuLe');
+            [coords, eqIds, origins] = ulmo.seismic.processing.resolveEarthquakeSpecs({"Maule", 'CHILE', coord});
             testCase.verifyEqual(coords, repmat(coord, 3, 1));
             testCase.verifyEqual(eqIds, repmat(eqId, 3, 1));
             testCase.verifyEqual(origins, repmat(origin, 3, 1));
-            testCase.verifyError(@() resolveEarthquakeSpecs(["Chile", string(missing)]), ...
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(["Chile", string(missing)]), ...
                 'ULMO:resolveEarthquakeSpecs:InvalidInput');
-            testCase.verifyError(@() resolveEarthquakeSpecs(['Chile'; 'Maule']), ...
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(['Chile'; 'Maule']), ...
                 'ULMO:resolveEarthquakeSpecs:InvalidInput');
         end
 
         function catalogueEditsApplyOnNextCall(testCase)
+            catalogueFile = testCase.useTemporaryCatalogue();
             % Replace only the temporary catalogue and check both lookup paths.
-            testCase.verifyError(@() resolveEarthquakeSpecs("TestEarthquake"), 'ULMO:resolveEarthquakeSpecs:UnknownName');
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs("TestEarthquake"), ...
+                'ULMO:resolveEarthquakeSpecs:UnknownName');
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "TestEarthquake,2020-04-05,12,-34,First/Second Alias,2.5"], testCase.CatalogueFile);
-            [coords, eqIds, origins, timescales] = resolveEarthquakeSpecs( ...
+                "TestEarthquake,2020-04-05,12,-34,First/Second Alias,2.5"], catalogueFile);
+            [coords, eqIds, origins, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs( ...
                 {"testEARTHQUAKE", 'fIrSt', "SECOND-ALIAS", [12, -34]});
             testCase.verifyEqual(coords, repmat([12, -34], 4, 1));
             testCase.verifyEqual(eqIds, repmat("TestEarthquake", 4, 1));
@@ -145,23 +154,25 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
 
         function blankTimescalesAreMissingDurations(testCase)
             % The timescale column can be empty for every catalogue earthquake.
+            catalogueFile = testCase.useTemporaryCatalogue();
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
                 "North,2020-04-05,12,34,First,"; ...
-                "South,2021-05-06,-15,-34,Second,"], testCase.CatalogueFile);
-            [~, ~, ~, timescales] = resolveEarthquakeSpecs(["North", "South"]);
+                "South,2021-05-06,-15,-34,Second,"], catalogueFile);
+            [~, ~, ~, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs(["North", "South"]);
             testCase.verifyClass(timescales, 'duration');
             testCase.verifyEqual(ismissing(timescales), true(2, 1));
         end
 
         function timescalesFollowMatchesAcrossDateOverrides(testCase)
             % Match a wrapped longitude and an alias, then a blank and an unmatched earthquake.
+            catalogueFile = testCase.useTemporaryCatalogue();
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
                 "North,2020-04-05,12,34,First,1.5"; ...
                 "South,2021-05-06,-15,-34,Second,3"; ...
-                "East,2022-06-07,90,0,Third,"], testCase.CatalogueFile);
+                "East,2022-06-07,90,0,Third,"], catalogueFile);
             eqs = {[345, -34], "First", "East", [45, 0]};
             override = datetime(2020, 4, 8);
-            [~, eqIds, origins, timescales] = resolveEarthquakeSpecs( ...
+            [~, eqIds, origins, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs( ...
                 eqs, Origins = [NaT, override, NaT, override]);
             testCase.verifyEqual(origins(2), override);
             testCase.verifyEqual(eqIds, ["South"; "North20200408"; "East"; "X45Y0O20200408"]);
@@ -169,7 +180,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             testCase.verifyTrue(all(ismissing(timescales(3:4))));
 
             % Override the date and timescale of different earthquakes independently.
-            [~, eqIds, origins, timescales] = resolveEarthquakeSpecs(eqs, ...
+            [~, eqIds, origins, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, ...
                 Origins = [NaT, override, NaT, override], ...
                 RelaxationTimescales = years([2, NaN, NaN, 4]));
             testCase.verifyEqual(origins(1:2), [datetime(2021, 5, 6); override]);
@@ -179,30 +190,36 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
 
         function sharedAndEmptyTimescalesOverrideTheCatalogue(testCase)
             % A shared duration also enables relaxation for an unmatched epicentre.
+            catalogueFile = testCase.useTemporaryCatalogue();
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "North,2020-04-05,12,34,First,1.5"], testCase.CatalogueFile);
+                "North,2020-04-05,12,34,First,1.5"], catalogueFile);
             eqs = {"First", [45, 0]};
             origins = [NaT, datetime(2020, 4, 8)];
-            [~, ~, ~, shared] = resolveEarthquakeSpecs(eqs, Origins = origins, RelaxationTimescales = days(90));
+            [~, ~, ~, shared] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = origins, ...
+                RelaxationTimescales = days(90));
             testCase.verifyEqual(shared, days([90; 90]));
-            [~, ~, ~, disabled] = resolveEarthquakeSpecs(eqs, Origins = origins, RelaxationTimescales = []);
+            [~, ~, ~, disabled] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, Origins = origins, ...
+                RelaxationTimescales = []);
             testCase.verifyEqual(ismissing(disabled), true(2, 1));
-            [~, ~, ~, singleEq] = resolveEarthquakeSpecs("North", RelaxationTimescales = years(NaN));
+            [~, ~, ~, singleEq] = ulmo.seismic.processing.resolveEarthquakeSpecs("North", ...
+                RelaxationTimescales = years(NaN));
             testCase.verifyEqual(singleEq, years(1.5));
         end
 
         function missingEntriesKeepIndividualCatalogueTimescales(testCase)
             % A missing override can select a relaxation or a step alone.
+            catalogueFile = testCase.useTemporaryCatalogue();
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
                 "North,2020-04-05,12,34,First,1.5"; ...
                 "South,2021-05-06,-15,-34,Second,3"; ...
-                "East,2022-06-07,90,0,Third,"], testCase.CatalogueFile);
+                "East,2022-06-07,90,0,Third,"], catalogueFile);
             eqs = {"East", "Second", [12, 34]};
             overrides = years([NaN, 0.5, NaN]);
-            [~, ~, ~, timescales] = resolveEarthquakeSpecs(eqs, RelaxationTimescales = overrides);
+            [~, ~, ~, timescales] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, ...
+                RelaxationTimescales = overrides);
             testCase.verifyTrue(ismissing(timescales(1)));
             testCase.verifyEqual(timescales(2:3), years([0.5; 1.5]));
-            [~, ~, ~, column] = resolveEarthquakeSpecs(eqs, RelaxationTimescales = overrides.');
+            [~, ~, ~, column] = ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, RelaxationTimescales = overrides.');
             testCase.verifyEqual(column, timescales);
         end
 
@@ -210,28 +227,33 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
             % Only a nonmissing duration scalar can be shared by multiple earthquakes.
             eqs = ["Chile", "Tohoku"];
             for value = {years(NaN), years([1, 2, 3])}
-                testCase.verifyError(@() resolveEarthquakeSpecs(eqs, RelaxationTimescales = value{1}), ...
+                testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, ...
+                    RelaxationTimescales = value{1}), ...
                     'ULMO:grace2seismic:EventCount');
             end
             for value = {1, "1", years(0), days(-1), years(Inf), years([NaN, -Inf]), years(ones(2))}
-                testCase.verifyError(@() resolveEarthquakeSpecs(eqs, RelaxationTimescales = value{1}), ...
+                testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(eqs, ...
+                    RelaxationTimescales = value{1}), ...
                     'ULMO:grace2seismic:InvalidRelaxationTimescales');
             end
         end
 
         function invalidCatalogueTimescalesAreRejectedWhenSelected(testCase)
             % Validate the resolved timescale after applying overrides.
+            catalogueFile = testCase.useTemporaryCatalogue();
             writelines(["name,time,longitude,latitude,aliases,relaxation_timescale_yr"; ...
-                "North,2020-04-05,12,34,First,-1"], testCase.CatalogueFile);
-            testCase.verifyError(@() resolveEarthquakeSpecs("North"), ...
+                "North,2020-04-05,12,34,First,-1"], catalogueFile);
+            testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs("North"), ...
                 'ULMO:grace2seismic:InvalidRelaxationTimescales');
-            [~, ~, ~, timescale] = resolveEarthquakeSpecs("North", RelaxationTimescales = years(2));
+            [~, ~, ~, timescale] = ulmo.seismic.processing.resolveEarthquakeSpecs("North", ...
+                RelaxationTimescales = years(2));
             testCase.verifyEqual(timescale, years(2));
         end
 
         function wrappedLongitudesAndPolesHaveCanonicalNames(testCase)
             eqs = [287.267, -35.909; 180, 0; -180, 0; 77, 90; -42, 90];
-            [coords, eqIds] = resolveEarthquakeSpecs(eqs, Origins = repmat(datetime(2010, 2, 27), 5, 1));
+            [coords, eqIds] = ulmo.seismic.processing.resolveEarthquakeSpecs( ...
+                eqs, Origins = repmat(datetime(2010, 2, 27), 5, 1));
             testCase.verifyEqual(eqIds(1), "Chile");
             testCase.verifyEqual(eqIds(2), eqIds(3));
             testCase.verifyEqual(eqIds(4), eqIds(5));
@@ -241,7 +263,7 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         function invalidEntriesAreRejected(testCase)
             cases = {{[]}, {NaN, 'Sumatra'}, {1}, {struct()}, {[0, 91]}, {""}, {missing}};
             for iCase = 1:numel(cases)
-                testCase.verifyError(@() resolveEarthquakeSpecs(cases{iCase}), ...
+                testCase.verifyError(@() ulmo.seismic.processing.resolveEarthquakeSpecs(cases{iCase}), ...
                     errorid(cases{iCase}));
             end
         end
