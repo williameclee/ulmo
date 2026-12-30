@@ -108,7 +108,7 @@
 %       wrapped to one period. At zero amplitude, the lag and standard errors are NaN.
 %       Size: (nPeriod, 2, nSeries).
 %       Unit of coefficients and amplitudes: same as x.
-%       Unit of phase lag: days for datetime input, radians for duration input.
+%       Unit of phase lag and its standard error: numeric days.
 %   xFit - Reconstructed values at the original observation times.
 %       Values at nonfinite times are NaN.
 %       Size: same as x.
@@ -134,13 +134,13 @@
 % Notes
 %   For datetime inputs, the polynomial origin is midnight on 1 January
 %   of the year containing the first non-NaT timestamp in its time zone.
-%   The harmonic origin is 1 January 2000 at 00:00 (UTC).
+%   The harmonic origin is 1 January 2000 at 00:00 UTC, or midnight
+%   on that date for unzoned timestamps.
 %   For duration inputs, both origins are zero.
 %   FitRange and AverageRange do not change either origin.
 %   For a period P and elapsed time u from the harmonic origin, a
-%   harmonic with amplitude A and lag L is A*cos(2*pi*(u-L)/P) for
-%   datetime inputs (u, L and P in days) and A*cos(2*pi*u/P-L) for
-%   duration inputs (u and P in the same unit, L in radians).
+%   harmonic with amplitude A and lag L is A*cos(2*pi*(u-L)/P).
+%   Express u, L and P in days, with 0 <= L < P.
 %
 %   Each relaxation is zero through its start time. At elapsed time u
 %   after the start, its amplitude is multiplied by 1 - exp(-u/tau),
@@ -364,7 +364,7 @@ for iSeries = 1:nSeries
     polyStd(:, iSeries) = sqrt(max(diag(seriesPolyCov), 0));
 
     [harmon(:, :, iSeries), harmonStd(:, :, iSeries)] = formatHarmonics( ...
-        coeffs, coeffStd, covMtx, harmonIdxs, periods, options.PeriodicFormat, isDatetime);
+        coeffs, coeffStd, covMtx, harmonIdxs, periods, options.PeriodicFormat);
 
     step(:, iSeries) = coeffs(stepIdxs);
     stepStd(:, iSeries) = coeffStd(stepIdxs);
@@ -416,7 +416,7 @@ covMtx = residVar * (inverseR * inverseR.');
 end
 
 function [harmon, harmonStd] = formatHarmonics(coeffs, coeffStd, covMtx, ...
-    harmonIdxs, periods, periodicFormat, isDatetime)
+    harmonIdxs, periods, periodicFormat)
 harmon = coeffs(harmonIdxs);
 harmonStd = coeffStd(harmonIdxs);
 
@@ -433,41 +433,34 @@ elseif strcmp(periodicFormat, "amp-phase")
     harmonStd = nan(nPeriods, 2);
 
     for iPeriod = 1:nPeriods
-        % Indices in the original coefficient vector and full covariance.
+        % Indices in the original coefficient vector and full covariance
         idx = harmonIdxs(2 * (iPeriod - 1) + [1, 2]);
         c = coeffs(idx(1));
         s = coeffs(idx(2));
         Ccs = covMtx(idx, idx);
 
-        A = hypot(c, s);
-        harmon(iPeriod, 1) = A;
+        amp = hypot(c, s);
+        harmon(iPeriod, 1) = amp;
 
-        % At zero amplitude, phase and this linearisation are undefined.
-        if A == 0
-            continue
-        end
+        % At zero amplitude, phase is undefined
+        if amp == 0, continue; end
 
-        phi = mod(atan2(s, c), 2 * pi);
+        timePerRadian = periods(iPeriod) / (2 * pi);
+        lag = mod(atan2(s, c), 2 * pi) * timePerRadian;
+        % A tiny negative phase can round to a full period after wrapping
+        if lag >= periods(iPeriod), lag = days(0); end
 
-        J = [c / A, s / A;
-            -s / A ^ 2, c / A ^ 2];
+        % Propagate the covariance to amplitude and phase in radians
+        J = [c / amp, s / amp; -s / amp ^ 2, c / amp ^ 2];
 
         Cap = J * Ccs * J.';
         Cap = (Cap + Cap.') / 2; % Remove roundoff asymmetry
 
-        % Phase in days for datetime input, otherwise in radians.
-        if isDatetime
-            phaseScale = days(periods(iPeriod)) / (2 * pi);
-            phi = phi * phaseScale;
-
-            D = diag([1, phaseScale]);
-            Cap = D * Cap * D.';
-        end
-
-        harmon(iPeriod, :) = [A, phi];
-
-        % Clamp tiny negative variances caused by roundoff.
-        harmonStd(iPeriod, :) = sqrt(max(diag(Cap), 0)).';
+        % Clamp tiny negative variances caused by roundoff
+        stdErrors = sqrt(max(diag(Cap), 0));
+        harmon(iPeriod, 2) = days(lag);
+        harmonStd(iPeriod, 1) = stdErrors(1);
+        harmonStd(iPeriod, 2) = days(stdErrors(2) * timePerRadian);
     end
 end
 end
