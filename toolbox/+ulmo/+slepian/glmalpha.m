@@ -89,8 +89,7 @@
 %   GLMALPHAPTO/GLMALPHA-<capId>-L<degrees>.nc
 %       Use Cap<radius> or DoubleCap<radius> for polar caps. Append
 %       _blocks for block ordering. For a rotated cap, use
-%       Cap<radius>X<longitude>Y<latitude> with angles rounded to six
-%       decimal places in degrees. All truncations share the same file.
+%       Cap<radius>X<longitude>Y<latitude>.
 %       Continued caps use GLMALPHAPTO and append
 %       _up<distance> or _down<distance>, then _rescaled if requested.
 %   sh_mode, sh_degree, sh_order - Row indices, degrees and signed orders.
