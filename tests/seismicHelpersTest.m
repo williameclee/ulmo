@@ -6,7 +6,7 @@
 %   2026/12/16, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef seismicHelpersTest < matlab.unittest.TestCase
     properties (Access = private)
@@ -303,8 +303,8 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function fractionalRadiiDoNotSharePolarCache(testCase)
-            [~, ~, ~, ~, first] = ulmo.slepian.glmalpha(20.1, 4, SaveData=true, BeQuiet=true);
-            [~, ~, ~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, SaveData=true, BeQuiet=true);
+            [~, ~, first] = ulmo.slepian.glmalpha(20.1, 4, SaveData=true, BeQuiet=true);
+            [~, ~, second] = ulmo.slepian.glmalpha(20.2, 4, SaveData=true, BeQuiet=true);
             testCase.verifyNotEqual(first, second);
             folder = fullfile(getenv('IFILES'), 'GLMALPHA');
             testCase.verifyTrue(isfile(fullfile(folder, 'GLMALPHA-Cap20p1-L4.nc')));
@@ -312,8 +312,8 @@ classdef seismicHelpersTest < matlab.unittest.TestCase
         end
 
         function bandpassWithZeroMinimumMatchesLowpass(testCase)
-            [G, V, ~, ~, N] = ulmo.slepian.glmalpha(60, [0, 4], SaveData=false, BeQuiet=true);
-            [lowpass, lowpassV, ~, ~, lowpassN] = ulmo.slepian.glmalpha(60, 4, SaveData=false, BeQuiet=true);
+            [G, V, N] = ulmo.slepian.glmalpha(60, [0, 4], SaveData=false, BeQuiet=true);
+            [lowpass, lowpassV, lowpassN] = ulmo.slepian.glmalpha(60, 4, SaveData=false, BeQuiet=true);
             testCase.verifyEqual(G.' * G, eye(25), AbsTol=1e-12);
             testCase.verifyEqual(sort(V), sort(lowpassV), AbsTol=1e-12);
             testCase.verifyEqual(N, lowpassN, AbsTol=1e-12);

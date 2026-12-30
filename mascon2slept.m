@@ -29,8 +29,7 @@
 %   timeNum - The dates in datenum format
 %
 % Last modified by
-%   2026/12/10, williameclee@arizona.edu (@williameclee)
-%   2024/08/20, williameclee@arizona.edu (@williameclee)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = mascon2slept(varargin)
     %% Initialisation
@@ -58,7 +57,7 @@ function varargout = mascon2slept(varargin)
 
         fakeData = zeros([addmup(L), 4]);
         [fakeData(:, 2), fakeData(:, 1)] = addmon(L);
-        [dataSlept(1, :), V, N, ~, G] = plm2slep_new(fakeData, domain, L, "BeQuiet", true);
+        [dataSlept(1, :), V, N, G] = plm2slep_new(fakeData, domain, L, "BeQuiet", true);
         timeNum = datenum(time); %#ok<DATNM>
 
         varargout = {dataSlept, time, G, V, N, timeNum};
@@ -91,7 +90,7 @@ function varargout = mascon2slept(varargin)
     %% Computing Slepian expansions
     dataSlept = zeros([length(time), (L + 1) ^ 2]);
 
-    [dataSlept(1, :), V, N, ~, G] = plm2slep_new(squeeze(dataPlmt(:, :, 1)), domain, L, "BeQuiet", true);
+    [dataSlept(1, :), V, N, G] = plm2slep_new(squeeze(dataPlmt(:, :, 1)), domain, L, "BeQuiet", true);
 
     parfor t = 2:length(time)
         dataSlept(t, :) = plm2slep_new(squeeze(dataPlmt(:, :, t)), domain, L, "BeQuiet", true);

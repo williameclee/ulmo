@@ -38,7 +38,7 @@ function GVN = seismiccapbasis(epicentre, radius, L, options)
         options.SaveData (1, 1) logical = true
     end
 
-    [G, V, ~, ~, N] = ulmo.slepian.glmalpha(radius, [2, L], CapCentre = epicentre, ...
+    [G, V, N] = ulmo.slepian.glmalpha(radius, [2, L], CapCentre = epicentre, ...
         Truncation = options.Truncation, SaveData = options.SaveData, BeQuiet = true);
     GVN = {G, V(:), N};
 end

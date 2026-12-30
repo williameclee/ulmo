@@ -69,7 +69,7 @@
 %   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2slept(varargin)
     %% Initialisation
@@ -269,7 +269,7 @@ function varargout = findslepianbasis(plm, plmU, plmL, domain, phi, theta, omega
     falphaL = nan;
 
     if isa(domain, 'ulmo.region.GeoRegion') || ismatrix(domain)
-        [falpha, ~, N, ~, G] = plm2slep_new( ...
+        [falpha, ~, N, G] = plm2slep_new( ...
             plm, domain, L, "BeQuiet", options.BeQuiet, "CallChain", options.CallChain);
 
         if hasBounds
@@ -280,7 +280,7 @@ function varargout = findslepianbasis(plm, plmU, plmL, domain, phi, theta, omega
         end
 
     else
-        [falpha, ~, N, ~, G] = plm2slep_new( ...
+        [falpha, ~, N, G] = plm2slep_new( ...
             plm, domain, L, phi, theta, omega, "BeQuiet", options.BeQuiet, "CallChain", options.CallChain);
 
         if hasBounds
