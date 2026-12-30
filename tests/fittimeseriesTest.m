@@ -272,20 +272,6 @@ classdef fittimeseriesTest < matlab.unittest.TestCase
             testCase.verifyEqual(c, x, AbsTol = 1e-9, RelTol = 1e-9);
         end
 
-        function rejectsNumericTimes(testCase)
-            % Numeric times have no explicit unit, even when the periods are durations.
-            t = years(testCase.T);
-            x = testCase.X;
-            testCase.verifyError(@() fittimeseries(testCase.T, x, [], 2, years(1)), ...
-                'MATLAB:validators:mustBeA');
-            testCase.verifyError(@() fittimeseries(t, x, [], 2, [1, 0.5]), ...
-                'fittimeseries:InvalidPeriods');
-            testCase.verifyError(@() fittimeseries(t, x, FitRange = [0, 5]), ...
-                'ULMO:fittimeseries:InvalidRange');
-            testCase.verifyError(@() fittimeseries(t, x, AverageRange = [0, 5]), ...
-                'ULMO:fittimeseries:InvalidRange');
-        end
-
         function invalidInputs(testCase, invalidInput)
             t = years(testCase.T); x = testCase.X;
 

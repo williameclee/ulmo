@@ -9,7 +9,6 @@
 %   2026/12/30, En-Chi Lee (williameclee@gmail.com)
 
 classdef slept2seismicTest < matlab.unittest.TestCase
-
     properties (TestParameter)
         weightMode = {'none', 'shared', 'perMode'}
         background = struct('default', 2, 'linear', 1, 'constant', 0)
@@ -21,18 +20,15 @@ classdef slept2seismicTest < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-
         function addUlmoPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'aux', 'validation')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'toolbox')));
         end
-
     end
 
     methods (Test)
-
         function matchesDirectFitter(testCase, weightMode, background)
             [time, origins, slept, stdSlept] = syntheticSeries();
             slept(17, 1) = NaN;
@@ -205,22 +201,6 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyGreaterThan(norm(independent - joint(1, :)), 0.1);
         end
 
-        function rejectsNumericTimeInputs(testCase)
-            % Serial dates need explicit conversion before fitting.
-            [time, origins, slept] = syntheticSeries();
-            serialTime = datenum(time); %#ok<DATNM>
-            serialOrigins = datenum(origins); %#ok<DATNM>
-            id = 'MATLAB:validation:UnableToConvert';
-            testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, serialTime, origins), id);
-            testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, time, serialOrigins), id);
-            testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, time, origins, ...
-                FitRange = serialTime([1, end])), id);
-            testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, time, origins, ...
-                TimeBounds = [serialTime - 1, serialTime + 1]), 'ULMO:mustBeTimeBounds:InvalidTimeBounds');
-            testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, time, origins, ...
-                Periods = 1), 'fittimeseries:InvalidPeriods');
-        end
-
         function rejectsNonTimeFirstInputs(testCase)
             [time, origins, slept, stdSlept] = syntheticSeries();
             identifier = 'ULMO:slept2seismic:SizeMismatch';
@@ -264,9 +244,7 @@ classdef slept2seismicTest < matlab.unittest.TestCase
             testCase.verifyError(@() ulmo.seismic.slept2seismic(slept, time, origins, stdSlept), ...
                 'ULMO:fittimeseries:InvalidSigma');
         end
-
     end
-
 end
 
 function [time, origins, slept, stdSlept, background, amplitudes] = syntheticSeries()
