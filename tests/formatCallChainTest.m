@@ -1,8 +1,6 @@
-classdef callchaintextTest < matlab.unittest.TestCase
+classdef formatCallChainTest < matlab.unittest.TestCase
     % Unit tests for ulmo.util.formatCallChain
-
     methods (Test)
-
         function testEmptyInput(testCase)
             % Test with empty input
             actualOutput = ulmo.util.formatCallChain('');
@@ -19,6 +17,18 @@ classdef callchaintextTest < matlab.unittest.TestCase
             expectedOutput = sprintf('<a href="matlab: open(''%s'')">%s</a>', which(fun), fun);
             actualOutput = ulmo.util.formatCallChain(fun);
             testCase.verifyEqual(actualOutput, expectedOutput);
+        end
+
+        function qualifiedCallerAndPrivateFile(testCase)
+            % Keep qualified names and label private files by their base name.
+            caller = "ulmo.grace.gracedeg2";
+            callerFile = which(caller);
+            testCase.assertNotEmpty(callerFile);
+            helper = fullfile(fileparts(callerFile), 'private', 'downloadGraceTN14.m');
+            testCase.assertTrue(isfile(helper));
+            expected = sprintf(['<a href="matlab: open(''%s'')">ulmo.grace.gracedeg2</a>>' ...
+                '<a href="matlab: open(''%s'')">downloadGraceTN14</a>'], callerFile, helper);
+            testCase.verifyEqual(ulmo.util.formatCallChain({caller, helper}), expected);
         end
 
         function testMultipleFunctionsInput(testCase)
@@ -60,7 +70,5 @@ classdef callchaintextTest < matlab.unittest.TestCase
             % Test with invalid input
             testCase.verifyError(@() ulmo.util.formatCallChain(123), 'MATLAB:validators:mustBeA');
         end
-
     end
-
 end
