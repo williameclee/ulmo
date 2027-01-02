@@ -170,9 +170,9 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
     end
 
     if useGrid
-        Kernel = computeGridKernel(region, L, patchParameters, options.RotateBack);
+        Kernel = kernelcpGrid(region, L, patchParameters, options.RotateBack);
     else
-        [Kernel, XY, shDegree, shOrder, nNodes] = computeGaussLegendreKernel( ...
+        [Kernel, XY, shDegree, shOrder, nNodes] = kernelcpGaussLegendre( ...
             region, L, patchParameters, nGL, options.SaveData);
     end
 

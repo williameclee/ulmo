@@ -1,4 +1,4 @@
-%% COMPUTEGAUSSLEGENDREKERNEL - Computes the localisation kernel by Gauss-Legendre quadrature.
+%% KERNELCPGAUSSLEGENDRE - Computes the localisation kernel by Gauss-Legendre quadrature.
 %
 % Input arguments
 %   region - Resolved concentration region from ulmo.slepian.kernelcp.
@@ -28,7 +28,7 @@
 % Created by
 %   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
-function [Kernel, XY, shDegree, shOrder, nNodes] = computeGaussLegendreKernel( ...
+function [Kernel, XY, shDegree, shOrder, nNodes] = kernelcpGaussLegendre( ...
     region, L, patchParameters, quadratureDegree, saveData)
 
 [XY, thN, thS] = resolveBoundary(region, patchParameters);

@@ -4,7 +4,7 @@
 %   2026/12/11, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 classdef slepianRegionTest < matlab.unittest.TestCase
     properties
@@ -46,7 +46,8 @@ classdef slepianRegionTest < matlab.unittest.TestCase
                 t.verifyEmpty(which(name + "_new"));
             end
 
-            for name = ["computeGeographicBasis", "computeAxisymmetricBasis"]
+            for name = ["glmalphaAxisymmetric", "glmalphaGeographic", ...
+                    "kernelcpGaussLegendre", "kernelcpGrid"]
                 t.verifyEmpty(which(name));
                 t.verifyEmpty(which("ulmo.slepian." + name));
             end

@@ -1,14 +1,14 @@
-%% COMPUTEAXISYMMETRICBASIS - Computes the Slepian basis for an axisymmetric region.
+%% GLMALPHAAXISYMMETRIC - Computes the Slepian basis for an axisymmetric region.
 % Uses fixed-order polar-cap routines and direct bandpass quadrature.
 %
 % Created by
 % 	2024/07/12, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [G, V, EL, EM, N] = ...
-        computeAxisymmetricBasis(TH, sord, L, lp, bp, EM, EL, blkm, ...
+        glmalphaAxisymmetric(TH, sord, L, lp, bp, EM, EL, blkm, ...
         blox, upco, xver, resc, edges)
 
     maxL = max(L);

@@ -1,4 +1,4 @@
-%% COMPUTEGRIDKERNEL - Computes the localisation kernel by grid integration.
+%% KERNELCPGRID - Computes the localisation kernel by grid integration.
 %
 % Input arguments
 %   region - Resolved concentration region from ulmo.slepian.kernelcp.
@@ -17,7 +17,7 @@
 % Created by
 %   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
-function Kernel = computeGridKernel(region, L, patchParameters, rotateBack)
+function Kernel = kernelcpGrid(region, L, patchParameters, rotateBack)
 [~, ~, ~, ~, ~, mzo] = addmon(L);
 dimK = (L + 1) ^ 2;
 Kernel = NaN(dimK, dimK);

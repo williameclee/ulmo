@@ -139,7 +139,7 @@
 %   ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2017/12/01, FJ Simons (fjsimons@alum.mit.edu)
 %   2016/06/27, Chris Harig (charig@princeton.edu)
 %   2016/10/11, Alain Plattner (plattner@alumni.ethz.ch)
@@ -289,7 +289,7 @@ function [G, V, N, J, basisHash] = glmalpha(region, L, options)
             % Each signed order has one mode per supported degree.
             widths = maxL - max(minDegree, [0, repelem(1:maxL, 2)]) + 1;
             edges = [1, 1 + cumsum(widths)];
-            [G, V, shDegree, shOrder, N] = computeAxisymmetricBasis( ...
+            [G, V, shDegree, shOrder, N] = glmalphaAxisymmetric( ...
                 region, options.NumberOfCaps, L, lp, bp, shOrder, shDegree, blkm, options.BlockOrdering, ...
                 options.ContinuationDistance, false, options.Rescale, edges);
             if isfield(options, 'CapCentre')
@@ -297,7 +297,7 @@ function [G, V, N, J, basisHash] = glmalpha(region, L, options)
                 G = ulmo.slepian.rotateGp(G, [0, centre(2) - 90, -centre(1)], SaveData = options.SaveData);
             end
         else
-            [G, V, N, kernelHash] = computeGeographicBasis( ...
+            [G, V, N, kernelHash] = glmalphaGeographic( ...
                 L, region, options.Complement, ldim, bp, shDegree, shOrder, ...
                 options.ForceNew, options.SaveData, options.BeQuiet, callChain);
         end
