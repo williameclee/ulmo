@@ -14,7 +14,7 @@
 
 function deleteFileIfPresent(path)
 arguments (Input)
-    path {mustBeTextScalar}
+    path (1, 1) string
 end
 
 if isfile(path)
