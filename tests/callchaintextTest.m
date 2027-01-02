@@ -1,15 +1,15 @@
 classdef callchaintextTest < matlab.unittest.TestCase
-    % Unit tests for the callchaintext function
+    % Unit tests for ulmo.util.formatCallChain
 
     methods (Test)
 
         function testEmptyInput(testCase)
             % Test with empty input
-            actualOutput = callchaintext('');
+            actualOutput = ulmo.util.formatCallChain('');
             testCase.verifyEmpty(actualOutput);
-            actualOutput = callchaintext("");
+            actualOutput = ulmo.util.formatCallChain("");
             testCase.verifyEmpty(actualOutput);
-            actualOutput = callchaintext({});
+            actualOutput = ulmo.util.formatCallChain({});
             testCase.verifyEmpty(actualOutput);
         end
 
@@ -17,7 +17,7 @@ classdef callchaintextTest < matlab.unittest.TestCase
             % Test with a single function name
             fun = "sum";
             expectedOutput = sprintf('<a href="matlab: open(''%s'')">%s</a>', which(fun), fun);
-            actualOutput = callchaintext(fun);
+            actualOutput = ulmo.util.formatCallChain(fun);
             testCase.verifyEqual(actualOutput, expectedOutput);
         end
 
@@ -31,7 +31,7 @@ classdef callchaintextTest < matlab.unittest.TestCase
             end
 
             expectedOutput = expectedOutput(1:end - 1); % Remove trailing '>'
-            actualOutput = callchaintext(funs);
+            actualOutput = ulmo.util.formatCallChain(funs);
             testCase.verifyEqual(actualOutput, expectedOutput);
         end
 
@@ -40,7 +40,7 @@ classdef callchaintextTest < matlab.unittest.TestCase
             funs = {"sum"; "numel"};
             expectedOutput = sprintf('<a href="matlab: open(''%s'')">%s</a>>', which(funs{1}), funs{1});
             expectedOutput = strcat(expectedOutput, sprintf('<a href="matlab: open(''%s'')">%s</a>', which(funs{2}), funs{2}));
-            actualOutput = callchaintext(funs);
+            actualOutput = ulmo.util.formatCallChain(funs);
             testCase.verifyEqual(actualOutput, expectedOutput);
         end
 
@@ -50,15 +50,15 @@ classdef callchaintextTest < matlab.unittest.TestCase
             expectedOutput = sprintf('<a href="matlab: open(''%s'')">%s</a>>', which(funs{1}), funs{1});
             expectedOutput = strcat(expectedOutput, sprintf('<a href="matlab: open(''%s'')">%s</a>>', which(funs{3}), funs{3}));
             expectedOutput = strcat(expectedOutput, sprintf('<a href="matlab: open(''%s'')">%s</a>', which(funs{5}), funs{5}));
-            actualOutput = callchaintext(funs);
+            actualOutput = ulmo.util.formatCallChain(funs);
             testCase.verifyEqual(actualOutput, expectedOutput);
-            testCase.verifyEqual(callchaintext(string(funs)), expectedOutput);
-            testCase.verifyEqual(callchaintext(string(funs(:))), expectedOutput);
+            testCase.verifyEqual(ulmo.util.formatCallChain(string(funs)), expectedOutput);
+            testCase.verifyEqual(ulmo.util.formatCallChain(string(funs(:))), expectedOutput);
         end
 
         function testInvalidInput(testCase)
             % Test with invalid input
-            testCase.verifyError(@() callchaintext(123), 'MATLAB:validators:mustBeA');
+            testCase.verifyError(@() ulmo.util.formatCallChain(123), 'MATLAB:validators:mustBeA');
         end
 
     end

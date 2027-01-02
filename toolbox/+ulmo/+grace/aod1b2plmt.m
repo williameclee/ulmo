@@ -80,7 +80,7 @@
 %   ulmo.grace.graceepochs, PLM2POT, ulmo.grace.grace2plmt
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2014/02/27, Chris Harig (charig@princeton.edu)
 %   2011/05/17, F J Simons (fjsimons@alum.mit.edu)
 
@@ -103,7 +103,8 @@ function varargout = aod1b2plmt(varargin)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, sprintf('%s data', upper(product))));
+                ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(outputPath, sprintf('%s data', upper(product))));
         end
 
         % Collect output
@@ -126,7 +127,8 @@ function varargout = aod1b2plmt(varargin)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, sprintf('%s data', upper(product))));
+                ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(outputPath, sprintf('%s data', upper(product))));
         end
 
     end

@@ -55,7 +55,7 @@
 %       https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/gracefo/open/docs/TN-13_GEOC_JPL_RL0603.txt
 %
 % Last modified
-%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/18, Chris Harig (charig@arizona.edu)
 
 function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
@@ -107,7 +107,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outPath, 'degree-1 data'));
         end
 
         [deg1Plmt, deg1StdPlmt, dates] = formatoutput( ...
@@ -148,7 +148,7 @@ function [deg1Plmt, deg1StdPlmt, dates] = gracedeg1(Pcenter, Rlevel, options)
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outPath, 'degree-1 data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outPath, 'degree-1 data'));
         end
 
     end

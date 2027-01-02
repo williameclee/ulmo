@@ -137,7 +137,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [seis, seisStd, time, steps, relaxs] = grace2seismic( ...
     product, eqs, radius, origins, L, options)
@@ -238,8 +238,8 @@ for iEq = 1:nEqs
         [steps(:, iEq), stepStds(:, iEq), relaxs(:, iEq), ...
             relaxStds(:, iEq), stepRelaxCov(:, iEq)] = loadCache(outPath, hasRelax(iEq));
         if ~options.BeQuiet
-            fprintf('[ULMO>%s] Loaded %s.\n', callchaintext(options.CallChain), ...
-                filehref(outPath, sprintf('%s correction', eqId)));
+            fprintf('[ULMO>%s] Loaded %s.\n', ulmo.util.formatCallChain(options.CallChain), ...
+                ulmo.util.formatFileLink(outPath, sprintf('%s correction', eqId)));
         end
         continue
     end
@@ -277,8 +277,8 @@ for iEq = 1:nEqs
             origins(iEq), timescales(iEq), eqCoords(iEq, :), radius(iEq), ...
             L, size(G, 2), N, fitTime, options);
         if ~options.BeQuiet
-            fprintf('[ULMO>%s] Saved %s.\n', callchaintext(options.CallChain), ...
-                filehref(outPath, sprintf('%s correction', eqId)));
+            fprintf('[ULMO>%s] Saved %s.\n', ulmo.util.formatCallChain(options.CallChain), ...
+                ulmo.util.formatFileLink(outPath, sprintf('%s correction', eqId)));
         end
     end
 end
@@ -396,7 +396,7 @@ function saveCache(path, step, stepStd, relax, relaxStd, stepRelaxCov, ...
 dataFolder = fileparts(path);
 if ~isfolder(dataFolder), mkdir(dataFolder); end
 tmpPath = string(tempname(dataFolder)) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 ulmo.nc.writeCoordinate(tmpPath, 'origin_time', seconds(origin - datetime(2000, 1, 1)), ...
     'earthquake origin time', 'seconds since 2000-01-01 00:00:00', StandardName = 'time');
 ncwriteatt(tmpPath, 'origin_time', 'calendar', 'proleptic_gregorian');

@@ -109,7 +109,7 @@
 %   2024/08/15, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/25, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gia2plmt(varargin)
     %% Initialisation
@@ -132,7 +132,8 @@ function varargout = gia2plmt(varargin)
 
         if ~beQuiet
             fprintf('[Slepian>%s] Loaded %s\n', ...
-                callchaintext(callChain), filehref(inputPath, sprintf('%s GIA model', upper(model))));
+                ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(inputPath, sprintf('%s GIA model', upper(model))));
         end
 
     else
@@ -156,7 +157,8 @@ function varargout = gia2plmt(varargin)
 
         if ~beQuiet
             fprintf('[Slepian>%s] Loaded %s\n', ...
-                callchaintext(callChain), filehref(altInputPath, sprintf('%s GIA model', upper(model))));
+                ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(altInputPath, sprintf('%s GIA model', upper(model))));
         end
 
     end
@@ -233,7 +235,8 @@ function varargout = gia2plmt(varargin)
 
         if ~beQuiet
             fprintf('[Slepian>%s] Saved %s\n', ...
-                callchaintext(callChain), filehref(inputPath, sprintf('%s GIA model', upper(model))));
+                ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(inputPath, sprintf('%s GIA model', upper(model))));
         end
 
     end

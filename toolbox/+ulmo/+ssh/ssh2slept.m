@@ -91,7 +91,7 @@
 %   2026/11/08, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [sshSlep, time, GVN] = ssh2slept(product, region, Lmax, timeRange, options)
 
@@ -253,7 +253,7 @@ function writeCache(path, product, Lmax, shannonNum, obsBuf, sshSlep, time, fit,
         mkdir(folder);
     end
     tmp = string(tempname(folder)) + ".nc";
-    cleanup = onCleanup(@() deletefileifpresent(tmp));
+    cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmp));
 
     % The shared netCDF writer expects one epoch per row.
     ulmo.nc.writeTimeCoordinate(tmp, time(:), timeInfo.timeBound.');

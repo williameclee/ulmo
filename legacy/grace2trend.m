@@ -67,7 +67,7 @@
 %   2024/08/13, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = grace2trend(region, L, timeRange, fitwhat, product, options)
     arguments (Input)
@@ -194,7 +194,7 @@ function varargout = grace2trend(region, L, timeRange, fitwhat, product, options
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'data'));
         end
 
     end

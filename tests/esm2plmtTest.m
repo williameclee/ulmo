@@ -6,7 +6,7 @@
 %   2026/10/31, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 classdef esm2plmtTest < matlab.unittest.TestCase
 
@@ -458,10 +458,10 @@ classdef esm2plmtTest < matlab.unittest.TestCase
             args = {'H', [], 'midmonth', 'Quantity', 'GRAV'}; %#ok<NASGU> Used by evalc below.
             saved = evalc('ulmo.esm.esm2plmt(args{:});');
             loaded = evalc('ulmo.esm.esm2plmt(args{:});');
-            caller = callchaintext('ulmo.esm.esm2plmt');
+            caller = ulmo.util.formatCallChain('ulmo.esm.esm2plmt');
             testCase.verifyTrue(contains(saved, caller));
             testCase.verifyTrue(contains(loaded, caller));
-            link = filehref(testCase.cachepath(), 'ESAESM2 H');
+            link = ulmo.util.formatFileLink(testCase.cachepath(), 'ESAESM2 H');
             testCase.verifyTrue(contains(saved, ['Saved ', link]));
             testCase.verifyTrue(contains(loaded, ['Loading ', link]));
             testCase.verifyEmpty(evalc('ulmo.esm.esm2plmt(args{:}, BeQuiet=true);'));

@@ -39,7 +39,7 @@
 %   ulmo.region.region2geopoly, ulmo.region.alloceans
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gshhscoastline(varargin)
     %% Initialisation
@@ -60,7 +60,7 @@ function varargout = gshhscoastline(varargin)
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(gshhsFileName, 'GSHHS coastline data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(gshhsFileName, 'GSHHS coastline data'));
         end
 
     else
@@ -72,7 +72,7 @@ function varargout = gshhscoastline(varargin)
             tic;
             msg = 'this may take a while...';
             fprintf('[ULMO>%s] Generating the coastline polygon, %s\n', ...
-                callchaintext(callChain), msg)
+                ulmo.util.formatCallChain(callChain), msg)
         end
 
         segmentsToInclude = 1:length(GshhsCoasts);
@@ -96,7 +96,8 @@ function varargout = gshhscoastline(varargin)
 
                 if ~beQuiet
                     fprintf('[ULMO>%s] Updated %s.\n', ...
-                        callchaintext(callChain), filehref(gshhsFileName, 'GSHHS coastline data'));
+                        ulmo.util.formatCallChain(callChain), ...
+                        ulmo.util.formatFileLink(gshhsFileName, 'GSHHS coastline data'));
                 end
 
             else
@@ -104,7 +105,8 @@ function varargout = gshhscoastline(varargin)
 
                 if ~beQuiet
                     fprintf('[ULMO>%s] Saved %s.\n', ...
-                        callchaintext(callChain), filehref(gshhsFileName, 'GSHHS coastline data'));
+                        ulmo.util.formatCallChain(callChain), ...
+                        ulmo.util.formatFileLink(gshhsFileName, 'GSHHS coastline data'));
                 end
 
             end

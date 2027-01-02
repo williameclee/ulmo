@@ -99,7 +99,7 @@
 %   2024/11/20, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
     %% Parsing inputs
@@ -118,7 +118,7 @@ function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outPath, 'fingerprint'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outPath, 'fingerprint'));
         end
 
         [rslLoadPlmt, rslLoadStdPlmt, dates] = ...
@@ -140,7 +140,7 @@ function [rslLoadPlmt, rslLoadStdPlmt, dates] = grace2fingerprint(varargin)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outPath, 'fingerprint'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outPath, 'fingerprint'));
         end
 
     end

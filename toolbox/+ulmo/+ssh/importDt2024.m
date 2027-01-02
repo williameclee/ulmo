@@ -34,6 +34,9 @@
 %
 % Created by
 %   2026/12/23, En-Chi Lee (williameclee@arizona.edu)
+%
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = importDt2024(inFolder, options)
 
@@ -55,7 +58,7 @@ assert(isequal(time, errTime), 'ULMO:importDt2024:InvalidTime', ...
 outPath = locateOutputPath();
 
 tmpPath = string(tempname(fileparts(outPath))) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 createOutputGrid(tmpPath, product, time, slaPaths, errPaths);
 copyField(tmpPath, "ssh", "sla", slaPaths, slaIdxs, time, options.BeQuiet);
 copyField(tmpPath, "ssh_std", "err_sla", errPaths, errIdxs, time, options.BeQuiet);
@@ -64,7 +67,8 @@ ulmo.nc.writeCreationTime(tmpPath);
 movefile(tmpPath, outPath, 'f');
 
 if ~options.BeQuiet
-    fprintf('[ULMO>%s] Saved %s (%d time slices).\n', mfilename, filehref(outPath, 'aggregated DT2024 SSH data'), numel(time));
+    fprintf('[ULMO>%s] Saved %s (%d time slices).\n', mfilename, ...
+        ulmo.util.formatFileLink(outPath, 'aggregated DT2024 SSH data'), numel(time));
 end
 end
 

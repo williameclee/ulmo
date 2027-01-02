@@ -1,7 +1,7 @@
 %% COMPUTESTERICDENSITY - Computes density from temperature and salinity
 %
 % Last modified
-%   2026/12/21, williameclee@arizona.edu (@williameclee)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function computeStericDensity(dataPath, options)
     %% Validation and checks
@@ -28,7 +28,8 @@ function computeStericDensity(dataPath, options)
         % If so, no need to recompute
         if ~options.BeQuiet
             cprintf('[ULMO>%s] Skipped computing %s %s, already exists.\n', ...
-                callchaintext(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), filehref(dataPath, 'density data'));
+                ulmo.util.formatCallChain(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
+                ulmo.util.formatFileLink(dataPath, 'density data'));
         end
 
         return
@@ -56,8 +57,8 @@ function computeStericDensity(dataPath, options)
     save(dataPath, 'density', '-append');
 
     if ~options.BeQuiet
-        cprintf('[ULMO>%s] Computed %s %s.\n', callchaintext(callChain), ...
-            datetime(data.date, "Format", 'yyyy/MM'), filehref(dataPath, 'density data'));
+        cprintf('[ULMO>%s] Computed %s %s.\n', ulmo.util.formatCallChain(callChain), ...
+            datetime(data.date, "Format", 'yyyy/MM'), ulmo.util.formatFileLink(dataPath, 'density data'));
     end
 
 end

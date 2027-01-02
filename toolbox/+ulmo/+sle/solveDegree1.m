@@ -168,7 +168,7 @@
 %   2025/03/18, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = solveDegree1(product, Lused, options)
     arguments (Input)
@@ -232,7 +232,7 @@ function varargout = solveDegree1(product, Lused, options)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'recomputed degree-1 data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataPath, 'recomputed degree-1 data'));
         end
 
         varargout = formatoutput(data.coeffs, data.coeffStds, data.dates, ...
@@ -252,7 +252,7 @@ function varargout = solveDegree1(product, Lused, options)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'recomputed degree-1 data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataPath, 'recomputed degree-1 data'));
         end
 
     end

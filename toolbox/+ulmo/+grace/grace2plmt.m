@@ -90,7 +90,7 @@
 %   ulmo.grace.graceepochs, ulmo.grace.gracedeg1, ulmo.grace.gracedeg2, ulmo.sle.solveDegree1, CONVERTGRAVITY
 %
 % Last modified
-%   2026/12/28, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
     arguments (Input)
@@ -146,7 +146,7 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
 
         if beQuiet <= 1
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'GRACE data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'GRACE data'));
         end
 
     else
@@ -156,13 +156,13 @@ function [gracePlmt, graceStdPlmt, dates] = grace2plmt(product, unit, options)
         if options.SaveData
             creationDate = datetime('now', 'TimeZone', 'UTC');
             tmp = [tempname(fileparts(outputPath)), '.mat'];
-            cleanup = onCleanup(@() deletefileifpresent(tmp));
+            cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmp));
             save(tmp, vars{:}, 'creationDate', '-v7.3');
             movefile(tmp, outputPath, 'f');
 
             if beQuiet <= 1
                 fprintf('[ULMO>%s] Saved %s.\n', ...
-                    callchaintext(callChain), filehref(outputPath, 'GRACE data'));
+                    ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'GRACE data'));
             end
 
         end

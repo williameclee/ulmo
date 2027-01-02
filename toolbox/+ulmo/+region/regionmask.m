@@ -68,7 +68,7 @@
 %   2025/07/25, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [mask, lonn, latt] = regionmask(region, lon, lat, lonlim, latlim, meshsize, options)
 
@@ -169,7 +169,7 @@ function [mask, lonn, latt] = regionmask(region, lon, lat, lonlim, latlim, meshs
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'region mask'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataPath, 'region mask'));
         end
 
         mask = data.mask;
@@ -229,7 +229,7 @@ function [mask, lonn, latt] = regionmask(region, lon, lat, lonlim, latlim, meshs
             t = tic;
             msg = 'this may take a while ... ';
             fprintf('[ULMO>%s] Computing region mask in parts, %s\n', ...
-                callchaintext(callChain), msg);
+                ulmo.util.formatCallChain(callChain), msg);
         end
 
         mask = false(size(lonn));
@@ -263,14 +263,14 @@ function [mask, lonn, latt] = regionmask(region, lon, lat, lonlim, latlim, meshs
         end
 
         tmp = [tempname(folder), '.mat'];
-        cleanup = onCleanup(@() deletefileifpresent(tmp));
+        cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmp));
         creationDate = datetime('now', 'TimeZone', 'UTC');
         save(tmp, vars{:}, 'creationDate', '-v7.3');
         movefile(tmp, dataPath, 'f');
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'region mask'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataPath, 'region mask'));
         end
 
     end

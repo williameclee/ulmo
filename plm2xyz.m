@@ -58,7 +58,7 @@
 % Special thanks to kwlewis@princeton.edu for spotting a bug.
 %
 % Last modified
-%   2026/11/09, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/20, F J Simons (fjsimons@alum.mit.edu)
 
 function varargout = plm2xyz(varargin)
@@ -123,7 +123,7 @@ function varargout = plm2xyz(varargin)
         % It's a grid
         if meshSize > maxMeshSize && ~beQuiet
             fprintf('[ULMO>%s] You can do better! Requested resolution: %6.3f, allowed resolution: %6.3f\n', ...
-                callchaintext(callChain), meshSize, maxMeshSize);
+                ulmo.util.formatCallChain(callChain), meshSize, maxMeshSize);
         end
 
         % The number of longitude and latitude grid points that will be computed
@@ -188,7 +188,7 @@ function varargout = plm2xyz(varargin)
 
             if ~beQuiet
                 fprintf('[ULMO>%s] Loaded %s.\n', ...
-                    callchaintext(callChain), filehref(outputPath, 'data'));
+                    ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'data'));
             end
 
             % AND TYPICALLY ANYTHING ELSE WOULD BE PRECOMPUTED, BUT THE GLOBAL
@@ -241,7 +241,7 @@ function varargout = plm2xyz(varargin)
 
                 if ~beQuiet
                     fprintf('[ULMO>%s] Saved %s.\n', ...
-                        callchaintext(callChain), filehref(outputPath, 'data'));
+                        ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'data'));
                 end
 
             end
@@ -274,7 +274,7 @@ function varargout = plm2xyz(varargin)
 
                 if ~beQuiet
                     fprintf('[ULMO>%s] Mean normalisation error l= %3.3i: %8.3e\n', ...
-                        callchaintext(callChain), l, (sum(abs(1 - ntest))) / (l + 1));
+                        ulmo.util.formatCallChain(callChain), l, (sum(abs(1 - ntest))) / (l + 1));
                     % For a decent test you would use "legendreprodint"
                 end
 

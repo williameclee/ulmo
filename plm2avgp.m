@@ -28,8 +28,8 @@
 % See also
 %   KERNELC, SPHAREA, FIBONACCI_GRID
 %
-% Last modified by
-% 	2026/12/10, williameclee@arizona.edu
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 % 	2011/01/25, charig@princeton.edu
 
 function varargout = plm2avgp(varargin)
@@ -74,7 +74,7 @@ function varargout = plm2avgp(varargin)
 
     if beQuiet == 0
         fprintf('[ULMO>%s] Calculated %i Gauss-Legendre points and weights.\n', ...
-            callchaintext([callChain, {mfilename}]), N);
+            ulmo.util.formatCallChain([callChain, {mfilename}]), N);
     end
 
     % Some arrays needed in a bit
@@ -150,7 +150,7 @@ function varargout = plm2avgp(varargin)
         A1 = spharea(XY);
         A2 = areaint(XY(:, 2), XY(:, 1));
         fprintf('[ULMO>%s] Area check...  PLM2AVG A: %6.7f ; SPHAREA A: %6.7f ; AREAINT A: %6.7f', ...
-            callchaintext([callChain, {mfilename}]), miniK(1), A1, A2)
+            ulmo.util.formatCallChain([callChain, {mfilename}]), miniK(1), A1, A2)
     end
 
     % Now take the vector miniK and multiply with the vector for the function

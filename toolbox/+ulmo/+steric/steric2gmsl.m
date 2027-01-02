@@ -90,7 +90,7 @@
 %   2026/11/04, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [gmsl, dates] = steric2gmsl(product, component, depth, options)
 
@@ -174,7 +174,7 @@ function [gmsl, dates] = steric2gmsl(product, component, depth, options)
             save(inPath, '-struct', 'means', '-append');
 
             if options.BeQuiet < 1
-                fprintf('[ULMO>%s] Saved GMSLs for %s.\n', mfilename, filehref(inPath, char(product)));
+                fprintf('[ULMO>%s] Saved GMSLs for %s.\n', mfilename, ulmo.util.formatFileLink(inPath, char(product)));
             end
 
         end

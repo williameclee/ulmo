@@ -21,7 +21,7 @@
 %   BeQuiet (name-value) - Whether to suppress progress messages
 %
 % Last modified
-%   2026/12/18, En-Chi Lee (williameclee@arizona.edu)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [grid, time] = interptemporal(inTime, inGrid, timeStep, intpMthd, options)
 
@@ -51,7 +51,7 @@ function [grid, time] = interptemporal(inTime, inGrid, timeStep, intpMthd, optio
         t = tic;
         templine = 'this may take a while...';
         fprintf('[ULMO>%s] Interpolating temporally, %s\n', ...
-            callchaintext(callChain), templine);
+            ulmo.util.formatCallChain(callChain), templine);
     end
 
     limits = options.TimeRange;
