@@ -75,7 +75,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, gldasSigma, time, lon, lat, timeBound] = gldas2lonlatt(product, timelim, options)
 
@@ -114,7 +114,8 @@ if needBounds
 end
 if ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     if options.BeQuiet <= 0.5
-        fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(outPath, char(product)));
+        fprintf('[ULMO>%s] Loading %s\n', ulmo.util.formatCallChain(callChain), ...
+            ulmo.util.formatFileLink(outPath, char(product)));
     end
     lon = ncread(outPath, 'lon');
     lat = ncread(outPath, 'lat').';
@@ -145,7 +146,8 @@ else
     if options.SaveData
         saveGridCache(outPath, gldas, time, timeBound, lon, lat, product, options.Component);
         if options.BeQuiet <= 0.5
-            fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(outPath, char(product)));
+            fprintf('[ULMO>%s] Saved %s\n', ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(outPath, char(product)));
         end
     end
 
@@ -178,7 +180,7 @@ if ~isfolder(folder)
     mkdir(folder);
 end
 tmpPath = [tempname(folder), '.nc'];
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 
 ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeCoordinate(tmpPath, 'lon', lon, 'longitude', 'degrees_east', StandardName = 'longitude');

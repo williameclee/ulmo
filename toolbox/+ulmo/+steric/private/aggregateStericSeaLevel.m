@@ -9,7 +9,7 @@
 %   date_created - Global attribute with the cache creation time in ISO 8601 UTC text.
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
@@ -41,7 +41,8 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
                 if ~options.BeQuiet
                     cprintf('[ULMO>%s] Skipped computing %s, already exist.\n', ...
-                        callchaintext(callChain), filehref(outputPath, 'steric sea level data'));
+                        ulmo.util.formatCallChain(callChain), ...
+                        ulmo.util.formatFileLink(outputPath, 'steric sea level data'));
                 end
 
                 return
@@ -57,7 +58,8 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
                     if ulmo.nc.hasVariables(outputPath, required)
                         if ~options.BeQuiet
                             cprintf('[ULMO>%s] Skipped computing %s, already exist.\n', ...
-                                callchaintext(callChain), filehref(outputPath, 'steric sea level data'));
+                                ulmo.util.formatCallChain(callChain), ...
+                                ulmo.util.formatFileLink(outputPath, 'steric sea level data'));
                         end
 
                         return
@@ -191,7 +193,7 @@ function aggregateStericSeaLevel(inputFolder, inputFiles, outputPath, options)
 
     if ~options.BeQuiet
         cprintf('[ULMO>%s] Aggregated %s.\n', ...
-            callchaintext(callChain), filehref(outputPath, 'steric sea level data'));
+            ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'steric sea level data'));
     end
 
 end

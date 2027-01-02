@@ -1,29 +1,35 @@
 classdef cprintfTest < matlab.unittest.TestCase
     % Unit tests for the cprintf function
-
     properties
         OriginalHotLinksState
     end
 
     methods (TestMethodSetup)
-
         function saveHotLinksState(testCase)
             % Save the original HotLinks state before each test
             testCase.OriginalHotLinksState = feature('HotLinks');
         end
-
     end
 
     methods (TestMethodTeardown)
-
         function restoreHotLinksState(testCase)
             % Restore the original HotLinks state after each test
             feature('HotLinks', testCase.OriginalHotLinksState);
         end
-
     end
 
     methods (Test)
+        function generatedUtilityLinks(testCase)
+            % Render the actual utility output with and without hyperlinks.
+            caller = ulmo.util.formatCallChain("ulmo.grace.gracedeg2");
+            file = ulmo.util.formatFileLink("data/field.nc", "field");
+            message = [caller ' loaded ' file];
+            feature('HotLinks', true);
+            testCase.verifyEqual(evalc('cprintf(''%s'', message);'), message);
+            feature('HotLinks', false);
+            testCase.verifyEqual(evalc('cprintf(''%s'', message);'), ...
+                'ulmo.grace.gracedeg2 loaded field (data/field.nc)');
+        end
 
         function testHotLinksEnabled(testCase)
             % Test when HotLinks are enabled
@@ -74,7 +80,5 @@ classdef cprintfTest < matlab.unittest.TestCase
             expectedOutput = 'txt link';
             testCase.verifyEqual(evalc('feature("HotLinks", false); cprintf(''%s'', txt)'), expectedOutput);
         end
-
     end
-
 end

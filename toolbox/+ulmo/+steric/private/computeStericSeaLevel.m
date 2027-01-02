@@ -1,7 +1,7 @@
 %% COMPUTESTERICSEALEVEL - Computes sea level anomalies from density and climatology
 %
 % Last modified
-%   2026/12/21, williameclee@arizona.edu (@williameclee)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function computeStericSeaLevel(dataPath, climatologyPath, options)
     %% Validation and checks
@@ -43,7 +43,8 @@ function computeStericSeaLevel(dataPath, climatologyPath, options)
         % If so, no need to recompute
         if ~options.BeQuiet
             cprintf('[ULMO>%s] Skipped computing %s %s, already exist and is newer than climatology.\n', ...
-                callchaintext(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), filehref(dataPath, 'steric sea level data'));
+                ulmo.util.formatCallChain(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
+                ulmo.util.formatFileLink(dataPath, 'steric sea level data'));
         end
 
         return
@@ -126,8 +127,8 @@ function computeStericSeaLevel(dataPath, climatologyPath, options)
 
     if ~options.BeQuiet
         cprintf('[ULMO>%s] Computed %s %s.\n', ...
-            callchaintext(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
-            filehref(dataPath, 'steric sea level data'));
+            ulmo.util.formatCallChain(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
+            ulmo.util.formatFileLink(dataPath, 'steric sea level data'));
     end
 
 end

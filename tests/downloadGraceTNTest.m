@@ -80,7 +80,7 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             callers = ["ulmo.grace.grace2plmt", "ulmo.grace.gracedeg2"];
             folder = fileparts(which('ulmo.grace.gracedeg2'));
             downloader = string(fullfile(folder, 'private', 'downloadGraceTN14.m'));
-            expected = callchaintext([callers, downloader]);
+            expected = ulmo.util.formatCallChain([callers, downloader]);
 
             for chain = {callers, callers.', {'ulmo.grace.grace2plmt'; "ulmo.grace.gracedeg2"}}
                 message = evalc('ulmo.grace.gracedeg2(ForceNew=true, CallChain=chain{1});');
@@ -88,7 +88,7 @@ classdef downloadGraceTNTest < matlab.unittest.TestCase
             end
 
             message = evalc('ulmo.grace.gracedeg2(ForceNew=true, CallChain={});');
-            testCase.verifySubstring(message, callchaintext(["ulmo.grace.gracedeg2", downloader]));
+            testCase.verifySubstring(message, ulmo.util.formatCallChain(["ulmo.grace.gracedeg2", downloader]));
         end
 
         function interruptedRefresh(testCase)

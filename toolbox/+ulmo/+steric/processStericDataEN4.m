@@ -4,7 +4,7 @@
 %	2026/02/14, williameclee@arizona.edu (@williameclee)
 %
 % Last modified
-%   2026/12/21, williameclee@arizona.edu (@williameclee)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function processStericDataEN4(inputFolder, outputFolder, aggregatePath, climatologyTimeRange, options)
 
@@ -112,7 +112,8 @@ function computeDensity(inputPath, outputFolder, options)
 
         if ~options.BeQuiet
             cprintf('[ULMO>%s] Skipped computing %s %s, already exist.\n', ...
-                callchaintext(callChain), datetime(date, "Format", 'yyyy/MM'), filehref(outputPath, 'density data'));
+                ulmo.util.formatCallChain(callChain), datetime(date, "Format", 'yyyy/MM'), ...
+                ulmo.util.formatFileLink(outputPath, 'density data'));
         end
 
         return
@@ -154,8 +155,8 @@ function computeDensity(inputPath, outputFolder, options)
     end
 
     if ~options.BeQuiet
-        cprintf('[ULMO>%s] Computed %s %s.\n', callchaintext(callChain), ...
-            datetime(date, "Format", 'yyyy/MM'), filehref(outputPath, 'density data'));
+        cprintf('[ULMO>%s] Computed %s %s.\n', ulmo.util.formatCallChain(callChain), ...
+            datetime(date, "Format", 'yyyy/MM'), ulmo.util.formatFileLink(outputPath, 'density data'));
     end
 
 end

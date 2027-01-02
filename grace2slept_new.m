@@ -74,7 +74,7 @@
 %   ulmo.grace.grace2plmt, PLM2SLEP
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2022/05/18, Chris Harig (charig@princeton.edu)
 %   2012/06/26, FJ Simons (fjsimons@alum.mit.edu)
 
@@ -163,7 +163,7 @@ function varargout = grace2slept_new(product, region, L, phi, theta, omega, opti
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'localised GRACE data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'localised GRACE data'));
         end
 
         [slept, stdSlept, dates] = formatoutput(data.slept, data.stdSlept, data.dates, ...
@@ -217,7 +217,7 @@ function varargout = grace2slept_new(product, region, L, phi, theta, omega, opti
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outputPath, 'localised GRACE data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'localised GRACE data'));
         end
 
     end

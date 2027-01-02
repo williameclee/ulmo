@@ -4,7 +4,7 @@
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 classdef regionFuncNameTest < matlab.unittest.TestCase
 
@@ -47,18 +47,25 @@ classdef regionFuncNameTest < matlab.unittest.TestCase
 
         function lookupHelpersDoNotShadowBoundaryFunctions(t)
             % A user-defined boundary may share a short name with a package member.
+            utilityNames = ["formatCallChain", "formatFileLink", "deleteFileIfPresent", "hashArray"];
             helperNames = ["regionFuncName", "isRegion", "GeoRegion", "mustBeRegionSpec", "resolveRegionSpec", ...
                 "regionmask", "regionname", "region2geopoly", "regionspecs", ...
-                "gshhscoastline", "icesheetPoly", "closecoastline", "addanchors", "poly2xy"];
+                "gshhscoastline", "icesheetPoly", "closecoastline", "addanchors", "poly2xy", utilityNames];
             for name = helperNames
                 writelines(["function xy = " + name + "()"
                             "xy = [5 5; 15 5; 15 15; 5 15; 5 5];"
                             "end"], fullfile(t.Root, name + ".m"));
             end
             t.applyFixture(matlab.unittest.fixtures.PathFixture(t.Root));
+            for name = utilityNames
+                qualified = "ulmo.util." + name;
+                t.assertNotEmpty(which(qualified));
+                t.verifyFalse(ulmo.region.isRegion(qualified));
+            end
             for name = helperNames
                 t.verifyFalse(ulmo.region.isRegion("ulmo.region." + name));
                 t.assertEqual(ulmo.region.regionFuncName(name), name);
+                t.verifyTrue(ulmo.region.isRegion(name));
                 mask = ulmo.region.regionmask(name, [10 30], [10 20], SaveData = false, BeQuiet = true);
                 t.verifyEqual(mask, logical([1 0; 0 0]));
             end

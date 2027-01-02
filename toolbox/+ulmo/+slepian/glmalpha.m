@@ -309,7 +309,7 @@ function [G, V, N, J, basisHash] = glmalpha(region, L, options)
                 basisHash, kernelHash);
             if ~options.BeQuiet
                 fprintf('[ULMO>%s] Saved %s.\n', ...
-                    callchaintext(callChain), filehref(dataPath, 'projection matrix'));
+                    ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataPath, 'projection matrix'));
             end
         end
     end
@@ -332,7 +332,7 @@ function [G, V, N, J, basisHash] = glmalpha(region, L, options)
         end
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(dataPath, 'projection matrix'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataPath, 'projection matrix'));
         end
     end
     if (~cacheHit || addHash) && (J < ldim || ~issorted(idxs))
@@ -497,7 +497,7 @@ folder = fileparts(path);
 if ~isfolder(folder), mkdir(folder); end
 
 tmp = string(tempname(folder)) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmp));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmp));
 
 ulmo.nc.writeShCoordinate(tmp, shDegree, shOrder); % this also handles max_sh_degree
 nModes = size(G, 2);
@@ -536,7 +536,7 @@ function plotvweightmap(G, V, region, beQuiet, callChain)
         t = tic;
         templine = 'this may take a while...';
         fprintf('[ULMO>%s] Generating eigenvalue-weighted map, %s\n', ...
-            callchaintext(callChain), templine);
+            ulmo.util.formatCallChain(callChain), templine);
     end
 
     [mesh, lon, lat] = eigwmesh(G, V, 2);

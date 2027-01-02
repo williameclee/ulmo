@@ -33,6 +33,9 @@
 %
 % Created by
 %   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = importNasassh(inFolder, options)
 
@@ -53,7 +56,7 @@ time = NaT(nTimes, 1);
 timeBound = NaT(nTimes, 2);
 
 tmpPath = string(tempname(fileparts(outPath))) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 
 createOutputGrid(tmpPath, lon, lat, nTimes, method);
 

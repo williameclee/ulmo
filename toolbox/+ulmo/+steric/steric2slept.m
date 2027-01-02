@@ -124,7 +124,7 @@
 %   2026/11/21, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [stericSlept, dates, GVN, haloGmsl, constSlept] = steric2slept( ...
         product, domain, L, timelim, options)
@@ -384,7 +384,7 @@ function saveCache(outPath, coeffs, means, dates, fits, const, ...
     end
 
     tmpPath = [tempname(folder), '.nc'];
-    cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+    cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 
     % Save the time and Slepian mode coordinates
     ulmo.nc.writeTimeCoordinate(tmpPath, dates(:));

@@ -1,7 +1,7 @@
 %% COMPUTESTERICCLIMATOLOGY - Computes climatology of temperature, salinity, and density
 %
 % Last modified
-%   2026/12/21, En-Chi Lee (williameclee@arizona.edu)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, options)
 
@@ -26,7 +26,7 @@ function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, opt
 
             if ~options.BeQuiet
                 cprintf('[ULMO>%s] Skipped computing %s, already exist.\n', ...
-                    callchaintext(callChain), filehref(outputPath, 'climatology data'));
+                    ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'climatology data'));
             end
 
             return
@@ -44,7 +44,8 @@ function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, opt
     if ~options.BeQuiet
         msg = 'this may take a while...';
         cprintf('[ULMO>%s] Computing %s from %d files, %s\n', ...
-            callchaintext(callChain), filehref(outputPath, 'climatology data'), length(inputFiles), msg);
+            ulmo.util.formatCallChain(callChain), ...
+            ulmo.util.formatFileLink(outputPath, 'climatology data'), length(inputFiles), msg);
         tic;
     end
 
@@ -69,8 +70,8 @@ function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, opt
             if ~options.BeQuiet
                 fprintf(repmat('\b', 1, cnt));
                 cnt = cprintf('[ULMO>%s] Skipped %s %s for climatology, out of time range (%d/%d).\n', ...
-                    callchaintext(callChain), datetime(ddate.date, "Format", 'yyyy/MM'), ...
-                    filehref(inputPath, 'data'), iFile, length(inputFiles));
+                    ulmo.util.formatCallChain(callChain), datetime(ddate.date, "Format", 'yyyy/MM'), ...
+                    ulmo.util.formatFileLink(inputPath, 'data'), iFile, length(inputFiles));
             end
 
             continue
@@ -113,8 +114,8 @@ function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, opt
         if ~options.BeQuiet
             fprintf(repmat('\b', 1, cnt));
             cnt = cprintf('[ULMO>%s] Processed %s %s for climatology (%d/%d).\n', ...
-                callchaintext(callChain), datetime(ddate.date, "Format", 'yyyy/MM'), ...
-                filehref(inputPath, 'data'), iFile, length(inputFiles));
+                ulmo.util.formatCallChain(callChain), datetime(ddate.date, "Format", 'yyyy/MM'), ...
+                ulmo.util.formatFileLink(inputPath, 'data'), iFile, length(inputFiles));
         end
 
     end
@@ -141,7 +142,7 @@ function computeStericClimatology(tlim, inputFolder, inputFiles, outputPath, opt
 
     if ~options.BeQuiet
         cprintf('[ULMO>%s] Saved %s.\n', ...
-            callchaintext(callChain), filehref(outputPath, 'climatology data'));
+            ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'climatology data'));
     end
 
 end

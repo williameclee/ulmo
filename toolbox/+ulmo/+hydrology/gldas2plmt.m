@@ -81,7 +81,7 @@
 %   2026/12/17, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/22, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [gldas, time] = gldas2plmt(product, Lmax, timeRange, options)
 
@@ -111,7 +111,8 @@ path = locateGldasOutputPath(product, options.Component, options.TimeStep, optio
 required = ["time", "gldas_load"];
 if ~options.ForceNew && ulmo.nc.hasVariables(path, required)
     if options.BeQuiet <= 0.5
-        fprintf('[ULMO>%s] Loading %s\n', callchaintext(callChain), filehref(path, char(product)));
+        fprintf('[ULMO>%s] Loading %s\n', ulmo.util.formatCallChain(callChain), ...
+            ulmo.util.formatFileLink(path, char(product)));
     end
     [gldas, time] = readHarmonicCache(path, timeRange);
 else
@@ -129,7 +130,8 @@ else
     if options.SaveData
         saveHarmonicCache(path, gldas, time, timeBound, Lmax, product, options.Component);
         if options.BeQuiet <= 0.5
-            fprintf('[ULMO>%s] Saved %s\n', callchaintext(callChain), filehref(path, char(product)));
+            fprintf('[ULMO>%s] Saved %s\n', ulmo.util.formatCallChain(callChain), ...
+                ulmo.util.formatFileLink(path, char(product)));
         end
         if ~isempty(timeRange)
             [time, idxs] = ulmo.time.selectTimeRange(time, timeRange);
@@ -229,7 +231,7 @@ if ~isfolder(folder)
     mkdir(folder);
 end
 tmpPath = [tempname(folder), '.nc'];
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 
 ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeShCoordinate(tmpPath, Lmax);

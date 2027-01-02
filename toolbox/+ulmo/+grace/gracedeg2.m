@@ -40,7 +40,7 @@
 %   https://ftp.csr.utexas.edu/pub/slr/TN11E/TN11E.txt
 %
 % Last modified
-%   2026/12/13, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2021/11/11, Chris Harig (charig@arizona.edu)
 
 function [c2030data, c2030std, dates] = gracedeg2(product, options)
@@ -76,7 +76,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(outPath, 'C20/C30 data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outPath, 'C20/C30 data'));
         end
 
         [c2030data, c2030std, dates] = formatoutput( ...
@@ -97,7 +97,7 @@ function [c2030data, c2030std, dates] = gracedeg2(product, options)
 
         if ~options.BeQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(outPath, 'processed C20/C30 data'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outPath, 'processed C20/C30 data'));
         end
 
     end

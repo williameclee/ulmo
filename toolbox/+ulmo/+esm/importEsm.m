@@ -31,6 +31,9 @@
 %
 % Created by
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = importEsm(inFolder, comp, options)
 
@@ -76,7 +79,7 @@ nModes = (Lmax + 1)^2;
 
 % Write the shared coordinate variables once and allocate the compressed variable for batch writes
 tmpPath = string(tempname(outFolder)) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 
 ulmo.nc.writeTimeCoordinate(tmpPath, time);
 ulmo.nc.writeShCoordinate(tmpPath, Lmax);

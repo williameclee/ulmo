@@ -153,7 +153,7 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
             end
             if beQuiet <= 1
                 fprintf('[ULMO>%s] Loaded %s.\n', ...
-                    callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
+                    ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'localisation kernel'));
             end
             return
         end
@@ -166,7 +166,7 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
         t = tic;
         templine = 'this may take a while...';
         fprintf('[ULMO>%s] Computing localisation kernel, %s\n', ...
-            callchaintext(callChain), templine);
+            ulmo.util.formatCallChain(callChain), templine);
     end
 
     if useGrid
@@ -200,7 +200,7 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
 
     if beQuiet <= 1
         fprintf('[ULMO>%s] Saved %s.\n', ...
-            callchaintext(callChain), filehref(outputPath, 'localisation kernel'));
+            ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(outputPath, 'localisation kernel'));
     end
 end
 
@@ -281,7 +281,7 @@ function writeKernel(path, regionId, nGL, nNodes, degrees, orders, XY, kernel, k
 folder = fileparts(path);
 if ~isfolder(folder), mkdir(folder); end
 tmp = string(tempname(folder)) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmp));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmp));
 
 ulmo.nc.writeShCoordinate(tmp, degrees, orders, Alias = 1);
 ulmo.nc.writeShCoordinate(tmp, degrees, orders, Alias = 2);

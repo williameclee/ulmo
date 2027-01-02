@@ -4,7 +4,7 @@
 %	2026/02/15, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%	2026/12/21, En-Chi Lee (williameclee@arizona.edu)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function processStericDataCmems(inputFolder, outputFolder, aggregatePath, climatologyTimeRange, options)
 
@@ -175,7 +175,7 @@ function outputFiles = breakAggregatedInput(inputFolder, outputFolder, options)
     outputFiles = cell(length(dates), 1);
 
     if ~options.BeQuiet
-        cprintf('[ULMO>%s] Found %d time steps in CMEMS data.\n', callchaintext(callChain), length(dates));
+        cprintf('[ULMO>%s] Found %d time steps in CMEMS data.\n', ulmo.util.formatCallChain(callChain), length(dates));
     end
 
     % Process each time step and save to individual .mat files
@@ -193,7 +193,8 @@ function outputFiles = breakAggregatedInput(inputFolder, outputFolder, options)
 
             if ~options.BeQuiet
                 cprintf('[ULMO>%s] Skipped saving %s %s, already exists.\n', ...
-                    callchaintext(callChain), datetime(date, "Format", 'yyyy/MM'), filehref(outputPath, 'T-S data'));
+                    ulmo.util.formatCallChain(callChain), datetime(date, "Format", 'yyyy/MM'), ...
+                    ulmo.util.formatFileLink(outputPath, 'T-S data'));
             end
 
             continue;
@@ -210,7 +211,8 @@ function outputFiles = breakAggregatedInput(inputFolder, outputFolder, options)
 
         if ~options.BeQuiet
             cprintf('[ULMO>%s] Saved %s %s (%d/%d).\n', ...
-                callchaintext(callChain), datetime(date, "Format", 'yyyyMM'), filehref(outputPath, 'T-S data'), ...
+                ulmo.util.formatCallChain(callChain), datetime(date, "Format", 'yyyyMM'), ...
+                ulmo.util.formatFileLink(outputPath, 'T-S data'), ...
                 iDate, length(dates));
         end
 
@@ -242,7 +244,8 @@ function convertTSvars(dataPath, options)
 
         if ~options.BeQuiet
             cprintf('[ULMO>%s] Skipped converting %s %s, already exists.\n', ...
-                callchaintext(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), filehref(dataPath, 'variables'));
+                ulmo.util.formatCallChain(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
+                ulmo.util.formatFileLink(dataPath, 'variables'));
         end
 
         return
@@ -265,8 +268,8 @@ function convertTSvars(dataPath, options)
     save(dataPath, outputVars{:}, '-append');
 
     if ~options.BeQuiet
-        cprintf('[ULMO>%s] Converted %s %s.\n', callchaintext(callChain), ...
-            datetime(data.date, "Format", 'yyyy/MM'), filehref(dataPath, 'variables'));
+        cprintf('[ULMO>%s] Converted %s %s.\n', ulmo.util.formatCallChain(callChain), ...
+            datetime(data.date, "Format", 'yyyy/MM'), ulmo.util.formatFileLink(dataPath, 'variables'));
     end
 
 end

@@ -147,7 +147,7 @@
 %   2025/07/22, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt( ...
         product, timelim, options)
@@ -285,7 +285,8 @@ function [steric, stericSigma, dates, lon, lat, halostericGmsl] = steric2lonlatt
 
     if options.BeQuiet == 0 || (cacheHit && options.BeQuiet <= 1)
         fprintf('[ULMO>%s] Loading %s.\n', ...
-            callchaintext(callChain), filehref(inPath, sprintf('%s steric product', product)));
+            ulmo.util.formatCallChain(callChain), ...
+            ulmo.util.formatFileLink(inPath, sprintf('%s steric product', product)));
     end
 
     coord = load(inPath, coordVars{:});
@@ -510,7 +511,7 @@ function savegridcache(path, data)
     % Build the whole grid cache before replacing any previous result.
     data.creationDate = datetime('now');
     temporary = [tempname(fileparts(path)), '.mat'];
-    cleanup = onCleanup(@() deletefileifpresent(temporary));
+    cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(temporary));
     save(temporary, '-struct', 'data', '-v7.3');
     movefile(temporary, path, 'f');
 end
@@ -540,7 +541,7 @@ function [data, coord] = preparegrid(data, coord, gridSize, lonOrigin, intpMthd,
         t = tic;
         templine = 'this may take a while...';
         fprintf('[ULMO>%s] Interpolating %d fields spatially, %s\n', ...
-            callchaintext(callChain), numel(allStericVars), templine);
+            ulmo.util.formatCallChain(callChain), numel(allStericVars), templine);
     end
 
     [data, lon, lat] = structfun(@(x) interpStericGrid( ...

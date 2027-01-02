@@ -57,7 +57,7 @@
 %   ulmo.slepian.glmalpha, PLM2AVG, PLM2AVGP
 %
 % Last modified
-%   2026/12/11, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2016/11/01, Chris Harig (charig@email.arizona.edu)
 
 function varargout = integratebasis_new(varargin)
@@ -115,7 +115,8 @@ function varargout = integratebasis_new(varargin)
 
             if ~beQuiet
                 fprintf('[ULMO>%s] Loaded %s.\n', ...
-                    callchaintext(callChain), filehref(dataFile, 'integrated basis functions'));
+                    ulmo.util.formatCallChain(callChain), ...
+                    ulmo.util.formatFileLink(dataFile, 'integrated basis functions'));
             end
 
             if ~isempty(J)
@@ -208,7 +209,7 @@ function varargout = integratebasis_new(varargin)
 
         if ~beQuiet
             fprintf('[ULMO>%s] Saved %s.\n', ...
-                callchaintext(callChain), filehref(dataFile, 'integrated basis functions'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(dataFile, 'integrated basis functions'));
         end
 
     end

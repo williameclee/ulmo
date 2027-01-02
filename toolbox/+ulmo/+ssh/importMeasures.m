@@ -40,6 +40,9 @@
 %
 % See also
 %   ulmo.ssh.importNasassh, ulmo.nc.readTimeCoordinate
+%
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function outPath = importMeasures(inFolder, options)
 
@@ -59,7 +62,7 @@ time = NaT(nTimes, 1);
 timeBound = NaT(nTimes, 2);
 
 tmpPath = string(tempname(fileparts(outPath))) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 
 for iFile = 1:nTimes
     path = inPaths(iFile);

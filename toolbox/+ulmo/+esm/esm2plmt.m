@@ -68,7 +68,7 @@
 %   2026/12/19, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/29, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [esm, time] = esm2plmt(comp, timeRange, timeStep, options)
 
@@ -110,7 +110,8 @@ if isempty(timeStep)
 elseif ~options.ForceNew && ulmo.nc.hasVariables(outPath, required)
     if options.BeQuiet <= 0.5
         fprintf('[ULMO>%s] Loading %s\n', ...
-            callchaintext('ulmo.esm.esm2plmt'), filehref(outPath, sprintf('ESAESM2 %s', comp)));
+            ulmo.util.formatCallChain('ulmo.esm.esm2plmt'), ...
+            ulmo.util.formatFileLink(outPath, sprintf('ESAESM2 %s', comp)));
     end
     [esm, time, equatorRadius] = readCache(outPath, timeRange, options.Loutput);
 else
@@ -134,7 +135,8 @@ else
         saveCache(outPath, esmShmode, time, timeBound, equatorRadius);
         if options.BeQuiet <= 0.5
             fprintf('[ULMO>%s] Saved %s\n', ...
-                callchaintext('ulmo.esm.esm2plmt'), filehref(outPath, sprintf('ESAESM2 %s', comp)));
+                ulmo.util.formatCallChain('ulmo.esm.esm2plmt'), ...
+                ulmo.util.formatFileLink(outPath, sprintf('ESAESM2 %s', comp)));
         end
     end
 
@@ -172,7 +174,7 @@ end
 % Replace the cache only after writing the complete native Stokes record.
 function saveCache(path, esm, time, timeBound, equatorRadius)
 tmpPath = string(tempname(fileparts(path))) + ".nc";
-cleanup = onCleanup(@() deletefileifpresent(tmpPath));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmpPath));
 [nModes, nTimes] = size(esm);
 ulmo.nc.writeTimeCoordinate(tmpPath, time, timeBound);
 ulmo.nc.writeShCoordinate(tmpPath, sqrt(nModes) - 1);

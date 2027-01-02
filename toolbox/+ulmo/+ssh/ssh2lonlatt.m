@@ -85,7 +85,7 @@
 %   2025/05/19, En-Chi Lee (williameclee@arizona.edu)
 %
 % Last modified
-%   2026/12/26, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim, options)
     arguments (Input)
@@ -178,7 +178,7 @@ function [ssh, sshStd, time, lon, lat, timeInfo] = ssh2lonlatt(product, timelim,
             saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat, isTimeMean);
             if options.BeQuiet <= 0.5
                 fprintf('[ULMO>%s] Saved %s.\n', ...
-                    callchaintext(options.CallChain), filehref(outPath, 'SSH grid'));
+                    ulmo.util.formatCallChain(options.CallChain), ulmo.util.formatFileLink(outPath, 'SSH grid'));
             end
         end
 
@@ -256,7 +256,7 @@ end
 
 if beQuiet <= 0.5
     fprintf('[ULMO>%s] Loaded %s.\n', ...
-        callchaintext(callChain), filehref(path, 'SSH grid'));
+        ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(path, 'SSH grid'));
 end
 end
 
@@ -299,7 +299,7 @@ end
 
 % Average one epoch at a time, then load only the resulting grids.
 path = [tempname, '.nc'];
-cleanup = onCleanup(@() deletefileifpresent(path));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(path));
 createOutputGrid(path, lon, lat, time, timeBound, sshType, stdType, useMean);
 
 ulmo.time.averageTemporalToFile(inPath, 'ssh', path, 'ssh', inTime, timeBound);
@@ -344,7 +344,7 @@ function saveGrid(outPath, ssh, sshStd, time, timeBound, lon, lat, isTimeMean)
 assert(~isfolder(outPath), 'ULMO:ssh2lonlatt:OutputExists', ...
     'A folder occupies the SSH cache path %s.', outPath);
 path = [tempname(fileparts(outPath)), '.nc'];
-cleanup = onCleanup(@() deletefileifpresent(path));
+cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(path));
 
 stdType = "";
 if ~isempty(sshStd)

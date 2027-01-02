@@ -15,6 +15,9 @@
 %
 % Created by
 %   2026/12/04, En-Chi Lee (williameclee@gmail.com)
+%
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function path = downloadGraceTextFile(url, subfolder, product, options)
 
@@ -37,11 +40,11 @@ function path = downloadGraceTextFile(url, subfolder, product, options)
 
     if ~options.BeQuiet
         fprintf('[ULMO>%s] Downloading %s to %s.\n', ...
-            callchaintext([options.CallChain, string(mfilename('fullpath')) + ".m"]), product, path);
+            ulmo.util.formatCallChain([options.CallChain, string(mfilename('fullpath')) + ".m"]), product, path);
     end
 
     tmp = tempname(folder) + ext;
-    cleanup = onCleanup(@() deletefileifpresent(tmp));
+    cleanup = onCleanup(@() ulmo.util.deleteFileIfPresent(tmp));
     websave(tmp, url);
     movefile(tmp, path, 'f');
 end

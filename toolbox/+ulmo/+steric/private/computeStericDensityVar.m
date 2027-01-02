@@ -2,6 +2,9 @@
 %
 % Author
 %   2026/09/25, williameclee@arizona.edu (@williameclee)
+%
+% Last modified
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function computeStericDensityVar(dataPath, climatologyPath, options)
 	%% Validation and checks
@@ -32,8 +35,8 @@ function computeStericDensityVar(dataPath, climatologyPath, options)
         % If so, no need to recompute
         if ~options.BeQuiet
             cprintf('[ULMO>%s] Skipped computing %s %s, already exists.\n', ...
-                callchaintext(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
-                filehref(dataPath, 'thermo- and halosteric density data'));
+                ulmo.util.formatCallChain(callChain), datetime(ddata.date, "Format", 'yyyy/MM'), ...
+                ulmo.util.formatFileLink(dataPath, 'thermo- and halosteric density data'));
         end
 
         return
@@ -75,9 +78,9 @@ function computeStericDensityVar(dataPath, climatologyPath, options)
     save(dataPath, outputVars{:}, '-append');
 
     if ~options.BeQuiet
-        cprintf('[ULMO>%s] Computed %s %s.\n', callchaintext(callChain), ...
+        cprintf('[ULMO>%s] Computed %s %s.\n', ulmo.util.formatCallChain(callChain), ...
             datetime(ddata.date, "Format", 'yyyy/MM'), ...
-            filehref(dataPath, 'thermo- and halosteric density data'));
+            ulmo.util.formatFileLink(dataPath, 'thermo- and halosteric density data'));
     end
 
 end

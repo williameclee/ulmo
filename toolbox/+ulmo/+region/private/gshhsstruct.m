@@ -1,7 +1,7 @@
 %% GSHHSSTRUCT - Retrieves the GSHHS coastline data and formats it into a struct.
 %
 % Last modified
-%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function varargout = gshhsstruct(varargin)
     %% Initialisation
@@ -40,7 +40,7 @@ function varargout = gshhsstruct(varargin)
 
         if ~beQuiet
             fprintf('[ULMO>%s] Loaded %s.\n', ...
-                callchaintext(callChain), filehref(matFileName, 'GSHHS struct'));
+                ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(matFileName, 'GSHHS struct'));
         end
 
         varargout = returndata(nargout, GshhsCoasts);
@@ -146,7 +146,7 @@ function varargout = gshhsstruct(varargin)
 
     if ~beQuiet
         fprintf('[ULMO>%s] Saved %s.\n', ...
-            callchaintext(callChain), filehref(matFileName, 'GSHHS struct'));
+            ulmo.util.formatCallChain(callChain), ulmo.util.formatFileLink(matFileName, 'GSHHS struct'));
     end
 
 end
