@@ -8,7 +8,8 @@
 %       Accepts a short name or a namespace-qualified name.
 %
 % Output arguments
-%   tf - Whether the name resolves to a function file.
+%   tf - Whether the name resolves to a potential boundary function.
+%       Excludes qualified helper names in ulmo.region, ulmo.region.geometry and ulmo.util.
 %
 % See also
 %   ulmo.region.regionFuncName, ulmo.GeoRegion
@@ -17,7 +18,7 @@
 %   2026/12/10, En-Chi Lee (williameclee@gmail.com)
 %
 % Last modified
-%   2026/12/20, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
 function tf = isRegion(name)
     arguments (Input)
@@ -27,7 +28,7 @@ function tf = isRegion(name)
         tf (1, 1) logical
     end
 
-    if startsWith(name, "ulmo.region.geometry.")
+    if startsWith(name, ["ulmo.region.geometry.", "ulmo.util."])
         tf = false;
         return
     end
