@@ -31,37 +31,7 @@
 function [Kernel, XY, shDegree, shOrder, nNodes] = computeGaussLegendreKernel( ...
     region, L, patchParameters, quadratureDegree, saveData)
 
-% The boundary uses degrees and the colatitude limits use radians
-if strcmp(region, 'patch')
-    th0 = patchParameters(1);
-    ph0 = patchParameters(2);
-    thR = patchParameters(3);
-    [lon, lat] = caploc(rad2deg([ph0, pi / 2 - th0]), rad2deg(thR), 100, 1);
-    thN = th0 - thR;
-    thS = th0 + thR;
-    XY = [lon, lat];
-elseif strcmp(region, 'sqpatch')
-    thN = patchParameters(1);
-    thS = patchParameters(2);
-    phW = patchParameters(3);
-    phE = patchParameters(4);
-    XY = rad2deg( ...
-        [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
-        phE, pi / 2 - thN; phW, pi / 2 - thN]);
-else
-    if isnumeric(region)
-        XY = region;
-    else
-        try
-            XY = region.Lonlat;
-        catch
-            XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
-        end
-    end
-
-    thN = deg2rad(90 - max(XY(:, 2)));
-    thS = deg2rad(90 - min(XY(:, 2)));
-end
+[XY, thN, thS] = resolveBoundary(region, patchParameters);
 
 [orders, ~, ~, ~, ~, ~, shOrder, shDegree] = addmon(L);
 dimK = (L + 1) ^ 2;
@@ -86,8 +56,13 @@ end
 
 % A geographical boundary can give several longitude intervals per node
 if strcmp(region, 'patch')
+    th0 = patchParameters(1);
+    ph0 = patchParameters(2);
+    thR = patchParameters(3);
     lonIntervals = dphpatch(acos(x), thR, th0, ph0);
 elseif strcmp(region, 'sqpatch')
+    phW = patchParameters(3);
+    phE = patchParameters(4);
     lonIntervals = repmat([phW, phE], length(x), 1);
 else
     lonIntervals = dphregion(acosd(x), [], XY);
@@ -146,4 +121,39 @@ if strcmp(region, 'patch') || strcmp(region, 'sqpatch')
 end
 
 Kernel = Kernel / (4 * pi);
+end
+
+%% Subfunctions
+function [XY, thN, thS] = resolveBoundary(region, patchParameters)
+% The boundary uses degrees and the colatitude limits use radians
+if strcmp(region, 'patch')
+    th0 = patchParameters(1);
+    ph0 = patchParameters(2);
+    thR = patchParameters(3);
+    [lon, lat] = caploc(rad2deg([ph0, pi / 2 - th0]), rad2deg(thR), 100, 1);
+    thN = th0 - thR;
+    thS = th0 + thR;
+    XY = [lon, lat];
+elseif strcmp(region, 'sqpatch')
+    thN = patchParameters(1);
+    thS = patchParameters(2);
+    phW = patchParameters(3);
+    phE = patchParameters(4);
+    XY = rad2deg( ...
+        [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
+        phE, pi / 2 - thN; phW, pi / 2 - thN]);
+else
+    if isnumeric(region)
+        XY = region;
+    else
+        try
+            XY = region.Lonlat;
+        catch
+            XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
+        end
+    end
+
+    thN = deg2rad(90 - max(XY(:, 2)));
+    thS = deg2rad(90 - min(XY(:, 2)));
+end
 end
