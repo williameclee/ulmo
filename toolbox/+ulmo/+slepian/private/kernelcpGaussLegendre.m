@@ -114,10 +114,9 @@ if strcmp(region, 'patch') || strcmp(region, 'sqpatch')
     else
         patchArea = (cos(thN) - cos(thS)) * (phE - phW);
     end
-    relativeError = abs(patchArea - Kernel(1)) / patchArea;
-    if relativeError * 100 > 1
-        error('Something wrong with the area element: radians/degrees ?')
-    end
+    relError = abs(patchArea - Kernel(1)) / patchArea;
+
+    assert(relError <= 0.01, 'Something wrong with the area element: radians/degrees ?')
 end
 
 Kernel = Kernel / (4 * pi);
