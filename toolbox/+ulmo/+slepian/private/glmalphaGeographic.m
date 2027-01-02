@@ -1,4 +1,4 @@
-%% COMPUTEGEOGRAPHICBASIS - Computes the Slepian basis for a geographical region.
+%% GLMALPHAGEOGRAPHIC - Computes the Slepian basis for a geographical region.
 %
 % Input arguments
 %   L - Maximum spherical harmonic degree or degree range [Lmin, Lmax].
@@ -26,9 +26,9 @@
 %   ulmo.slepian.glmalpha, ulmo.slepian.kernelcp, ulmo.slepian.rotateGp
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 
-function [G, V, N, kernelHash] = computeGeographicBasis( ...
+function [G, V, N, kernelHash] = glmalphaGeographic( ...
         L, region, isComplement, ldim, isBp, EL, EM, ...
         forceNew, saveData, beQuiet, callChain)
 
