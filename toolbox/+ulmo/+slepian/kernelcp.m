@@ -96,7 +96,6 @@
 %   2016/09/23, Chris Harig (charig@princeton.edu)
 
 function [Kernel, kernelHash] = kernelcp(region, L, options)
-
     arguments (Input)
         region {mustBeNonempty}
         L (1, 1) {mustBeNumeric, mustBeInteger, mustBeNonnegative} = 12
@@ -173,173 +172,8 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
     if useGrid
         Kernel = computeGridKernel(region, L, patchParameters, options.RotateBack);
     else
-        if strcmp(region, 'patch')
-            th0 = patchParameters(1);
-            ph0 = patchParameters(2);
-            thR = patchParameters(3);
-
-            % Convert all angles to degrees for CAPLOC only
-            [lon, lat] = caploc(rad2deg([ph0 pi / 2 - th0]), rad2deg(thR), 100, 1);
-            % Northern and Southern points, in radians
-            thN = (th0 - thR);
-            thS = (th0 + thR);
-            XY = [lon, lat];
-        elseif strcmp(region, 'sqpatch')
-            thN = patchParameters(1);
-            thS = patchParameters(2);
-            phW = patchParameters(3);
-            phE = patchParameters(4);
-            XY = rad2deg( ...
-                [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
-                 phE, pi / 2 - thN; phW, pi / 2 - thN]);
-        else
-            if isnumeric(region)
-                % This case when coordinates in degrees are input as matrix
-                XY = region;
-            else
-                try
-                    XY = region.Lonlat;
-                catch
-                    XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
-                end
-            end
-
-            thN = deg2rad(90 - max(XY(:, 2)));
-            thS = deg2rad(90 - min(XY(:, 2)));
-        end
-
-        [dems, ~, ~, ~, ~, ~, bigm, bigl] = addmon(L);
-        dimK = (L + 1) ^ 2;
-        lenm = length(dems);
-        Kernel = NaN(dimK, dimK);
-
-        % Calculating different Gauss-Legendre points for all possible product
-        % degrees is not a good idea since they get multiplied by more
-        % functions of theta
-        intv = cos([thS thN]);
-        % These are going to be the required colatitudes - forget XY
-        [w, x, N] = gausslegendrecof(nGL, [], intv);
-
-        if options.SaveData
-            save(fullfile(getenv('IFILES'), 'gausslegendrecof.mat'), 'w', 'x', 'N')
-        end
-
-        % fprintf('%s calculated %i Gauss-Legendre points and weights\n', upper(mfilename), N)
-
-        % First calculate the Legendre functions themselves
-        % Note that dimK==sum(dubs)
-        % dubs = repmat(2, lenm, 1);
-        % dubs(mz) = 1;
-        % comdi = [];
-        % First, calculate all the Legendre functions themselves
-        Xlm = NaN(length(x), lenm);
-
-        % Calculate the Legendre polynomials
-        ind = 0;
-
-        for l = 0:L
-            Xlm(:, ind + 1:ind + l + 1) = ...
-                (legendre(l, x(:)', 'sch') * sqrt(2 * l + 1))';
-            ind = ind + l + 1;
-        end
-
-        if strcmp(region, 'patch')
-            % Longitude intervals for the spherical patch
-            phint = dphpatch(acos(x), thR, th0, ph0);
-        elseif strcmp(region, 'sqpatch')
-            % Always the same longitudinal integration interval
-            phint = repmat([phW, phE], length(x), 1);
-        else
-            % Now we may have multiple pairs
-            phint = dphregion(acosd(x), [], XY);
-            phint = deg2rad(phint);
-        end
-
-        % The number of elements that will be calculated is
-        % nel = (dimK ^ 2 + dimK) / 2;
-
-        parfor lm1dex = 1:dimK
-            l1 = bigl(lm1dex);
-            m1 = bigm(lm1dex);
-            % Can only use the loop variable once per index.  So for Kernel,
-            % also use index=lm1dex
-            index = lm1dex;
-            ondex = 0;
-            I = NaN([length(x), dimK - index + 1]);
-            % Instead of counting up andex and undex, write expressions for
-            % them analytically for the row of Kernel we are calculating
-            % countdown = [dimK:-1:1];
-            % andex = 1 + sum(countdown(1:(index - 1)));
-            % undex = sum(countdown(1:index));
-            % We know bigo, andex, and undex, so just calculated exactly which
-            % parts of XlmXlmp you need for this specific iteration
-            smalll1 = abs(l1);
-            smallm1 = abs(m1);
-            pos1 = 1/2 * (smalll1) ^ 2 +1/2 * smalll1 + smallm1 + 1;
-            XlmXlmp = 0;
-
-            for lm2dex = lm1dex:dimK
-                l2 = bigl(lm2dex);
-                m2 = bigm(lm2dex);
-                smalll2 = abs(l2);
-                smallm2 = abs(m2);
-                pos2 = 1/2 * (smalll2) ^ 2 +1/2 * smalll2 + smallm2 + 1;
-                ondex = ondex + 1;
-                XlmXlmp(1:length(x), ondex) = Xlm(:, pos1) .* Xlm(:, pos2);
-                % Now evaluate the longitudinal integrals at the GL points
-                if m1 > 0 && m2 > 0
-                    I(:, ondex) = sinsin(acos(x), m1, m2, phint);
-                elseif m1 <= 0 && m2 <= 0
-                    I(:, ondex) = coscos(acos(x), m1, m2, phint);
-                elseif m1 > 0 && m2 <= 0
-                    I(:, ondex) = sincos(acos(x), m1, m2, phint);
-                elseif m1 <= 0 && m2 > 0
-                    I(:, ondex) = sincos(acos(x), m2, m1, phint);
-                end
-            end
-
-            % Do the calculation and set as a temp variable
-            temprow = (w(:)' * (XlmXlmp .* I));
-            % Pad the temp variable with the appropriate zeros out front
-            temprow = [zeros(1, (index - 1)) temprow];
-            % Now we can distribute over the kernel.  We need to do it this way
-            % because if you slice Kernel with the loop variable (lm1dex) then
-            % all other indicies need to be constant, or ':', or 'end.'
-            Kernel(lm1dex, :) = temprow;
-        end %parfor
-
-        % Symmetrize the Kernel
-        Kernel = Kernel + Kernel' - eye(size(Kernel)) .* Kernel;
-
-        % Verify that the first value correctly gives the area of
-        % the patch
-        if strcmp(region, 'patch')
-            parea = 2 * pi * (1 - cos(thR));
-            apo = abs(parea - Kernel(1)) / parea;
-            % fprintf( ...
-            %     'Area of the patch approximated to within %5.2f %s\n', ...
-            %     apo * 100, '%')
-            if apo * 100 > 1
-                error('Something wrong with the area element: radians/degrees ?')
-            end
-        elseif strcmp(region, 'sqpatch')
-            parea = (cos(thN) - cos(thS)) * (phE - phW);
-            apo = abs(parea - Kernel(1)) / parea;
-            % fprintf( ...
-            %     'Area of the patch approximated to within %5.2f %s\n', ...
-            %     apo * 100, '%')
-            if apo * 100 > 1
-                error('Something wrong with the area element: radians/degrees ?')
-            end
-        else
-            % fprintf('Area of the region approximated as %8.3e\n', ...
-            %     Kernel(1))
-        end
-
-        % To make this exactly equivalent to Tony's \ylm, i.e. undo what we
-        % did above here, taking the output of YLM and multiplying
-        Kernel = Kernel / (4 * pi);
-        % This then makes Kernel(1) the fractional area on the sphere
+        [Kernel, XY, shDegree, shOrder, nNodes] = computeGaussLegendreKernel( ...
+            region, L, patchParameters, nGL, options.SaveData);
     end
 
     if beQuiet == 0
@@ -361,7 +195,7 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
     if needHash, kernelHash = ulmo.util.hashArray(Kernel); end
     if useGrid || ~options.SaveData, return; end
 
-    writeKernel(outputPath, regionId, nGL, N, bigl, bigm, XY, Kernel, kernelHash, ...
+    writeKernel(outputPath, regionId, nGL, nNodes, shDegree, shOrder, XY, Kernel, kernelHash, ...
         rotatedBack, -lonc, latc);
 
     if beQuiet <= 1
