@@ -90,7 +90,7 @@
 %   ulmo.slepian.glmalpha
 %
 % Last modified
-%   2026/12/30, En-Chi Lee (williameclee@gmail.com)
+%   2027/01/02, En-Chi Lee (williameclee@gmail.com)
 %   2023/11/11, FJ Simons (fjsimons@alum.mit.edu)
 %   2017/05/26, Alain Plattner (plattner@alumni.ethz.ch)
 %   2016/09/23, Chris Harig (charig@princeton.edu)
@@ -170,116 +170,48 @@ function [Kernel, kernelHash] = kernelcp(region, L, options)
             callchaintext(callChain), templine);
     end
 
-    if strcmp(region, 'patch')
-        th0 = patchParameters(1);
-        ph0 = patchParameters(2);
-        thR = patchParameters(3);
-
-        % Convert all angles to degrees for CAPLOC only
-        [lon, lat] = caploc(rad2deg([ph0 pi / 2 - th0]), rad2deg(thR), 100, 1);
-        % Northern and Southern points, in radians
-        thN = (th0 - thR);
-        thS = (th0 + thR);
-        XY = [lon, lat];
-    elseif strcmp(region, 'sqpatch')
-        thN = patchParameters(1);
-        thS = patchParameters(2);
-        phW = patchParameters(3);
-        phE = patchParameters(4);
-        XY = rad2deg( ...
-            [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
-             phE, pi / 2 - thN; phW, pi / 2 - thN]);
-    else
-        if isnumeric(region)
-            % This case when coordinates in degrees are input as matrix
-            XY = region;
-        else
-            try
-                XY = region.Lonlat;
-            catch
-                XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
-            end
-        end
-
-        thN = deg2rad(90 - max(XY(:, 2)));
-        thS = deg2rad(90 - min(XY(:, 2)));
-    end
-
-    % Introduce and dimensionalize variables and arrays
-    [dems, ~, ~, ~, ~, mzo, bigm, bigl] = addmon(L);
-    dimK = (L + 1) ^ 2;
-    lenm = length(dems);
-    Kernel = NaN(dimK, dimK);
-
     if useGrid
-        % Hold on and see if we can go more quickly here using GEOBOXCAP
-        fax = 2 ^ 5;
-        % Try oversampling the Nyquist degree by a certain factor
-        degres = 180 / sqrt(L * (L + 1)) / fax;
-        % Calculate the mask function
-        [~, ~, r, lon, lat] = geoboxcap(L, region, [], degres);
-        % Prepare the reindexing arrays
-        % We're not fully using the recursion here, so there is wastage
-        % Perform the masked spherical harmonic transform
-        wbar = waitbar(0, sprintf('%s: Loop over all degrees and orders', upper(mfilename)), ...
-            "Name", upper(mfilename), ...
-            "CreateCancelBtn", 'setappdata(gcbf,''canceling'',1)');
-        cleanup = onCleanup(@() deleteWaitbar(wbar));
-        % With the recursions as they are, we are not yet taking full
-        % advantage of this method. See Mark Wieczorek's Fortran code which
-        % presumably works better for this case.
-        for l = 0:L
-            % Stop if cancelled by user
-            if getappdata(wbar, 'canceling')
-                error('ULMO:ProcessCancelledByUser', 'Kernel computation cancelled');
-            end
+        Kernel = computeGridKernel(region, L, patchParameters, options.RotateBack);
+    else
+        if strcmp(region, 'patch')
+            th0 = patchParameters(1);
+            ph0 = patchParameters(2);
+            thR = patchParameters(3);
 
-            % Remember the normalization conventions
-            theYplus = ylm(l, 0:l, deg2rad((90 - lat)), deg2rad(lon)) ...
-                * 2 * sqrt(pi);
-            theYmins = ylm(l, -1:-1:-l, deg2rad((90 - lat)), deg2rad(lon)) ...
-                * 2 * sqrt(pi);
-
-            for m = 0:l
-                waitbar((addmup(l) + m) / addmup(L), wbar);
-                % Return the expansion coefficients in "standard" real
-                % harmonics order
-                lmcosiplus = xyz2plm((-1) ^ m * theYplus(:, :, m + 1) .* r, L);
-                % Reindex the coefficients to "standard" localization kernel order
-                % and put them into where the positive m sits
-                posm = addmoff(l - 1) + 2 * m + 1;
-                % Redundant check that we are at the right order and degree
-                % difer(bigl(posm)-l)
-                % difer(bigm(posm)-m)
-                Kernel(posm, :) = lmcosiplus(2 * size(lmcosiplus, 1) + mzo)';
-
-                if m > 0
-                    % Return the expansion coefficients in "standard" real
-                    % harmonics order
-                    lmcosimins = xyz2plm((-1) ^ m * theYmins(:, :, m) .* r, L);
-                    % Also do the negatives which come right before the positives
-                    Kernel(posm - 1, :) = lmcosimins(2 * size(lmcosimins, 1) + mzo)';
+            % Convert all angles to degrees for CAPLOC only
+            [lon, lat] = caploc(rad2deg([ph0 pi / 2 - th0]), rad2deg(thR), 100, 1);
+            % Northern and Southern points, in radians
+            thN = (th0 - thR);
+            thS = (th0 + thR);
+            XY = [lon, lat];
+        elseif strcmp(region, 'sqpatch')
+            thN = patchParameters(1);
+            thS = patchParameters(2);
+            phW = patchParameters(3);
+            phE = patchParameters(4);
+            XY = rad2deg( ...
+                [phW, pi / 2 - thN; phW, pi / 2 - thS; phE, pi / 2 - thS; ...
+                 phE, pi / 2 - thN; phW, pi / 2 - thN]);
+        else
+            if isnumeric(region)
+                % This case when coordinates in degrees are input as matrix
+                XY = region;
+            else
+                try
+                    XY = region.Lonlat;
+                catch
+                    XY = feval(ulmo.region.regionFuncName(region.Name), region.Upscale, region.Buffer);
                 end
             end
+
+            thN = deg2rad(90 - max(XY(:, 2)));
+            thS = deg2rad(90 - min(XY(:, 2)));
         end
 
-        % Preserve the grid integration rotation before the common rotation step.
-        if options.RotateBack
-            disp(' ')
-            disp('The input coordinates were rotated. Kernel will be unrotated,')
-            disp('so its eigenfunctions will show up in the right place')
-            disp(' ')
-            % Get the rotation parameters for this particular region
-            if isa(region, 'ulmo.region.GeoRegion')
-                [~, lonc, latc] = region.Lonlat;
-            else
-                [~, lonc, latc] = feval(ulmo.region.regionFuncName(region), patchParameters);
-            end
-
-            Kernel = klmlmp2rot(Kernel, lonc, latc);
-        end
-    else
-        % Gauss-Legendre integration
+        [dems, ~, ~, ~, ~, ~, bigm, bigl] = addmon(L);
+        dimK = (L + 1) ^ 2;
+        lenm = length(dems);
+        Kernel = NaN(dimK, dimK);
 
         % Calculating different Gauss-Legendre points for all possible product
         % degrees is not a good idea since they get multiplied by more
